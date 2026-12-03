@@ -1,0 +1,70 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: getCurrentUser
+  summary: Read the signed-in owner's profile. Derived from User and Screen 18.
+  description: Returns the User for the bearer session.
+  tags: [Account]
+  responses:
+    '200':
+      description: The signed-in User.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/User.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+patch:
+  operationId: updateCurrentUser
+  summary: Update the owner's display name or locale. Derived from User and Screens 4 and 18.
+  description: Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned.
+  tags: [Account]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateCurrentUserRequest'
+  responses:
+    '200':
+      description: The updated User.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/User.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: deleteCurrentUser
+  summary: Request deletion of the owner's account. Derived from NFR-026, NFR-031, and User.status.
+  description: Accepts the deletion request and moves the account out of active use. Retention and the 30-day deletion window are owned by NFR-031.
+  tags: [Account]
+  responses:
+    '202':
+      description: The deletion request was accepted.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

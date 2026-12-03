@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/shadow-memory.schema.json",
+  "title": "ShadowMemory",
+  "description": "One fact, preference, boundary, or relationship note the shadow may use.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "shadowId": {
+      "type": "string",
+      "description": "References the Shadow that holds this memory."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "preference",
+        "boundary",
+        "relationship",
+        "fact"
+      ],
+      "description": "Type of memory."
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "The remembered statement. Sensitive personal data."
+    },
+    "sourceThreadId": {
+      "type": "string",
+      "description": "References the Thread where the statement was made, when one exists."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Model confidence at extraction."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "active",
+        "corrected",
+        "deleted"
+      ],
+      "description": "Memory lifecycle state."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last change time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "shadowId",
+    "kind",
+    "content",
+    "confidence",
+    "status",
+    "createdAt",
+    "updatedAt"
+  ]
+}

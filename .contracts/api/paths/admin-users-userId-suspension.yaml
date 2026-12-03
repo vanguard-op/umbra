@@ -1,0 +1,45 @@
+x-contract-id: C-002
+x-contract-status: frozen
+post:
+  operationId: suspendUser
+  summary: Suspend an account. Derived from User.status, AuditEvent, FEAT-014, and Screen 21.
+  description: Records an audited suspension for the user. A failed audit write blocks the action. Support may read the case but cannot call this operation.
+  tags: [Admin Enforcement]
+  x-required-roles: [trust_safety, trust_safety_lead]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/UserId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AdminActionRequest'
+  responses:
+    '200':
+      description: The suspended User.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/User.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      description: The audit store is unavailable, so the privileged action is blocked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'

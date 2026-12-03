@@ -1,0 +1,65 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listBlocks
+  summary: List the owner's blocks. Derived from Block and FEAT-010.
+  description: Returns every person the owner has blocked, so the owner can unblock them.
+  tags: [Blocks]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of Block entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/BlockPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createBlock
+  summary: Block a person. Derived from Block, FEAT-010, and Screen 8.
+  description: Creates a block. New requests from the blocked person are discarded and their shadow cannot open a thread.
+  tags: [Blocks]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateBlockRequest'
+  responses:
+    '201':
+      description: The created Block.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Block.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The person is already blocked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

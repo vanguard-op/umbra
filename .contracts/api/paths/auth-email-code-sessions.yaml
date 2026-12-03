@@ -1,0 +1,43 @@
+x-contract-id: C-001
+x-contract-status: frozen
+post:
+  operationId: createEmailCodeSession
+  summary: Complete sign-in or registration with an email code. Derived from FEAT-001, Flow 1 alternate path B, and Screen 3.
+  description: Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, the age-attestation token is consumed and a User, Shadow, and default policy are created.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/EmailCodeSessionRequest'
+  responses:
+    '201':
+      description: The code was accepted and a session was issued.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/Session'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      description: The code was rejected or expired.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '409':
+      description: The email already belongs to an account; resume sign-in instead.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

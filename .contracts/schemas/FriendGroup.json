@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/friend-group.schema.json",
+  "title": "FriendGroup",
+  "description": "A named set of friends that shares one policy scope.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "ownerId": {
+      "type": "string",
+      "description": "References the User who owns the group."
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Group label chosen by the owner."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "ownerId",
+    "name",
+    "createdAt"
+  ]
+}

@@ -1,0 +1,56 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: getCurrentShadow
+  summary: Read the owner's shadow. Derived from Shadow and Screen 5.
+  description: Returns the Shadow owned by the bearer session.
+  tags: [Shadows]
+  responses:
+    '200':
+      description: The owner's Shadow.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Shadow.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+patch:
+  operationId: updateCurrentShadow
+  summary: Name the shadow or change its tone. Derived from Shadow and Screens 5 and 18.
+  description: Accepts the two owner-controlled Shadow fields. Status and modelVersion are server-owned.
+  tags: [Shadows]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateCurrentShadowRequest'
+  responses:
+    '200':
+      description: The updated Shadow.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Shadow.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

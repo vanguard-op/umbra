@@ -1,0 +1,24 @@
+x-contract-id: C-001
+x-contract-status: frozen
+delete:
+  operationId: revokeConnection
+  summary: Revoke a connected account. Derived from Connection.status, FEAT-006, and Screen 14.
+  description: Revokes the grant, deletes the vault reference, and stops actions that depend on it. NFR-035 requires immediate deletion of the token.
+  tags: [Connections]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ConnectionId'
+  responses:
+    '204':
+      description: The connection was revoked.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

@@ -1,0 +1,70 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listFriendGroupMembers
+  summary: List the members of a friend group. Derived from FriendGroupMember and FEAT-005.
+  description: Returns the group's memberships as a cursor page.
+  tags: [Friend Groups]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/GroupId'
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of FriendGroupMember entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/FriendGroupMemberPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: addFriendGroupMember
+  summary: Add a friend to a group. Derived from FriendGroupMember and FEAT-005.
+  description: Creates one membership for a user in the group.
+  tags: [Friend Groups]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/GroupId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AddFriendGroupMemberRequest'
+  responses:
+    '201':
+      description: The created FriendGroupMember.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/FriendGroupMember.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The user is already a member of the group.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

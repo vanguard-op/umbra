@@ -1,0 +1,33 @@
+x-contract-id: C-002
+x-contract-status: frozen
+post:
+  operationId: refreshAdminSession
+  summary: Refresh a staff session. Derived from NFR-019 and the admin role model.
+  description: Public. Rotates the refresh credential and returns a new staff access token. A session whose role or second factor is no longer valid is rejected.
+  tags: [Admin Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/RefreshRequest'
+  responses:
+    '200':
+      description: A new staff session.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/Session'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

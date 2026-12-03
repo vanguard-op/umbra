@@ -1,0 +1,185 @@
+openapi: 3.1.0
+info:
+  title: Umbra API
+  version: 1.0.0
+  summary: The owner, recipient, and Trust and Safety HTTP interfaces.
+  description: |
+    Two HTTP/JSON boundaries share this document. The owner and recipient API is served under
+    `/v1` for the Flutter mobile client, the Next.js owner web client, and one-off recipient
+    consent on the web. The admin API is served under `/v1/admin` for the Next.js Trust and
+    Safety console. Both use bearer access tokens and RFC 9457 problem details. Entity shapes
+    are defined once under `../schemas/`; this document adds only transport envelopes.
+  contact:
+    name: Umbra Platform
+    url: https://umbra.app
+  license:
+    name: Proprietary
+servers:
+  - url: https://api.umbra.app
+    description: Production, United States region.
+  - url: https://api.eu.umbra.app
+    description: Production, European Union region.
+  - url: https://api.staging.umbra.app
+    description: Staging, synthetic data and approved test accounts.
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Owner and recipient passkey sign-in, email-code fallback, and session lifecycle.
+  - name: Account
+    description: The signed-in owner's profile and account lifecycle.
+  - name: Shadows
+    description: The owner's shadow, its tone, and tone previews.
+  - name: Memories
+    description: Owner-controlled shadow memories.
+  - name: Friendships
+    description: Friend requests, consent scope, decisions, and revocation.
+  - name: Friend Groups
+    description: Named friend groups used as policy scopes.
+  - name: Blocks
+    description: Owner blocks that stop agent contact.
+  - name: Policy
+    description: Delegation rules that map an action category and scope to allow, ask, or block.
+  - name: Threads
+    description: Conversations, pause, resume, and owner takeover.
+  - name: Messages
+    description: Thread history and owner-authored messages.
+  - name: Approvals
+    description: Owner decisions on actions that policy marks ask.
+  - name: Actions
+    description: The delegated action log, execution, and undo.
+  - name: Connections
+    description: Google and Microsoft account grants for email and calendar actions.
+  - name: Reports
+    description: Recipient abuse reports and their status.
+  - name: Preferences
+    description: The owner's digest and quiet-hours preference.
+  - name: Admin Auth
+    description: Staff sign-in with a required second factor.
+  - name: Admin Cases
+    description: The Trust and Safety report queue and case detail.
+  - name: Admin Enforcement
+    description: Audited suspension, warning, resolution, and hold-clearance decisions.
+  - name: Admin Audit
+    description: The append-only privileged-action log and its JSON export.
+  - name: Admin Metrics
+    description: Read-only dashboard counts.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Short-lived bearer access token issued by a session operation. NFR-019 sets the access
+        token at 30 minutes and the refresh token at 30 days. Admin operations additionally
+        require a staff role claim and a completed second factor.
+paths:
+  /v1/auth/age-attestations:
+    $ref: './paths/auth-age-attestations.yaml'
+  /v1/auth/registration-options:
+    $ref: './paths/auth-registration-options.yaml'
+  /v1/auth/registrations:
+    $ref: './paths/auth-registrations.yaml'
+  /v1/auth/sign-in-options:
+    $ref: './paths/auth-sign-in-options.yaml'
+  /v1/auth/sessions:
+    $ref: './paths/auth-sessions.yaml'
+  /v1/auth/email-codes:
+    $ref: './paths/auth-email-codes.yaml'
+  /v1/auth/email-code-sessions:
+    $ref: './paths/auth-email-code-sessions.yaml'
+  /v1/auth/refresh:
+    $ref: './paths/auth-refresh.yaml'
+  /v1/auth/sign-out:
+    $ref: './paths/auth-sign-out.yaml'
+  /v1/users/me:
+    $ref: './paths/users-me.yaml'
+  /v1/shadows/me:
+    $ref: './paths/shadows-me.yaml'
+  /v1/shadows/me/preview:
+    $ref: './paths/shadows-me-preview.yaml'
+  /v1/shadow-memories:
+    $ref: './paths/shadow-memories.yaml'
+  /v1/shadow-memories/{memoryId}:
+    $ref: './paths/shadow-memories-memoryId.yaml'
+  /v1/friendships:
+    $ref: './paths/friendships.yaml'
+  /v1/friendships/{friendshipId}:
+    $ref: './paths/friendships-friendshipId.yaml'
+  /v1/friendships/{friendshipId}/decision:
+    $ref: './paths/friendships-friendshipId-decision.yaml'
+  /v1/friend-groups:
+    $ref: './paths/friend-groups.yaml'
+  /v1/friend-groups/{groupId}:
+    $ref: './paths/friend-groups-groupId.yaml'
+  /v1/friend-groups/{groupId}/members:
+    $ref: './paths/friend-groups-groupId-members.yaml'
+  /v1/friend-groups/{groupId}/members/{userId}:
+    $ref: './paths/friend-groups-groupId-members-userId.yaml'
+  /v1/blocks:
+    $ref: './paths/blocks.yaml'
+  /v1/blocks/{blockId}:
+    $ref: './paths/blocks-blockId.yaml'
+  /v1/policy-rules:
+    $ref: './paths/policy-rules.yaml'
+  /v1/policy-rules/{ruleId}:
+    $ref: './paths/policy-rules-ruleId.yaml'
+  /v1/threads:
+    $ref: './paths/threads.yaml'
+  /v1/threads/{threadId}:
+    $ref: './paths/threads-threadId.yaml'
+  /v1/threads/{threadId}/takeover:
+    $ref: './paths/threads-threadId-takeover.yaml'
+  /v1/threads/{threadId}/messages:
+    $ref: './paths/threads-threadId-messages.yaml'
+  /v1/actions:
+    $ref: './paths/actions.yaml'
+  /v1/actions/{actionId}:
+    $ref: './paths/actions-actionId.yaml'
+  /v1/actions/{actionId}/execution:
+    $ref: './paths/actions-actionId-execution.yaml'
+  /v1/actions/{actionId}/undo:
+    $ref: './paths/actions-actionId-undo.yaml'
+  /v1/approvals:
+    $ref: './paths/approvals.yaml'
+  /v1/approvals/{approvalId}/decision:
+    $ref: './paths/approvals-approvalId-decision.yaml'
+  /v1/connections:
+    $ref: './paths/connections.yaml'
+  /v1/connections/authorizations:
+    $ref: './paths/connections-authorizations.yaml'
+  /v1/connections/{connectionId}:
+    $ref: './paths/connections-connectionId.yaml'
+  /v1/reports:
+    $ref: './paths/reports.yaml'
+  /v1/notification-preference:
+    $ref: './paths/notification-preference.yaml'
+  /v1/admin/auth/challenges:
+    $ref: './paths/admin-auth-challenges.yaml'
+  /v1/admin/auth/sessions:
+    $ref: './paths/admin-auth-sessions.yaml'
+  /v1/admin/auth/refresh:
+    $ref: './paths/admin-auth-refresh.yaml'
+  /v1/admin/auth/sign-out:
+    $ref: './paths/admin-auth-sign-out.yaml'
+  /v1/admin/reports:
+    $ref: './paths/admin-reports.yaml'
+  /v1/admin/reports/{reportId}:
+    $ref: './paths/admin-reports-reportId.yaml'
+  /v1/admin/reports/{reportId}/resolution:
+    $ref: './paths/admin-reports-reportId-resolution.yaml'
+  /v1/admin/reports/{reportId}/hold-clearance:
+    $ref: './paths/admin-reports-reportId-hold-clearance.yaml'
+  /v1/admin/shadows/{shadowId}/suspension:
+    $ref: './paths/admin-shadows-shadowId-suspension.yaml'
+  /v1/admin/users/{userId}/suspension:
+    $ref: './paths/admin-users-userId-suspension.yaml'
+  /v1/admin/users/{userId}/warnings:
+    $ref: './paths/admin-users-userId-warnings.yaml'
+  /v1/admin/audit-events:
+    $ref: './paths/admin-audit-events.yaml'
+  /v1/admin/audit-events/export:
+    $ref: './paths/admin-audit-events-export.yaml'
+  /v1/admin/metrics:
+    $ref: './paths/admin-metrics.yaml'

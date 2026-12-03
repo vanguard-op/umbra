@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/policy-rule.schema.json",
+  "title": "PolicyRule",
+  "description": "One owner rule that maps an action category and scope to a decision.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User who owns the rule."
+    },
+    "scopeType": {
+      "type": "string",
+      "enum": [
+        "global",
+        "category",
+        "relationship",
+        "group"
+      ],
+      "description": "Level the rule applies to."
+    },
+    "scopeId": {
+      "type": "string",
+      "description": "References a Friendship or FriendGroup when the scope is not global."
+    },
+    "actionCategory": {
+      "type": "string",
+      "enum": [
+        "messaging",
+        "scheduling",
+        "purchases",
+        "data_sharing"
+      ],
+      "description": "Action class the rule governs."
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "allow",
+        "ask",
+        "block"
+      ],
+      "description": "What the shadow may do."
+    },
+    "spendLimitCents": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Maximum spend in cents for an allowed purchase."
+    },
+    "quietStart": {
+      "type": "string",
+      "description": "Local time when shadow contact starts being held."
+    },
+    "quietEnd": {
+      "type": "string",
+      "description": "Local time when shadow contact may resume."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last change time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "scopeType",
+    "actionCategory",
+    "decision",
+    "createdAt",
+    "updatedAt"
+  ]
+}

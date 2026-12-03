@@ -1,0 +1,58 @@
+x-contract-id: C-001
+x-contract-status: frozen
+patch:
+  operationId: updateShadowMemory
+  summary: Confirm, correct, or change a memory. Derived from ShadowMemory, FEAT-002, and Screen 17.
+  description: Updates the owner's memory statement or lifecycle state. The server records the prior text as corrected when the content changes.
+  tags: [Memories]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/MemoryId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateShadowMemoryRequest'
+  responses:
+    '200':
+      description: The updated ShadowMemory.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/ShadowMemory.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: deleteShadowMemory
+  summary: Delete a memory. Derived from ShadowMemory, FEAT-002, and Screen 17.
+  description: Marks the memory deleted and removes it from retrieval. NFR-032 owns the seven-day index removal.
+  tags: [Memories]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/MemoryId'
+  responses:
+    '204':
+      description: The memory was deleted.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

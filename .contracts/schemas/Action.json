@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/action.schema.json",
+  "title": "Action",
+  "description": "One proposed or executed action a shadow takes on the owner's behalf.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "threadId": {
+      "type": "string",
+      "description": "References the Thread that produced the action."
+    },
+    "actorShadowId": {
+      "type": "string",
+      "description": "References the Shadow that proposed the action."
+    },
+    "ownerUserId": {
+      "type": "string",
+      "description": "References the User the shadow acts for."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "messaging",
+        "scheduling",
+        "purchase",
+        "data_share"
+      ],
+      "description": "Action class."
+    },
+    "targetService": {
+      "type": "string",
+      "enum": [
+        "email",
+        "calendar",
+        "none"
+      ],
+      "description": "Connected service the action touches."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Plain description of the action."
+    },
+    "riskLevel": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "description": "Risk assigned by policy."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "approved",
+        "denied",
+        "executed",
+        "failed",
+        "undone",
+        "cancelled"
+      ],
+      "description": "Action lifecycle state."
+    },
+    "reversible": {
+      "type": "boolean",
+      "description": "Whether the provider allows the action to be undone."
+    },
+    "costCents": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Expected or actual cost in cents."
+    },
+    "externalReference": {
+      "type": "string",
+      "description": "Provider identifier for the created or changed object."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "executedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the action completed."
+    }
+  },
+  "required": [
+    "id",
+    "threadId",
+    "actorShadowId",
+    "ownerUserId",
+    "category",
+    "targetService",
+    "description",
+    "riskLevel",
+    "status",
+    "reversible",
+    "costCents",
+    "createdAt"
+  ]
+}

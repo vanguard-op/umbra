@@ -1,0 +1,23 @@
+x-contract-id: C-001
+x-contract-status: frozen
+delete:
+  operationId: removeFriendGroupMember
+  summary: Remove a friend from a group. Derived from FriendGroupMember and FEAT-005.
+  description: Deletes the membership identified by the group and the user.
+  tags: [Friend Groups]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/GroupId'
+    - $ref: '../components/common.yaml#/parameters/UserId'
+  responses:
+    '204':
+      description: The membership was removed.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

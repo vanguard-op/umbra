@@ -1,0 +1,82 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: getPolicyRule
+  summary: Read one policy rule. Derived from PolicyRule and Screen 13.
+  description: Returns the rule addressed by the identifier.
+  tags: [Policy]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/RuleId'
+  responses:
+    '200':
+      description: The PolicyRule.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/PolicyRule.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+patch:
+  operationId: updatePolicyRule
+  summary: Update a policy rule. Derived from PolicyRule, FEAT-005, and Screen 13.
+  description: Updates the rule's scope, category, decision, spend limit, or quiet hours. The server re-evaluates open approvals that the change affects.
+  tags: [Policy]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/RuleId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdatePolicyRuleRequest'
+  responses:
+    '200':
+      description: The updated PolicyRule.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/PolicyRule.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: deletePolicyRule
+  summary: Delete a policy rule. Derived from PolicyRule, FEAT-005, and Screen 13.
+  description: Removes the rule and restores the broader default for its scope and category.
+  tags: [Policy]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/RuleId'
+  responses:
+    '204':
+      description: The rule was deleted.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

@@ -1,0 +1,16 @@
+x-contract-id: C-002
+x-contract-status: frozen
+post:
+  operationId: signOutAdmin
+  summary: End the current staff session. Derived from NFR-019 and Screen 22.
+  description: Revokes the staff session identified by the bearer token, including its refresh credential.
+  tags: [Admin Auth]
+  responses:
+    '204':
+      description: The staff session was revoked.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

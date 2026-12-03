@@ -1,0 +1,26 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: getAction
+  summary: Read one action. Derived from Action and Screen 16.
+  description: Returns the action's parameters, policy decision, and external reference as the Action entity carries them.
+  tags: [Actions]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ActionId'
+  responses:
+    '200':
+      description: The Action.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Action.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

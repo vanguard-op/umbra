@@ -1,0 +1,22 @@
+x-contract-id: C-001
+x-contract-status: frozen
+delete:
+  operationId: deleteBlock
+  summary: Remove a block. Derived from Block and FEAT-010.
+  description: Deletes the block. Consent remains none until the recipient grants it again.
+  tags: [Blocks]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/BlockId'
+  responses:
+    '204':
+      description: The block was removed.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

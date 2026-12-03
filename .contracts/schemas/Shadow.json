@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/shadow.schema.json",
+  "title": "Shadow",
+  "description": "The persistent agent that represents one owner.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User who owns this shadow."
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Display name of the shadow."
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "plain",
+        "warm",
+        "formal"
+      ],
+      "description": "Voice preset applied to replies."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused",
+        "revoked"
+      ],
+      "description": "Whether the shadow may send and act."
+    },
+    "modelVersion": {
+      "type": "string",
+      "description": "Pinned model version used for the last reply."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "name",
+    "tone",
+    "status",
+    "modelVersion",
+    "createdAt"
+  ]
+}

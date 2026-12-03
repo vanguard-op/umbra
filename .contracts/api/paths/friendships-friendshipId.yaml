@@ -1,0 +1,60 @@
+x-contract-id: C-001
+x-contract-status: frozen
+patch:
+  operationId: updateFriendship
+  summary: Change the shadow-consent scope of a friendship. Derived from Friendship.shadowConsent, FEAT-003, FEAT-010, and Screen 8.
+  description: Updates the consent scope either party sees. Setting the scope to none is the withdrawal path; the server closes the current thread and revokes sessions tied to that consent.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/FriendshipId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateFriendshipRequest'
+  responses:
+    '200':
+      description: The updated Friendship.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Friendship.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: revokeFriendship
+  summary: Revoke a friendship. Derived from Friendship.status, FEAT-003, and Screen 9.
+  description: Moves the friendship to revoked and makes existing threads read-only. New shadow threads are blocked.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/FriendshipId'
+  responses:
+    '204':
+      description: The friendship was revoked.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

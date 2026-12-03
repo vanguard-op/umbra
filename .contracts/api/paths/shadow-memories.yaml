@@ -1,0 +1,69 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listShadowMemories
+  summary: List the owner's shadow memories. Derived from ShadowMemory and Screen 17.
+  description: Returns the owner's memories as a cursor page, newest first.
+  tags: [Memories]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: kind
+      in: query
+      required: false
+      description: Return only memories of this kind.
+      schema:
+        $ref: '../../schemas/ShadowMemory.json#/properties/kind'
+    - name: status
+      in: query
+      required: false
+      description: Return only memories in this lifecycle state.
+      schema:
+        $ref: '../../schemas/ShadowMemory.json#/properties/status'
+  responses:
+    '200':
+      description: A page of ShadowMemory entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ShadowMemoryPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createShadowMemory
+  summary: Add a memory directly. Derived from ShadowMemory, FEAT-002, and Screen 17.
+  description: Creates a memory for the owner's shadow. The owner can later correct or delete it.
+  tags: [Memories]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateShadowMemoryRequest'
+  responses:
+    '201':
+      description: The created ShadowMemory.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/ShadowMemory.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

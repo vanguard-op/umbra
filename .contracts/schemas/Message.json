@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/message.schema.json",
+  "title": "Message",
+  "description": "One message in a thread, sent by a human, a shadow, or the system.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "threadId": {
+      "type": "string",
+      "description": "References the Thread."
+    },
+    "senderType": {
+      "type": "string",
+      "enum": [
+        "human",
+        "shadow",
+        "system"
+      ],
+      "description": "Who produced the message."
+    },
+    "senderUserId": {
+      "type": "string",
+      "description": "References the User when a human sent it."
+    },
+    "senderShadowId": {
+      "type": "string",
+      "description": "References the Shadow when an agent sent it."
+    },
+    "body": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Message text. Sensitive personal data."
+    },
+    "disclosureLabel": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Label shown with the message to identify an agent."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "sent",
+        "delivered",
+        "failed"
+      ],
+      "description": "Delivery state."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "threadId",
+    "senderType",
+    "body",
+    "disclosureLabel",
+    "status",
+    "createdAt"
+  ]
+}

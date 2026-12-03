@@ -1,0 +1,32 @@
+x-contract-id: C-001
+x-contract-status: frozen
+post:
+  operationId: takeOverThread
+  summary: Take a thread over as the owner. Derived from FEAT-004 and Screen 8; the Thread entity has no dedicated takeover field.
+  description: Records the owner's takeover and stops the shadow from sending. The thread continues with the owner as the human participant.
+  tags: [Threads]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadId'
+  responses:
+    '200':
+      description: The thread after takeover.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ThreadDetail'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The thread is closed or the owner has already taken it over.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/thread.schema.json",
+  "title": "Thread",
+  "description": "One conversation between two shadows or between an owner and a shadow.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "shadow_shadow",
+        "owner_shadow"
+      ],
+      "description": "Who participates in the thread."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused",
+        "closed"
+      ],
+      "description": "Whether messages may be delivered."
+    },
+    "disclosureState": {
+      "type": "string",
+      "enum": [
+        "labeled",
+        "acknowledged"
+      ],
+      "description": "Whether the agent disclosure has been shown and read."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "lastMessageAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time of the latest message, denormalized for the list."
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "status",
+    "disclosureState",
+    "createdAt",
+    "lastMessageAt"
+  ]
+}

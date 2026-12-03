@@ -1,0 +1,37 @@
+x-contract-id: C-001
+x-contract-status: frozen
+post:
+  operationId: createSession
+  summary: Exchange a passkey assertion for a bearer session. Derived from FEAT-001, NFR-013, and NFR-019.
+  description: Public. Verifies the WebAuthn assertion and returns the access token, refresh token, and the signed-in User.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/SessionRequest'
+  responses:
+    '201':
+      description: The passkey assertion was accepted.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/Session'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      description: The passkey assertion was rejected.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

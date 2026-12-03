@@ -1,0 +1,204 @@
+parameters:
+  Cursor:
+    name: cursor
+    in: query
+    required: false
+    description: Opaque cursor returned as nextCursor by the previous page. Transport-only paging control.
+    schema:
+      type: string
+      maxLength: 512
+  Limit:
+    name: limit
+    in: query
+    required: false
+    description: Maximum number of items to return. Transport-only paging control; a page never exceeds 100 items.
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 50
+  IdempotencyKey:
+    name: Idempotency-Key
+    in: header
+    required: true
+    description: Client-generated key that makes the write safe to retry. Transport-only envelope; a replay with the same key returns the first result.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 255
+  MemoryId:
+    name: memoryId
+    in: path
+    required: true
+    description: Opaque ShadowMemory identifier.
+    schema:
+      type: string
+  FriendshipId:
+    name: friendshipId
+    in: path
+    required: true
+    description: Opaque Friendship identifier.
+    schema:
+      type: string
+  GroupId:
+    name: groupId
+    in: path
+    required: true
+    description: Opaque FriendGroup identifier.
+    schema:
+      type: string
+  BlockId:
+    name: blockId
+    in: path
+    required: true
+    description: Opaque Block identifier.
+    schema:
+      type: string
+  UserId:
+    name: userId
+    in: path
+    required: true
+    description: Opaque User identifier.
+    schema:
+      type: string
+  RuleId:
+    name: ruleId
+    in: path
+    required: true
+    description: Opaque PolicyRule identifier.
+    schema:
+      type: string
+  ThreadId:
+    name: threadId
+    in: path
+    required: true
+    description: Opaque Thread identifier.
+    schema:
+      type: string
+  ActionId:
+    name: actionId
+    in: path
+    required: true
+    description: Opaque Action identifier.
+    schema:
+      type: string
+  ApprovalId:
+    name: approvalId
+    in: path
+    required: true
+    description: Opaque Approval identifier.
+    schema:
+      type: string
+  ConnectionId:
+    name: connectionId
+    in: path
+    required: true
+    description: Opaque Connection identifier.
+    schema:
+      type: string
+  ReportId:
+    name: reportId
+    in: path
+    required: true
+    description: Opaque Report identifier; the admin console calls it a case identifier.
+    schema:
+      type: string
+  ShadowId:
+    name: shadowId
+    in: path
+    required: true
+    description: Opaque Shadow identifier.
+    schema:
+      type: string
+
+responses:
+  BadRequest:
+    description: The request is malformed or does not match the declared shape.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  Unauthorized:
+    description: The access token is missing, expired, or invalid.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  Forbidden:
+    description: The caller lacks the role, ownership, or consent the operation requires.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  NotFound:
+    description: The addressed resource does not exist or is not visible to the caller.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  Conflict:
+    description: The request conflicts with the current state of the resource.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  UnprocessableEntity:
+    description: The request is well formed but a field value is not acceptable.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  TooManyRequests:
+    description: The caller exceeded a rate limit.
+    headers:
+      Retry-After:
+        description: Seconds to wait before retrying.
+        schema:
+          type: integer
+          minimum: 0
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  InternalError:
+    description: An unexpected server condition prevented the operation.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+  ServiceUnavailable:
+    description: A dependency is unavailable and the operation cannot proceed.
+    content:
+      application/problem+json:
+        schema:
+          $ref: '#/schemas/Problem'
+
+schemas:
+  Problem:
+    type: object
+    additionalProperties: false
+    required: [type, title, status, detail, correlationId]
+    description: RFC 9457 problem details with the Umbra correlation envelope.
+    properties:
+      type:
+        type: string
+        format: uri
+        description: Stable URI that identifies the problem class.
+      title:
+        type: string
+        description: Short, human-readable summary of the problem class.
+      status:
+        type: integer
+        minimum: 100
+        maximum: 599
+        description: HTTP status code repeated in the body.
+      detail:
+        type: string
+        description: Human-readable explanation specific to this occurrence.
+      instance:
+        type: string
+        format: uri
+        description: URI of the specific occurrence, when one is available.
+      correlationId:
+        type: string
+        description: Transport-only request correlation identifier; quote it in support and audit requests.

@@ -1,0 +1,54 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: getNotificationPreference
+  summary: Read the owner's notification preference. Derived from NotificationPreference and Screen 18.
+  description: Returns the owner's digest and quiet-hours preference. A missing preference is reported as not found so the client can show defaults and create one on save.
+  tags: [Preferences]
+  responses:
+    '200':
+      description: The NotificationPreference.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/NotificationPreference.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+put:
+  operationId: putNotificationPreference
+  summary: Create or replace the owner's notification preference. Derived from NotificationPreference and Screen 18.
+  description: Upserts the digest hour, channels, and quiet-hours window for the bearer session.
+  tags: [Preferences]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/PutNotificationPreferenceRequest'
+  responses:
+    '200':
+      description: The saved NotificationPreference.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/NotificationPreference.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

@@ -1,0 +1,27 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listConnections
+  summary: List connected accounts. Derived from Connection, FEAT-006, and Screen 14.
+  description: Returns the owner's Google and Microsoft grants as a cursor page. The vault reference is never returned.
+  tags: [Connections]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of Connection projections without tokenRef.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ConnectionPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

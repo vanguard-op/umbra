@@ -1,0 +1,45 @@
+x-contract-id: C-002
+x-contract-status: frozen
+post:
+  operationId: resolveAdminReport
+  summary: Resolve or dismiss a case with a reason. Derived from Report.status, AuditEvent, FEAT-014, and Screen 21.
+  description: Records the case resolution and writes one immutable audit entry with the actor, target, action, and reason. The write is refused when the audit store is unavailable.
+  tags: [Admin Enforcement]
+  x-required-roles: [trust_safety, trust_safety_lead]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ReportId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AdminReportResolutionRequest'
+  responses:
+    '200':
+      description: The resolved Report.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Report.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      description: The audit store is unavailable, so the privileged action is blocked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'

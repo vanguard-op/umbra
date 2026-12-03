@@ -1,0 +1,39 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listApprovals
+  summary: List approvals waiting on the owner. Derived from Approval, Action, FEAT-007, and Screen 6.
+  description: Returns approvals with their proposed action, newest first. Filter by status or action to build the home prompt and the action-detail history.
+  tags: [Approvals]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return only approvals in this state.
+      schema:
+        $ref: '../../schemas/Approval.json#/properties/status'
+    - name: actionId
+      in: query
+      required: false
+      description: Return only approvals for this action.
+      schema:
+        type: string
+  responses:
+    '200':
+      description: A page of approvals with their actions.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ApprovalPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

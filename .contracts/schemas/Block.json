@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/block.schema.json",
+  "title": "Block",
+  "description": "One person's block against another person.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User who blocked."
+    },
+    "blockedUserId": {
+      "type": "string",
+      "description": "References the blocked User."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "blockedUserId",
+    "createdAt"
+  ]
+}

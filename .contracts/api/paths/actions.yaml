@@ -1,0 +1,57 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listActions
+  summary: List the owner's action log. Derived from Action and Screens 15 and 16.
+  description: Returns actions as a cursor page, newest first. Status accepts repeated values so the failed view can ask for failed and cancelled together.
+  tags: [Actions]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return actions in any of these states.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          $ref: '../../schemas/Action.json#/properties/status'
+    - name: category
+      in: query
+      required: false
+      description: Return only actions in this category.
+      schema:
+        $ref: '../../schemas/Action.json#/properties/category'
+    - name: from
+      in: query
+      required: false
+      description: Inclusive lower bound on createdAt.
+      schema:
+        type: string
+        format: date-time
+    - name: to
+      in: query
+      required: false
+      description: Inclusive upper bound on createdAt.
+      schema:
+        type: string
+        format: date-time
+  responses:
+    '200':
+      description: A page of Action entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ActionPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

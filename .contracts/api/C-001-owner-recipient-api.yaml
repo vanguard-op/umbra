@@ -1,0 +1,154 @@
+x-contract-id: C-001
+x-contract-status: frozen
+x-contract-entities: [User, Shadow, ShadowMemory, Friendship, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
+name: Owner and Recipient API
+surface: HTTP / JSON
+basePath: /v1
+openapi: ./openapi.yaml
+
+audience:
+  - Flutter mobile client for iOS and Android
+  - Next.js owner web client at desktop widths
+  - One-off recipient consent on the web without an install
+
+transport:
+  protocol: HTTPS with TLS 1.3 (NFR-015)
+  requestMediaType: application/json
+  responseMediaType: application/json
+  problemMediaType: application/problem+json
+  encoding: UTF-8
+  timestamps: ISO-8601 UTC, carried as date-time
+  identifiers: Opaque strings; clients never parse them
+
+authentication:
+  scheme: Bearer
+  header: Authorization
+  accessTokenLifetimeSeconds: 1800
+  refreshTokenLifetimeDays: 30
+  primaryFactor: Passkey with WebAuthn
+  fallback: One-time email code
+  publicOperations:
+    - POST /v1/auth/age-attestations
+    - POST /v1/auth/registration-options
+    - POST /v1/auth/registrations
+    - POST /v1/auth/sign-in-options
+    - POST /v1/auth/sessions
+    - POST /v1/auth/email-codes
+    - POST /v1/auth/email-code-sessions
+    - POST /v1/auth/refresh
+  revocation: Sign-out revokes the session; consent withdrawal revokes sessions tied to that consent (NFR-019)
+
+authorization:
+  ownership: Every operation acts on the bearer session's own User, Shadow, and resources
+  consent: Shadow contact requires the addressee's Friendship.shadowConsent; block supersedes consent
+  roles: The owner and recipient surface accepts the user role; staff roles use the admin surface
+
+errors:
+  format: RFC 9457 application/problem+json
+  members: [type, title, status, detail, instance, correlationId]
+  correlation: Every problem carries a correlationId that matches the request log
+  statusCodes:
+    '400': Malformed request
+    '401': Missing, expired, or invalid access token
+    '403': Ownership, consent, or role boundary
+    '404': Resource absent or not visible to the caller
+    '409': State conflict, duplicate request, or idempotency-key reuse with a different payload
+    '422': Field value rejected by the declared constraints
+    '429': Rate limit exceeded, with Retry-After
+    '500': Unexpected server condition
+    '503': Dependency unavailable
+
+pagination:
+  style: Cursor
+  requestParameters: [cursor, limit]
+  limit: {minimum: 1, maximum: 100, default: 50}
+  responseFields: [items, nextCursor]
+  guarantee: Items are stable for the life of the cursor; nextCursor is null on the last page
+
+idempotency:
+  header: Idempotency-Key
+  requiredFor:
+    - POST /v1/threads/{threadId}/messages
+    - POST /v1/actions/{actionId}/execution
+    - POST /v1/actions/{actionId}/undo
+    - POST /v1/approvals/{approvalId}/decision
+  purchaseCoverage: Action execution covers purchase actions; the same key prevents a second payment
+  replay: The same key with the same payload returns the first result; the same key with a different payload returns 409
+
+conventions:
+  entityShapes: Defined once under ../schemas and referenced, never retyped
+  transportOnly: Bearer tokens, refresh tokens, WebAuthn challenges, cursors, idempotency keys, and preview text are envelopes
+  sensitiveFields:
+    - ShadowMemory.content is returned only to its owner
+    - Connection.tokenRef is never returned
+    - Message.body is never written to logs
+
+guarantees:
+  - Every write is validated against the declared schema before persistence (NFR-018)
+  - Access tokens expire after 30 minutes and refresh tokens after 30 days (NFR-019)
+  - A deleted memory leaves retrieval immediately and the index within seven days (FEAT-002, NFR-032)
+  - A deleted connection removes its vault reference immediately (NFR-035)
+  - A replayed idempotent write never creates a second message, event, or payment (FEAT-006)
+  - A consent withdrawal stops new shadow messages immediately and makes the thread read-only (FEAT-010)
+  - Cross-region requests carry identifiers and never message bodies (architecture)
+
+operations:
+  - {method: POST, path: /v1/auth/age-attestations, operationId: createAgeAttestation}
+  - {method: POST, path: /v1/auth/registration-options, operationId: createRegistrationOptions}
+  - {method: POST, path: /v1/auth/registrations, operationId: registerAccount}
+  - {method: POST, path: /v1/auth/sign-in-options, operationId: createSignInOptions}
+  - {method: POST, path: /v1/auth/sessions, operationId: createSession}
+  - {method: POST, path: /v1/auth/email-codes, operationId: sendEmailCode}
+  - {method: POST, path: /v1/auth/email-code-sessions, operationId: createEmailCodeSession}
+  - {method: POST, path: /v1/auth/refresh, operationId: refreshSession}
+  - {method: POST, path: /v1/auth/sign-out, operationId: signOut}
+  - {method: GET, path: /v1/users/me, operationId: getCurrentUser}
+  - {method: PATCH, path: /v1/users/me, operationId: updateCurrentUser}
+  - {method: DELETE, path: /v1/users/me, operationId: deleteCurrentUser}
+  - {method: GET, path: /v1/shadows/me, operationId: getCurrentShadow}
+  - {method: PATCH, path: /v1/shadows/me, operationId: updateCurrentShadow}
+  - {method: POST, path: /v1/shadows/me/preview, operationId: previewShadowReply}
+  - {method: GET, path: /v1/shadow-memories, operationId: listShadowMemories}
+  - {method: POST, path: /v1/shadow-memories, operationId: createShadowMemory}
+  - {method: PATCH, path: /v1/shadow-memories/{memoryId}, operationId: updateShadowMemory}
+  - {method: DELETE, path: /v1/shadow-memories/{memoryId}, operationId: deleteShadowMemory}
+  - {method: GET, path: /v1/friendships, operationId: listFriendships}
+  - {method: POST, path: /v1/friendships, operationId: createFriendship}
+  - {method: PATCH, path: /v1/friendships/{friendshipId}, operationId: updateFriendship}
+  - {method: DELETE, path: /v1/friendships/{friendshipId}, operationId: revokeFriendship}
+  - {method: POST, path: /v1/friendships/{friendshipId}/decision, operationId: decideFriendship}
+  - {method: GET, path: /v1/friend-groups, operationId: listFriendGroups}
+  - {method: POST, path: /v1/friend-groups, operationId: createFriendGroup}
+  - {method: PATCH, path: /v1/friend-groups/{groupId}, operationId: updateFriendGroup}
+  - {method: DELETE, path: /v1/friend-groups/{groupId}, operationId: deleteFriendGroup}
+  - {method: GET, path: /v1/friend-groups/{groupId}/members, operationId: listFriendGroupMembers}
+  - {method: POST, path: /v1/friend-groups/{groupId}/members, operationId: addFriendGroupMember}
+  - {method: DELETE, path: /v1/friend-groups/{groupId}/members/{userId}, operationId: removeFriendGroupMember}
+  - {method: GET, path: /v1/blocks, operationId: listBlocks}
+  - {method: POST, path: /v1/blocks, operationId: createBlock}
+  - {method: DELETE, path: /v1/blocks/{blockId}, operationId: deleteBlock}
+  - {method: GET, path: /v1/policy-rules, operationId: listPolicyRules}
+  - {method: POST, path: /v1/policy-rules, operationId: createPolicyRule}
+  - {method: GET, path: /v1/policy-rules/{ruleId}, operationId: getPolicyRule}
+  - {method: PATCH, path: /v1/policy-rules/{ruleId}, operationId: updatePolicyRule}
+  - {method: DELETE, path: /v1/policy-rules/{ruleId}, operationId: deletePolicyRule}
+  - {method: GET, path: /v1/threads, operationId: listThreads}
+  - {method: POST, path: /v1/threads, operationId: createThread}
+  - {method: GET, path: /v1/threads/{threadId}, operationId: getThread}
+  - {method: PATCH, path: /v1/threads/{threadId}, operationId: updateThread}
+  - {method: POST, path: /v1/threads/{threadId}/takeover, operationId: takeOverThread}
+  - {method: GET, path: /v1/threads/{threadId}/messages, operationId: listMessages}
+  - {method: POST, path: /v1/threads/{threadId}/messages, operationId: createMessage}
+  - {method: GET, path: /v1/actions, operationId: listActions}
+  - {method: GET, path: /v1/actions/{actionId}, operationId: getAction}
+  - {method: POST, path: /v1/actions/{actionId}/execution, operationId: executeAction}
+  - {method: POST, path: /v1/actions/{actionId}/undo, operationId: undoAction}
+  - {method: GET, path: /v1/approvals, operationId: listApprovals}
+  - {method: POST, path: /v1/approvals/{approvalId}/decision, operationId: decideApproval}
+  - {method: GET, path: /v1/connections, operationId: listConnections}
+  - {method: POST, path: /v1/connections/authorizations, operationId: createConnectionAuthorization}
+  - {method: DELETE, path: /v1/connections/{connectionId}, operationId: revokeConnection}
+  - {method: GET, path: /v1/reports, operationId: listReports}
+  - {method: POST, path: /v1/reports, operationId: createReport}
+  - {method: GET, path: /v1/notification-preference, operationId: getNotificationPreference}
+  - {method: PUT, path: /v1/notification-preference, operationId: putNotificationPreference}

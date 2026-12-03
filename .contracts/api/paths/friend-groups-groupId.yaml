@@ -1,0 +1,60 @@
+x-contract-id: C-001
+x-contract-status: frozen
+patch:
+  operationId: updateFriendGroup
+  summary: Rename a friend group. Derived from FriendGroup and FEAT-005.
+  description: Updates the owner-controlled group label.
+  tags: [Friend Groups]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/GroupId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateFriendGroupRequest'
+  responses:
+    '200':
+      description: The updated FriendGroup.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/FriendGroup.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: deleteFriendGroup
+  summary: Delete a friend group. Derived from FriendGroup and FEAT-005.
+  description: Deletes the group and its memberships. Rules scoped to the group must be re-scoped first.
+  tags: [Friend Groups]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/GroupId'
+  responses:
+    '204':
+      description: The group was deleted.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

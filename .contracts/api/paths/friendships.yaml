@@ -1,0 +1,71 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listFriendships
+  summary: List the owner's friendships. Derived from Friendship, User, and Screens 9 and 10.
+  description: Returns every friendship the caller is part of, with the other party's display name. Pending requests and accepted friends share this list and are separated by status.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return only friendships in this state.
+      schema:
+        $ref: '../../schemas/Friendship.json#/properties/status'
+  responses:
+    '200':
+      description: A page of friendships with their counterpart.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/FriendshipPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createFriendship
+  summary: Send a friend request. Derived from Friendship, FEAT-003, and Screens 10 and 11.
+  description: Creates a pending Friendship addressed to an existing account holder. A request to a blocked caller is discarded without notifying the blocker; a duplicate request resolves to the existing pending friendship.
+  tags: [Friendships]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateFriendshipRequest'
+  responses:
+    '201':
+      description: The pending Friendship.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Friendship.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: A friendship or pending request already exists between the two accounts.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

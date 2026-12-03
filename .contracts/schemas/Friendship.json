@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/friendship.schema.json",
+  "title": "Friendship",
+  "description": "A consented connection between two owners that controls shadow contact.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "requesterId": {
+      "type": "string",
+      "description": "References the User who sent the request."
+    },
+    "addresseeId": {
+      "type": "string",
+      "description": "References the User who received the request."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "accepted",
+        "declined",
+        "revoked",
+        "blocked"
+      ],
+      "description": "Friendship state."
+    },
+    "shadowConsent": {
+      "type": "string",
+      "enum": [
+        "none",
+        "one_time",
+        "persistent"
+      ],
+      "description": "Consent the addressee granted for shadow contact. Personal data."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "respondedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the addressee responded."
+    }
+  },
+  "required": [
+    "id",
+    "requesterId",
+    "addresseeId",
+    "status",
+    "shadowConsent",
+    "createdAt"
+  ]
+}

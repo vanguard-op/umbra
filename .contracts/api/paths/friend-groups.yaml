@@ -1,0 +1,59 @@
+x-contract-id: C-001
+x-contract-status: frozen
+get:
+  operationId: listFriendGroups
+  summary: List the owner's friend groups. Derived from FriendGroup, FEAT-005, and Screen 9.
+  description: Returns the named groups the owner can use as policy scopes.
+  tags: [Friend Groups]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of FriendGroup entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/FriendGroupPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createFriendGroup
+  summary: Create a named friend group. Derived from FriendGroup and FEAT-005.
+  description: Creates a group that a PolicyRule can use as its scope.
+  tags: [Friend Groups]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateFriendGroupRequest'
+  responses:
+    '201':
+      description: The created FriendGroup.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/FriendGroup.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
