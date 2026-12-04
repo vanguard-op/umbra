@@ -1,0 +1,26 @@
+[project]
+name = "umbra-workers"
+version = "0.0.0"
+description = "Umbra asynchronous workers: safety, notification, analytics, and deletion jobs."
+requires-python = "==3.14.3"
+dependencies = [
+    "sqlalchemy[asyncio]==2.1.9",
+    "pydantic==2.14.4",
+    "pydantic-settings>=2.16.4,<3",
+    "asyncpg>=0.32.0,<0.33",
+    "redis>=8.2.0,<9",
+    "httpx>=0.29.0,<1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/workers"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--suppress-no-test-exit-code"
