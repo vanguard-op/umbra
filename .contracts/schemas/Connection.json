@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/connection.schema.json",
+  "title": "Connection",
+  "description": "One linked external account grant.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User who granted access."
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "microsoft"
+      ],
+      "description": "External account provider."
+    },
+    "scopes": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Granted scopes, space separated."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked",
+        "error"
+      ],
+      "description": "Grant state."
+    },
+    "tokenRef": {
+      "type": "string",
+      "description": "Opaque vault reference, never the token itself. Sensitive personal data."
+    },
+    "connectedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the grant was created."
+    },
+    "revokedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the grant was revoked."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "provider",
+    "scopes",
+    "status",
+    "tokenRef",
+    "connectedAt"
+  ]
+}

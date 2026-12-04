@@ -1,0 +1,41 @@
+post:
+  operationId: warnUser
+  summary: Warn an account holder. Derived from AuditEvent, FEAT-014, and Screen 21; no warning entity exists.
+  description: Records an audited warning with the actor and reason. The returned AuditEvent is the only stored record of the warning.
+  tags: [Admin Enforcement]
+  x-required-roles: [trust_safety, trust_safety_lead]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/UserId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AdminActionRequest'
+  responses:
+    '201':
+      description: The audit entry for the warning.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/AuditEvent.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      description: The audit store is unavailable, so the privileged action is blocked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'

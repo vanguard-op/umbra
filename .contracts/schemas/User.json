@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/user.schema.json",
+  "title": "User",
+  "description": "One human account holder, either an owner or a staff member.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "displayName": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "Name shown to friends. Personal data."
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Sign-in and recovery address. Personal data."
+    },
+    "locale": {
+      "type": "string",
+      "enum": [
+        "en-US",
+        "en-GB"
+      ],
+      "description": "Interface locale."
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "user",
+        "support",
+        "trust_safety",
+        "trust_safety_lead"
+      ],
+      "description": "Access role for the product and console."
+    },
+    "ageAttestedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the adult attestation was recorded."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended",
+        "pending",
+        "deleted"
+      ],
+      "description": "Account state."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "displayName",
+    "email",
+    "locale",
+    "role",
+    "ageAttestedAt",
+    "status",
+    "createdAt"
+  ]
+}

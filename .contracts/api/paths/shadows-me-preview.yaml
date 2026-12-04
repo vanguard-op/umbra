@@ -1,0 +1,32 @@
+post:
+  operationId: previewShadowReply
+  summary: Preview one reply in a chosen tone. Derived from Shadow.tone, FEAT-013, and Screen 5.
+  description: Returns a sample reply for the selected tone. When the model is unavailable the response is a static example with generated set to false.
+  tags: [Shadows]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/PreviewShadowRequest'
+  responses:
+    '200':
+      description: A tone preview.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/PreviewShadowResponse'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

@@ -1,0 +1,14 @@
+post:
+  operationId: signOut
+  summary: End the current owner session. Derived from NFR-019 and Screen 18.
+  description: Revokes the session identified by the bearer token, including its refresh credential. Consent withdrawal revokes sessions independently of this operation.
+  tags: [Auth]
+  responses:
+    '204':
+      description: The session was revoked.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

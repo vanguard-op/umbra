@@ -1,0 +1,92 @@
+get:
+  operationId: listThreads
+  summary: List the owner's threads. Derived from Thread, ThreadParticipant, and Screens 6 and 7.
+  description: Returns the owner's threads as a cursor page, newest activity first, with the counterpart and last message for the conversation row.
+  tags: [Threads]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return only threads in this state.
+      schema:
+        $ref: '../../schemas/Thread.json#/properties/status'
+    - name: kind
+      in: query
+      required: false
+      description: Return only threads of this kind.
+      schema:
+        $ref: '../../schemas/Thread.json#/properties/kind'
+    - name: q
+      in: query
+      required: false
+      description: Free-text search over the friend's name and message text. Transport-only query control backed by the search index.
+      schema:
+        type: string
+        maxLength: 200
+    - name: waitingForOwner
+      in: query
+      required: false
+      description: When true, return only threads with a pending Approval; when false, exclude them. Transport-only view control for the waiting tab.
+      schema:
+        type: boolean
+  responses:
+    '200':
+      description: A page of threads with their counterpart and last message.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ThreadPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createThread
+  summary: Open a thread. Derived from Thread and FEAT-004; the specification declares no endpoint paths.
+  description: Creates a shadow_shadow thread for a consented friendship, or the owner_shadow thread in which the owner talks to their own shadow. The Shadow Runtime owns the opening message.
+  tags: [Threads]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateThreadRequest'
+  responses:
+    '201':
+      description: The created thread with its participants and users.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ThreadDetail'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The friendship has no shadow consent or a block prevents contact.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: An open thread already exists for this friendship or owner-shadow pair.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

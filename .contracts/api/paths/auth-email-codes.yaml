@@ -1,0 +1,25 @@
+post:
+  operationId: sendEmailCode
+  summary: Send a one-time email code. Derived from FEAT-001, Flow 1 alternate path B, and Screen 3.
+  description: Public. Sends a code for the sign-in or registration fallback. The response does not reveal whether the address belongs to an account.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/EmailCodeRequest'
+  responses:
+    '202':
+      description: The code was accepted for delivery.
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

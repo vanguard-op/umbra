@@ -1,0 +1,29 @@
+post:
+  operationId: createSignInOptions
+  summary: Start passkey sign-in. Derived from FEAT-001, NFR-013, and Screen 1.
+  description: Public. Returns a WebAuthn assertion challenge for the email address without revealing whether an account exists.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/SignInOptionsRequest'
+  responses:
+    '200':
+      description: A passkey assertion challenge.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AuthChallenge'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

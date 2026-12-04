@@ -1,0 +1,58 @@
+get:
+  operationId: exportAuditEvents
+  summary: Export the filtered audit range as JSON. Derived from AuditEvent and Screen 22; the schema has no export entity.
+  description: Returns up to 10,000 audit rows for the filtered range and sets truncated when the range is larger. The export is an interface envelope, not a stored entity.
+  tags: [Admin Audit]
+  x-required-roles: [trust_safety, trust_safety_lead]
+  parameters:
+    - name: actorRole
+      in: query
+      required: false
+      description: Return only entries recorded under this actor role.
+      schema:
+        $ref: '../../schemas/AuditEvent.json#/properties/actorRole'
+    - name: action
+      in: query
+      required: false
+      description: Return only entries with this action name.
+      schema:
+        $ref: '../../schemas/AuditEvent.json#/properties/action'
+    - name: targetType
+      in: query
+      required: false
+      description: Return only entries that targeted this entity class.
+      schema:
+        $ref: '../../schemas/AuditEvent.json#/properties/targetType'
+    - name: from
+      in: query
+      required: false
+      description: Inclusive lower bound on createdAt.
+      schema:
+        type: string
+        format: date-time
+    - name: to
+      in: query
+      required: false
+      description: Inclusive upper bound on createdAt.
+      schema:
+        type: string
+        format: date-time
+  responses:
+    '200':
+      description: The JSON audit export.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AuditExport'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

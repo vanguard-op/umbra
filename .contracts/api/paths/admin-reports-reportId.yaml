@@ -1,0 +1,25 @@
+get:
+  operationId: getAdminReport
+  summary: Read one case with its full context. Derived from Report, Thread, Message, Action, Friendship, and Screen 21.
+  description: Assembles the report, thread transcript, participant rows, action history, consent state, disclosure labels, reporter, owner, and shadow for one screen.
+  tags: [Admin Cases]
+  x-required-roles: [support, trust_safety, trust_safety_lead]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ReportId'
+  responses:
+    '200':
+      description: The case detail.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AdminCaseDetail'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

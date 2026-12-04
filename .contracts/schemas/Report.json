@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/report.schema.json",
+  "title": "Report",
+  "description": "One abuse or safety report about a thread or message.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "reporterUserId": {
+      "type": "string",
+      "description": "References the User who filed the report."
+    },
+    "threadId": {
+      "type": "string",
+      "description": "References the reported Thread."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "References the reported Message when one is named."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "harassment",
+        "impersonation",
+        "sexual",
+        "self_harm",
+        "spam",
+        "privacy"
+      ],
+      "description": "Report class."
+    },
+    "detail": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Reporter description. Sensitive personal data."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "triaged",
+        "resolved",
+        "dismissed"
+      ],
+      "description": "Case state."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "resolvedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the case closed."
+    }
+  },
+  "required": [
+    "id",
+    "reporterUserId",
+    "category",
+    "detail",
+    "status",
+    "createdAt"
+  ]
+}

@@ -1,0 +1,35 @@
+post:
+  operationId: registerAccount
+  summary: Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.
+  description: Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/RegistrationRequest'
+  responses:
+    '201':
+      description: The account and its shadow were created.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/Session'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '409':
+      description: The email already belongs to an account; resume sign-in instead.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

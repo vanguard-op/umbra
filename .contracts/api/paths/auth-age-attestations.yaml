@@ -1,0 +1,35 @@
+post:
+  operationId: createAgeAttestation
+  summary: Record the visitor's adult attestation. Derived from User.ageAttestedAt, FEAT-001, and Screen 2.
+  description: Public. A true statement returns a single-use attestation token that registration consumes. A false statement returns the age-floor problem and creates no account.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AgeAttestationRequest'
+  responses:
+    '201':
+      description: The adult attestation was recorded.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AgeAttestation'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '403':
+      description: The visitor stated they are under 18; no account is created.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

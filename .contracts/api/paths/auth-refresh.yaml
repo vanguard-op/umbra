@@ -1,0 +1,35 @@
+post:
+  operationId: refreshSession
+  summary: Exchange a refresh token for a new bearer session. Derived from NFR-019 and the API Gateway session model.
+  description: Public. Rotates the refresh credential and returns a new access token. A revoked or expired refresh token is rejected.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/RefreshRequest'
+  responses:
+    '200':
+      description: A new bearer session.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/Session'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      description: The refresh token is invalid, expired, or revoked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

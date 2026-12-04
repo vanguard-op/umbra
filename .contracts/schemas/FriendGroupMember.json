@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/friend-group-member.schema.json",
+  "title": "FriendGroupMember",
+  "description": "One friend's membership in one group.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "groupId": {
+      "type": "string",
+      "description": "References the FriendGroup."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User in the group."
+    },
+    "addedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the member was added."
+    }
+  },
+  "required": [
+    "id",
+    "groupId",
+    "userId",
+    "addedAt"
+  ]
+}

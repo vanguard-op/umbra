@@ -1,0 +1,58 @@
+get:
+  operationId: listAuditEvents
+  summary: Read the privileged-action audit log. Derived from AuditEvent and Screen 22.
+  description: Returns append-only audit entries as a cursor page, newest first, with filters for actor role, action, target class, and date range.
+  tags: [Admin Audit]
+  x-required-roles: [support, trust_safety, trust_safety_lead]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: actorRole
+      in: query
+      required: false
+      description: Return only entries recorded under this actor role.
+      schema:
+        $ref: '../../schemas/AuditEvent.json#/properties/actorRole'
+    - name: action
+      in: query
+      required: false
+      description: Return only entries with this action name.
+      schema:
+        $ref: '../../schemas/AuditEvent.json#/properties/action'
+    - name: targetType
+      in: query
+      required: false
+      description: Return only entries that targeted this entity class.
+      schema:
+        $ref: '../../schemas/AuditEvent.json#/properties/targetType'
+    - name: from
+      in: query
+      required: false
+      description: Inclusive lower bound on createdAt.
+      schema:
+        type: string
+        format: date-time
+    - name: to
+      in: query
+      required: false
+      description: Inclusive upper bound on createdAt.
+      schema:
+        type: string
+        format: date-time
+  responses:
+    '200':
+      description: A page of AuditEvent entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AuditEventPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

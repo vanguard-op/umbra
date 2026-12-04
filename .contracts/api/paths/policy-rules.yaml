@@ -1,0 +1,73 @@
+get:
+  operationId: listPolicyRules
+  summary: List the owner's policy rules. Derived from PolicyRule and Screens 12 and 13.
+  description: Returns the owner's rules, including default rules, as a cursor page. Filters narrow the list by scope level or action category.
+  tags: [Policy]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: scopeType
+      in: query
+      required: false
+      description: Return only rules at this scope level.
+      schema:
+        $ref: '../../schemas/PolicyRule.json#/properties/scopeType'
+    - name: actionCategory
+      in: query
+      required: false
+      description: Return only rules for this action category.
+      schema:
+        $ref: '../../schemas/PolicyRule.json#/properties/actionCategory'
+  responses:
+    '200':
+      description: A page of PolicyRule entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/PolicyRulePage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createPolicyRule
+  summary: Create a policy rule. Derived from PolicyRule, FEAT-005, and Screen 13.
+  description: Creates a rule that maps an action category and scope to a decision, with an optional spend limit and quiet-hours window.
+  tags: [Policy]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreatePolicyRuleRequest'
+  responses:
+    '201':
+      description: The created PolicyRule.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/PolicyRule.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '409':
+      description: A rule already covers this scope and action category.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

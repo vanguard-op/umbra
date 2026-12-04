@@ -1,0 +1,798 @@
+UserSummary:
+  type: object
+  additionalProperties: false
+  description: Minimum User projection used for the other party in a social-graph view. Email and role are deliberately absent.
+  required: [id, displayName]
+  properties:
+    id:
+      $ref: '../../schemas/User.json#/properties/id'
+    displayName:
+      $ref: '../../schemas/User.json#/properties/displayName'
+
+AdminUserView:
+  type: object
+  additionalProperties: false
+  description: Staff-facing User projection for a case account panel. Email is deliberately absent.
+  required: [id, displayName, status]
+  properties:
+    id:
+      $ref: '../../schemas/User.json#/properties/id'
+    displayName:
+      $ref: '../../schemas/User.json#/properties/displayName'
+    status:
+      $ref: '../../schemas/User.json#/properties/status'
+
+Session:
+  type: object
+  additionalProperties: false
+  description: Bearer session issued after passkey, one-time-code, or staff second-factor verification.
+  required: [accessToken, refreshToken, tokenType, expiresIn, user]
+  properties:
+    accessToken:
+      type: string
+      description: Transport-only short-lived bearer access token. NFR-019 sets its lifetime at 30 minutes.
+    refreshToken:
+      type: string
+      description: Transport-only refresh credential. NFR-019 sets its lifetime at 30 days.
+    tokenType:
+      type: string
+      const: Bearer
+      description: Transport-only authentication scheme for the access token.
+    expiresIn:
+      type: integer
+      minimum: 1
+      description: Transport-only access-token lifetime in seconds. NFR-019 sets 1,800 seconds.
+    user:
+      $ref: '../../schemas/User.json'
+
+AgeAttestationRequest:
+  type: object
+  additionalProperties: false
+  required: [isAdult]
+  properties:
+    isAdult:
+      type: boolean
+      description: The visitor's statement that they are 18 or older.
+
+AgeAttestation:
+  type: object
+  additionalProperties: false
+  required: [attestationToken, expiresAt]
+  properties:
+    attestationToken:
+      type: string
+      description: Transport-only single-use token that registration consumes.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Transport-only expiry time for the attestation token.
+
+RegistrationOptionsRequest:
+  type: object
+  additionalProperties: false
+  required: [email]
+  properties:
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
+
+SignInOptionsRequest:
+  type: object
+  additionalProperties: false
+  required: [email]
+  properties:
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
+
+AuthChallenge:
+  type: object
+  additionalProperties: false
+  required: [challengeId, publicKey, expiresAt]
+  properties:
+    challengeId:
+      type: string
+      description: Transport-only challenge identifier echoed back with the credential.
+    publicKey:
+      type: object
+      additionalProperties: true
+      description: Transport-only WebAuthn PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions JSON.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Transport-only challenge expiry time.
+
+AdminChallenge:
+  type: object
+  additionalProperties: false
+  required: [challengeId, expiresAt]
+  properties:
+    challengeId:
+      type: string
+      description: Transport-only staff challenge identifier echoed back with the one-time code.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Transport-only challenge expiry time.
+
+RegistrationRequest:
+  type: object
+  additionalProperties: false
+  required: [email, attestationToken, challengeId, credential]
+  properties:
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
+    attestationToken:
+      type: string
+      description: Transport-only token returned by the age-attestation operation.
+    challengeId:
+      type: string
+      description: Transport-only challenge identifier returned by the registration-options operation.
+    credential:
+      type: object
+      additionalProperties: true
+      description: Transport-only WebAuthn registration credential JSON.
+
+SessionRequest:
+  type: object
+  additionalProperties: false
+  required: [challengeId, credential]
+  properties:
+    challengeId:
+      type: string
+      description: Transport-only challenge identifier returned by the sign-in-options operation.
+    credential:
+      type: object
+      additionalProperties: true
+      description: Transport-only WebAuthn assertion credential JSON.
+
+EmailCodeRequest:
+  type: object
+  additionalProperties: false
+  required: [email, purpose]
+  properties:
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
+    purpose:
+      type: string
+      enum: [sign_in, registration]
+      description: Transport-only envelope that selects the sign-in or registration fallback.
+
+EmailCodeSessionRequest:
+  type: object
+  additionalProperties: false
+  required: [email, code]
+  properties:
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
+    code:
+      type: string
+      minLength: 1
+      description: Transport-only one-time email code.
+    attestationToken:
+      type: string
+      description: Transport-only age-attestation token; required when the code completes a registration.
+
+RefreshRequest:
+  type: object
+  additionalProperties: false
+  required: [refreshToken]
+  properties:
+    refreshToken:
+      type: string
+      description: Transport-only refresh credential returned by a previous session operation.
+
+UpdateCurrentUserRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    displayName:
+      $ref: '../../schemas/User.json#/properties/displayName'
+    locale:
+      $ref: '../../schemas/User.json#/properties/locale'
+
+UpdateCurrentShadowRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      $ref: '../../schemas/Shadow.json#/properties/name'
+    tone:
+      $ref: '../../schemas/Shadow.json#/properties/tone'
+
+PreviewShadowRequest:
+  type: object
+  additionalProperties: false
+  required: [tone]
+  properties:
+    tone:
+      $ref: '../../schemas/Shadow.json#/properties/tone'
+
+PreviewShadowResponse:
+  type: object
+  additionalProperties: false
+  required: [text, generated]
+  properties:
+    text:
+      type: string
+      description: Transport-only sample reply; a static example when generated is false.
+    generated:
+      type: boolean
+      description: Whether the preview was produced by the current pinned model.
+    modelVersion:
+      $ref: '../../schemas/Shadow.json#/properties/modelVersion'
+
+CreateShadowMemoryRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, content]
+  properties:
+    kind:
+      $ref: '../../schemas/ShadowMemory.json#/properties/kind'
+    content:
+      $ref: '../../schemas/ShadowMemory.json#/properties/content'
+
+UpdateShadowMemoryRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    content:
+      $ref: '../../schemas/ShadowMemory.json#/properties/content'
+    status:
+      $ref: '../../schemas/ShadowMemory.json#/properties/status'
+
+CreateFriendshipRequest:
+  type: object
+  additionalProperties: false
+  required: [addresseeId]
+  properties:
+    addresseeId:
+      $ref: '../../schemas/Friendship.json#/properties/addresseeId'
+
+UpdateFriendshipRequest:
+  type: object
+  additionalProperties: false
+  required: [shadowConsent]
+  properties:
+    shadowConsent:
+      $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
+
+DecideFriendshipRequest:
+  type: object
+  additionalProperties: false
+  required: [status]
+  properties:
+    status:
+      allOf:
+        - $ref: '../../schemas/Friendship.json#/properties/status'
+      description: Decision envelope. Only accepted or declined are accepted here; the resulting Friendship carries the value.
+    shadowConsent:
+      allOf:
+        - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
+      description: Consent scope granted on acceptance. Required when status is accepted.
+
+CreateFriendGroupRequest:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      $ref: '../../schemas/FriendGroup.json#/properties/name'
+
+UpdateFriendGroupRequest:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      $ref: '../../schemas/FriendGroup.json#/properties/name'
+
+AddFriendGroupMemberRequest:
+  type: object
+  additionalProperties: false
+  required: [userId]
+  properties:
+    userId:
+      $ref: '../../schemas/FriendGroupMember.json#/properties/userId'
+
+CreateBlockRequest:
+  type: object
+  additionalProperties: false
+  required: [blockedUserId]
+  properties:
+    blockedUserId:
+      $ref: '../../schemas/Block.json#/properties/blockedUserId'
+
+CreatePolicyRuleRequest:
+  type: object
+  additionalProperties: false
+  required: [scopeType, actionCategory, decision]
+  properties:
+    scopeType:
+      $ref: '../../schemas/PolicyRule.json#/properties/scopeType'
+    scopeId:
+      allOf:
+        - $ref: '../../schemas/PolicyRule.json#/properties/scopeId'
+      description: A Friendship or FriendGroup identifier when scopeType is relationship or group; omitted for global and category scopes.
+    actionCategory:
+      $ref: '../../schemas/PolicyRule.json#/properties/actionCategory'
+    decision:
+      $ref: '../../schemas/PolicyRule.json#/properties/decision'
+    spendLimitCents:
+      $ref: '../../schemas/PolicyRule.json#/properties/spendLimitCents'
+    quietStart:
+      $ref: '../../schemas/PolicyRule.json#/properties/quietStart'
+    quietEnd:
+      $ref: '../../schemas/PolicyRule.json#/properties/quietEnd'
+
+UpdatePolicyRuleRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    scopeType:
+      $ref: '../../schemas/PolicyRule.json#/properties/scopeType'
+    scopeId:
+      $ref: '../../schemas/PolicyRule.json#/properties/scopeId'
+    actionCategory:
+      $ref: '../../schemas/PolicyRule.json#/properties/actionCategory'
+    decision:
+      $ref: '../../schemas/PolicyRule.json#/properties/decision'
+    spendLimitCents:
+      $ref: '../../schemas/PolicyRule.json#/properties/spendLimitCents'
+    quietStart:
+      $ref: '../../schemas/PolicyRule.json#/properties/quietStart'
+    quietEnd:
+      $ref: '../../schemas/PolicyRule.json#/properties/quietEnd'
+
+CreateThreadRequest:
+  type: object
+  additionalProperties: false
+  required: [kind]
+  properties:
+    kind:
+      $ref: '../../schemas/Thread.json#/properties/kind'
+    friendshipId:
+      type: string
+      description: Transport-only selection of the friendship for a shadow_shadow thread; omitted for an owner_shadow thread.
+
+UpdateThreadRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    status:
+      $ref: '../../schemas/Thread.json#/properties/status'
+    disclosureState:
+      $ref: '../../schemas/Thread.json#/properties/disclosureState'
+
+CreateMessageRequest:
+  type: object
+  additionalProperties: false
+  required: [body]
+  properties:
+    body:
+      $ref: '../../schemas/Message.json#/properties/body'
+
+DecideApprovalRequest:
+  type: object
+  additionalProperties: false
+  required: [status]
+  properties:
+    status:
+      allOf:
+        - $ref: '../../schemas/Approval.json#/properties/status'
+      description: Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value.
+    note:
+      $ref: '../../schemas/Approval.json#/properties/note'
+
+CreateConnectionAuthorizationRequest:
+  type: object
+  additionalProperties: false
+  required: [provider]
+  properties:
+    provider:
+      $ref: '../../schemas/Connection.json#/properties/provider'
+
+ConnectionAuthorization:
+  type: object
+  additionalProperties: false
+  required: [authorizationUrl, expiresAt]
+  properties:
+    authorizationUrl:
+      type: string
+      format: uri
+      description: Transport-only provider consent URL the client opens in the system browser.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Transport-only expiry time for the authorization request.
+
+CreateReportRequest:
+  type: object
+  additionalProperties: false
+  required: [category, detail]
+  properties:
+    threadId:
+      $ref: '../../schemas/Report.json#/properties/threadId'
+    messageId:
+      $ref: '../../schemas/Report.json#/properties/messageId'
+    category:
+      $ref: '../../schemas/Report.json#/properties/category'
+    detail:
+      $ref: '../../schemas/Report.json#/properties/detail'
+
+PutNotificationPreferenceRequest:
+  type: object
+  additionalProperties: false
+  required: [digestHour, channels]
+  properties:
+    digestHour:
+      $ref: '../../schemas/NotificationPreference.json#/properties/digestHour'
+    channels:
+      $ref: '../../schemas/NotificationPreference.json#/properties/channels'
+    quietStart:
+      $ref: '../../schemas/NotificationPreference.json#/properties/quietStart'
+    quietEnd:
+      $ref: '../../schemas/NotificationPreference.json#/properties/quietEnd'
+
+AdminChallengeRequest:
+  type: object
+  additionalProperties: false
+  required: [email]
+  properties:
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
+
+AdminSessionRequest:
+  type: object
+  additionalProperties: false
+  required: [challengeId, code]
+  properties:
+    challengeId:
+      type: string
+      description: Transport-only challenge identifier returned by the admin challenge operation.
+    code:
+      type: string
+      minLength: 1
+      description: Transport-only second-factor one-time code.
+
+AdminReportResolutionRequest:
+  type: object
+  additionalProperties: false
+  required: [status, reason]
+  properties:
+    status:
+      allOf:
+        - $ref: '../../schemas/Report.json#/properties/status'
+      description: Resolution envelope. Only resolved or dismissed are accepted here; the resulting Report carries the value.
+    reason:
+      allOf:
+        - $ref: '../../schemas/AuditEvent.json#/properties/reason'
+      description: Reason recorded on the audit entry for this decision.
+
+AdminActionRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      $ref: '../../schemas/AuditEvent.json#/properties/reason'
+
+ConnectionView:
+  type: object
+  additionalProperties: false
+  description: Connection projection returned to clients. tokenRef is deliberately absent and never leaves the server.
+  required: [id, userId, provider, scopes, status, connectedAt]
+  properties:
+    id:
+      $ref: '../../schemas/Connection.json#/properties/id'
+    userId:
+      $ref: '../../schemas/Connection.json#/properties/userId'
+    provider:
+      $ref: '../../schemas/Connection.json#/properties/provider'
+    scopes:
+      $ref: '../../schemas/Connection.json#/properties/scopes'
+    status:
+      $ref: '../../schemas/Connection.json#/properties/status'
+    connectedAt:
+      $ref: '../../schemas/Connection.json#/properties/connectedAt'
+    revokedAt:
+      $ref: '../../schemas/Connection.json#/properties/revokedAt'
+
+FriendshipListItem:
+  type: object
+  additionalProperties: false
+  required: [friendship, counterpart]
+  properties:
+    friendship:
+      $ref: '../../schemas/Friendship.json'
+    counterpart:
+      $ref: '#/UserSummary'
+
+ThreadListItem:
+  type: object
+  additionalProperties: false
+  required: [thread, waitingForOwner]
+  properties:
+    thread:
+      $ref: '../../schemas/Thread.json'
+    counterpart:
+      $ref: '#/UserSummary'
+    lastMessage:
+      $ref: '../../schemas/Message.json'
+    waitingForOwner:
+      type: boolean
+      description: Transport-only view flag for threads with an Approval still pending; the Thread entity does not carry it.
+
+ThreadDetail:
+  type: object
+  additionalProperties: false
+  required: [thread, participants, users, shadows]
+  properties:
+    thread:
+      $ref: '../../schemas/Thread.json'
+    participants:
+      type: array
+      items:
+        $ref: '../../schemas/ThreadParticipant.json'
+    users:
+      type: array
+      items:
+        $ref: '#/UserSummary'
+    shadows:
+      type: array
+      items:
+        $ref: '../../schemas/Shadow.json'
+
+ApprovalListItem:
+  type: object
+  additionalProperties: false
+  required: [approval, action]
+  properties:
+    approval:
+      $ref: '../../schemas/Approval.json'
+    action:
+      $ref: '../../schemas/Action.json'
+
+AdminCaseDetail:
+  type: object
+  additionalProperties: false
+  description: One case assembled from the entities the admin console must read on one screen.
+  required: [report, participants, messages, actions, reporter]
+  properties:
+    report:
+      $ref: '../../schemas/Report.json'
+    thread:
+      $ref: '../../schemas/Thread.json'
+    participants:
+      type: array
+      items:
+        $ref: '../../schemas/ThreadParticipant.json'
+    messages:
+      type: array
+      items:
+        $ref: '../../schemas/Message.json'
+    actions:
+      type: array
+      items:
+        $ref: '../../schemas/Action.json'
+    friendship:
+      $ref: '../../schemas/Friendship.json'
+    reporter:
+      $ref: '#/AdminUserView'
+    owner:
+      $ref: '#/AdminUserView'
+    shadow:
+      $ref: '../../schemas/Shadow.json'
+
+AdminMetrics:
+  type: object
+  additionalProperties: false
+  description: Read-only dashboard counts. Every field is a transport-only aggregate, not a stored entity.
+  required: [openReports, safetyHolds, failedActions, generatedAt]
+  properties:
+    openReports:
+      type: integer
+      minimum: 0
+      description: Count of reports in the open state.
+    safetyHolds:
+      type: integer
+      minimum: 0
+      description: Count of reports whose message is held for safety review.
+    failedActions:
+      type: integer
+      minimum: 0
+      description: Count of actions in the failed or cancelled state.
+    generatedAt:
+      type: string
+      format: date-time
+      description: Time the counts were computed.
+
+AuditExport:
+  type: object
+  additionalProperties: false
+  description: JSON export envelope for the filtered audit range. The rows are AuditEvent entities.
+  required: [items, truncated, generatedAt]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/AuditEvent.json'
+    truncated:
+      type: boolean
+      description: True when the filtered range exceeds the 10,000-row export cap.
+    generatedAt:
+      type: string
+      format: date-time
+      description: Time the export was produced.
+
+ShadowMemoryPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/ShadowMemory.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+FriendshipPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/FriendshipListItem'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+FriendGroupPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/FriendGroup.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+FriendGroupMemberPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/FriendGroupMember.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+BlockPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/Block.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+PolicyRulePage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/PolicyRule.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+ThreadPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ThreadListItem'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+MessagePage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/Message.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next, older page, or null when the first message is reached.
+
+ActionPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/Action.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+ApprovalPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ApprovalListItem'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+ConnectionPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ConnectionView'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+ReportPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/Report.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+AuditEventPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '../../schemas/AuditEvent.json'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.

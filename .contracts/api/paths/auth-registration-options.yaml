@@ -1,0 +1,29 @@
+post:
+  operationId: createRegistrationOptions
+  summary: Start passkey account creation. Derived from FEAT-001, NFR-013, and Screen 3.
+  description: Public. Returns a WebAuthn creation challenge for the email address. The visitor's age-attestation token is presented with the registration, not here.
+  tags: [Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/RegistrationOptionsRequest'
+  responses:
+    '200':
+      description: A passkey creation challenge.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AuthChallenge'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

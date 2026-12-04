@@ -1,0 +1,45 @@
+post:
+  operationId: decideApproval
+  summary: Approve or deny an action. Derived from Approval, FEAT-007, and Screen 8.
+  description: Records the owner's decision. The first decision wins; a later decision returns the current result. The Idempotency-Key makes a retry safe.
+  tags: [Approvals]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ApprovalId'
+    - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/DecideApprovalRequest'
+  responses:
+    '200':
+      description: The decided Approval.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Approval.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller is not the owner who must decide.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The approval expired, was already decided, or the idempotency key is in use with a different payload.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

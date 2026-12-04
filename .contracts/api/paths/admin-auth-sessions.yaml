@@ -1,0 +1,35 @@
+post:
+  operationId: createAdminSession
+  summary: Verify the staff second factor and issue a role-scoped session. Derived from FEAT-014, Flow 6, and NFR-013.
+  description: Public. Accepts the challenge and one-time code and returns a bearer session for a staff role. A wrong role or code returns the same access-denied problem without revealing which check failed.
+  tags: [Admin Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AdminSessionRequest'
+  responses:
+    '201':
+      description: The staff session.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/Session'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      description: Access denied. The role or second factor failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

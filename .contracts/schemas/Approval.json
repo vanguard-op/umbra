@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/approval.schema.json",
+  "title": "Approval",
+  "description": "One owner decision required before an action may run.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "actionId": {
+      "type": "string",
+      "description": "References the Action awaiting a decision."
+    },
+    "ownerUserId": {
+      "type": "string",
+      "description": "References the User who must decide."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "denied",
+        "expired"
+      ],
+      "description": "Decision state."
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Owner note or denial reason. Personal data."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "decidedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the owner decided."
+    }
+  },
+  "required": [
+    "id",
+    "actionId",
+    "ownerUserId",
+    "status",
+    "createdAt"
+  ]
+}

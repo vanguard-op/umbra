@@ -1,0 +1,32 @@
+post:
+  operationId: createConnectionAuthorization
+  summary: Start a provider consent flow. Derived from Connection, FEAT-006, and Screen 14.
+  description: Returns the provider consent URL for Google or Microsoft. The provider callback and the vault write happen outside this JSON surface.
+  tags: [Connections]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateConnectionAuthorizationRequest'
+  responses:
+    '201':
+      description: The provider authorization request.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ConnectionAuthorization'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

@@ -1,0 +1,106 @@
+x-contract-id: C-002
+x-contract-status: frozen
+x-contract-entities: [User, Shadow, Thread, ThreadParticipant, Message, Action, Friendship, Report, AuditEvent]
+name: Admin API
+surface: HTTP / JSON
+basePath: /v1/admin
+openapi: ./openapi.yaml
+
+audience:
+  - Next.js Trust and Safety console
+  - Support, Trust and Safety Analyst, and Trust and Safety Lead roles
+
+transport:
+  protocol: HTTPS with TLS 1.3 (NFR-015)
+  requestMediaType: application/json
+  responseMediaType: application/json
+  problemMediaType: application/problem+json
+  encoding: UTF-8
+  timestamps: ISO-8601 UTC, carried as date-time
+  identifiers: Opaque strings; clients never parse them
+
+authentication:
+  scheme: Bearer
+  header: Authorization
+  accessTokenLifetimeSeconds: 1800
+  refreshTokenLifetimeDays: 30
+  firstFactor: Staff email
+  secondFactor: One-time code; a staff session is issued only after both checks pass (NFR-013)
+  publicOperations:
+    - POST /v1/admin/auth/challenges
+    - POST /v1/admin/auth/sessions
+    - POST /v1/admin/auth/refresh
+  denial: A failed role or second factor returns one access-denied problem without revealing which check failed
+
+authorization:
+  roles:
+    support: Read the case queue, case detail, audit log, and metrics; cannot enforce
+    trust_safety: Read and enforce, including resolution, suspension, warning, and hold clearance
+    trust_safety_lead: Read and enforce, including escalation duties in FEAT-011
+  enforcementOperations:
+    - POST /v1/admin/reports/{reportId}/resolution
+    - POST /v1/admin/reports/{reportId}/hold-clearance
+    - POST /v1/admin/shadows/{shadowId}/suspension
+    - POST /v1/admin/users/{userId}/suspension
+    - POST /v1/admin/users/{userId}/warnings
+    - GET /v1/admin/audit-events/export
+  scope: Every view and write is limited to the role's declared scope; the console is a web client with no mobile build
+
+errors:
+  format: RFC 9457 application/problem+json
+  members: [type, title, status, detail, instance, correlationId]
+  correlation: Every problem carries a correlationId that matches the request log
+  statusCodes:
+    '400': Malformed request
+    '401': Access denied or expired session
+    '403': Role or ownership boundary
+    '404': Resource absent or not visible to the caller
+    '409': State conflict or already-decided case
+    '422': Field value rejected by the declared constraints
+    '429': Rate limit exceeded, with Retry-After
+    '500': Unexpected server condition
+    '503': Audit store unavailable; the privileged action is blocked
+
+pagination:
+  style: Cursor
+  requestParameters: [cursor, limit]
+  limit: {minimum: 1, maximum: 100, default: 50}
+  responseFields: [items, nextCursor]
+  guarantee: Items are stable for the life of the cursor; nextCursor is null on the last page
+  exportCap: The audit export returns at most 10,000 rows and sets truncated when the range is larger
+
+idempotency:
+  header: Idempotency-Key
+  note: The confirmed idempotency requirement covers message send, action approval and execution, and purchases on the owner surface; admin enforcement is audited and state-checked instead
+
+conventions:
+  entityShapes: Defined once under ../schemas and referenced, never retyped
+  transportOnly: Bearer tokens, refresh tokens, challenge identifiers, cursors, and dashboard counts are envelopes
+  sensitiveFields:
+    - AuditEvent.reason is visible only to staff
+    - Message.body is visible to staff only inside a case and is never written to logs
+    - Connection.tokenRef is not part of this surface
+
+guarantees:
+  - Every privileged action writes one append-only AuditEvent within 5 seconds (FEAT-014, NFR-021)
+  - A failed audit write blocks the privileged action (architecture)
+  - Audit entries retain actor, action, target, reason, and time for 400 days (NFR-021)
+  - The case detail assembles thread, messages, actions, consent, disclosure labels, and accounts in one response
+  - A second analyst acting on a decided case sees the first decision and cannot silently overwrite it (FEAT-014)
+  - Support can read a case but cannot suspend an account or shadow (FEAT-014, Flow 6 alternate path A)
+
+operations:
+  - {method: POST, path: '/v1/admin/auth/challenges', operationId: createAdminAuthChallenge}
+  - {method: POST, path: '/v1/admin/auth/sessions', operationId: createAdminSession}
+  - {method: POST, path: '/v1/admin/auth/refresh', operationId: refreshAdminSession}
+  - {method: POST, path: '/v1/admin/auth/sign-out', operationId: signOutAdmin}
+  - {method: GET, path: '/v1/admin/reports', operationId: listAdminReports}
+  - {method: GET, path: '/v1/admin/reports/{reportId}', operationId: getAdminReport}
+  - {method: POST, path: '/v1/admin/reports/{reportId}/resolution', operationId: resolveAdminReport}
+  - {method: POST, path: '/v1/admin/reports/{reportId}/hold-clearance', operationId: clearReportHold}
+  - {method: POST, path: '/v1/admin/shadows/{shadowId}/suspension', operationId: suspendShadow}
+  - {method: POST, path: '/v1/admin/users/{userId}/suspension', operationId: suspendUser}
+  - {method: POST, path: '/v1/admin/users/{userId}/warnings', operationId: warnUser}
+  - {method: GET, path: '/v1/admin/audit-events', operationId: listAuditEvents}
+  - {method: GET, path: '/v1/admin/audit-events/export', operationId: exportAuditEvents}
+  - {method: GET, path: '/v1/admin/metrics', operationId: getAdminMetrics}

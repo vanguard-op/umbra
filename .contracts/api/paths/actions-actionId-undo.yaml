@@ -1,0 +1,33 @@
+post:
+  operationId: undoAction
+  summary: Undo a reversible executed action. Derived from Action.reversible, FEAT-008, and Screen 16.
+  description: Reverses the external change and records the undone state. An action whose provider does not allow reversal is not eligible. The Idempotency-Key makes a retry safe.
+  tags: [Actions]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ActionId'
+    - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
+  responses:
+    '200':
+      description: The Action after undo.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Action.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The action is not reversible or is not in the executed state.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

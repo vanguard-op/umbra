@@ -1,0 +1,60 @@
+get:
+  operationId: getThread
+  summary: Read one thread with its participants. Derived from Thread, ThreadParticipant, User, and Screen 8.
+  description: Returns the thread, its participant rows, and the user and shadow projections the header needs. The message list is a separate paged resource.
+  tags: [Threads]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadId'
+  responses:
+    '200':
+      description: The thread detail.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ThreadDetail'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+patch:
+  operationId: updateThread
+  summary: Pause, resume, or acknowledge a thread. Derived from Thread and FEAT-004.
+  description: Updates the thread's delivery state or disclosure acknowledgement. Paused threads hold delivery until the owner resumes them.
+  tags: [Threads]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateThreadRequest'
+  responses:
+    '200':
+      description: The updated Thread.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Thread.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

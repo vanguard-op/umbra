@@ -1,0 +1,44 @@
+post:
+  operationId: decideFriendship
+  summary: Accept or decline a pending friend request. Derived from Friendship, FEAT-003, and Screen 10.
+  description: Only the addressee may decide. Acceptance records the chosen consent scope; declining records no reason and hides it from the requester.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/FriendshipId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/DecideFriendshipRequest'
+  responses:
+    '200':
+      description: The decided Friendship.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Friendship.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller is not the addressee of this request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The request was already decided.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

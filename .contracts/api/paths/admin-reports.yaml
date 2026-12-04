@@ -1,0 +1,38 @@
+get:
+  operationId: listAdminReports
+  summary: Read the Trust and Safety case queue. Derived from Report and Screen 20.
+  description: Returns open, triaged, resolved, and dismissed reports as a cursor page. The queue orders open cases by age. Severity is not a Report property, so it cannot be filtered here.
+  tags: [Admin Cases]
+  x-required-roles: [support, trust_safety, trust_safety_lead]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return only reports in this case state.
+      schema:
+        $ref: '../../schemas/Report.json#/properties/status'
+    - name: category
+      in: query
+      required: false
+      description: Return only reports in this category.
+      schema:
+        $ref: '../../schemas/Report.json#/properties/category'
+  responses:
+    '200':
+      description: A page of Report entities.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ReportPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

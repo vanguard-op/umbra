@@ -1,0 +1,29 @@
+post:
+  operationId: createAdminAuthChallenge
+  summary: Start staff sign-in and send a second-factor code. Derived from FEAT-014, Screen 19, and NFR-013.
+  description: Public. Accepts a staff email and returns a challenge identifier. The response is the same whether or not the address belongs to a staff account, so the surface does not reveal account existence.
+  tags: [Admin Auth]
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/AdminChallengeRequest'
+  responses:
+    '202':
+      description: The challenge was accepted for delivery.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AdminChallenge'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

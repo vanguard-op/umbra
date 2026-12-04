@@ -1,0 +1,63 @@
+get:
+  operationId: listReports
+  summary: List reports filed by the owner. Derived from Report and FEAT-010.
+  description: Returns the caller's own reports as a cursor page so the reporter can follow the case status without seeing the other party's personal data.
+  tags: [Reports]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return only reports in this case state.
+      schema:
+        $ref: '../../schemas/Report.json#/properties/status'
+  responses:
+    '200':
+      description: A page of Report entities filed by the caller.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ReportPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createReport
+  summary: Report a message or thread. Derived from Report, FEAT-010, and Screen 8.
+  description: Creates an open report with the category and detail. The client may queue the write offline and confirm only after this operation succeeds.
+  tags: [Reports]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateReportRequest'
+  responses:
+    '201':
+      description: The created Report.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Report.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

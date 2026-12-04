@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/thread-participant.schema.json",
+  "title": "ThreadParticipant",
+  "description": "One person's membership in one thread.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "threadId": {
+      "type": "string",
+      "description": "References the Thread."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User in the thread."
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "recipient",
+        "observer"
+      ],
+      "description": "Why the person is in the thread."
+    },
+    "joinedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the person joined."
+    }
+  },
+  "required": [
+    "id",
+    "threadId",
+    "userId",
+    "role",
+    "joinedAt"
+  ]
+}

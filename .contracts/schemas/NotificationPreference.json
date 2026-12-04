@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/notification-preference.schema.json",
+  "title": "NotificationPreference",
+  "description": "One owner's digest and quiet-hours settings.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User who owns the preference."
+    },
+    "digestHour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23,
+      "description": "Local hour when the digest is sent."
+    },
+    "channels": {
+      "type": "string",
+      "enum": [
+        "push",
+        "email",
+        "both",
+        "none"
+      ],
+      "description": "Allowed delivery channels."
+    },
+    "quietStart": {
+      "type": "string",
+      "description": "Local time when notifications pause."
+    },
+    "quietEnd": {
+      "type": "string",
+      "description": "Local time when notifications resume."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "digestHour",
+    "channels"
+  ]
+}

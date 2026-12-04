@@ -1,0 +1,41 @@
+post:
+  operationId: executeAction
+  summary: Execute an action once. Derived from Action, FEAT-006, and Flow 3.
+  description: Executes an allowed or approved action, including a purchase action. The Idempotency-Key is derived from the thread, the owner, and the action plan hash so a retry returns the first result and never creates a second event or payment.
+  tags: [Actions]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ActionId'
+    - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
+  responses:
+    '200':
+      description: The Action after execution.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Action.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: Consent was withdrawn or the connection no longer grants the required scope.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The action is not in an executable state, or the idempotency key is already in use with a different payload.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      description: The provider is unavailable; the action is queued or failed according to FEAT-006.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'

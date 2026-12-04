@@ -1,0 +1,75 @@
+get:
+  operationId: listMessages
+  summary: Read a thread's message history. Derived from Message and Screen 8.
+  description: Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002.
+  tags: [Messages]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadId'
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of Message entities, newest first.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/MessagePage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createMessage
+  summary: Send an owner message to a thread. Derived from Message, FEAT-004, and Screen 8.
+  description: Sends a human message from the bearer session. The Idempotency-Key makes an offline replay safe; the same key returns the first Message.
+  tags: [Messages]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadId'
+    - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateMessageRequest'
+  responses:
+    '201':
+      description: The created Message.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Message.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The thread is closed or the owner is not a participant.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The thread is paused, or the idempotency key is already in use with a different payload.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

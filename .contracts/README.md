@@ -1,0 +1,25 @@
+# Contracts
+
+The frozen boundaries between parties: client and server, service and service, producer and consumer,
+package and its consumers. `docs/Umbra/` owns the specification and its entities; this directory owns
+the wire shape — methods, paths, auth, status codes, error payloads, and guarantees.
+
+One interface, one file, named `C-###-<slug>.<ext>`. The format is the profile for that surface. This
+directory carries only the surfaces this product ships; a surface the product does not declare has no
+row, no folder, and no tooling here. `AGENTS.md` carries the profile rules, the lifecycle, and the
+conformance commands for those surfaces.
+
+| Surface | Profile | Files |
+|---|---|---|
+| Owner and Recipient API (`/v1`) | OpenAPI 3.1 | `api/openapi.yaml`, `api/paths/`, `api/components/` |
+| Admin API (`/v1/admin`) | OpenAPI 3.1 | `api/openapi.yaml`, `api/paths/`, `api/components/` |
+
+`schemas/<Entity>.json` holds the entity schemas emitted from `docs/Umbra/schema.md`. They are
+generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
+
+## Contract index
+
+| ID | Interface | Boundary | Entities | File |
+|---|---|---|---|---|
+| C-001 | Owner and Recipient API | Mobile and owner web clients to the API Gateway | User, Shadow, ShadowMemory, Friendship, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference | [C-001-owner-recipient-api.yaml](api/C-001-owner-recipient-api.yaml) |
+| C-002 | Admin API | Trust and Safety console to the API Gateway | User, Shadow, Thread, ThreadParticipant, Message, Action, Friendship, Report, AuditEvent | [C-002-admin-api.yaml](api/C-002-admin-api.yaml) |

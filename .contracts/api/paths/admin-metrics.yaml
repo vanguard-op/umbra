@@ -1,0 +1,21 @@
+get:
+  operationId: getAdminMetrics
+  summary: Read dashboard counts. Derived from Report.status, Action.status, and Screen 20.
+  description: Returns the open-case, safety-hold, and failed-action counts the dashboard cards show. The values are read-only aggregates, not stored entities.
+  tags: [Admin Metrics]
+  x-required-roles: [support, trust_safety, trust_safety_lead]
+  responses:
+    '200':
+      description: The dashboard counts.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AdminMetrics'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
