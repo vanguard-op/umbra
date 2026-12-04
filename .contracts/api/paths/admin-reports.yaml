@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 get:
   operationId: listAdminReports
   summary: Read the Trust and Safety case queue. Derived from Report and Screen 20.

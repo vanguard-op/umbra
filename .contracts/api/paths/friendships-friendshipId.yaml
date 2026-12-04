@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 patch:
   operationId: updateFriendship
   summary: Change the shadow-consent scope of a friendship. Derived from Friendship.shadowConsent, FEAT-003, FEAT-010, and Screen 8.

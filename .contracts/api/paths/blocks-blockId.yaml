@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 delete:
   operationId: deleteBlock
   summary: Remove a block. Derived from Block and FEAT-010.

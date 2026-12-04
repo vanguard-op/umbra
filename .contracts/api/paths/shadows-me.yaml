@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: getCurrentShadow
   summary: Read the owner's shadow. Derived from Shadow and Screen 5.

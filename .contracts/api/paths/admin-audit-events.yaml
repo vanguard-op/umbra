@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 get:
   operationId: listAuditEvents
   summary: Read the privileged-action audit log. Derived from AuditEvent and Screen 22.

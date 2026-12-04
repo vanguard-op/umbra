@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listThreads
   summary: List the owner's threads. Derived from Thread, ThreadParticipant, and Screens 6 and 7.

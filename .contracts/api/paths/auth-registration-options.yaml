@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: createRegistrationOptions
   summary: Start passkey account creation. Derived from FEAT-001, NFR-013, and Screen 3.

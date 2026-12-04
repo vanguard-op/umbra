@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listActions
   summary: List the owner's action log. Derived from Action and Screens 15 and 16.

@@ -14,6 +14,7 @@ info:
     url: https://umbra.app
   license:
     name: Proprietary
+    identifier: LicenseRef-Proprietary
 servers:
   - url: https://api.umbra.app
     description: Production, United States region.

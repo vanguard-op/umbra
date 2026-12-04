@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: getCurrentUser
   summary: Read the signed-in owner's profile. Derived from User and Screen 18.

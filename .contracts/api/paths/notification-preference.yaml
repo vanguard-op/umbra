@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: getNotificationPreference
   summary: Read the owner's notification preference. Derived from NotificationPreference and Screen 18.

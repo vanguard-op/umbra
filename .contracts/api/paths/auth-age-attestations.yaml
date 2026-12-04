@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: createAgeAttestation
   summary: Record the visitor's adult attestation. Derived from User.ageAttestedAt, FEAT-001, and Screen 2.

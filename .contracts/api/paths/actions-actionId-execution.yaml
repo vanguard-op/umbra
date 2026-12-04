@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: executeAction
   summary: Execute an action once. Derived from Action, FEAT-006, and Flow 3.

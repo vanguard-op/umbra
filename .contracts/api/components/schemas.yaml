@@ -100,6 +100,19 @@ AuthChallenge:
       format: date-time
       description: Transport-only challenge expiry time.
 
+AdminChallenge:
+  type: object
+  additionalProperties: false
+  required: [challengeId, expiresAt]
+  properties:
+    challengeId:
+      type: string
+      description: Transport-only staff challenge identifier echoed back with the one-time code.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Transport-only challenge expiry time.
+
 RegistrationRequest:
   type: object
   additionalProperties: false
@@ -251,10 +264,12 @@ DecideFriendshipRequest:
   required: [status]
   properties:
     status:
-      $ref: '../../schemas/Friendship.json#/properties/status'
+      allOf:
+        - $ref: '../../schemas/Friendship.json#/properties/status'
       description: Decision envelope. Only accepted or declined are accepted here; the resulting Friendship carries the value.
     shadowConsent:
-      $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
+      allOf:
+        - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
       description: Consent scope granted on acceptance. Required when status is accepted.
 
 CreateFriendGroupRequest:
@@ -297,7 +312,8 @@ CreatePolicyRuleRequest:
     scopeType:
       $ref: '../../schemas/PolicyRule.json#/properties/scopeType'
     scopeId:
-      $ref: '../../schemas/PolicyRule.json#/properties/scopeId'
+      allOf:
+        - $ref: '../../schemas/PolicyRule.json#/properties/scopeId'
       description: A Friendship or FriendGroup identifier when scopeType is relationship or group; omitted for global and category scopes.
     actionCategory:
       $ref: '../../schemas/PolicyRule.json#/properties/actionCategory'
@@ -365,7 +381,8 @@ DecideApprovalRequest:
   required: [status]
   properties:
     status:
-      $ref: '../../schemas/Approval.json#/properties/status'
+      allOf:
+        - $ref: '../../schemas/Approval.json#/properties/status'
       description: Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value.
     note:
       $ref: '../../schemas/Approval.json#/properties/note'
@@ -447,10 +464,12 @@ AdminReportResolutionRequest:
   required: [status, reason]
   properties:
     status:
-      $ref: '../../schemas/Report.json#/properties/status'
+      allOf:
+        - $ref: '../../schemas/Report.json#/properties/status'
       description: Resolution envelope. Only resolved or dismissed are accepted here; the resulting Report carries the value.
     reason:
-      $ref: '../../schemas/AuditEvent.json#/properties/reason'
+      allOf:
+        - $ref: '../../schemas/AuditEvent.json#/properties/reason'
       description: Reason recorded on the audit entry for this decision.
 
 AdminActionRequest:

@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listMessages
   summary: Read a thread's message history. Derived from Message and Screen 8.

@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listConnections
   summary: List connected accounts. Derived from Connection, FEAT-006, and Screen 14.

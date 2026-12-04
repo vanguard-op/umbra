@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: undoAction
   summary: Undo a reversible executed action. Derived from Action.reversible, FEAT-008, and Screen 16.

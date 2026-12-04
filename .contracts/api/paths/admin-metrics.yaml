@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 get:
   operationId: getAdminMetrics
   summary: Read dashboard counts. Derived from Report.status, Action.status, and Screen 20.

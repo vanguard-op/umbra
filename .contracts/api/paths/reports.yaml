@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listReports
   summary: List reports filed by the owner. Derived from Report and FEAT-010.

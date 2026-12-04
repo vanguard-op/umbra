@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: sendEmailCode
   summary: Send a one-time email code. Derived from FEAT-001, Flow 1 alternate path B, and Screen 3.

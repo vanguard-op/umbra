@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: getThread
   summary: Read one thread with its participants. Derived from Thread, ThreadParticipant, User, and Screen 8.

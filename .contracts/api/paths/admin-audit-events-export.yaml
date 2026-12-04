@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 get:
   operationId: exportAuditEvents
   summary: Export the filtered audit range as JSON. Derived from AuditEvent and Screen 22; the schema has no export entity.

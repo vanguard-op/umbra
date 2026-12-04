@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: refreshSession
   summary: Exchange a refresh token for a new bearer session. Derived from NFR-019 and the API Gateway session model.

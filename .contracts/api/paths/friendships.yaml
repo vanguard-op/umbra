@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listFriendships
   summary: List the owner's friendships. Derived from Friendship, User, and Screens 9 and 10.

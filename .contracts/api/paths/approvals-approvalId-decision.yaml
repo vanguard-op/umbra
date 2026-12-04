@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: decideApproval
   summary: Approve or deny an action. Derived from Approval, FEAT-007, and Screen 8.

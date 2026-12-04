@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listPolicyRules
   summary: List the owner's policy rules. Derived from PolicyRule and Screens 12 and 13.

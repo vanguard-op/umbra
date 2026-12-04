@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: previewShadowReply
   summary: Preview one reply in a chosen tone. Derived from Shadow.tone, FEAT-013, and Screen 5.

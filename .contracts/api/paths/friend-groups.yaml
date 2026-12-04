@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listFriendGroups
   summary: List the owner's friend groups. Derived from FriendGroup, FEAT-005, and Screen 9.

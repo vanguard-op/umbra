@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 post:
   operationId: createAdminSession
   summary: Verify the staff second factor and issue a role-scoped session. Derived from FEAT-014, Flow 6, and NFR-013.

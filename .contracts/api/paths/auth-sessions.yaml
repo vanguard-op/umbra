@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: createSession
   summary: Exchange a passkey assertion for a bearer session. Derived from FEAT-001, NFR-013, and NFR-019.

@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 post:
   operationId: suspendShadow
   summary: Stop a shadow from sending or acting. Derived from Shadow.status, AuditEvent, FEAT-014, and Screen 21.

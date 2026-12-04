@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: registerAccount
   summary: Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.

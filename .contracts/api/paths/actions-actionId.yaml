@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: getAction
   summary: Read one action. Derived from Action and Screen 16.

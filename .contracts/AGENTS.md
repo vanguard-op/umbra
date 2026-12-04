@@ -47,7 +47,7 @@ same metadata, lint, breaking-change, and conformance tooling.
 
 | Surface | Folder | Format | Metadata | Lint | Breaking change | Conformance |
 |---|---|---|---|---|---|---|
-| HTTP / JSON — Owner and Recipient API and Admin API | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @stoplight/spectral-cli lint .contracts/api/openapi.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` |
+| HTTP / JSON — Owner and Recipient API and Admin API | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` |
 
 ## Writing a contract
 

@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: takeOverThread
   summary: Take a thread over as the owner. Derived from FEAT-004 and Screen 8; the Thread entity has no dedicated takeover field.

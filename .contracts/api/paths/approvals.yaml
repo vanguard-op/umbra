@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listApprovals
   summary: List approvals waiting on the owner. Derived from Approval, Action, FEAT-007, and Screen 6.

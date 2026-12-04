@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: getPolicyRule
   summary: Read one policy rule. Derived from PolicyRule and Screen 13.

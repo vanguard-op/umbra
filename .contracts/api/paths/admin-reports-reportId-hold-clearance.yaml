@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 post:
   operationId: clearReportHold
   summary: Clear a safety hold on a reported message. Derived from FEAT-011, FEAT-014, and Screen 21; the schema has no hold property.

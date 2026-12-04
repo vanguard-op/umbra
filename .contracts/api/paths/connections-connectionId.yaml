@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 delete:
   operationId: revokeConnection
   summary: Revoke a connected account. Derived from Connection.status, FEAT-006, and Screen 14.

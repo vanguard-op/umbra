@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 post:
   operationId: refreshAdminSession
   summary: Refresh a staff session. Derived from NFR-019 and the admin role model.

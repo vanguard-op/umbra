@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 delete:
   operationId: removeFriendGroupMember
   summary: Remove a friend from a group. Derived from FriendGroupMember and FEAT-005.

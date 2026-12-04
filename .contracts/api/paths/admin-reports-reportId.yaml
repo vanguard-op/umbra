@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 get:
   operationId: getAdminReport
   summary: Read one case with its full context. Derived from Report, Thread, Message, Action, Friendship, and Screen 21.

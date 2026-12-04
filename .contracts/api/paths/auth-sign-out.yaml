@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: signOut
   summary: End the current owner session. Derived from NFR-019 and Screen 18.

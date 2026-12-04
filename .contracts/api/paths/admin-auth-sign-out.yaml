@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 post:
   operationId: signOutAdmin
   summary: End the current staff session. Derived from NFR-019 and Screen 22.

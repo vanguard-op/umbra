@@ -1,5 +1,3 @@
-x-contract-id: C-002
-x-contract-status: frozen
 post:
   operationId: suspendUser
   summary: Suspend an account. Derived from User.status, AuditEvent, FEAT-014, and Screen 21.

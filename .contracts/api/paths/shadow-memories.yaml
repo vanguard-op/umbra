@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listShadowMemories
   summary: List the owner's shadow memories. Derived from ShadowMemory and Screen 17.

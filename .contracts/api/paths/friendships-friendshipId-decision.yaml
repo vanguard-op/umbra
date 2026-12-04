@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: decideFriendship
   summary: Accept or decline a pending friend request. Derived from Friendship, FEAT-003, and Screen 10.

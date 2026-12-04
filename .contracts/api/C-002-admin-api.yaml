@@ -90,17 +90,17 @@ guarantees:
   - Support can read a case but cannot suspend an account or shadow (FEAT-014, Flow 6 alternate path A)
 
 operations:
-  - {method: POST, path: /v1/admin/auth/challenges, operationId: createAdminAuthChallenge}
-  - {method: POST, path: /v1/admin/auth/sessions, operationId: createAdminSession}
-  - {method: POST, path: /v1/admin/auth/refresh, operationId: refreshAdminSession}
-  - {method: POST, path: /v1/admin/auth/sign-out, operationId: signOutAdmin}
-  - {method: GET, path: /v1/admin/reports, operationId: listAdminReports}
-  - {method: GET, path: /v1/admin/reports/{reportId}, operationId: getAdminReport}
-  - {method: POST, path: /v1/admin/reports/{reportId}/resolution, operationId: resolveAdminReport}
-  - {method: POST, path: /v1/admin/reports/{reportId}/hold-clearance, operationId: clearReportHold}
-  - {method: POST, path: /v1/admin/shadows/{shadowId}/suspension, operationId: suspendShadow}
-  - {method: POST, path: /v1/admin/users/{userId}/suspension, operationId: suspendUser}
-  - {method: POST, path: /v1/admin/users/{userId}/warnings, operationId: warnUser}
-  - {method: GET, path: /v1/admin/audit-events, operationId: listAuditEvents}
-  - {method: GET, path: /v1/admin/audit-events/export, operationId: exportAuditEvents}
-  - {method: GET, path: /v1/admin/metrics, operationId: getAdminMetrics}
+  - {method: POST, path: '/v1/admin/auth/challenges', operationId: createAdminAuthChallenge}
+  - {method: POST, path: '/v1/admin/auth/sessions', operationId: createAdminSession}
+  - {method: POST, path: '/v1/admin/auth/refresh', operationId: refreshAdminSession}
+  - {method: POST, path: '/v1/admin/auth/sign-out', operationId: signOutAdmin}
+  - {method: GET, path: '/v1/admin/reports', operationId: listAdminReports}
+  - {method: GET, path: '/v1/admin/reports/{reportId}', operationId: getAdminReport}
+  - {method: POST, path: '/v1/admin/reports/{reportId}/resolution', operationId: resolveAdminReport}
+  - {method: POST, path: '/v1/admin/reports/{reportId}/hold-clearance', operationId: clearReportHold}
+  - {method: POST, path: '/v1/admin/shadows/{shadowId}/suspension', operationId: suspendShadow}
+  - {method: POST, path: '/v1/admin/users/{userId}/suspension', operationId: suspendUser}
+  - {method: POST, path: '/v1/admin/users/{userId}/warnings', operationId: warnUser}
+  - {method: GET, path: '/v1/admin/audit-events', operationId: listAuditEvents}
+  - {method: GET, path: '/v1/admin/audit-events/export', operationId: exportAuditEvents}
+  - {method: GET, path: '/v1/admin/metrics', operationId: getAdminMetrics}

@@ -399,7 +399,7 @@ one.
 | Lint JavaScript | `pnpm lint` | ESLint |
 | Lint Python | `uv run ruff check .` | Ruff |
 | Lint Flutter | `flutter analyze` | Flutter |
-| Lint contracts | `pnpm exec spectral lint .contracts/api/openapi.yaml` | Spectral |
+| Lint contracts | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml` | Redocly |
 | Build design tokens | `pnpm --filter @umbra/design build` | pnpm |
 
 Phase 0 wires these commands into the root manifests and CI. Until then, a missing script is a

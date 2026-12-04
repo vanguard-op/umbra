@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 get:
   operationId: listFriendGroupMembers
   summary: List the members of a friend group. Derived from FriendGroupMember and FEAT-005.

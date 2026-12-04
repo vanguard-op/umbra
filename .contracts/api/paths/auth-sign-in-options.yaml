@@ -1,5 +1,3 @@
-x-contract-id: C-001
-x-contract-status: frozen
 post:
   operationId: createSignInOptions
   summary: Start passkey sign-in. Derived from FEAT-001, NFR-013, and Screen 1.
