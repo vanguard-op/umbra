@@ -1,0 +1,156 @@
+# Continuous integration for every pull request and every push to main.
+#
+# The commands here are the same entry points the root `AGENTS.md` Commands table
+# documents, so a failure on a runner reproduces locally with the same command.
+# Toolchain versions are pinned to the root `AGENTS.md` Stack table.
+#
+# The only credential the workflow reads is DOCS_READ_TOKEN, a read-only token
+# for the private specification submodule that the design-token build parses.
+# Every other job runs without a secret.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: 24.22.3
+  PNPM_VERSION: 10.32.0
+  PYTHON_VERSION: 3.14.3
+  UV_VERSION: 0.12.15
+  FLUTTER_VERSION: 3.47.9
+
+jobs:
+  javascript:
+    name: JavaScript install, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # The design-token build and its goldens read docs/Umbra/branding.md from
+      # the private specification submodule. The workflow token is scoped to
+      # this repository and cannot read another private repository, so this job
+      # needs a read-only credential scoped to vanguard-op/umbra-docs.
+      - name: Check out the specification submodule
+        env:
+          DOCS_READ_TOKEN: ${{ secrets.DOCS_READ_TOKEN }}
+        run: |
+          if [ -z "${DOCS_READ_TOKEN}" ]; then
+            echo "::error::DOCS_READ_TOKEN is not configured. The design-token build reads docs/Umbra/branding.md from the private specification submodule; grant a read-only token access to vanguard-op/umbra-docs and store it as the DOCS_READ_TOKEN secret."
+            exit 1
+          fi
+          git -c url."https://x-access-token:${DOCS_READ_TOKEN}@github.com/".insteadOf="https://github.com/" \
+            submodule update --init docs
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Test
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  python:
+    name: Python sync, lint, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --all-packages --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Test
+        run: uv run pytest
+
+  flutter:
+    name: Flutter pub get, analyze, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+          pub-cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+
+  contracts:
+    name: Contract lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Lint the OpenAPI contract
+        run: npx --yes @redocly/cli lint .contracts/api/openapi.yaml
+
+  integration:
+    name: Docker Compose integration stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Validate the Compose file
+        run: docker compose config --quiet
+      - name: Start the data services and wait for health
+        run: docker compose up -d --wait
+      - name: Prove the vector extension is available
+        run: |
+          docker compose exec -T postgres \
+            psql -U umbra -d umbra -tAc \
+            "SELECT extname FROM pg_extension WHERE extname = 'vector'" | grep -qx vector
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  dependency-scan:
+    name: Dependency scan (critical)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # NFR-020: the supply-chain gate blocks a critical vulnerability in any
+      # committed lockfile. Unfixed advisories are reported but do not block,
+      # because no change in this repository can remediate them.
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-dirs: .git,node_modules,.venv,.dart_tool,build,dist
