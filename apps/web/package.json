@@ -1,0 +1,38 @@
+{
+  "name": "@umbra/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build",
+    "dev": "next dev --port 3000",
+    "prebuild": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typegen": "next typegen",
+    "test": "vitest run",
+    "prelint": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build",
+    "lint": "next typegen && tsc --noEmit && node ../../packages/design/src/audit/cli.ts"
+  },
+  "dependencies": {
+    "@umbra/design": "workspace:*",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.0.1",
+    "postcss": "8.5.34",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

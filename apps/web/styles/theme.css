@@ -1,0 +1,13 @@
+@import "@umbra/design/tokens.css";
+
+/*
+ * The generated breakpoint entries resolve through `var()`, which a CSS media
+ * query cannot evaluate; Tailwind's responsive variants and its default
+ * `container` utility therefore produce invalid CSS. Until the token emitter
+ * writes static lengths for the breakpoint namespace, drop it here. The type,
+ * spacing, and layout scales still change at the declared device widths through
+ * the generated media queries in the token stylesheet.
+ */
+@theme {
+  --breakpoint-*: initial;
+}
