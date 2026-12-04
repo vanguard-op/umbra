@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Umbra brand mark</title>
+  <desc>A solid disc with a crescent cut from its lower right: a person with their shadow standing just behind them.</desc>
+  <rect x="0" y="0" width="64" height="64" fill="#FFFFFF"/>
+  <g id="favicon-mark" data-name="Mark">
+    <g id="favicon-disc" data-name="Person">
+      <title>Person</title>
+      <ellipse cx="512" cy="512" rx="300" ry="300" fill="#4B3FBF" transform="matrix(0.07069767441860465 0 0 0.07069767441860465 -7.307906976744185 -7.307906976744185)"/>
+    </g>
+    <g id="favicon-shadow" data-name="Shadow">
+      <title>Shadow</title>
+      <path d="M 789.044 352.306 A 310 310 0 1 1 352.306 789.044 A 316 316 0 0 0 789.044 352.306 Z" fill="#4B3FBF" transform="matrix(0.07069767441860465 0 0 0.07069767441860465 -7.307906976744185 -7.307906976744185)"/>
+    </g>
+  </g>
+</svg>
