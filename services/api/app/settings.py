@@ -1,0 +1,72 @@
+"""Typed application settings.
+
+Every secret enters the process through the environment and has no default value
+(NFR-017). Secrets are held as ``SecretStr`` so a repr, a log line, or a traceback
+cannot print them.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+
+class Settings(BaseSettings):
+    """Process configuration read from the environment."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = Field(default="umbra-api", min_length=1, max_length=64)
+    environment: Literal["development", "test", "staging", "production"] = "development"
+    build_version: str = Field(default="0.0.0", min_length=1, max_length=128)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    # Connection strings can carry credentials, so neither field has a default.
+    database_url: SecretStr
+    redis_url: SecretStr
+
+    @field_validator("database_url")
+    @classmethod
+    def _validate_database_url(cls, value: SecretStr) -> SecretStr:
+        url = value.get_secret_value()
+        try:
+            parsed = make_url(url)
+        except ArgumentError as exc:  # pragma: no cover - defensive, pydantic wraps it
+            raise ValueError("DATABASE_URL is not a valid connection URL") from exc
+        if parsed.drivername != "postgresql+asyncpg":
+            raise ValueError("DATABASE_URL must use the postgresql+asyncpg driver")
+        if not parsed.host or not parsed.database:
+            raise ValueError("DATABASE_URL must name a host and a database")
+        return value
+
+    @field_validator("redis_url")
+    @classmethod
+    def _validate_redis_url(cls, value: SecretStr) -> SecretStr:
+        url = value.get_secret_value()
+        try:
+            parsed = make_url(url)
+        except ArgumentError as exc:  # pragma: no cover - defensive, pydantic wraps it
+            raise ValueError("REDIS_URL is not a valid connection URL") from exc
+        if parsed.drivername not in {"redis", "rediss"}:
+            raise ValueError("REDIS_URL must use the redis or rediss scheme")
+        if not parsed.host:
+            raise ValueError("REDIS_URL must name a host")
+        return value
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process settings, validated once."""
+    return Settings()

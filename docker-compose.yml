@@ -1,0 +1,78 @@
+# Local development data services. The provisioned equivalents are defined under
+# infra/; this file mirrors their majors and port set for local integration.
+#
+# Values default to development-only credentials so the stack starts without a
+# real secret. Copy .env.example to .env to override them.
+#
+# NFR-016 (encryption at rest) and NFR-017 (secrets management) apply to the
+# provisioned environments. Local volumes hold synthetic development data and
+# are not encrypted.
+
+name: umbra
+
+configs:
+  # The vector extension backs the memory vector index. Creating it during
+  # initialisation keeps a fresh volume usable by the API and workers.
+  postgres-vector:
+    content: |
+      CREATE EXTENSION IF NOT EXISTS vector;
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-umbra}
+      POSTGRES_USER: ${POSTGRES_USER:-umbra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-umbra-dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    configs:
+      - source: postgres-vector
+        target: /docker-entrypoint-initdb.d/01-vector.sql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  object-store:
+    # Upstream MinIO community images were withdrawn from public registries;
+    # Silo is a maintained MinIO-compatible fork with the same S3 API and
+    # health endpoint.
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-umbra}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-umbra-dev}
+    ports:
+      - "${S3_PORT:-9000}:9000"
+      - "${S3_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - objectdata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  pgdata:
+  redisdata:
+  objectdata:

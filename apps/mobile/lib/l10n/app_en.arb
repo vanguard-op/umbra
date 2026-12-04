@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appName": "Umbra",
+  "@appName": {
+    "description": "The product name, shown in the system task switcher and the app shell."
+  },
+  "homeTagline": "Plans, handled quietly.",
+  "@homeTagline": {
+    "description": "The line shown on the app shell's home route."
+  }
+}

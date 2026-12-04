@@ -1,0 +1,65 @@
+"""FastAPI application factory and process lifecycle (C-001, C-002).
+
+The application owns one async database engine and one structured logging
+configuration for the process. Domain routers attach to the ``/v1`` and
+``/v1/admin`` parents that the frozen contracts define.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.errors import register_exception_handlers
+from app.gateway.health import router as health_router
+from app.gateway.middleware import RequestContextMiddleware
+from app.gateway.routes import admin_router, owner_router
+from app.persistence.database import Database
+from app.settings import Settings, get_settings
+from app.telemetry.logging import configure_logging
+
+logger = logging.getLogger("app.lifecycle")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Create process resources on startup and release them on shutdown."""
+    settings: Settings = app.state.settings
+    configure_logging(settings.log_level)
+
+    database = Database(settings.database_url.get_secret_value())
+    app.state.database = database
+    logger.info(
+        "service started",
+        extra={"environment": settings.environment, "buildVersion": settings.build_version},
+    )
+    try:
+        yield
+    finally:
+        await database.dispose()
+        logger.info("service stopped")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the gateway application around validated settings."""
+    resolved = settings or get_settings()
+    app = FastAPI(
+        title="Umbra API",
+        version=resolved.build_version,
+        lifespan=lifespan,
+    )
+    app.state.settings = resolved
+
+    app.add_middleware(RequestContextMiddleware)
+    register_exception_handlers(app)
+
+    app.include_router(health_router)
+    app.include_router(owner_router, prefix="/v1")
+    app.include_router(admin_router, prefix="/v1/admin")
+    return app
+
+
+app = create_app()
