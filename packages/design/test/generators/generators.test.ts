@@ -37,7 +37,6 @@ describe("token generators", () => {
     expect(css).toContain("@theme {");
     expect(css).toContain("--color-ink-100: var(--umbra-ink-100);");
     expect(css).toContain("--text-display-1: var(--umbra-type-display-1-size);");
-    expect(css).toContain("--breakpoint-tablet: var(--umbra-breakpoint-tablet);");
     expect(css).toContain(":root {");
     expect(css).toContain('[data-theme="dark"]');
     expect(css).toContain("@media (prefers-color-scheme: dark)");
@@ -45,6 +44,14 @@ describe("token generators", () => {
     expect(css).toContain("--umbra-dusk-700: #4B3FBF;");
     expect(css).toContain("--umbra-dusk-700: #8B7CF6;");
     expect(css).toContain("0 0 0 1px var(--umbra-ink-300)");
+  });
+
+  it("emits Tailwind breakpoints as static lengths with mobile as the base", () => {
+    expect(css).toContain("--breakpoint-tablet: 600px;");
+    expect(css).toContain("--breakpoint-desktop: 1024px;");
+    expect(css).not.toMatch(/^--breakpoint-[\w-]+:\s*var\(/mu);
+    // Mobile is the unprefixed base; a 0px entry would collapse `container`.
+    expect(css).not.toMatch(/^--breakpoint-mobile:/mu);
   });
 
   it("emits all five buttons and four input states", () => {
