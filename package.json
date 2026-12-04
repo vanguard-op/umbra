@@ -1,0 +1,19 @@
+{
+  "name": "umbra",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.32.0",
+  "engines": {
+    "node": "24.22.3",
+    "pnpm": ">=10.32.0 <11"
+  },
+  "scripts": {
+    "dev": "scripts/dev.sh",
+    "build": "scripts/build.sh",
+    "test": "scripts/test.sh",
+    "lint": "scripts/lint.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
