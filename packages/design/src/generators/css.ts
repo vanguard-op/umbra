@@ -267,12 +267,16 @@ function themeBlock(tokenSet: TokenSet): string[] {
   for (const token of tokenSet.shadows) {
     lines.push(`--shadow-${token.name.replace(/^shadow-/u, "")}: ${ref(token.name)};`);
   }
+  // NFR-030: Tailwind resolves this namespace inside media queries, so the
+  // entries must be static lengths; a var() reference compiles to an invalid
+  // condition. The mobile device class is the unprefixed base and never a
+  // breakpoint entry: a zero-width breakpoint would also collapse the generated
+  // container widths.
   for (const breakpoint of tokenSet.breakpoints) {
-    lines.push(
-      `--breakpoint-${cssStem(breakpoint.name)}: ${ref(
-        `breakpoint-${breakpoint.name}`,
-      )};`,
-    );
+    if (breakpoint.min === 0) {
+      continue;
+    }
+    lines.push(`--breakpoint-${cssStem(breakpoint.name)}: ${px(breakpoint.min)};`);
   }
   lines.push("}");
   return lines;

@@ -94,9 +94,8 @@
 --shadow-2: var(--umbra-shadow-2);
 --shadow-3: var(--umbra-shadow-3);
 --shadow-4: var(--umbra-shadow-4);
---breakpoint-mobile: var(--umbra-breakpoint-mobile);
---breakpoint-tablet: var(--umbra-breakpoint-tablet);
---breakpoint-desktop: var(--umbra-breakpoint-desktop);
+--breakpoint-tablet: 600px;
+--breakpoint-desktop: 1024px;
 }
 
 :root {
