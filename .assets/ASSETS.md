@@ -33,7 +33,7 @@ A single horizontal sheet of five outlined navigation icons in this order: home,
 
 | Slot | File | Status |
 |---|---|---|
-| set | navigation-icons/set.svg | Pending |
+| set | navigation-icons/set.svg | Done |
 
 ## name-card — Illustration
 
@@ -46,7 +46,7 @@ Flat vector illustration in duotone: a blank name card, one portrait card with a
 
 | Slot | File | Status |
 |---|---|---|
-| master | name-card/master.png | Pending |
+| master | name-card/master.png | Done |
 
 ## empty-thread — Illustration
 
@@ -59,7 +59,7 @@ Flat vector illustration in duotone: two blank message cards, one on each side o
 
 | Slot | File | Status |
 |---|---|---|
-| master | empty-thread/master.png | Pending |
+| master | empty-thread/master.png | Done |
 
 ## empty-contact — Illustration
 
@@ -72,4 +72,4 @@ Flat vector illustration in duotone: a blank contact card, one portrait card wit
 
 | Slot | File | Status |
 |---|---|---|
-| master | empty-contact/master.png | Pending |
+| master | empty-contact/master.png | Done |
