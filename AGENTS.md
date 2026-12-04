@@ -98,7 +98,7 @@ repository. Never copy live state into a file.
 | Primary data store | PostgreSQL + pgvector | PostgreSQL 16, pgvector current |
 | Cache and idempotency | Redis | Redis 7 |
 | Object storage | S3-compatible object store | provider chosen in Phase 0 |
-| Contracts | OpenAPI 3.1 | Spectral lint |
+| Contracts | OpenAPI 3.1 | Redocly lint |
 | Tests | Flutter test, Vitest, Playwright, pytest | Vitest 5.1.2, Playwright 1.65.2 |
 | CI/CD | GitHub Actions | |
 | Infrastructure | Terraform + Docker Compose for local services | |
