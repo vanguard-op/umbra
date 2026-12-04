@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Umbra brand mark</title>
+  <desc>Umbra app icon: the brand mark at 76% occupancy on white.</desc>
+  <rect x="0" y="0" width="1024" height="1024" fill="#FFFFFF"/>
+  <g id="brand-icon-mark" data-name="Mark">
+    <g id="brand-icon-head" data-name="Head">
+      <title>Head</title>
+      <ellipse cx="437.90477334298225" cy="437.90477334298225" rx="314.5624525509029" ry="314.5624525509029" fill="#4B3FBF"/>
+    </g>
+    <g id="brand-icon-shadow" data-name="Shadow">
+      <title>Shadow</title>
+      <path d="M 769.066 247.017 A 370.555 370.555 0 1 1 247.017 769.066 A 377.727 377.727 0 0 0 769.066 247.017 Z" fill="#4B3FBF"/>
+    </g>
+  </g>
+</svg>

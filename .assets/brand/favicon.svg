@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Umbra brand mark</title>
+  <desc>Umbra favicon: the brand mark at 64x64 on white.</desc>
+  <rect x="0" y="0" width="64" height="64" fill="#FFFFFF"/>
+  <g id="brand-favicon-mark" data-name="Mark">
+    <g id="brand-favicon-head" data-name="Head">
+      <title>Head</title>
+      <ellipse cx="27.36904833393639" cy="27.36904833393639" rx="19.66015328443143" ry="19.66015328443143" fill="#4B3FBF"/>
+    </g>
+    <g id="brand-favicon-shadow" data-name="Shadow">
+      <title>Shadow</title>
+      <path d="M 48.067 15.439 A 23.16 23.16 0 1 1 15.439 48.067 A 23.608 23.608 0 0 0 48.067 15.439 Z" fill="#4B3FBF"/>
+    </g>
+  </g>
+</svg>
