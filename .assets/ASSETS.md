@@ -5,11 +5,11 @@ One section per asset family: the prompt block that produces it, then its slot t
 
 ## brand — Brand Mark
 
-**Source:** branding.md → Brand Mark & Logo System
+**Source:** branding.md → Brand Mark & Logo System; Color Palette → `dusk-700`
 
 **Prompt:**
 ```text
-Flat 2D vector brand mark: a solid circular disc with a crescent cut from its lower right, so the remaining mass reads as a head and the void reads as the shadow it casts. The silhouette reads as a person with their shadow standing just behind them. Build it from two shapes only, a disc and a crescent cut joined at one tangent: compact and bold, reading as one closed silhouette with no interior detail at 16px. Solid pure black (#000000) on pure white (#FFFFFF), centered on a square 1:1 canvas with wide margins, 1024x1024 px master artboard. Flat vector only: no gradients, no shadows, no texture, no text, no mockups, no extra elements, no outer border.
+A flat 2D vector negative-space brand mark: a solid circular disc with a crescent cut from its lower right, so the remaining mass reads as a head and the void reads as the shadow it casts. The silhouette reads as a person with their shadow standing just behind them. Build it from two shapes only, a disc and a crescent cut joined at one tangent: compact and bold, reading as one closed silhouette with no interior detail at 16px. Solid brand violet (#4B3FBF) on a pure white (#FFFFFF) field, centered on a square 1:1 canvas with wide margins, 1024x1024 px master artboard. Flat vector only: no gradients, no shadows, no texture, no text, no mockups, no extra elements, no outer border.
 ```
 
 **Variants:**

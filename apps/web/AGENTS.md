@@ -32,7 +32,6 @@ apps/web/
     api/                route handlers for OAuth callbacks and webhooks only
   components/
     primitives/         token-bound controls shared across screens
-    screens/            one folder per screen composition
   lib/
     api/                contract client wiring and typed failure mapping
     actions/            server actions
@@ -51,11 +50,11 @@ apps/web/
 
 - A route folder uses the exact path `docs/Umbra/screens.md` assigns; a route with no row there does not
   exist. A route group never appears in the URL.
-- Each route provides `page.tsx` and composes from one folder in `components/screens/`. It provides
-  `layout.tsx` only for chrome its route group shares, and `loading.tsx` or `error.tsx` only where the
-  screen document declares the state the file renders.
+- Each route's `page.tsx` is the screen composition. A screen-private component or block stays in that
+  route's `_components/` folder; a route provides `layout.tsx` only for chrome its route group shares,
+  and `loading.tsx` or `error.tsx` only where the screen document declares the state the file renders.
 - A control reused by two screens goes in `components/primitives/`; a block used by one screen stays in
-  that screen's folder.
+  the route's `_components/` folder.
 - The root layout loads the three type families with `next/font` and sets the theme class on `<html>`
   before first paint, so a dark-mode user never sees a light flash.
 - `lib/actions/` holds every mutation. `app/api/` holds a route handler only for an OAuth callback,
