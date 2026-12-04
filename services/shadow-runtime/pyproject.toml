@@ -1,0 +1,27 @@
+[project]
+name = "umbra-shadow-runtime"
+version = "0.0.0"
+description = "Umbra shadow runtime: stateful ADK agent turns and capability dispatch."
+requires-python = "==3.14.3"
+dependencies = [
+    "google-adk==2.15.1",
+    "fastapi==0.165.1",
+    "uvicorn>=0.55.0,<0.56",
+    "pydantic==2.14.4",
+    "pydantic-settings>=2.16.4,<3",
+    "redis>=8.2.0,<9",
+    "httpx>=0.29.0,<1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shadow_runtime"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--suppress-no-test-exit-code"

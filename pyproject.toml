@@ -1,0 +1,36 @@
+[project]
+name = "umbra"
+version = "0.0.0"
+description = "Umbra Python workspace: API gateway, connectors, shadow runtime, and workers."
+requires-python = "==3.14.3"
+dependencies = []
+
+[tool.uv]
+# The repository root coordinates the workspace; it is not an installable distribution.
+package = false
+
+[tool.uv.workspace]
+members = [
+    "services/api",
+    "services/connectors",
+    "services/shadow-runtime",
+    "services/workers",
+]
+
+[dependency-groups]
+# Workspace-wide tooling. Service dependencies live in each member's manifest.
+dev = [
+    "pytest>=9.2.0,<10",
+    "pytest-asyncio>=1.5.0,<2",
+    "pytest-custom-exit-code>=0.3.0,<0.4",
+    "ruff>=0.17.6,<0.18",
+]
+
+[tool.pytest.ini_options]
+# Collect every service and the cross-area suite from one invocation. Implement tasks add the
+# test modules; Phase 0 has none, so the empty-suite exit code is suppressed rather than failing
+# the workspace check. Real collection and test failures still fail the run.
+testpaths = ["services", "tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--suppress-no-test-exit-code"

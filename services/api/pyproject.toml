@@ -1,0 +1,29 @@
+[project]
+name = "umbra-api"
+version = "0.0.0"
+description = "Umbra API gateway and domain services."
+requires-python = "==3.14.3"
+dependencies = [
+    "fastapi==0.165.1",
+    "uvicorn>=0.55.0,<0.56",
+    "sqlalchemy[asyncio]==2.1.9",
+    "alembic==1.20.1",
+    "pydantic==2.14.4",
+    "pydantic-settings>=2.16.4,<3",
+    "asyncpg>=0.32.0,<0.33",
+    "redis>=8.2.0,<9",
+    "httpx>=0.29.0,<1",
+]
+
+[tool.uv]
+# The gateway is an application, not a library. It ships the top-level `app` package and runs with
+# `uvicorn app.main:app --app-dir services/api`; installing it into the shared workspace venv would
+# collide with the connectors service, which also owns a top-level `app` package.
+package = false
+
+[tool.pytest.ini_options]
+# Run from this directory (or with this directory as the argument) so `import app` resolves here.
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--suppress-no-test-exit-code"

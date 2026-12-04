@@ -1,0 +1,23 @@
+target-version = "py314"
+line-length = 100
+
+src = [
+    "services/api",
+    "services/connectors",
+    "services/shadow-runtime/src",
+    "services/workers/src",
+]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # import sorting
+    "UP",  # pyupgrade
+    "B",   # bugbear
+    "RUF", # ruff-specific rules
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"
