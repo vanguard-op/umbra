@@ -115,9 +115,11 @@ the package's drift test compares the two.
 ### Web output
 
 - `dist/css/tokens.css` carries one `@theme` block mapping every token into Tailwind's namespaces —
-  `--color-*`, `--font-*`, `--text-*`, `--spacing-*`, `--radius-*`, `--shadow-*`, `--breakpoint-*` — with
-  values as `var()` references to mode-scoped variables, so switching mode re-themes without regenerating
-  the stylesheet.
+  `--color-*`, `--font-*`, `--text-*`, `--spacing-*`, `--radius-*`, `--shadow-*` — with values as `var()`
+  references to mode-scoped variables, so switching mode re-themes without regenerating the stylesheet.
+  Breakpoints are the exception: `--breakpoint-*` carries static `px` lengths, because Tailwind resolves
+  them inside `@media` parameters where `var()` is invalid. Mobile is the unprefixed base and emits no
+  breakpoint entry.
 - Mode scoping emits light under `:root`, dark under `[data-theme="dark"]`, and dark under
   `prefers-color-scheme` when no attribute is set. These are the only dark-mode switches; `apps/web` and
   `apps/admin` do not add another.
