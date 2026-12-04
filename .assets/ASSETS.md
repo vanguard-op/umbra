@@ -18,9 +18,9 @@ A flat 2D vector negative-space brand mark: a solid circular disc with a crescen
 
 | Slot | File | Status |
 |---|---|---|
-| master | brand/master.svg | Pending |
-| app-icon | brand/app-icon.svg | Pending |
-| favicon | brand/favicon.svg | Pending |
+| master | brand/master.svg | Done |
+| app-icon | brand/app-icon.svg | Done |
+| favicon | brand/favicon.svg | Done |
 
 ## navigation-icons — Iconography
 
