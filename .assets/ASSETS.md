@@ -18,9 +18,9 @@ A flat 2D vector pictorial brand mark: a head-and-shoulders figure standing at t
 
 | Slot | File | Status |
 |---|---|---|
-| master | brand/master.svg | Pending |
-| app-icon | brand/app-icon.svg | Pending |
-| favicon | brand/favicon.svg | Pending |
+| master | brand/master.svg | Done |
+| app-icon | brand/app-icon.svg | Done |
+| favicon | brand/favicon.svg | Done |
 
 ## navigation-icons — Iconography
 
