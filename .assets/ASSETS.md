@@ -9,7 +9,7 @@ One section per asset family: the prompt block that produces it, then its slot t
 
 **Prompt:**
 ```text
-A flat 2D vector negative-space brand mark: a solid circular disc with a crescent cut from its lower right, so the remaining mass reads as a head and the void reads as the shadow it casts. The silhouette reads as a person with their shadow standing just behind them. Build it from two shapes only, a disc and a crescent cut joined at one tangent: compact and bold, reading as one closed silhouette with no interior detail at 16px. Solid brand violet (#4B3FBF) on a pure white (#FFFFFF) field, centered on a square 1:1 canvas with wide margins, 1024x1024 px master artboard. Flat vector only: no gradients, no shadows, no texture, no text, no mockups, no extra elements, no outer border.
+A flat 2D vector pictorial brand mark: a head-and-shoulders figure standing at the left and the shadow it casts stretching away to the lower right, the two joined at the ground so they read as one closed silhouette. The silhouette reads as a person and their shadow. Draw it as two filled masses with freeform outlines, not geometric primitives: compact and bold, reading as a person at 16px with no interior detail. Solid brand violet (#4B3FBF) on a pure white (#FFFFFF) field, centered on a square 1:1 canvas with wide margins, 1024x1024 px master artboard. Flat vector only: no gradients, blur, drop-shadow effects, texture, text, mockups, or extra elements; no outer border.
 ```
 
 **Variants:**
