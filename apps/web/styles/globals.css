@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@layer base {
+  html {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  ::selection {
+    background-color: var(--color-dusk-300);
+    color: var(--color-text-primary);
+  }
+}
