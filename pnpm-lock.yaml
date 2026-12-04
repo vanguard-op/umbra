@@ -28,6 +28,18 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
 
+  packages/design:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4))
+
 packages:
 
   '@jridgewell/resolve-uri@3.1.3':
