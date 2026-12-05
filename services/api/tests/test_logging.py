@@ -10,6 +10,8 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.friends.router import router as friends_router
+from app.gateway.principal import SessionStore
 from app.main import create_app
 from app.settings import Settings
 from app.telemetry.logging import (
@@ -114,6 +116,53 @@ def test_access_log_excludes_query_string_and_credentials(
     serialized = repr(record.__dict__)
     for secret in ("owner@example.com", "access-token-value"):
         assert secret not in serialized
+
+
+def _invite_client(settings: Settings, fake_redis) -> TestClient:
+    """Build the gateway with the invite routes mounted, as a deployed app does."""
+    app = create_app(settings)
+    app.state.redis = fake_redis
+    app.state.sessions = SessionStore(fake_redis, settings.access_token_ttl_seconds)
+    app.include_router(friends_router, prefix="/v1")
+    return TestClient(app)
+
+
+def test_access_log_records_route_template_not_invite_token(
+    settings: Settings,
+    fake_redis,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The invite token travels in the path and never reaches the access record (C-001)."""
+    caplog.set_level(logging.INFO, logger="app.request")
+    token = "single-use-invite-token-value"
+
+    with _invite_client(settings, fake_redis) as client:
+        client.post(
+            f"/v1/invites/{token}/resolution",
+            json={"shadowConsent": "one_time"},
+        )
+
+    record = next(item for item in caplog.records if item.name == "app.request")
+    assert record.path == "/v1/invites/{inviteToken}/resolution"
+    assert token not in repr(record.__dict__)
+
+
+def test_access_log_redacts_invite_token_when_no_route_matched(
+    settings: Settings,
+    fake_redis,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unmatched invite path has no template, so its token segment is redacted."""
+    caplog.set_level(logging.INFO, logger="app.request")
+    token = "single-use-invite-token-value"
+
+    with _invite_client(settings, fake_redis) as client:
+        response = client.get(f"/v1/invites/{token}/not-a-route")
+
+    assert response.status_code == 404
+    record = next(item for item in caplog.records if item.name == "app.request")
+    assert record.path == "/v1/invites/{redacted}/not-a-route"
+    assert token not in repr(record.__dict__)
 
 
 def test_lifespan_keeps_foreign_root_handlers_and_caplog_works(
