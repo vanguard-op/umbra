@@ -22,7 +22,9 @@ from app.settings import get_settings
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Alembic's ini logging config names only its own loggers. Do not disable
+    # loggers that other workspace services or the test runner already own.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 
 def _database_url() -> str:

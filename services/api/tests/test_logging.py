@@ -10,6 +10,8 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.main import create_app
+from app.settings import Settings
 from app.telemetry.logging import (
     REDACTED,
     JsonFormatter,
@@ -112,3 +114,36 @@ def test_access_log_excludes_query_string_and_credentials(
     serialized = repr(record.__dict__)
     for secret in ("owner@example.com", "access-token-value"):
         assert secret not in serialized
+
+
+def test_lifespan_keeps_foreign_root_handlers_and_caplog_works(
+    settings: Settings,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Booting the app must not drop a test runner's root capture handler."""
+    caplog.set_level(logging.INFO, logger="tests.lifespan")
+    root = logging.getLogger()
+    foreign = logging.StreamHandler(io.StringIO())
+    root.addHandler(foreign)
+    json_handlers_before = {
+        handler
+        for handler in root.handlers
+        if getattr(handler, "_umbra_json_handler", False)
+    }
+
+    try:
+        with TestClient(create_app(settings)):
+            logging.getLogger("tests.lifespan").info("captured after startup")
+
+        assert foreign in root.handlers
+        assert any(
+            record.message == "captured after startup" for record in caplog.records
+        )
+    finally:
+        root.removeHandler(foreign)
+        for handler in list(root.handlers):
+            if (
+                getattr(handler, "_umbra_json_handler", False)
+                and handler not in json_handlers_before
+            ):
+                root.removeHandler(handler)

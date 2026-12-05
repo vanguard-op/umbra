@@ -123,19 +123,30 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging(level: str) -> None:
-    """Route process logging through the JSON formatter exactly once."""
+    """Add the structured JSON handler once, leaving other root handlers alone.
+
+    A test runner, an embedding process, or a platform collector may already own a
+    root handler. Removing it would silently drop those records, so configuration
+    is additive: the first call installs the JSON handler and later calls only
+    refresh its level.
+    """
     root = logging.getLogger()
     root.setLevel(level)
-    for handler in list(root.handlers):
-        if not getattr(handler, "_umbra_json_handler", False):
-            root.removeHandler(handler)
 
-    if not any(getattr(handler, "_umbra_json_handler", False) for handler in root.handlers):
-        handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(JsonFormatter())
-        handler.setLevel(level)
-        handler._umbra_json_handler = True  # type: ignore[attr-defined]
-        root.addHandler(handler)
+    json_handler = next(
+        (
+            handler
+            for handler in root.handlers
+            if getattr(handler, "_umbra_json_handler", False)
+        ),
+        None,
+    )
+    if json_handler is None:
+        json_handler = logging.StreamHandler(sys.stdout)
+        json_handler.setFormatter(JsonFormatter())
+        json_handler._umbra_json_handler = True  # type: ignore[attr-defined]
+        root.addHandler(json_handler)
+    json_handler.setLevel(level)
 
     # Route uvicorn's own events through the JSON handler, and let the gateway's
     # access record replace uvicorn's unredacted access line.

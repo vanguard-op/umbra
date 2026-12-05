@@ -7,7 +7,9 @@ honest against ``docs/Umbra/schema.md``.
 
 from __future__ import annotations
 
+import io
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -157,6 +159,30 @@ def test_migrations_run_from_an_empty_database_and_match_orm_metadata(
         engine.dispose()
 
     assert diff == []
+
+
+def test_alembic_logging_configuration_keeps_existing_loggers(
+    tmp_path: Path,
+) -> None:
+    """Alembic's ini logging setup must not disable another service's logger."""
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    logger = logging.getLogger("tests.alembic")
+    logger.handlers = [handler]
+    logger.propagate = False
+    logger.setLevel(logging.INFO)
+    logger.disabled = False
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{tmp_path / 'umbra.sqlite3'}")
+
+    try:
+        command.upgrade(config, "head")
+        logger.info("still enabled after migration")
+    finally:
+        logger.handlers = []
+        logger.disabled = False
+
+    assert "still enabled after migration" in stream.getvalue()
 
 
 @pytest.mark.parametrize("revision", ["0001_baseline", HEAD_REVISION])
