@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
 
+import { ThemeScript } from "@/components/theme";
+import { TelemetryProvider } from "@/lib/telemetry";
+
 import "../styles/globals.css";
 
 // The token layer names these families and their fallbacks; next/font registers
@@ -33,8 +36,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html
       lang="en"
       className={`${display.variable} ${body.variable} ${mono.variable}`}
+      suppressHydrationWarning
     >
-      <body className="font-body">{children}</body>
+      <head>
+        <ThemeScript />
+      </head>
+      <body className="font-body">
+        <TelemetryProvider>{children}</TelemetryProvider>
+      </body>
     </html>
   );
 }

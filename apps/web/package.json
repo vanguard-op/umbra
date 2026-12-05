@@ -4,17 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build",
+    "predev": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build; test -f ../../packages/core/dist/index.js || pnpm --filter @umbra/core build",
     "dev": "next dev --port 3000",
-    "prebuild": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build",
+    "prebuild": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build; test -f ../../packages/core/dist/index.js || pnpm --filter @umbra/core build",
     "build": "next build",
+    "prestart": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build; test -f ../../packages/core/dist/index.js || pnpm --filter @umbra/core build",
     "start": "next start --port 3000",
     "typegen": "next typegen",
+    "pretest": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build; test -f ../../packages/core/dist/index.js || pnpm --filter @umbra/core build",
     "test": "vitest run",
-    "prelint": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build",
-    "lint": "next typegen && tsc --noEmit && node ../../packages/design/src/audit/cli.ts"
+    "prelint": "test -f ../../packages/design/dist/css/tokens.css || pnpm --filter @umbra/design build; test -f ../../packages/core/dist/index.js || pnpm --filter @umbra/core build",
+    "lint": "next typegen && tsc --noEmit && node ../../packages/design/src/audit/cli.ts",
+    "generate:api": "npx --yes openapi-typescript@7.13.0 ../../.contracts/api/openapi.yaml -o lib/api/schema.d.ts"
   },
   "dependencies": {
+    "@umbra/core": "workspace:*",
     "@umbra/design": "workspace:*",
     "next": "16.5.0",
     "react": "19.3.1",
