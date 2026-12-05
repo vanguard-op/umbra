@@ -141,6 +141,26 @@ async def test_group_delete_is_blocked_while_a_policy_rule_scopes_to_it(
         assert (await session.scalars(FriendGroupMember.__table__.select())).all() == []
 
 
+async def test_group_delete_is_not_blocked_by_a_rule_for_another_group(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    headers = await auth(dana.id)
+    scoped_group_id = (
+        await client.post("/v1/friend-groups", json={"name": "Scoped"}, headers=headers)
+    ).json()["id"]
+    other_group_id = (
+        await client.post("/v1/friend-groups", json={"name": "Other"}, headers=headers)
+    ).json()["id"]
+    await create_group_rule(database, user_id=dana.id, group_id=scoped_group_id)
+
+    deleted = await client.delete(f"/v1/friend-groups/{other_group_id}", headers=headers)
+
+    assert deleted.status_code == 204
+    remaining = (await client.get("/v1/friend-groups", headers=headers)).json()["items"]
+    assert [group["id"] for group in remaining] == [scoped_group_id]
+
+
 async def test_group_name_is_bounded(database, client: httpx.AsyncClient, auth) -> None:
     dana = await create_user(database, display_name="Dana")
     headers = await auth(dana.id)

@@ -1,9 +1,8 @@
 """Async SQLAlchemy access for the friend graph (C-001; FEAT-003).
 
 Every query that returns an owner-scoped resource filters by the caller's
-identifier in SQL. Reads of the account table are limited to the counterpart
-projection the social screens declare, and the only policy-table read is the
-guard that refuses to delete a group still used as a policy scope.
+identifier in SQL. The repository reads and writes only the tables the friend
+graph owns; account and policy reads go through their owning services.
 """
 
 from __future__ import annotations
@@ -18,12 +17,8 @@ from app.friends.pagination import decode_cursor
 from app.persistence.models.enums import (
     FriendshipStatus,
     InviteStatus,
-    PolicyScopeType,
     ShadowConsent,
-    UserStatus,
 )
-from app.persistence.models.identity import User
-from app.persistence.models.policy import PolicyRule
 
 
 def _apply_cursor(
@@ -42,25 +37,6 @@ def _apply_cursor(
             and_(timestamp_column == timestamp, identifier_column < identifier),
         )
     )
-
-
-async def get_user(session: AsyncSession, user_id: str) -> User | None:
-    return await session.get(User, user_id)
-
-
-async def get_active_user(session: AsyncSession, user_id: str) -> User | None:
-    """Return an account that still exists and has not been deleted."""
-    user = await session.get(User, user_id)
-    if user is None or user.status == UserStatus.DELETED:
-        return None
-    return user
-
-
-async def get_users(session: AsyncSession, user_ids: set[str]) -> dict[str, User]:
-    if not user_ids:
-        return {}
-    rows = (await session.scalars(select(User).where(User.id.in_(user_ids)))).all()
-    return {user.id: user for user in rows}
 
 
 async def get_friendship_for_participant(
@@ -267,18 +243,6 @@ async def add_group(
     session.add(group)
     await session.flush()
     return group
-
-
-async def policy_rules_using_group(session: AsyncSession, group_id: str) -> bool:
-    statement = (
-        select(PolicyRule.id)
-        .where(
-            PolicyRule.scope_type == PolicyScopeType.GROUP,
-            PolicyRule.scope_id == group_id,
-        )
-        .limit(1)
-    )
-    return await session.scalar(statement) is not None
 
 
 async def delete_group(session: AsyncSession, group: FriendGroup) -> None:
