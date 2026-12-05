@@ -252,6 +252,10 @@ class PolicyService:
         if "decision" in changes:
             rule.decision = changes["decision"]
         if "spend_limit_cents" in changes:
+            # C-001 revision 9: an explicit null clears the saved ceiling, while
+            # omitting the property leaves it unchanged. ``exclude_unset`` above
+            # keeps that distinction; the resolver reads a cleared ceiling as no
+            # cap, which is not the same as zero.
             rule.spend_limit_cents = changes["spend_limit_cents"]
         rule.quiet_start = quiet_start
         rule.quiet_end = quiet_end

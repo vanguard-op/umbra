@@ -189,6 +189,7 @@ describe("RuleEditorView", () => {
         quietStart: null,
         quietEnd: null,
         clearQuietWindow: false,
+        clearSpendLimit: false,
       }),
     );
     expect(mocks.dispatch).toHaveBeenCalledWith("policy_rule_changed", {
@@ -199,7 +200,7 @@ describe("RuleEditorView", () => {
     expect(mocks.push).toHaveBeenCalledWith("/settings/policy");
   });
 
-  it("blocks clearing a saved spend limit and explains why", () => {
+  it("clears a saved spend limit when the field is emptied", async () => {
     const rule = policyRule("rule-1", {
       actionCategory: "purchases",
       decision: "ask",
@@ -222,11 +223,50 @@ describe("RuleEditorView", () => {
     });
 
     expect(
-      screen.getByText(
-        "This rule has a limit. Enter a new limit, or delete the rule to remove it.",
-      ),
+      screen.getByText("Saving with this blank removes the spend limit."),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save rule" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save rule" }));
+
+    await waitFor(() =>
+      expect(mocks.saveRuleAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ruleId: "rule-1",
+          spendLimitCents: null,
+          clearSpendLimit: true,
+        }),
+      ),
+    );
+  });
+
+  it("keeps an untouched saved spend limit when the field is unchanged", async () => {
+    const rule = policyRule("rule-1", {
+      actionCategory: "purchases",
+      decision: "allow",
+      spendLimitCents: 5_000,
+    });
+
+    render(
+      <RuleEditorView
+        rule={rule}
+        rules={[rule]}
+        friendships={FRIENDS}
+        groups={GROUPS}
+        locale="en-US"
+        timeZone="Europe/Berlin"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save rule" }));
+
+    await waitFor(() =>
+      expect(mocks.saveRuleAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ruleId: "rule-1",
+          spendLimitCents: 5_000,
+          clearSpendLimit: false,
+        }),
+      ),
+    );
   });
 
   it("marks an emptied saved window as a clear, not an unchanged empty pair", async () => {

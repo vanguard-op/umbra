@@ -13,7 +13,14 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 from app.persistence.models.enums import (
@@ -70,6 +77,17 @@ class PolicyRuleRead(BaseModel):
     approval_window_minutes: int | None = None
     created_at: datetime
     updated_at: datetime
+
+    @model_serializer(mode="wrap")
+    def _omit_none(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        """Omit unset optional properties (C-001 revision 9, PolicyRule).
+
+        ``spendLimitCents`` is absent for a rule with no ceiling, and a cleared
+        limit is absent on the next read rather than sent as null. The response
+        page keeps its own required nullable cursor, so this lives on the item
+        model instead of a route-level ``exclude_none``.
+        """
+        return {key: value for key, value in handler(self).items() if value is not None}
 
 
 class PolicyRulePage(BaseModel):

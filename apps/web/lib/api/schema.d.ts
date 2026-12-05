@@ -1889,7 +1889,14 @@ export interface components {
             scopeId?: components["schemas"]["scopeId"];
             actionCategory?: components["schemas"]["actionCategory"];
             decision?: components["schemas"]["decision"];
-            spendLimitCents?: components["schemas"]["spendLimitCents"];
+            /**
+             * @description The rule's saved spend ceiling: an integer replaces it, null clears it, and omitting the field
+             *     leaves it unchanged. A cleared limit leaves PolicyRule.spendLimitCents absent on the next read, so
+             *     the resolver applies no spend-limit constraint under the rule and PolicyRule.decision alone governs
+             *     purchase actions. A cleared limit is not zero: zero still blocks spending while the rule allows
+             *     other actions. The server re-evaluates open approvals the change affects.
+             */
+            spendLimitCents?: components["schemas"]["spendLimitCents"] | null;
             quietStart?: components["schemas"]["quietStart"];
             quietEnd?: components["schemas"]["quietEnd"];
             approvalWindowMinutes?: components["schemas"]["approvalWindowMinutes"];
