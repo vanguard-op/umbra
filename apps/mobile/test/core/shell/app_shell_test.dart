@@ -5,7 +5,9 @@ import 'package:umbra/app/app.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
+import 'package:umbra/features/home/data/home_providers.dart';
 
+import '../../features/home/support/home_fakes.dart';
 import '../support/fakes.dart';
 
 void main() {
@@ -26,6 +28,8 @@ void main() {
           connectivityStatusProvider.overrideWithValue(
             const AsyncData(ConnectivityStatus.online),
           ),
+          homeApiProvider.overrideWithValue(FakeHomeApi()),
+          homeCacheProvider.overrideWithValue(FakeHomeCache()),
         ],
         child: const UmbraApp(),
       ),

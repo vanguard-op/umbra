@@ -1,0 +1,61 @@
+import '../../../core/api/api_client.dart';
+import '../../../core/storage/cache_store.dart';
+import 'home_models.dart';
+
+/// The cached reads Screens 6 and 7 show while offline.
+///
+/// Home and Conversations read the same thread list, so both share one cache
+/// key; the approvals page backs the Home decision card. A cache miss returns
+/// null and the screen renders its declared empty state instead of a stale
+/// copy. The cache never holds credentials or message text beyond the last
+/// loaded summary the Offline states name.
+abstract class HomeCache {
+  Future<ThreadPage?> readThreads();
+
+  Future<void> writeThreads(ThreadPage page);
+
+  Future<ApprovalPage?> readApprovals();
+
+  Future<void> writeApprovals(ApprovalPage page);
+}
+
+class PreferencesHomeCache implements HomeCache {
+  const PreferencesHomeCache(this._store);
+
+  static const _threadsKey = 'home.threads.v1';
+  static const _approvalsKey = 'home.approvals.v1';
+
+  final JsonCacheStore _store;
+
+  @override
+  Future<ThreadPage?> readThreads() async =>
+      _decode(await _store.read(_threadsKey), ThreadPage.fromJson);
+
+  @override
+  Future<void> writeThreads(ThreadPage page) =>
+      _store.write(_threadsKey, page.toJson());
+
+  @override
+  Future<ApprovalPage?> readApprovals() async =>
+      _decode(await _store.read(_approvalsKey), ApprovalPage.fromJson);
+
+  @override
+  Future<void> writeApprovals(ApprovalPage page) =>
+      _store.write(_approvalsKey, page.toJson());
+
+  T? _decode<T>(
+    CachedValue? cached,
+    T Function(Map<String, Object?> json) decode,
+  ) {
+    if (cached == null) {
+      return null;
+    }
+    try {
+      return decode(asObjectMap(cached.value));
+    } catch (_) {
+      // A contract-shaped value is the only thing worth replaying; a corrupted
+      // snapshot falls back to the declared empty state.
+      return null;
+    }
+  }
+}

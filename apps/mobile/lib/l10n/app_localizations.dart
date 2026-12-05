@@ -939,6 +939,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t load your shadow. Your defaults are ready. You can still continue.'**
   String get shadowSettingsFailed;
+
+  /// Screen 6 app bar greeting that names the owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back, {name}'**
+  String homeGreeting(String name);
+
+  /// Screen 6 greeting when the owner display name is not loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back'**
+  String get homeGreetingFallback;
+
+  /// Screen 6 supporting line under the greeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Here is what needs you now.'**
+  String get homeSubtitle;
+
+  /// Screen 6 action that opens Invite Friend; it is the single empty-state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a friend'**
+  String get homeInviteAction;
+
+  /// Label on the Screen 6 decision card.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your decision'**
+  String get homeDecisionLabel;
+
+  /// Screen 6 decision card supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the conversation to review the details.'**
+  String get homeDecisionDetail;
+
+  /// Screen 6 decision card expiry line.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {when}'**
+  String homeDecisionExpires(String when);
+
+  /// Screen 6 primary action that opens the first waiting approval.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Review approvals} other{Review approvals ({count})}}'**
+  String homeReviewApprovals(int count);
+
+  /// Screen 6 active-threads section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Active threads'**
+  String get homeThreadsHeading;
+
+  /// Screen 6 link that opens Conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'All conversations'**
+  String get homeThreadsAll;
+
+  /// Screen 6 Active threads empty line.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversation in the last seven days.'**
+  String get homeThreadsEmpty;
+
+  /// Screen 6 link from the active-threads empty line to Friends.
+  ///
+  /// In en, this message translates to:
+  /// **'See your friends'**
+  String get homeThreadsFriends;
+
+  /// Screen 6 inline error when the approvals section fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Approvals could not load. Check your connection and try again.'**
+  String get homeApprovalsError;
+
+  /// Screen 6 inline error when the active-threads section fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Active threads could not load. Check your connection and try again.'**
+  String get homeThreadsError;
+
+  /// Screen 6 Error state when the screen itself fails to compose.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load your home. Check your connection and try again.'**
+  String get homeGenericError;
+
+  /// Screen 7 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get conversationsTitle;
+
+  /// Screen 7 supporting line under the title.
+  ///
+  /// In en, this message translates to:
+  /// **'Every conversation your shadow is part of, in one place.'**
+  String get conversationsSubtitle;
+
+  /// Accessible label and placeholder for the Screen 7 search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search conversations'**
+  String get conversationsSearchLabel;
+
+  /// Screen 7 search field placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by friend or message'**
+  String get conversationsSearchPlaceholder;
+
+  /// Accessible label for clearing the Screen 7 search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get conversationsClearSearch;
+
+  /// Accessible label for the Screen 7 filter tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter conversations'**
+  String get conversationsFiltersLabel;
+
+  /// Screen 7 active filter tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get conversationsTabActive;
+
+  /// Screen 7 waiting filter tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get conversationsTabWaiting;
+
+  /// Screen 7 closed filter tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get conversationsTabClosed;
+
+  /// Screen 7 Empty thread illustration description for assistive technology.
+  ///
+  /// In en, this message translates to:
+  /// **'Two blank message cards with an empty gap between them'**
+  String get conversationsEmptyIllustrationAlt;
+
+  /// Screen 7 empty state when a search or filter matches nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversation matches.'**
+  String get conversationsNoMatchTitle;
+
+  /// Screen 7 no-match supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different search or filter.'**
+  String get conversationsNoMatchBody;
+
+  /// Screen 7 action that clears the search and filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get conversationsNoMatchAction;
+
+  /// Screen 7 inline error when the list fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations could not load. Check your connection and try again.'**
+  String get conversationsError;
+
+  /// Screen 7 Error state when the screen itself fails to compose.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load your conversations. Check your connection and try again.'**
+  String get conversationsGenericError;
+
+  /// Screen 7 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading conversations'**
+  String get conversationsLoading;
+
+  /// Row name when the counterpart is absent from the thread list page.
+  ///
+  /// In en, this message translates to:
+  /// **'A friend'**
+  String get threadFallbackName;
+
+  /// Thread row preview when the conversation has no message.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet.'**
+  String get threadNoMessage;
+
+  /// Thread row next action when an approval waits on the owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting on you'**
+  String get threadStatusWaiting;
+
+  /// Thread row next action for an active thread.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get threadStatusActive;
+
+  /// Thread row next action for a paused thread.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get threadStatusPaused;
+
+  /// Thread row next action for a closed thread.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get threadStatusClosed;
+
+  /// Relative future time in minutes for a decision expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{in 1 minute} other{in {count} minutes}}'**
+  String timeInMinutes(int count);
+
+  /// Relative future time in hours for a decision expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{in 1 hour} other{in {count} hours}}'**
+  String timeInHours(int count);
+
+  /// Relative future time in days for a decision expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{in 1 day} other{in {count} days}}'**
+  String timeInDays(int count);
+
+  /// Relative time under one minute for a thread row or decision card.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get timeJustNow;
+
+  /// Relative time in minutes for a thread row or decision card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute ago} other{{count} minutes ago}}'**
+  String timeMinutesAgo(int count);
+
+  /// Relative time in hours for a thread row or decision card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour ago} other{{count} hours ago}}'**
+  String timeHoursAgo(int count);
+
+  /// Relative time in days for a thread row or decision card.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
+  String timeDaysAgo(int count);
 }
 
 class _AppLocalizationsDelegate

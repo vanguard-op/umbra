@@ -474,4 +474,204 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shadowSettingsFailed =>
       'We couldn\'t load your shadow. Your defaults are ready. You can still continue.';
+
+  @override
+  String homeGreeting(String name) {
+    return 'Welcome back, $name';
+  }
+
+  @override
+  String get homeGreetingFallback => 'Welcome back';
+
+  @override
+  String get homeSubtitle => 'Here is what needs you now.';
+
+  @override
+  String get homeInviteAction => 'Invite a friend';
+
+  @override
+  String get homeDecisionLabel => 'Needs your decision';
+
+  @override
+  String get homeDecisionDetail =>
+      'Open the conversation to review the details.';
+
+  @override
+  String homeDecisionExpires(String when) {
+    return 'Expires $when';
+  }
+
+  @override
+  String homeReviewApprovals(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Review approvals ($count)',
+      one: 'Review approvals',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeThreadsHeading => 'Active threads';
+
+  @override
+  String get homeThreadsAll => 'All conversations';
+
+  @override
+  String get homeThreadsEmpty => 'No conversation in the last seven days.';
+
+  @override
+  String get homeThreadsFriends => 'See your friends';
+
+  @override
+  String get homeApprovalsError =>
+      'Approvals could not load. Check your connection and try again.';
+
+  @override
+  String get homeThreadsError =>
+      'Active threads could not load. Check your connection and try again.';
+
+  @override
+  String get homeGenericError =>
+      'We couldn\'t load your home. Check your connection and try again.';
+
+  @override
+  String get conversationsTitle => 'Conversations';
+
+  @override
+  String get conversationsSubtitle =>
+      'Every conversation your shadow is part of, in one place.';
+
+  @override
+  String get conversationsSearchLabel => 'Search conversations';
+
+  @override
+  String get conversationsSearchPlaceholder => 'Search by friend or message';
+
+  @override
+  String get conversationsClearSearch => 'Clear search';
+
+  @override
+  String get conversationsFiltersLabel => 'Filter conversations';
+
+  @override
+  String get conversationsTabActive => 'Active';
+
+  @override
+  String get conversationsTabWaiting => 'Waiting';
+
+  @override
+  String get conversationsTabClosed => 'Closed';
+
+  @override
+  String get conversationsEmptyIllustrationAlt =>
+      'Two blank message cards with an empty gap between them';
+
+  @override
+  String get conversationsNoMatchTitle => 'No conversation matches.';
+
+  @override
+  String get conversationsNoMatchBody => 'Try a different search or filter.';
+
+  @override
+  String get conversationsNoMatchAction => 'Clear filters';
+
+  @override
+  String get conversationsError =>
+      'Conversations could not load. Check your connection and try again.';
+
+  @override
+  String get conversationsGenericError =>
+      'We couldn\'t load your conversations. Check your connection and try again.';
+
+  @override
+  String get conversationsLoading => 'Loading conversations';
+
+  @override
+  String get threadFallbackName => 'A friend';
+
+  @override
+  String get threadNoMessage => 'No messages yet.';
+
+  @override
+  String get threadStatusWaiting => 'Waiting on you';
+
+  @override
+  String get threadStatusActive => 'In progress';
+
+  @override
+  String get threadStatusPaused => 'Paused';
+
+  @override
+  String get threadStatusClosed => 'Closed';
+
+  @override
+  String timeInMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'in $count minutes',
+      one: 'in 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeInHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'in $count hours',
+      one: 'in 1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'in $count days',
+      one: 'in 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timeJustNow => 'Just now';
+
+  @override
+  String timeMinutesAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes ago',
+      one: '1 minute ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeHoursAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timeDaysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '1 day ago',
+    );
+    return '$_temp0';
+  }
 }

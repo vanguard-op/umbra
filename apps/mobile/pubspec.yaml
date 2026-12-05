@@ -44,6 +44,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/master.svg
+    - assets/empty-thread/master.png
     - assets/name-card/master.png
     - assets/fonts/OFL-Newsreader.txt
     - assets/fonts/OFL-Inter.txt
