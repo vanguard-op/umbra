@@ -1,0 +1,185 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:umbra/features/threads/data/thread_models.dart';
+import 'package:umbra/features/threads/data/thread_selection.dart';
+
+import 'support/thread_fakes.dart';
+
+void main() {
+  test('orders messages oldest first', () {
+    final older = threadItem(
+      message: threadMessage(
+        id: 'older',
+        createdAt: DateTime.utc(2026, 12, 5, 9),
+      ),
+    );
+    final newer = threadItem(
+      message: threadMessage(
+        id: 'newer',
+        createdAt: DateTime.utc(2026, 12, 5, 11),
+      ),
+    );
+
+    final ordered = chronologicalThreadMessages([newer, older]);
+
+    expect(ordered.map((item) => item.message.id), ['older', 'newer']);
+  });
+
+  test('an owner owns both their own messages and their shadow messages', () {
+    final shadows = threadDetail().shadows;
+    expect(
+      isOwnMessage(
+        threadMessage(
+          senderType: 'human',
+          senderUserId: 'user-1',
+          senderShadowId: null,
+        ),
+        'user-1',
+        shadows,
+      ),
+      isTrue,
+    );
+    expect(
+      isOwnMessage(
+        threadMessage(senderShadowId: 'shadow-1'),
+        'user-1',
+        shadows,
+      ),
+      isTrue,
+    );
+    expect(
+      isOwnMessage(
+        threadMessage(senderShadowId: 'shadow-2'),
+        'user-1',
+        shadows,
+      ),
+      isFalse,
+    );
+  });
+
+  test('the latest visible shadow message skips another party\'s held '
+      'message', () {
+    final visible = threadItem(
+      message: threadMessage(
+        id: 'visible',
+        createdAt: DateTime.utc(2026, 12, 5, 10),
+      ),
+    );
+    final hidden = threadItem(
+      message: threadMessage(
+        id: 'hidden',
+        senderShadowId: 'shadow-2',
+        status: 'held',
+        createdAt: DateTime.utc(2026, 12, 5, 11),
+      ),
+      hold: threadHold(messageId: 'hidden'),
+    );
+
+    final latest = latestVisibleShadowMessage(
+      [visible, hidden],
+      currentUserId: 'user-1',
+      shadows: threadDetail().shadows,
+    );
+
+    expect(latest?.id, 'visible');
+  });
+
+  test('a self-harm hold turns on crisis resources until it is cleared', () {
+    final open = threadItem(hold: threadHold());
+    final cleared = threadItem(
+      hold: threadHold(id: 'hold-2', status: 'cleared'),
+    );
+
+    expect(selfHarmHold([open])?.category, 'self_harm');
+    expect(selfHarmHold([cleared]), isNull);
+  });
+
+  test('picks the pending approval attached to the thread that expires '
+      'soonest', () {
+    final later = threadApproval(
+      id: 'later',
+      expiresAt: DateTime.utc(2026, 12, 6, 18),
+    );
+    final sooner = threadApproval(
+      id: 'sooner',
+      expiresAt: DateTime.utc(2026, 12, 5, 18),
+    );
+    final otherThread = threadApproval(
+      id: 'other',
+      threadId: 'thread-2',
+      expiresAt: DateTime.utc(2026, 12, 5, 13),
+    );
+
+    final selected = approvalForThread([
+      later,
+      otherThread,
+      sooner,
+    ], 'thread-1');
+
+    expect(selected?.approval.id, 'sooner');
+  });
+
+  test('an approval is expired at its stated time and after a decision', () {
+    final approval = threadApproval();
+    expect(isApprovalExpired(approval.approval, threadTestNow), isFalse);
+    expect(
+      isApprovalExpired(
+        approval.approval,
+        threadTestNow.add(const Duration(hours: 7)),
+      ),
+      isTrue,
+    );
+    expect(
+      isApprovalExpired(
+        approval.approval.copyWith(status: 'denied'),
+        threadTestNow,
+      ),
+      isTrue,
+    );
+  });
+
+  test('finds the friendship behind the other participant', () {
+    final detail = threadDetail();
+    final friendship = friendshipForCounterpart(
+      detail,
+      'user-1',
+      threadFriendshipPage().items,
+    );
+
+    expect(friendship?.id, 'friendship-1');
+    expect(
+      friendshipForCounterpart(
+        threadDetail(kind: 'owner_shadow'),
+        'user-1',
+        threadFriendshipPage().items,
+      ),
+      isNull,
+    );
+  });
+
+  test('the composer is read-only when the thread closes or consent ends', () {
+    final active = ThreadData(
+      detail: threadDetail(),
+      messages: const [],
+      approval: null,
+      decision: null,
+      friendship: null,
+      offline: false,
+      consentEnded: false,
+      takenOver: false,
+    );
+    expect(composerStateFor(active), ThreadComposerState.editable);
+
+    expect(
+      composerStateFor(active.copyWith(detail: threadDetail(status: 'paused'))),
+      ThreadComposerState.paused,
+    );
+    expect(
+      composerStateFor(active.copyWith(consentEnded: true)),
+      ThreadComposerState.readOnly,
+    );
+    expect(
+      composerStateFor(active.copyWith(detail: threadDetail(status: 'closed'))),
+      ThreadComposerState.readOnly,
+    );
+  });
+}

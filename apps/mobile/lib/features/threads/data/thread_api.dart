@@ -1,0 +1,155 @@
+import '../../../core/api/api_client.dart';
+import 'thread_models.dart';
+
+/// The Screen 8 slice of C-001: the thread header, its paged history, the
+/// approval attached to it, the friendship that carries consent, and the
+/// report a recipient files (FEAT-004, FEAT-009, FEAT-010, FEAT-011).
+///
+/// Every call goes through [ApiClient] so the bearer, correlation identifier,
+/// refresh, and typed-failure rules stay in one place.
+class ThreadApi {
+  const ThreadApi(this._client);
+
+  final ApiClient _client;
+
+  /// Reads one thread with its participant and header projections
+  /// (`GET /v1/threads/{threadId}`).
+  Future<ThreadDetailEntity> getThread(String threadId) async {
+    final decoded = await _client.getJson(_threadPath(threadId));
+    return ThreadDetailEntity.fromJson(decoded);
+  }
+
+  /// Reads the newest page of the thread history
+  /// (`GET /v1/threads/{threadId}/messages`). Each item pairs a message with
+  /// its safety hold, so held and blocked messages render with their case
+  /// detail (C-001 revision 8, FEAT-011).
+  Future<ThreadMessagePage> listMessages(
+    String threadId, {
+    String? cursor,
+    int limit = 50,
+  }) async {
+    final decoded = await _client.getJson(
+      '${_threadPath(threadId)}/messages',
+      query: {
+        'limit': '$limit',
+        'cursor': ?(cursor == null || cursor.isEmpty ? null : cursor),
+      },
+    );
+    return ThreadMessagePage.fromJson(decoded);
+  }
+
+  /// Sends the owner's message with the idempotency key an offline replay
+  /// reuses (`POST /v1/threads/{threadId}/messages`).
+  Future<ThreadMessageItem> sendMessage(
+    String threadId, {
+    required String body,
+    required String idempotencyKey,
+  }) async {
+    final decoded = await _client.postJson(
+      '${_threadPath(threadId)}/messages',
+      body: {'body': body},
+      idempotencyKey: idempotencyKey,
+    );
+    return ThreadMessageItem.fromJson(decoded);
+  }
+
+  /// Pauses, resumes, or closes a thread (`PATCH /v1/threads/{threadId}`).
+  Future<ThreadEntity> updateThread(
+    String threadId, {
+    String? status,
+    String? disclosureState,
+  }) async {
+    final decoded = await _client.patchJson(
+      _threadPath(threadId),
+      body: {'status': ?status, 'disclosureState': ?disclosureState},
+    );
+    return ThreadEntity.fromJson(decoded);
+  }
+
+  /// Records the owner's takeover and stops the shadow from sending
+  /// (`POST /v1/threads/{threadId}/takeover`).
+  Future<ThreadDetailEntity> takeOver(String threadId) async {
+    final decoded = await _client.postJson('${_threadPath(threadId)}/takeover');
+    return ThreadDetailEntity.fromJson(decoded);
+  }
+
+  /// Lists the owner's approvals so the sheet can show the one attached to
+  /// this thread (`GET /v1/approvals`).
+  Future<ThreadApprovalPage> listApprovals({
+    String status = 'pending',
+    int limit = 100,
+  }) async {
+    final decoded = await _client.getJson(
+      '/v1/approvals',
+      query: {'status': status, 'limit': '$limit'},
+    );
+    return ThreadApprovalPage.fromJson(decoded);
+  }
+
+  /// Records an approval decision, carrying the owner's edits for an approved
+  /// action (`POST /v1/approvals/{approvalId}/decision`; C-001 revision 5).
+  Future<ThreadApprovalDecision> decideApproval(
+    String approvalId, {
+    required String status,
+    ApprovalActionEdits? edits,
+    String? note,
+    required String idempotencyKey,
+  }) async {
+    final decoded = await _client.postJson(
+      '/v1/approvals/${Uri.encodeComponent(approvalId)}/decision',
+      body: {
+        'status': status,
+        'edits': ?edits?.toJson(),
+        'note': ?(note == null || note.isEmpty ? null : note),
+      },
+      idempotencyKey: idempotencyKey,
+    );
+    return ThreadApprovalDecision.fromJson(decoded);
+  }
+
+  /// Lists accepted friendships so the screen finds the one behind this
+  /// thread (`GET /v1/friendships?status=accepted`).
+  Future<ThreadFriendshipPage> listFriendships({
+    String status = 'accepted',
+    int limit = 100,
+  }) async {
+    final decoded = await _client.getJson(
+      '/v1/friendships',
+      query: {'status': status, 'limit': '$limit'},
+    );
+    return ThreadFriendshipPage.fromJson(decoded);
+  }
+
+  /// Withdraws shadow consent for a friendship (`PATCH /v1/friendships/{id}`
+  /// with `shadowConsent: none`; FEAT-010).
+  Future<ThreadFriendship> withdrawConsent(String friendshipId) async {
+    final decoded = await _client.patchJson(
+      '/v1/friendships/${Uri.encodeComponent(friendshipId)}',
+      body: {'shadowConsent': 'none'},
+    );
+    return ThreadFriendship.fromJson(decoded);
+  }
+
+  /// Files a report against the thread, or against one message when named
+  /// (`POST /v1/reports`; FEAT-010, Screen 8).
+  Future<ThreadReportEntity> createReport({
+    required String threadId,
+    required String category,
+    required String detail,
+    String? messageId,
+  }) async {
+    final decoded = await _client.postJson(
+      '/v1/reports',
+      body: {
+        'threadId': threadId,
+        'category': category,
+        'detail': detail,
+        'messageId': ?messageId,
+      },
+    );
+    return ThreadReportEntity.fromJson(decoded);
+  }
+
+  String _threadPath(String threadId) =>
+      '/v1/threads/${Uri.encodeComponent(threadId)}';
+}

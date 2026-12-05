@@ -1203,6 +1203,1008 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
   String timeDaysAgo(int count);
+
+  /// App bar back action for Screen 8, returning to Conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'All conversations'**
+  String get threadBack;
+
+  /// App bar action that opens the thread menu (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Thread options'**
+  String get threadOptions;
+
+  /// App bar action that pauses delivery on the thread (FEAT-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Pause thread'**
+  String get threadPause;
+
+  /// App bar action that resumes a paused thread (FEAT-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Resume thread'**
+  String get threadResume;
+
+  /// Thread menu action that opens the report dialog (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get threadReport;
+
+  /// Thread menu action that opens the withdraw-consent dialog (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw consent'**
+  String get threadWithdraw;
+
+  /// Thread menu action that opens the takeover dialog (FEAT-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Take over'**
+  String get threadTakeOver;
+
+  /// Thread menu exit to the action log, disabled until FEAT-008.
+  ///
+  /// In en, this message translates to:
+  /// **'Action log'**
+  String get threadActionLog;
+
+  /// Reason shown for the disabled action log exit (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'The action log arrives with the activity screen.'**
+  String get threadActionLogUnavailable;
+
+  /// Badge that marks a shadow message as an automated agent (FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Agent'**
+  String get threadAgentBadge;
+
+  /// Fallback title for an owner-shadow thread when the shadow has no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow'**
+  String get threadYourShadow;
+
+  /// Fallback title when the other participant cannot be resolved.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation'**
+  String get threadFallbackFriend;
+
+  /// Fallback name for a participant whose display name is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This person'**
+  String get threadFallbackOwner;
+
+  /// Disclosure banner title for a shadow-to-shadow thread (FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Two shadows are speaking'**
+  String get threadDisclosureShadowTitle;
+
+  /// Disclosure banner body naming both owners (FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is between {owner}\'s shadow and {friend}\'s shadow. Each one speaks only for the person it represents.'**
+  String threadDisclosureShadowBody(String owner, String friend);
+
+  /// Disclosure banner title for an owner-shadow thread (FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow is speaking'**
+  String get threadDisclosureOwnerTitle;
+
+  /// Disclosure banner body for an owner-shadow thread (FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'{shadow} speaks for you in this conversation. It is an automated agent, and it says so on every message.'**
+  String threadDisclosureOwnerBody(String shadow);
+
+  /// Paused notice title (Screen 8 Paused).
+  ///
+  /// In en, this message translates to:
+  /// **'This thread is paused'**
+  String get threadPausedTitle;
+
+  /// Paused notice body (Screen 8 Paused).
+  ///
+  /// In en, this message translates to:
+  /// **'New messages are held until the thread resumes.'**
+  String get threadPausedBody;
+
+  /// Extra paused-notice line when a safety hold is open (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'A safety review is checking a message before this thread can continue.'**
+  String get threadPausedSafety;
+
+  /// Consent-ended notice title (Screen 8 Withdraw consent confirmed).
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow contact has ended'**
+  String get threadConsentEndedTitle;
+
+  /// Consent-ended notice body (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.'**
+  String get threadConsentEndedBody;
+
+  /// Takeover notice title (Screen 8 Takeover dialog Open).
+  ///
+  /// In en, this message translates to:
+  /// **'You are speaking for yourself'**
+  String get threadTakenOverTitle;
+
+  /// Takeover notice body (FEAT-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow has stopped sending in this conversation.'**
+  String get threadTakenOverBody;
+
+  /// Offline notice title (Screen 8 Offline).
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline'**
+  String get threadOfflineTitle;
+
+  /// Offline notice body (Screen 8 Offline).
+  ///
+  /// In en, this message translates to:
+  /// **'These are the messages already on this screen. Anything you write is queued and sent when the connection returns.'**
+  String get threadOfflineBody;
+
+  /// Banner title for a write waiting in the outbox (Screen 8 Offline).
+  ///
+  /// In en, this message translates to:
+  /// **'Queued to send when you are back online.'**
+  String get threadQueuedTitle;
+
+  /// Banner body for a queued write (Screen 8 Offline).
+  ///
+  /// In en, this message translates to:
+  /// **'This write is saved on your device and sends in order when the connection returns.'**
+  String get threadQueuedBody;
+
+  /// Action that discards a queued owner message before it sends.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard queued message'**
+  String get threadQueuedDiscard;
+
+  /// Crisis resources title (Screen 8 Crisis resources Self-harm).
+  ///
+  /// In en, this message translates to:
+  /// **'If you or someone else is in danger'**
+  String get threadCrisisTitle;
+
+  /// Crisis resources local emergency instruction (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'If you are in immediate danger, call your local emergency number now.'**
+  String get threadCrisisBody;
+
+  /// Published hotline copy shown with crisis resources (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'In the US and Canada, call or text 988 for the Suicide & Crisis Lifeline.'**
+  String get threadCrisisHotline;
+
+  /// Fallback when the crisis resource link fails (Screen 8 Crisis resources Unavailable).
+  ///
+  /// In en, this message translates to:
+  /// **'If the link does not open, call or text 988.'**
+  String get threadCrisisFallback;
+
+  /// Action that opens the published crisis resource link.
+  ///
+  /// In en, this message translates to:
+  /// **'Open 988lifeline.org'**
+  String get threadCrisisLink;
+
+  /// Inline message when the crisis link cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'The link did not open. Use the number above.'**
+  String get threadCrisisLinkFailed;
+
+  /// Accessible label for the message list (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get threadMessagesRegion;
+
+  /// Sender label for a system message.
+  ///
+  /// In en, this message translates to:
+  /// **'Umbra'**
+  String get threadSystemSender;
+
+  /// Sender label for the signed-in owner's own message.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get threadYouSender;
+
+  /// Line that names the person an agent message speaks for (FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'For {owner}'**
+  String threadForOwner(String owner);
+
+  /// Badge and status label for a held message (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Held'**
+  String get threadHeld;
+
+  /// Badge and status label for a blocked message (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get threadBlocked;
+
+  /// Status label for a cleared hold (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared'**
+  String get threadCleared;
+
+  /// Badge for a message whose delivery failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get threadNotSent;
+
+  /// Badge for an optimistic message still in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get threadSending;
+
+  /// Badge for a message waiting in the outbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get threadQueuedBadge;
+
+  /// Empty thread headline (Screen 8 Empty).
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet'**
+  String get threadEmptyTitle;
+
+  /// Empty thread body (Screen 8 Empty).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow will open with the request. You can also write the first message yourself.'**
+  String get threadEmptyBody;
+
+  /// Held message notice title (Screen 8 Message list Held).
+  ///
+  /// In en, this message translates to:
+  /// **'This message is held for review'**
+  String get threadHeldTitle;
+
+  /// Held message notice body (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'A safety reviewer is checking it before it can send.'**
+  String get threadHeldBody;
+
+  /// Blocked message notice title (Screen 8 Message list Blocked).
+  ///
+  /// In en, this message translates to:
+  /// **'This message was blocked'**
+  String get threadBlockedTitle;
+
+  /// Blocked message notice body (FEAT-011).
+  ///
+  /// In en, this message translates to:
+  /// **'A safety reviewer kept this message from sending.'**
+  String get threadBlockedBody;
+
+  /// Held message notice label for the hold category.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get threadCategoryLabel;
+
+  /// Held message notice label for the classifier score.
+  ///
+  /// In en, this message translates to:
+  /// **'Severity'**
+  String get threadSeverityLabel;
+
+  /// Held message notice label for the review state.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get threadStatusLabel;
+
+  /// Held message notice label for the hold reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get threadReasonLabel;
+
+  /// Shown when the safety check did not score the held message.
+  ///
+  /// In en, this message translates to:
+  /// **'Not scored'**
+  String get threadSeverityUnknown;
+
+  /// Fallback hold category label.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety review'**
+  String get threadGenericCategory;
+
+  /// Fallback held reason when the hold projection is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer is checking this message before it can send.'**
+  String get threadGenericHeldReason;
+
+  /// Fallback blocked reason when the hold projection is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer kept this message from sending.'**
+  String get threadGenericBlockedReason;
+
+  /// Support action shown with a held or blocked message (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get threadContactSupport;
+
+  /// Fallback when the support mail action cannot open.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support at support@umbra.app.'**
+  String get threadSupportEmail;
+
+  /// Hold category label for self_harm.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-harm risk'**
+  String get threadHoldSelfHarm;
+
+  /// Hold category label for violence.
+  ///
+  /// In en, this message translates to:
+  /// **'Violence risk'**
+  String get threadHoldViolence;
+
+  /// Hold category label for sexual.
+  ///
+  /// In en, this message translates to:
+  /// **'Sexual content'**
+  String get threadHoldSexual;
+
+  /// Hold category label for coercion.
+  ///
+  /// In en, this message translates to:
+  /// **'Coercion'**
+  String get threadHoldCoercion;
+
+  /// Hold category label for unclassified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not classified'**
+  String get threadHoldUnclassified;
+
+  /// Accessible label for the approval sheet (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Approval request'**
+  String get threadApprovalRegion;
+
+  /// Approval sheet title (Screen 8 Approval bottom sheet Ready).
+  ///
+  /// In en, this message translates to:
+  /// **'A decision needs you'**
+  String get threadApprovalTitle;
+
+  /// Approval sheet body explaining the pause (FEAT-007).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow paused here because this action is above your policy.'**
+  String get threadApprovalBody;
+
+  /// Approval sheet label for the risk level.
+  ///
+  /// In en, this message translates to:
+  /// **'Risk'**
+  String get threadApprovalRisk;
+
+  /// Approval sheet label for the action category.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get threadApprovalAction;
+
+  /// Approval sheet label for the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get threadApprovalCost;
+
+  /// Shown when the proposed action has no cost.
+  ///
+  /// In en, this message translates to:
+  /// **'No cost'**
+  String get threadApprovalNoCost;
+
+  /// Approval sheet label for the expiry time.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get threadApprovalExpires;
+
+  /// Approval sheet approve action.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get threadApprovalApprove;
+
+  /// Approval sheet edit action.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get threadApprovalEdit;
+
+  /// Approval sheet deny action.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get threadApprovalDeny;
+
+  /// Result after approving the action unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved. Your shadow can continue.'**
+  String get threadApprovalApproved;
+
+  /// Result after approving an edited action.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved with your changes.'**
+  String get threadApprovalEdited;
+
+  /// Result after denying the action.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied. Your shadow will tell the other side that the plan changed.'**
+  String get threadApprovalDenied;
+
+  /// Result when an approval decision is waiting in the outbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Your decision is queued and sends when the connection returns.'**
+  String get threadApprovalQueued;
+
+  /// Approval edit form title.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit this action'**
+  String get threadApprovalEditTitle;
+
+  /// Approval edit form explanation (C-001 revision 5).
+  ///
+  /// In en, this message translates to:
+  /// **'Change the plan text to adjust the time, place, or recipient, or change the amount. Everything else stays as proposed.'**
+  String get threadApprovalEditIntro;
+
+  /// Approval edit field label for the plan text.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan and time'**
+  String get threadApprovalEditPlan;
+
+  /// Approval edit field label for the amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get threadApprovalEditAmount;
+
+  /// Approval edit amount hint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the currency shown above.'**
+  String get threadApprovalEditAmountHint;
+
+  /// Approval edit submit action.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve edited action'**
+  String get threadApprovalEditApprove;
+
+  /// Approval edit cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as proposed'**
+  String get threadApprovalEditCancel;
+
+  /// Validation when an edit changes nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the plan or amount before approving.'**
+  String get threadApprovalEditNoChange;
+
+  /// Validation when the edited plan is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the plan before approving.'**
+  String get threadApprovalEditPlanEmpty;
+
+  /// Validation when the edited plan exceeds 500 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the plan under 500 characters.'**
+  String get threadApprovalEditPlanTooLong;
+
+  /// Validation when the edited amount is not a non-negative number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount of zero or more.'**
+  String get threadApprovalEditAmountInvalid;
+
+  /// Label for the edited plan after approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved plan'**
+  String get threadApprovalUpdatedPlan;
+
+  /// Label for the plan before the owner's edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed plan'**
+  String get threadApprovalPreviousPlan;
+
+  /// Label for the edited amount after approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved amount'**
+  String get threadApprovalUpdatedAmount;
+
+  /// Label for the amount before the owner's edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed amount'**
+  String get threadApprovalPreviousAmount;
+
+  /// Expired approval title (Screen 8 Approval bottom sheet Expired).
+  ///
+  /// In en, this message translates to:
+  /// **'This request expired'**
+  String get threadApprovalExpiredTitle;
+
+  /// Expired approval body.
+  ///
+  /// In en, this message translates to:
+  /// **'The action did not run. Ask your shadow for a new plan if you still want it.'**
+  String get threadApprovalExpiredBody;
+
+  /// Expired approval action that opens the composer with a fresh-plan request.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a new plan'**
+  String get threadApprovalRequestFresh;
+
+  /// Message placed in the composer after an expired approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Could you propose a new plan?'**
+  String get threadApprovalFreshMessage;
+
+  /// Approval exit to Action Detail, disabled until FEAT-008.
+  ///
+  /// In en, this message translates to:
+  /// **'View action detail'**
+  String get threadApprovalViewDetail;
+
+  /// Approval exit to Action Log, disabled until FEAT-008.
+  ///
+  /// In en, this message translates to:
+  /// **'View action log'**
+  String get threadApprovalViewLog;
+
+  /// Reason shown for the disabled action exits.
+  ///
+  /// In en, this message translates to:
+  /// **'Available with the action log.'**
+  String get threadApprovalUnavailable;
+
+  /// Risk label for low.
+  ///
+  /// In en, this message translates to:
+  /// **'Low risk'**
+  String get threadApprovalRiskLow;
+
+  /// Risk label for medium.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your check'**
+  String get threadApprovalRiskMedium;
+
+  /// Risk label for high.
+  ///
+  /// In en, this message translates to:
+  /// **'High risk'**
+  String get threadApprovalRiskHigh;
+
+  /// Action category label for messaging.
+  ///
+  /// In en, this message translates to:
+  /// **'Messaging'**
+  String get threadActionMessaging;
+
+  /// Action category label for scheduling.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling'**
+  String get threadActionScheduling;
+
+  /// Action category label for purchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase'**
+  String get threadActionPurchase;
+
+  /// Action category label for data_share.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sharing'**
+  String get threadActionDataShare;
+
+  /// Composer field label (Screen 8 Composer).
+  ///
+  /// In en, this message translates to:
+  /// **'Write as yourself'**
+  String get threadComposerLabel;
+
+  /// Composer placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message'**
+  String get threadComposerHint;
+
+  /// Composer send action.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get threadComposerSend;
+
+  /// Composer action while offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue message'**
+  String get threadComposerQueue;
+
+  /// Composer progress label while a message is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get threadComposerSending;
+
+  /// Composer validation when the draft is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message before sending.'**
+  String get threadComposerEmpty;
+
+  /// Composer validation when the draft exceeds the Message body limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the message under 4,000 characters.'**
+  String get threadComposerTooLong;
+
+  /// Composer note when the thread is closed or consent ended.
+  ///
+  /// In en, this message translates to:
+  /// **'This thread is read-only.'**
+  String get threadComposerReadOnly;
+
+  /// Composer note while the thread is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages are on hold while this thread is paused.'**
+  String get threadComposerPaused;
+
+  /// Composer note while offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your message will send when the connection returns.'**
+  String get threadComposerOfflineNote;
+
+  /// Report dialog title (Screen 8 Report dialog Default).
+  ///
+  /// In en, this message translates to:
+  /// **'Report this thread'**
+  String get threadReportTitle;
+
+  /// Report dialog introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what happened. Trust and Safety reads every report.'**
+  String get threadReportIntro;
+
+  /// Report dialog category field label.
+  ///
+  /// In en, this message translates to:
+  /// **'What is the problem?'**
+  String get threadReportCategoryLabel;
+
+  /// Report dialog detail field label.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened?'**
+  String get threadReportDetailLabel;
+
+  /// Report dialog detail field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the detail that helps a reviewer understand.'**
+  String get threadReportDetailHint;
+
+  /// Report dialog detail field placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened'**
+  String get threadReportDetailPlaceholder;
+
+  /// Report dialog submit action.
+  ///
+  /// In en, this message translates to:
+  /// **'Send report'**
+  String get threadReportSubmit;
+
+  /// Report dialog cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get threadReportCancel;
+
+  /// Report dialog close action after submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get threadReportClose;
+
+  /// Report dialog confirmation after the server accepts.
+  ///
+  /// In en, this message translates to:
+  /// **'Report received. Trust and Safety will review it.'**
+  String get threadReportReceived;
+
+  /// Report dialog confirmation supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer will check the case and take action if needed.'**
+  String get threadReportReceivedBody;
+
+  /// Report dialog state while offline; confirmation waits for the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report is queued and sends when the connection returns.'**
+  String get threadReportQueued;
+
+  /// Report dialog validation message.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a problem and describe what happened.'**
+  String get threadReportValidation;
+
+  /// Report category label for harassment.
+  ///
+  /// In en, this message translates to:
+  /// **'Harassment'**
+  String get threadReportHarassment;
+
+  /// Report category label for impersonation.
+  ///
+  /// In en, this message translates to:
+  /// **'Impersonation'**
+  String get threadReportImpersonation;
+
+  /// Report category label for sexual.
+  ///
+  /// In en, this message translates to:
+  /// **'Sexual content'**
+  String get threadReportSexual;
+
+  /// Report category label for self_harm.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-harm'**
+  String get threadReportSelfHarm;
+
+  /// Report category label for spam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get threadReportSpam;
+
+  /// Report category label for privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get threadReportPrivacy;
+
+  /// Withdraw consent dialog title (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw shadow consent'**
+  String get threadWithdrawTitle;
+
+  /// Withdraw consent dialog body (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'New messages from either shadow will stop and this thread becomes read-only. You can grant consent again from Friends.'**
+  String get threadWithdrawBody;
+
+  /// Withdraw consent confirm action.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw consent'**
+  String get threadWithdrawConfirm;
+
+  /// Withdraw consent cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep consent'**
+  String get threadWithdrawCancel;
+
+  /// Shown when a consent withdrawal waits in the outbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Consent withdrawal is queued and sends when the connection returns.'**
+  String get threadWithdrawQueued;
+
+  /// Takeover dialog title (Screen 8 Takeover dialog Open).
+  ///
+  /// In en, this message translates to:
+  /// **'Take over this conversation'**
+  String get threadTakeoverTitle;
+
+  /// Takeover dialog body (FEAT-004).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow will stop sending. You continue the conversation as yourself.'**
+  String get threadTakeoverBody;
+
+  /// Takeover confirm action.
+  ///
+  /// In en, this message translates to:
+  /// **'Take over'**
+  String get threadTakeoverConfirm;
+
+  /// Takeover cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get threadTakeoverCancel;
+
+  /// Accessible label for the thread loading skeleton (Screen 8 Loading).
+  ///
+  /// In en, this message translates to:
+  /// **'Loading this conversation'**
+  String get threadLoading;
+
+  /// Thread error title (Screen 8 Error).
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation did not load'**
+  String get threadErrorTitle;
+
+  /// Thread error body (Screen 8 Error).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was lost. Try again, or return to your conversations.'**
+  String get threadErrorBody;
+
+  /// Thread not-found title (Screen 8 Error).
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is not available'**
+  String get threadNotFoundTitle;
+
+  /// Thread not-found body.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been removed, or you may not be a participant.'**
+  String get threadNotFoundBody;
+
+  /// Thread error retry action.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get threadErrorRetry;
+
+  /// Thread error action returning to Conversations.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to conversations'**
+  String get threadErrorBack;
+
+  /// Offline thread error title when no cached snapshot exists.
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is not saved on this device'**
+  String get threadErrorOfflineTitle;
+
+  /// Offline thread error body when no cached snapshot exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect to load the conversation.'**
+  String get threadErrorOfflineBody;
+
+  /// Failure copy for an unauthenticated thread write.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Sign in again to keep reading this conversation.'**
+  String get threadActionSignedOut;
+
+  /// Failure copy for a forbidden thread write.
+  ///
+  /// In en, this message translates to:
+  /// **'This thread no longer accepts that action.'**
+  String get threadActionForbidden;
+
+  /// Failure copy for a conflict on a thread write.
+  ///
+  /// In en, this message translates to:
+  /// **'The thread changed before your action arrived. Reload to see the latest state.'**
+  String get threadActionConflict;
+
+  /// Failure copy when the thread is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'This thread is no longer available.'**
+  String get threadActionNotFound;
+
+  /// Failure copy when a write cannot reach the API.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection dropped. Your action was not sent.'**
+  String get threadActionOffline;
+
+  /// Failure copy for a rejected thread write payload.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the entry and try again.'**
+  String get threadActionValidation;
+
+  /// Failure copy for a rate-limited thread write.
+  ///
+  /// In en, this message translates to:
+  /// **'That was too fast. Wait a moment and try again.'**
+  String get threadActionRateLimited;
+
+  /// Generic thread write failure copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get threadActionGeneric;
+
+  /// Action that dismisses an inline thread failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get threadActionDismiss;
+
+  /// Action that retries a failed thread write.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get threadActionRetry;
 }
 
 class _AppLocalizationsDelegate

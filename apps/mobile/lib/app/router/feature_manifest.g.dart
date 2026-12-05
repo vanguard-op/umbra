@@ -5,9 +5,11 @@
 import 'feature_module.dart';
 import '../../features/home/feature.dart' as home;
 import '../../features/onboarding/feature.dart' as onboarding;
+import '../../features/threads/feature.dart' as threads;
 
 /// Every feature module the core router composes, in folder order.
 final appFeatureModules = <FeatureModule>[
   home.featureModule,
   onboarding.featureModule,
+  threads.featureModule,
 ];
