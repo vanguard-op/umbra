@@ -40,6 +40,7 @@ from app.gateway.dependencies import (
     require_idempotency_key,
 )
 from app.gateway.idempotency import IdempotencyStore, request_fingerprint
+from app.identity.dependencies import require_active_account
 from app.persistence.models.enums import ThreadKind, ThreadStatus
 
 router = APIRouter()
@@ -100,7 +101,7 @@ async def list_threads(
     status_code=201,
     operation_id="createThread",
     tags=["Threads"],
-    dependencies=[Depends(_write_limit)],
+    dependencies=[Depends(_write_limit), Depends(require_active_account)],
 )
 async def create_thread(
     payload: CreateThreadRequest,
@@ -190,7 +191,7 @@ async def list_messages(
     status_code=201,
     operation_id="createMessage",
     tags=["Messages"],
-    dependencies=[Depends(_write_limit)],
+    dependencies=[Depends(_write_limit), Depends(require_active_account)],
 )
 async def create_message(
     threadId: Annotated[str, Path(min_length=1)],

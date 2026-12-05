@@ -53,9 +53,10 @@ class ShadowMemoryRead(ReadModel):
     shadow_id: str
     kind: MemoryKind
     content: str
-    # C-001 declares sourceThreadId as a string and does not require it; a memory
-    # without a live source omits the property instead of sending null.
+    # C-001 does not require the source links; a memory without a live source
+    # omits the property instead of sending null (FEAT-002 source-removed state).
     source_thread_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    source_message_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     confidence: float = Field(ge=0, le=1)
     status: MemoryStatus
     created_at: datetime
@@ -94,6 +95,7 @@ class MemoryCandidate(WireModel):
     content: MemoryContent
     confidence: float = Field(ge=0, le=1)
     source_thread_id: OpaqueIdentifier | None = None
+    source_message_id: OpaqueIdentifier | None = None
 
 
 class MemoryRetrievalRequest(WireModel):

@@ -29,8 +29,18 @@
       "description": "The remembered statement. Sensitive personal data."
     },
     "sourceThreadId": {
-      "type": "string",
-      "description": "References the Thread where the statement was made, when one exists."
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the Thread where the statement was made, when one exists. Cleared when the thread is deleted; the memory keeps its statement."
+    },
+    "sourceMessageId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the Message where the statement was made, when one exists. Cleared when that message is deleted or its thread is deleted; the memory keeps its statement."
     },
     "confidence": {
       "type": "number",

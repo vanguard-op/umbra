@@ -65,6 +65,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@umbra/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@umbra/design':
         specifier: workspace:*
         version: link:../../packages/design

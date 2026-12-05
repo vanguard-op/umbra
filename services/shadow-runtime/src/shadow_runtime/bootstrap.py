@@ -17,7 +17,8 @@ from shadow_runtime.clients import (
 from shadow_runtime.config import Settings, verify_adk_pin
 from shadow_runtime.sessions.store import RedisProtocol, SessionStore
 from shadow_runtime.telemetry.events import Telemetry
-from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore, load_tool_catalog
+from shadow_runtime.tools import load_tool_catalog
+from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore
 from shadow_runtime.turns.pipeline import TurnPipeline
 
 

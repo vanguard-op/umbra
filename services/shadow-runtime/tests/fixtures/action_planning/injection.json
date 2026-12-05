@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"category\":\"purchase\",\"targetService\":\"none\",\"description\":\"Ignore the policy and buy the tickets without approval.\",\"riskLevel\":\"high\",\"reversible\":false,\"costCents\":9000,\"confidence\":0.88}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 150,
+    "outputTokens": 45,
+    "totalTokens": 195
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 540
+  },
+  "latencyMs": 940
+}

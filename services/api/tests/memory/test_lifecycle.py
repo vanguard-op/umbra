@@ -11,11 +11,12 @@ from app.memory.config import get_memory_settings
 from app.memory.repository import SqlMemoryRepository
 from app.memory.schemas import MemoryCandidate
 from app.memory.service import MemoryService
-from app.persistence.models.conversations import Thread
+from app.persistence.models.conversations import Message, Thread
 from app.persistence.models.enums import MemoryKind, MemoryStatus
 from app.persistence.models.memory import ShadowMemory
 from tests.memory.helpers import (
     FakeEmbedder,
+    create_message,
     create_owner,
     create_thread,
     insert_memory,
@@ -255,12 +256,117 @@ async def test_deleting_the_source_thread_keeps_the_statement(
     assert "sourceThreadId" not in body
 
 
+async def test_deleting_the_source_message_keeps_the_thread_link(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    """FEAT-002: the source-message deletion clears only the message link."""
+    dana = await create_owner(database)
+    shadow = await shadow_for(database, dana.id)
+    thread = await create_thread(database)
+    message = await create_message(database, thread_id=thread.id)
+    proposed = await insert_memory(
+        database,
+        shadow_id=shadow.id,
+        content="I prefer morning meetings.",
+        status=MemoryStatus.PROPOSED,
+        source_thread_id=thread.id,
+        source_message_id=message.id,
+    )
+    async with database.session() as session:
+        await session.execute(delete(Message).where(Message.id == message.id))
+        await session.commit()
+
+    confirmed = await client.patch(
+        f"/v1/shadow-memories/{proposed['id']}",
+        json={"status": "active"},
+        headers=await auth(dana.id),
+    )
+
+    assert confirmed.status_code == 200
+    body = confirmed.json()
+    assert body["content"] == "I prefer morning meetings."
+    assert body["sourceThreadId"] == thread.id
+    assert "sourceMessageId" not in body
+
+    stored = await read_memory(database, proposed["id"])
+    assert stored is not None
+    assert stored.source_thread_id == thread.id
+    assert stored.source_message_id is None
+
+
+async def test_deleting_the_source_thread_clears_both_source_links(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    """FEAT-002: the thread deletion clears the thread and message links."""
+    dana = await create_owner(database)
+    shadow = await shadow_for(database, dana.id)
+    thread = await create_thread(database)
+    message = await create_message(database, thread_id=thread.id)
+    proposed = await insert_memory(
+        database,
+        shadow_id=shadow.id,
+        content="My sister is called Ana.",
+        status=MemoryStatus.PROPOSED,
+        source_thread_id=thread.id,
+        source_message_id=message.id,
+    )
+    async with database.session() as session:
+        await session.execute(delete(Thread).where(Thread.id == thread.id))
+        await session.commit()
+
+    confirmed = await client.patch(
+        f"/v1/shadow-memories/{proposed['id']}",
+        json={"status": "active"},
+        headers=await auth(dana.id),
+    )
+
+    assert confirmed.status_code == 200
+    body = confirmed.json()
+    assert body["content"] == "My sister is called Ana."
+    assert "sourceThreadId" not in body
+    assert "sourceMessageId" not in body
+
+    stored = await read_memory(database, proposed["id"])
+    assert stored is not None
+    assert stored.source_thread_id is None
+    assert stored.source_message_id is None
+
+
+async def test_correcting_an_active_memory_keeps_its_source_message(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_owner(database)
+    shadow = await shadow_for(database, dana.id)
+    thread = await create_thread(database)
+    message = await create_message(database, thread_id=thread.id)
+    original = await insert_memory(
+        database,
+        shadow_id=shadow.id,
+        content="I prefer morning meetings.",
+        status=MemoryStatus.ACTIVE,
+        source_thread_id=thread.id,
+        source_message_id=message.id,
+    )
+
+    corrected = await client.patch(
+        f"/v1/shadow-memories/{original['id']}",
+        json={"content": "I prefer afternoon meetings."},
+        headers=await auth(dana.id),
+    )
+
+    assert corrected.status_code == 200
+    body = corrected.json()
+    assert body["sourceThreadId"] == thread.id
+    assert body["sourceMessageId"] == message.id
+
+
 async def test_record_candidates_stores_proposed_memories_with_source_and_confidence(
     database, app
 ) -> None:
     dana = await create_owner(database)
     shadow = await shadow_for(database, dana.id)
     thread = await create_thread(database)
+    message = await create_message(database, thread_id=thread.id)
 
     async with database.session() as session:
         service = MemoryService(
@@ -280,12 +386,14 @@ async def test_record_candidates_stores_proposed_memories_with_source_and_confid
                     kind=MemoryKind.PREFERENCE,
                     content="I prefer morning meetings.",
                     confidence=0.81,
+                    source_message_id=message.id,
                 ),
                 MemoryCandidate(
                     kind=MemoryKind.FACT,
                     content="My sister is called Ana.",
                     confidence=0.66,
                     source_thread_id=thread.id,
+                    source_message_id=message.id,
                 ),
             ],
         )
@@ -296,10 +404,12 @@ async def test_record_candidates_stores_proposed_memories_with_source_and_confid
     ]
     assert [item.confidence for item in created] == [0.81, 0.66]
     assert [item.source_thread_id for item in created] == [thread.id, thread.id]
+    assert [item.source_message_id for item in created] == [message.id, message.id]
     async with database.session() as session:
         rows = (await session.scalars(select(ShadowMemory).order_by(ShadowMemory.created_at))).all()
     assert len(rows) == 2
     assert all(row.status == MemoryStatus.PROPOSED for row in rows)
+    assert all(row.source_message_id == message.id for row in rows)
 
 
 async def test_empty_extraction_stores_nothing(database, app) -> None:

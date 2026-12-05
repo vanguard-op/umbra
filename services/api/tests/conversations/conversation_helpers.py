@@ -16,6 +16,7 @@ from app.conversations.schemas import (
     TurnResult,
     TurnVersionStamps,
 )
+from app.conversations.service import ConversationService
 from app.persistence.database import Database
 from app.persistence.models.conversations import Message, Thread, ThreadParticipant
 from app.persistence.models.enums import (
@@ -106,6 +107,58 @@ class FakeTurnClient(TurnClient):
         if self.result is not None:
             return self.result
         return reply_result()
+
+
+class StubCounterparts:
+    """Deterministic account projections for tests that call the service directly."""
+
+    async def get(self, user_id: str):
+        return None
+
+    async def get_many(self, user_ids: set[str]):
+        return {}
+
+
+class StubShadows:
+    """Deterministic shadow projections for tests that call the service directly."""
+
+    async def get(self, user_id: str):
+        return None
+
+    async def get_many(self, user_ids: set[str]):
+        return {}
+
+
+class StubFriends:
+    """A friend-graph port with a fixed friendship and no groups or blocks."""
+
+    def __init__(self, friendship=None) -> None:
+        self.friendship = friendship
+
+    async def get_for_participant(self, *, friendship_id: str, user_id: str):
+        if self.friendship is None or self.friendship.id != friendship_id:
+            return None
+        return self.friendship
+
+    async def find_friendship(self, first_user_id: str, second_user_id: str):
+        return self.friendship
+
+    async def list_group_ids(self, *, owner_id: str, other_user_id: str) -> list[str]:
+        return []
+
+    async def blocks_between(self, first_user_id: str, second_user_id: str) -> bool:
+        return False
+
+
+def build_service(database: Database, turn_client: TurnClient, *, friendship=None):
+    """Build the conversation service around deterministic read ports."""
+    return ConversationService(
+        database=database,
+        turns=turn_client,
+        counterparts=StubCounterparts(),
+        shadows=StubShadows(),
+        friends=StubFriends(friendship),
+    )
 
 
 async def create_user(

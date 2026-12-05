@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"body\":\"Maybe Tuesday?\",\"intent\":\"question\",\"confidence\":0.2}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 100,
+    "outputTokens": 18,
+    "totalTokens": 118
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 320
+  },
+  "latencyMs": 750
+}
