@@ -2,14 +2,16 @@
 
 Every value a job needs at runtime comes from here: the shared infrastructure
 URLs, the topic list, retry bounds, the safety threshold, the C-004
-classification pin, the notification delivery budgets, and the analytics
-warehouse endpoint and sampling rate. A job module never carries a literal
-period, threshold, channel, or template string
+classification pin, the notification delivery budgets, the provider adapters,
+and the analytics warehouse endpoint and sampling rate. A job module never
+carries a literal period, threshold, channel, or template string
 (``services/workers/AGENTS.md``).
 
 Variable names are the deployment contract the API and local Compose already
 use (``DATABASE_URL``, ``REDIS_URL``) plus the ``SAFETY_`` names the safety gate
-declares, so one environment file configures both processes.
+declares, so one environment file configures both processes. Provider
+credentials are ``SecretStr`` and have no default (NFR-017): a missing value
+leaves a channel unconfigured in development and fails boot in production.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -127,6 +129,40 @@ class Settings(BaseSettings):
         ge=0,
         le=1,
         validation_alias="ANALYTICS_DELIVERY_SAMPLE_RATE",
+    )
+
+    # Transactional email (FEAT-003, NFR-017). The SMTP URL carries a credential
+    # and has no default; the sender address is configuration, not a secret.
+    smtp_url: SecretStr | None = Field(default=None, validation_alias="SMTP_URL")
+    email_from: str = Field(
+        default="no-reply@umbra.app",
+        min_length=3,
+        max_length=320,
+        validation_alias="EMAIL_FROM",
+    )
+
+    # Push (FEAT-003, NFR-004). FCM HTTP v1 delivers to Android and to iOS
+    # through APNs, so one provider covers both mobile clients. The OAuth
+    # client grants the Firebase messaging scope; every credential has no
+    # default (NFR-017).
+    fcm_project_id: str | None = Field(
+        default=None, min_length=1, max_length=128, validation_alias="FCM_PROJECT_ID"
+    )
+    fcm_client_id: str | None = Field(
+        default=None, min_length=1, max_length=256, validation_alias="FCM_CLIENT_ID"
+    )
+    fcm_client_secret: SecretStr | None = Field(
+        default=None, validation_alias="FCM_CLIENT_SECRET"
+    )
+    fcm_refresh_token: SecretStr | None = Field(
+        default=None, validation_alias="FCM_REFRESH_TOKEN"
+    )
+    fcm_token_url: str = Field(
+        default="https://oauth2.googleapis.com/token",
+        validation_alias="FCM_TOKEN_URL",
+    )
+    fcm_endpoint: str = Field(
+        default="https://fcm.googleapis.com", validation_alias="FCM_ENDPOINT"
     )
 
     @property

@@ -13,6 +13,7 @@ import signal
 
 from redis.asyncio import Redis
 
+from workers.adapters import build_provider_adapters
 from workers.config import Settings, get_settings
 from workers.consumer import Consumer, RedisQueue
 from workers.db import Database
@@ -109,6 +110,9 @@ async def run() -> None:
     configure_logging(settings.log_level)
     logger = logging.getLogger("workers")
 
+    # Compose the provider adapters before opening a connection: a deployed
+    # profile with a missing credential fails boot instead of dropping jobs.
+    adapters = build_provider_adapters(settings)
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     database = Database(settings.database_url)
     guard = EffectKeyGuard(redis, ttl_seconds=settings.effect_key_ttl_seconds)
@@ -118,6 +122,9 @@ async def run() -> None:
         database=database,
         guard=guard,
         scheduler=queue,
+        push=adapters.push,
+        email=adapters.email,
+        warehouse=adapters.warehouse,
     )
     consumers = build_consumers(settings, registry, queue)
 
