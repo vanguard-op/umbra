@@ -45,7 +45,7 @@ from app.gateway.dependencies import (
     require_idempotency_key,
 )
 from app.gateway.idempotency import IdempotencyStore, request_fingerprint
-from app.identity.dependencies import IdentityServiceDep
+from app.identity.dependencies import IdentityServiceDep, require_active_account
 from app.notifications.dependencies import NotificationServiceDep
 from app.persistence.database import Database
 from app.persistence.models.enums import FriendshipStatus, InviteStatus
@@ -102,6 +102,7 @@ async def list_friendships(
     status_code=201,
     operation_id="createFriendship",
     tags=["Friendships"],
+    dependencies=[Depends(require_active_account)],
 )
 async def create_friendship(
     payload: CreateFriendshipRequest,
@@ -117,6 +118,7 @@ async def create_friendship(
     response_model=FriendshipModel,
     operation_id="updateFriendship",
     tags=["Friendships"],
+    dependencies=[Depends(require_active_account)],
 )
 async def update_friendship(
     friendshipId: Annotated[str, Path(min_length=1)],
@@ -156,6 +158,7 @@ async def revoke_friendship(
     response_model=FriendshipModel,
     operation_id="decideFriendship",
     tags=["Friendships"],
+    dependencies=[Depends(require_active_account)],
 )
 async def decide_friendship(
     friendshipId: Annotated[str, Path(min_length=1)],
@@ -199,6 +202,7 @@ async def list_invites(
     status_code=201,
     operation_id="createInvite",
     tags=["Invites"],
+    dependencies=[Depends(require_active_account)],
 )
 async def create_invite(
     principal: PrincipalDep,
@@ -231,6 +235,7 @@ async def get_invite_context(
     response_model=FriendshipModel,
     operation_id="resolveInvite",
     tags=["Invites"],
+    dependencies=[Depends(require_active_account)],
 )
 async def resolve_invite(
     inviteToken: Annotated[str, Path(min_length=1)],
@@ -274,6 +279,7 @@ async def resolve_invite(
     response_model=DeclineInviteResponse,
     operation_id="declineInvite",
     tags=["Invites"],
+    dependencies=[Depends(require_active_account)],
 )
 async def decline_invite(
     inviteToken: Annotated[str, Path(min_length=1)],

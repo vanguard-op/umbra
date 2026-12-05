@@ -71,6 +71,7 @@ def app(
     application.include_router(actions_router, prefix="/v1")
     application.state.database = database
     application.state.redis = fake_redis
+    application.state.settings = settings
     application.state.sessions = SessionStore(fake_redis, settings.access_token_ttl_seconds)
     application.state.idempotency = IdempotencyStore(
         fake_redis, settings.idempotency_ttl_seconds
