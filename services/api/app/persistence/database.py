@@ -1,13 +1,15 @@
-"""Async SQLAlchemy engine and session factory.
+"""Async SQLAlchemy engine, session factory, and unit of work.
 
 The gateway creates one engine per process during startup and disposes it on
-shutdown. The health probe is the only query this baseline issues; domain modules
-add their own repositories behind this session factory.
+shutdown. A request's service layer opens one unit of work, commits once, and
+rolls back on failure; a router never commits (services/api/AGENTS.md).
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,6 +19,8 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
+from app.persistence.unit_of_work import UnitOfWork
 
 logger = logging.getLogger("app.persistence")
 
@@ -38,6 +42,16 @@ class Database:
     @property
     def sessions(self) -> async_sessionmaker[AsyncSession]:
         return self._session_factory
+
+    def unit_of_work(self) -> UnitOfWork:
+        """Open one transactional unit of work for a request."""
+        return UnitOfWork(self._session_factory)
+
+    @asynccontextmanager
+    async def session(self) -> AsyncIterator[AsyncSession]:
+        """Yield a session for read-only work that does not need a transaction."""
+        async with self._session_factory() as session:
+            yield session
 
     async def ping(self) -> bool:
         """Return whether the primary relational store answers a trivial query."""

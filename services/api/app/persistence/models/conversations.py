@@ -1,0 +1,120 @@
+"""Conversation tables: Thread, ThreadParticipant, Message (FEAT-004, C-001).
+
+``Thread.lastMessageAt`` is deliberately denormalized so the conversation list
+reads without scanning messages. A shadow message always carries its disclosure
+label; the database refuses a malformed sender shape (C-001).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.persistence.base import Base
+from app.persistence.models._common import enum_type, new_identifier, utcnow
+from app.persistence.models.enums import (
+    DisclosureState,
+    MessageStatus,
+    ParticipantRole,
+    SenderType,
+    ThreadKind,
+    ThreadStatus,
+)
+
+
+class Thread(Base):
+    """One conversation between two shadows or between an owner and a shadow."""
+
+    __tablename__ = "threads"
+    __table_args__ = (
+        Index("ix_threads_status", "status"),
+        Index("ix_threads_last_message_at", "last_message_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    kind: Mapped[ThreadKind] = mapped_column(enum_type(ThreadKind, "thread_kind"), nullable=False)
+    status: Mapped[ThreadStatus] = mapped_column(
+        enum_type(ThreadStatus, "thread_status"), nullable=False
+    )
+    disclosure_state: Mapped[DisclosureState] = mapped_column(
+        enum_type(DisclosureState, "disclosure_state"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ThreadParticipant(Base):
+    """One person's membership in one thread."""
+
+    __tablename__ = "thread_participants"
+    __table_args__ = (
+        UniqueConstraint("thread_id", "user_id", name="uq_thread_participants_thread_user"),
+        Index("ix_thread_participants_user_id", "user_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    thread_id: Mapped[str] = mapped_column(
+        ForeignKey("threads.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[ParticipantRole] = mapped_column(
+        enum_type(ParticipantRole, "participant_role"), nullable=False
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class Message(Base):
+    """One message in a thread, sent by a human, a shadow, or the system."""
+
+    __tablename__ = "messages"
+    __table_args__ = (
+        CheckConstraint(
+            "(sender_type = 'human' AND sender_user_id IS NOT NULL "
+            "AND sender_shadow_id IS NULL) "
+            "OR (sender_type = 'shadow' AND sender_shadow_id IS NOT NULL "
+            "AND sender_user_id IS NULL) "
+            "OR (sender_type = 'system' AND sender_user_id IS NULL "
+            "AND sender_shadow_id IS NULL)",
+            name="sender_matches_type",
+        ),
+        Index("ix_messages_thread_created_at", "thread_id", "created_at"),
+        Index("ix_messages_sender_user_id", "sender_user_id"),
+        Index("ix_messages_sender_shadow_id", "sender_shadow_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    thread_id: Mapped[str] = mapped_column(
+        ForeignKey("threads.id", ondelete="CASCADE"), nullable=False
+    )
+    sender_type: Mapped[SenderType] = mapped_column(
+        enum_type(SenderType, "sender_type"), nullable=False
+    )
+    sender_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    sender_shadow_id: Mapped[str | None] = mapped_column(
+        ForeignKey("shadows.id", ondelete="SET NULL"), nullable=True
+    )
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+    disclosure_label: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[MessageStatus] = mapped_column(
+        enum_type(MessageStatus, "message_status"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
