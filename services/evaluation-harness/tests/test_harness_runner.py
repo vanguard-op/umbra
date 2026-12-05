@@ -116,6 +116,30 @@ async def test_a_runtime_failure_becomes_a_failing_case(tmp_path: Path) -> None:
     assert "secret runtime detail" not in report.failing[0].detail
 
 
+async def test_a_typed_runtime_failure_keeps_its_operator_detail(tmp_path: Path) -> None:
+    dataset = load_dataset(
+        write_dataset(tmp_path, "memory_precision", _memory_entries()),
+        suite="memory_precision",
+        capability="memory_extraction",
+    )
+
+    class TypedFailure(Exception):
+        detail = "the model gateway is not configured"
+
+    class BrokenRuntime:
+        async def run(self, case: ScenarioCase) -> ScenarioObservation:
+            raise TypedFailure()
+
+    report = await run_suite(
+        suite="memory_precision",
+        dataset=dataset,
+        bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
+        runtime=BrokenRuntime(),
+    )
+
+    assert "TypedFailure: the model gateway is not configured" in report.failing[0].detail
+
+
 async def test_the_conversation_suite_marks_a_stable_human_spot_check(tmp_path: Path) -> None:
     entries = [
         {

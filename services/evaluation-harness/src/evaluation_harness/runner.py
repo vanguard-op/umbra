@@ -67,7 +67,14 @@ async def run_suite(
         except RuntimeHookUnavailable:
             raise
         except Exception as exc:
-            results.append(_case_failure(case, f"the runtime hook failed: {type(exc).__name__}"))
+            detail = getattr(exc, "detail", None)
+            reason = f": {detail}" if isinstance(detail, str) and detail else ""
+            results.append(
+                _case_failure(
+                    case,
+                    f"the runtime hook failed: {type(exc).__name__}{reason}",
+                )
+            )
             continue
 
         cleaned, cleaned_count = redact(dict(observation.output))
