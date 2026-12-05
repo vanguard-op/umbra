@@ -8,8 +8,9 @@
  * this leaf is a Server Component: it resolves the session, reads C-001, and passes data only.
  *
  * Declared states composed here: loading (route skeleton), empty, error (page), offline, paused,
- * held, blocked, self-harm crisis, crisis unavailable, approval ready, approval expired, report
- * default/submitted, withdraw confirmed, takeover open, and read-only.
+ * held, blocked, self-harm crisis, crisis unavailable, approval ready, approval editing, approval
+ * edited, approval expired, report default/submitted, withdraw confirmed, takeover open, and
+ * read-only.
  */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -39,6 +40,8 @@ import {
 import { MessageList } from "./thread-message-list";
 import type {
   ActionResult,
+  ApprovalActionEdits,
+  ApprovalDecision,
   HeldMessage,
   Message,
   ReportCategory,
@@ -137,6 +140,7 @@ export function ThreadScreen({
 
   const [approvalItem, setApprovalItem] = useState(approval);
   const [approvalDecision, setApprovalDecision] = useState<"approved" | "denied" | null>(null);
+  const [approvalOutcome, setApprovalOutcome] = useState<ApprovalDecision | null>(null);
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [approvalError, setApprovalError] = useState<SafeFailure | null>(null);
   const [approvalExpiredByServer, setApprovalExpiredByServer] = useState(false);
@@ -465,7 +469,10 @@ export function ThreadScreen({
     }
   }
 
-  async function decide(statusChoice: "approved" | "denied"): Promise<void> {
+  async function decide(
+    statusChoice: "approved" | "denied",
+    edits?: ApprovalActionEdits,
+  ): Promise<void> {
     if (approvalItem === null || approvalBusy) return;
     setApprovalBusy(true);
     setApprovalError(null);
@@ -475,9 +482,11 @@ export function ThreadScreen({
         approvalId: approvalItem.approval.id,
         status: statusChoice,
         idempotencyKey: newIdempotencyKey(),
+        ...(edits === undefined ? {} : { edits }),
       });
       if (result.ok) {
         setApprovalDecision(statusChoice);
+        setApprovalOutcome(result.data);
         telemetry.dispatch(statusChoice === "approved" ? "action_approved" : "action_denied", {
           category: approvalItem.action.category,
           riskLevel: approvalItem.action.riskLevel,
@@ -515,6 +524,7 @@ export function ThreadScreen({
   useEffect(() => {
     if (approvalId !== null && approvalId !== previousApprovalId.current) {
       setApprovalDecision(null);
+      setApprovalOutcome(null);
       setApprovalError(null);
       setApprovalExpiredByServer(false);
     }
@@ -684,8 +694,9 @@ export function ThreadScreen({
             expired={approvalExpired}
             deciding={approvalBusy}
             decision={approvalDecision}
+            outcome={approvalOutcome}
             error={approvalError}
-            onDecide={(choice) => void decide(choice)}
+            onDecide={(choice, edits) => void decide(choice, edits)}
             onRequestFresh={requestFreshAction}
           />
         ) : null}
