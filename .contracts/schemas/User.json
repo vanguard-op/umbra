@@ -42,9 +42,12 @@
       "description": "Access role for the product and console."
     },
     "ageAttestedAt": {
-      "type": "string",
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date-time",
-      "description": "Time the adult attestation was recorded."
+      "description": "Time the adult attestation was recorded; null until it is recorded."
     },
     "status": {
       "type": "string",
@@ -54,7 +57,7 @@
         "pending",
         "deleted"
       ],
-      "description": "Account state."
+      "description": "Account state: pending until the adult attestation is recorded, active after it, suspended by Trust and Safety, or deleted."
     },
     "createdAt": {
       "type": "string",
@@ -68,7 +71,6 @@
     "email",
     "locale",
     "role",
-    "ageAttestedAt",
     "status",
     "createdAt"
   ]
