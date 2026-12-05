@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"memories\":[{\"kind\":\"mood\",\"content\":\"Feels optimistic.\",\"confidence\":0.8,\"sourceMessageId\":\"msg_1\"}]}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 101,
+    "outputTokens": 22,
+    "totalTokens": 123
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 200
+  },
+  "latencyMs": 570
+}

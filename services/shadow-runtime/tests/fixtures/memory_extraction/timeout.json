@@ -1,0 +1,8 @@
+{
+  "type": "https://umbra.app/problems/timeout",
+  "title": "Gateway Timeout",
+  "status": 504,
+  "detail": "The provider did not answer inside the gateway timeout.",
+  "correlationId": "fixture-correlation",
+  "code": "timeout"
+}
