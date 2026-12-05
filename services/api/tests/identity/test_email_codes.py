@@ -55,7 +55,7 @@ def test_registration_code_creates_the_account_with_an_attestation(client, harne
     assert response.status_code == 201
     payload = response.json()
     assert payload["user"]["email"] == "new@example.com"
-    assert harness.policies.seeded[payload["user"]["id"]]
+    assert [rule for rule in harness.policies.rules if rule.user_id == payload["user"]["id"]]
     assert [event[0] for event in harness.analytics.events] == [
         "EVT-001",
         "EVT-002",

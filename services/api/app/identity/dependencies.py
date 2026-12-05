@@ -18,11 +18,12 @@ from app.identity.config import get_identity_settings
 from app.identity.email import SmtpEmailSender
 from app.identity.events import LogAnalyticsEmitter
 from app.identity.passkeys import WebAuthnPasskeyService
-from app.identity.repository import IdentityStores, SqlPolicyStore, SqlUserStore
+from app.identity.repository import IdentityStores, SqlUserStore
 from app.identity.service import IdentityService
 from app.identity.storage import S3PhotoStore
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore
 from app.persistence.database import Database
+from app.policy.service import PolicyService
 from app.shadows.repository import SqlShadowStore
 from app.shadows.service import ShadowService
 
@@ -50,11 +51,9 @@ async def get_identity_service(
             challenge_ttl_seconds=identity_settings.challenge_ttl_seconds,
         )
         service = IdentityService(
-            stores=IdentityStores(
-                users=SqlUserStore(session),
-                policy=SqlPolicyStore(session),
-            ),
+            stores=IdentityStores(users=SqlUserStore(session)),
             shadows=shadow_service,
+            policy=PolicyService.for_session(session),
             passkeys=passkeys,
             attestations=AttestationStore(redis, identity_settings.attestation_ttl_seconds),
             email_codes=EmailCodeStore(

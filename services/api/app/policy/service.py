@@ -272,11 +272,18 @@ class PolicyService:
         await self._store.commit()
         emit_policy_rule_changed(rule)
 
-    async def seed_defaults(self, user_id: str) -> list[PolicyRule]:
-        """Create the first-run rules the account is missing, for the identity module.
+    async def seed_defaults(
+        self,
+        user_id: str,
+        *,
+        commit: bool = True,
+    ) -> list[PolicyRule]:
+        """Create the first-run rules the account is missing.
 
         Existing rules are left untouched, so a retried account creation cannot
-        duplicate a default or overwrite an owner's edit.
+        duplicate a default or overwrite an owner's edit. Account creation passes
+        ``commit=False`` so the seed joins the account's unit of work and the two
+        commit together; a standalone call commits its own rows.
         """
         rules = build_default_rules(user_id, now=self._clock())
         created: list[PolicyRule] = []
@@ -290,7 +297,7 @@ class PolicyService:
             if conflict is None:
                 await self._store.add(rule)
                 created.append(rule)
-        if created:
+        if created and commit:
             await self._store.commit()
         return created
 

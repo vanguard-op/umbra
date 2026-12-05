@@ -240,6 +240,18 @@ async def test_seed_defaults_creates_four_rules_once(store: InMemoryPolicyStore)
     )
 
 
+async def test_seed_defaults_can_join_the_callers_unit_of_work(
+    store: InMemoryPolicyStore,
+) -> None:
+    """Account creation seeds the rules and commits once, with the account."""
+    service = _service(store)
+
+    created = await service.seed_defaults("user-1", commit=False)
+
+    assert len(created) == 4
+    assert store.commits == 0
+
+
 async def test_store_unavailable_degrades_to_ask(store: InMemoryPolicyStore) -> None:
     service = _service(store)
     store.fail_reads = True

@@ -1,4 +1,4 @@
-"""Async persistence for accounts and the default policy.
+"""Async persistence for accounts.
 
 The repository is the only place identity SQL lives. Every lookup by identifier is
 an owner-scoped query: the caller's ``user_id`` is a predicate, never a Python
@@ -14,15 +14,8 @@ from typing import Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.identity.models import PolicyRule, User
-from app.persistence.models.enums import (
-    ActionCategory,
-    PolicyDecision,
-    PolicyScopeType,
-    UserLocale,
-    UserRole,
-    UserStatus,
-)
+from app.identity.models import User
+from app.persistence.models.enums import UserLocale, UserRole, UserStatus
 
 
 class UserStore(Protocol):
@@ -33,12 +26,6 @@ class UserStore(Protocol):
     async def get_by_email(self, email: str) -> User | None: ...
 
     async def add(self, user: User) -> None: ...
-
-
-class PolicyStore(Protocol):
-    """Default policy persistence a new account receives."""
-
-    async def seed_defaults(self, user_id: str) -> None: ...
 
 
 class SqlUserStore:
@@ -62,64 +49,11 @@ class SqlUserStore:
         await self._session.flush()
 
 
-# FEAT-005: a new account starts with messaging and scheduling allowed, purchases
-# requiring approval, data sharing blocked, and a 24-hour window for every ask.
-DEFAULT_POLICY_RULES: tuple[dict[str, object], ...] = (
-    {
-        "scope_type": PolicyScopeType.GLOBAL,
-        "action_category": ActionCategory.MESSAGING,
-        "decision": PolicyDecision.ALLOW,
-    },
-    {
-        "scope_type": PolicyScopeType.GLOBAL,
-        "action_category": ActionCategory.SCHEDULING,
-        "decision": PolicyDecision.ALLOW,
-    },
-    {
-        "scope_type": PolicyScopeType.GLOBAL,
-        "action_category": ActionCategory.PURCHASES,
-        "decision": PolicyDecision.ASK,
-        "approval_window_minutes": 1440,
-    },
-    {
-        "scope_type": PolicyScopeType.GLOBAL,
-        "action_category": ActionCategory.DATA_SHARING,
-        "decision": PolicyDecision.BLOCK,
-    },
-)
-
-DEFAULT_APPROVAL_WINDOW_MINUTES = 1440
-
-
-class SqlPolicyStore:
-    """Seeds the FEAT-005 default rules for one account."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def seed_defaults(self, user_id: str) -> None:
-        self._session.add_all(
-            [
-                PolicyRule(
-                    user_id=user_id,
-                    scope_id=None,
-                    spend_limit_cents=None,
-                    quiet_start=None,
-                    quiet_end=None,
-                    **rule,
-                )
-                for rule in DEFAULT_POLICY_RULES
-            ]
-        )
-        await self._session.flush()
-
-
 @dataclass
 class IdentityStores:
     """The stores one request's identity service composes."""
 
     users: UserStore
-    policy: PolicyStore
 
 
 def new_user(

@@ -30,7 +30,7 @@ from app.identity.passkeys import (  # noqa: E402
     PasskeyError,
     VerifiedCredential,
 )
-from app.identity.repository import DEFAULT_POLICY_RULES, IdentityStores  # noqa: E402
+from app.identity.repository import IdentityStores  # noqa: E402
 from app.identity.router import router as identity_router  # noqa: E402
 from app.identity.service import IdentityService  # noqa: E402
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore  # noqa: E402
@@ -44,10 +44,12 @@ from app.persistence.models.enums import (  # noqa: E402
     UserRole,
     UserStatus,
 )
+from app.policy.service import PolicyService  # noqa: E402
 from app.settings import Settings  # noqa: E402
 from app.shadows.dependencies import get_shadow_service  # noqa: E402
 from app.shadows.router import router as shadow_router  # noqa: E402
 from app.shadows.service import ShadowService  # noqa: E402
+from tests.policy.helpers import InMemoryPolicyStore  # noqa: E402
 
 
 class FakeUserStore:
@@ -74,14 +76,6 @@ class FakeUserStore:
         if user.created_at is None:
             user.created_at = utcnow()
         self.rows[user.id] = user
-
-
-class FakePolicyStore:
-    def __init__(self) -> None:
-        self.seeded: dict[str, list[dict[str, object]]] = {}
-
-    async def seed_defaults(self, user_id: str) -> None:
-        self.seeded[user_id] = [dict(rule) for rule in DEFAULT_POLICY_RULES]
 
 
 class FakeShadowStore:
@@ -227,7 +221,7 @@ class Harness:
     service: IdentityService
     shadow_service: ShadowService
     users: FakeUserStore
-    policies: FakePolicyStore
+    policies: InMemoryPolicyStore
     shadows: FakeShadowStore
     passkeys: FakePasskeyService
     emails: FakeEmailSender
@@ -285,7 +279,7 @@ class Harness:
 @pytest.fixture
 def harness(settings: Settings, fake_redis: Any) -> Harness:
     users = FakeUserStore()
-    policies = FakePolicyStore()
+    policies = InMemoryPolicyStore()
     shadows = FakeShadowStore()
     passkeys = FakePasskeyService()
     emails = FakeEmailSender()
@@ -299,8 +293,9 @@ def harness(settings: Settings, fake_redis: Any) -> Harness:
         shadows=shadows, model_version="test-model", commit=transaction.commit
     )
     service = IdentityService(
-        stores=IdentityStores(users=users, policy=policies),
+        stores=IdentityStores(users=users),
         shadows=shadow_service,
+        policy=PolicyService(policies),
         passkeys=passkeys,
         attestations=attestations,
         email_codes=EmailCodeStore(fake_redis, ttl_seconds=600, max_attempts=5),

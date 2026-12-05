@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from app.identity.repository import DEFAULT_POLICY_RULES
 from app.persistence.models.enums import ShadowStatus, ShadowTone
 
 
@@ -59,17 +58,20 @@ def test_registration_creates_account_shadow_policy_and_session(client, harness)
     assert shadow.tone is ShadowTone.PLAIN
     assert shadow.name == "Your shadow"
 
-    seeded = next(iter(harness.policies.seeded.values()))
-    assert seeded == [dict(rule) for rule in DEFAULT_POLICY_RULES]
-    decisions = {rule["action_category"].value: rule["decision"].value for rule in seeded}
+    seeded = [rule for rule in harness.policies.rules if rule.user_id == user["id"]]
+    assert len(seeded) == 4
+    decisions = {rule.action_category.value: rule.decision.value for rule in seeded}
     assert decisions == {
         "messaging": "allow",
         "scheduling": "allow",
         "purchases": "ask",
         "data_sharing": "block",
     }
-    purchases = next(rule for rule in seeded if rule["action_category"].value == "purchases")
-    assert purchases["approval_window_minutes"] == 1440
+    purchases = next(
+        rule for rule in seeded if rule.action_category.value == "purchases"
+    )
+    assert purchases.approval_window_minutes == 1440
+    assert all(rule.scope_type.value == "global" for rule in seeded)
 
     assert harness.passkeys.registered
     assert harness.analytics.events[0][0] == "EVT-001"
