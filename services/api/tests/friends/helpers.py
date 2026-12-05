@@ -10,13 +10,18 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.persistence.database import Database
+from app.persistence.models.conversations import Thread, ThreadParticipant
 from app.persistence.models.enums import (
     ActionCategory,
+    DisclosureState,
     FriendshipStatus,
     InviteStatus,
+    ParticipantRole,
     PolicyDecision,
     PolicyScopeType,
     ShadowConsent,
+    ThreadKind,
+    ThreadStatus,
     UserLocale,
     UserRole,
     UserStatus,
@@ -74,6 +79,46 @@ async def create_friendship(
         session.add(friendship)
         await session.commit()
     return friendship
+
+
+async def create_thread(
+    database: Database,
+    *,
+    requester_id: str,
+    addressee_id: str,
+    status: ThreadStatus = ThreadStatus.ACTIVE,
+) -> Thread:
+    """Seed the shadow thread a pair shares, for the consent-withdrawal rule."""
+    thread = Thread(
+        id=str(uuid4()),
+        kind=ThreadKind.SHADOW_SHADOW,
+        status=status,
+        disclosure_state=DisclosureState.LABELED,
+        created_at=NOW,
+        last_message_at=NOW,
+    )
+    async with database.session() as session:
+        session.add(thread)
+        session.add_all(
+            [
+                ThreadParticipant(
+                    id=str(uuid4()),
+                    thread_id=thread.id,
+                    user_id=requester_id,
+                    role=ParticipantRole.OWNER,
+                    joined_at=NOW,
+                ),
+                ThreadParticipant(
+                    id=str(uuid4()),
+                    thread_id=thread.id,
+                    user_id=addressee_id,
+                    role=ParticipantRole.RECIPIENT,
+                    joined_at=NOW,
+                ),
+            ]
+        )
+        await session.commit()
+    return thread
 
 
 async def create_invite(

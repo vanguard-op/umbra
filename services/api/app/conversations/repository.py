@@ -215,6 +215,41 @@ async def find_open_thread_for_pair(
     )
 
 
+async def list_open_threads_for_pair(
+    session: AsyncSession, *, first_user_id: str, second_user_id: str
+) -> list[Thread]:
+    """Return every open shadow thread the pair shares, locked for a state change.
+
+    Consent is per friendship, so a withdrawal must close the pair's thread even
+    when it is only paused; ``_OPEN_STATUSES`` is the module's definition of a
+    thread that can still take messages (FEAT-010; C-001).
+    """
+    first = exists(
+        select(ThreadParticipant.id).where(
+            ThreadParticipant.thread_id == Thread.id,
+            ThreadParticipant.user_id == first_user_id,
+        )
+    )
+    second = exists(
+        select(ThreadParticipant.id).where(
+            ThreadParticipant.thread_id == Thread.id,
+            ThreadParticipant.user_id == second_user_id,
+        )
+    )
+    statement = (
+        select(Thread)
+        .where(
+            Thread.kind == ThreadKind.SHADOW_SHADOW,
+            Thread.status.in_(_OPEN_STATUSES),
+            first,
+            second,
+        )
+        .order_by(Thread.created_at.asc(), Thread.id.asc())
+        .with_for_update()
+    )
+    return list((await session.scalars(statement)).all())
+
+
 async def find_open_owner_thread(
     session: AsyncSession, *, user_id: str
 ) -> Thread | None:

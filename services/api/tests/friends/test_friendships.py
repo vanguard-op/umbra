@@ -5,9 +5,15 @@ from __future__ import annotations
 import logging
 
 import httpx
-from helpers import create_friendship, create_user
+from helpers import create_friendship, create_thread, create_user
 
-from app.persistence.models.enums import FriendshipStatus, ShadowConsent, UserStatus
+from app.persistence.models.conversations import Thread
+from app.persistence.models.enums import (
+    FriendshipStatus,
+    ShadowConsent,
+    ThreadStatus,
+    UserStatus,
+)
 from app.persistence.models.social import Friendship
 
 
@@ -273,6 +279,51 @@ async def test_either_owner_can_change_and_withdraw_consent(
     assert "shadow_consent_granted" in [
         getattr(record, "event", None) for record in caplog.records
     ]
+
+
+async def test_withdrawal_closes_the_thread_and_emits_evt_022(
+    database, client: httpx.AsyncClient, auth, caplog
+) -> None:
+    """FEAT-010: withdrawal closes the open thread and emits consent_withdrawn."""
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    friendship = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.ACCEPTED,
+        shadow_consent=ShadowConsent.PERSISTENT,
+    )
+    thread = await create_thread(database, requester_id=dana.id, addressee_id=jonas.id)
+
+    with caplog.at_level(logging.INFO, logger="app.friends.analytics"):
+        withdrawn = await client.patch(
+            f"/v1/friendships/{friendship.id}",
+            json={"shadowConsent": "none"},
+            headers=await auth(jonas.id),
+        )
+
+    assert withdrawn.status_code == 200
+    assert withdrawn.json()["shadowConsent"] == "none"
+
+    async with database.session() as session:
+        stored_friendship = await session.get(Friendship, friendship.id)
+        assert stored_friendship.status == FriendshipStatus.ACCEPTED
+        assert stored_friendship.shadow_consent == ShadowConsent.NONE
+        stored_thread = await session.get(Thread, thread.id)
+        assert stored_thread.status == ThreadStatus.CLOSED
+
+    withdrawn_event = next(
+        record
+        for record in caplog.records
+        if getattr(record, "event", None) == "consent_withdrawn"
+    )
+    assert withdrawn_event.eventId == "EVT-022"
+    assert withdrawn_event.shadowConsent == "none"
+    assert all(
+        getattr(record, "event", None) != "shadow_consent_granted"
+        for record in caplog.records
+    )
 
 
 async def test_either_owner_can_revoke_and_a_second_revoke_conflicts(
