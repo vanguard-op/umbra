@@ -46,11 +46,15 @@ class _RequestModel(BaseModel):
 
 
 class UserSummary(_ResponseModel):
-    """The other party in a social-graph view. Email and role are absent."""
+    """The other party in a social-graph view.
+
+    Email, role, and photo are absent: C-001 revision 2 withdraws
+    ``UserSummary.photoUrl`` because the photo read is owner-scoped, so another
+    person's object key or photo path never leaves the server (NFR-038).
+    """
 
     id: str
     displayName: str
-    photoUrl: str | None = None
 
 
 class FriendshipModel(_ResponseModel):
