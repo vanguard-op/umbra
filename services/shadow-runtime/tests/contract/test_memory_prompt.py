@@ -28,7 +28,7 @@ def test_memory_extraction_is_listed_with_its_response_model_and_feature():
     registry = PromptRegistry.load(PROMPTS / "manifest.json")
     entry = registry.entry(RuntimeCapability.MEMORY_EXTRACTION)
 
-    assert entry.activeVersion == "v1"
+    assert entry.file == f"memory_extraction/{entry.activeVersion}.md"
     assert entry.feature == "FEAT-002"
     assert RESPONSE_MODELS[entry.responseModel] is MemoryExtractionDraft
 

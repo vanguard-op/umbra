@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 
 from shadow_runtime import ADK_VERSION_PIN
 from shadow_runtime.config import RuntimeCapability
+from shadow_runtime.errors import ConfigurationError
 from shadow_runtime.models.capabilities import RESPONSE_MODELS
 from shadow_runtime.tools import (
     ToolCall,
@@ -31,12 +33,45 @@ def test_manifest_covers_every_capability_exactly_once():
 
 def test_every_prompt_version_file_is_listed_and_present():
     registry = PromptRegistry.load(SRC / "prompts" / "manifest.json")
-    listed = {
-        (SRC / "prompts" / entry.file).resolve()
-        for entry in registry.manifest.capabilities.values()
-    }
-    on_disk = {path.resolve() for path in (SRC / "prompts").rglob("*.md")}
-    assert on_disk == listed
+    for entry in registry.manifest.capabilities.values():
+        assert (SRC / "prompts" / entry.file).is_file(), entry.file
+
+
+def test_prompt_directory_holds_only_declared_capability_versions():
+    capability_dirs = {capability.value for capability in RuntimeCapability}
+    for path in (SRC / "prompts").rglob("*.md"):
+        assert path.parent.name in capability_dirs, path
+        assert re.fullmatch(r"v\d+", path.stem), path
+
+
+def test_a_repointed_prompt_keeps_the_version_it_replaced():
+    manifest = json.loads((SRC / "prompts" / "manifest.json").read_text(encoding="utf-8"))
+    for capability, entry in manifest["capabilities"].items():
+        number = int(entry["activeVersion"].removeprefix("v"))
+        if number > 1:
+            assert (SRC / "prompts" / capability / f"v{number - 1}.md").is_file(), capability
+
+
+def test_prompt_registry_rejects_an_unlisted_version_file(tmp_path):
+    source = SRC / "prompts"
+    target = tmp_path / "prompts"
+    for path in source.rglob("*.md"):
+        destination = target / path.relative_to(source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    (target / "manifest.json").write_text(
+        (source / "manifest.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (target / "conversation" / "notes.md").write_text("# not a version\n", encoding="utf-8")
+
+    with pytest.raises(ConfigurationError):
+        PromptRegistry.load(target / "manifest.json")
+
+    (target / "conversation" / "notes.md").unlink()
+    (target / "conversation" / "v99.md").write_text("# future version\n", encoding="utf-8")
+
+    with pytest.raises(ConfigurationError):
+        PromptRegistry.load(target / "manifest.json")
 
 
 def test_every_prompt_names_a_known_response_model_and_feature_anchor():
@@ -44,7 +79,7 @@ def test_every_prompt_names_a_known_response_model_and_feature_anchor():
     for capability, entry in manifest["capabilities"].items():
         assert entry["responseModel"] in RESPONSE_MODELS, capability
         assert entry["feature"].startswith("FEAT-"), capability
-        assert entry["activeVersion"] == "v1", capability
+        assert entry["file"] == f"{capability}/{entry['activeVersion']}.md", capability
 
 
 def test_prompt_files_are_markdown_with_named_slots():
