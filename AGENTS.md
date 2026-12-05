@@ -99,7 +99,7 @@ repository. Never copy live state into a file.
 | Cache and idempotency | Redis | Redis 7 |
 | Object storage | S3-compatible object store | provider chosen in Phase 0 |
 | Contracts | OpenAPI 3.1 | Redocly lint |
-| Tests | Flutter test, Vitest, Playwright, pytest | Vitest 5.1.2, Playwright 1.65.2 |
+| Tests | Flutter test, Vitest, pytest; browser boot verification through the browse MCP | Vitest 5.1.2 |
 | CI/CD | GitHub Actions | |
 | Infrastructure | Terraform + Docker Compose for local services | |
 
@@ -124,7 +124,7 @@ services/
   connectors/                 OAuth grants, token vault, Google and Microsoft adapters
   workers/                    safety, notification, digest, analytics, and deletion jobs
 infra/                        Terraform, environments, CI/CD, and secrets
-tests/                        cross-area integration and end-to-end verification
+tests/                        cross-area integration tests and verification support
 ```
 
 ## Area rules
@@ -335,8 +335,9 @@ phase touched, and the commands in this file.
 1. Build the deliverable the way it ships and boot it. A green suite is not proof it runs; the build
    and the boot are. On failure, report the log.
 2. Run the full suite, not the slice.
-3. Write the integration, end-to-end, and acceptance tests the criteria require. Unit tests belong to
-   the implementers; do not duplicate them.
+3. Write the integration and acceptance tests the criteria require; verify end-to-end behavior and
+   appearance through the browse MCP boot check. Unit tests belong to the implementers; do not
+   duplicate them.
 4. Verify behavior against the criteria and contracts.
 5. Verify screen completeness: confirm that all declared screen states (empty, loading, error,
    submitting, success) are implemented and functional rather than stubbed.
@@ -395,8 +396,8 @@ one.
 | Test JavaScript | `pnpm test` | Vitest |
 | Test Python | `uv run pytest` | pytest |
 | Test Flutter | `flutter test` | Flutter |
-| End-to-end | `pnpm exec playwright test` | Playwright |
-| Lint JavaScript | `pnpm lint` | ESLint |
+| Boot verification | Boot the stack with the rows above, then drive each client through the browse MCP (`navigate`, `snapshot`, `screenshot`) | browse MCP |
+| Lint JavaScript | `pnpm lint` | TypeScript (`tsc --noEmit`) + design-token audit |
 | Lint Python | `uv run ruff check .` | Ruff |
 | Lint Flutter | `flutter analyze` | Flutter |
 | Lint contracts | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml` | Redocly |

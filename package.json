@@ -12,8 +12,5 @@
     "build": "scripts/build.sh",
     "test": "scripts/test.sh",
     "lint": "scripts/lint.sh"
-  },
-  "devDependencies": {
-    "@playwright/test": "1.65.2"
   }
 }
