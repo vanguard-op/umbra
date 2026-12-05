@@ -10,7 +10,11 @@ from fastapi.testclient import TestClient
 
 from app.gateway.dependencies import get_redis
 from app.main import create_app
-from app.persistence.models.enums import ActionCategory, PolicyDecision
+from app.persistence.models.enums import (
+    ActionCategory,
+    PolicyDecision,
+    PolicyScopeType,
+)
 from app.policy.router import get_policy_service, internal_router, router
 from app.policy.service import PolicyService
 from app.settings import Settings
@@ -25,8 +29,9 @@ def _body(
     cost_cents: int = 0,
     owner_user_id: str = "user-1",
     description: str = "Send a short note.",
+    scope: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    return {
+    body: dict[str, object] = {
         "ownerUserId": owner_user_id,
         "actorShadowId": "shadow-1",
         "threadId": "thread-1",
@@ -38,6 +43,9 @@ def _body(
             "costCents": cost_cents,
         },
     }
+    if scope is not None:
+        body["scope"] = scope
+    return body
 
 
 def _build_client(
@@ -208,6 +216,47 @@ def test_a_malformed_request_is_a_typed_400_and_is_not_echoed(
     rejected = decision_client.post(DECISION_PATH, json=sneaky)
     assert rejected.status_code == 400
     assert "never tell anyone" not in rejected.text
+
+
+def test_the_relationship_and_group_scope_reach_the_engine(
+    decision_client: TestClient,
+    store: InMemoryPolicyStore,
+) -> None:
+    store.rules.append(
+        make_rule(
+            rule_id="friendship-block",
+            scope_type=PolicyScopeType.RELATIONSHIP,
+            scope_id="friendship-1",
+            decision=PolicyDecision.BLOCK,
+        )
+    )
+
+    scoped = decision_client.post(
+        DECISION_PATH,
+        json=_body(scope={"friendshipId": "friendship-1", "groupIds": []}),
+    )
+    unscoped = decision_client.post(DECISION_PATH, json=_body())
+
+    assert scoped.status_code == 200
+    assert scoped.json()["decision"] == "block"
+    assert scoped.json()["matchedRuleId"] == "friendship-block"
+    assert unscoped.status_code == 200
+    assert unscoped.json()["decision"] == "allow"
+    assert "matchedRuleId" not in unscoped.json()
+
+
+def test_an_undeclared_scope_property_is_a_typed_400(
+    decision_client: TestClient,
+) -> None:
+    response = decision_client.post(
+        DECISION_PATH,
+        json=_body(scope={"friendshipId": "friendship-1", "categoryId": "category-1"}),
+    )
+
+    assert response.status_code == 400
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "malformed_request"
+    assert "category-1" not in response.text
 
 
 def test_the_action_vocabulary_is_accepted_and_the_rule_vocabulary_is_not(

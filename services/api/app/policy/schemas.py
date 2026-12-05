@@ -160,6 +160,24 @@ class ProposedAction(BaseModel):
     cost_cents: int = Field(ge=0)
 
 
+class PolicyDecisionScope(BaseModel):
+    """The relationship and group scope a decision is evaluated within (C-005).
+
+    The runtime passes the friendship identifier and the friend-group identifiers
+    the thread context returned. An absent scope means only category- and
+    global-scoped rules can match; the engine never infers one.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    friendship_id: str | None = Field(default=None, min_length=1)
+    group_ids: list[str] = Field(default_factory=list)
+
+
 class PolicyDecisionRequest(BaseModel):
     """Body of ``requestPolicyDecision`` (C-005)."""
 
@@ -172,6 +190,7 @@ class PolicyDecisionRequest(BaseModel):
     owner_user_id: str = Field(min_length=1)
     actor_shadow_id: str = Field(min_length=1)
     thread_id: str = Field(min_length=1)
+    scope: PolicyDecisionScope | None = None
     proposed_action: ProposedAction
 
 
