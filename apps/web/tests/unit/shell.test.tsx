@@ -39,6 +39,21 @@ describe("OwnerShell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Thread" })).toBeVisible();
   });
 
+  it("pins the side rail to the viewport so a long thread cannot scroll it away", () => {
+    render(
+      <OwnerShell displayName="Dana Whitfield">
+        <h1>Thread</h1>
+      </OwnerShell>,
+    );
+
+    // Screen 8: the rail stays reachable at tablet and desktop widths while the thread scrolls.
+    const rail = screen.getByRole("complementary");
+    expect(rail).toHaveClass("tablet:sticky");
+    expect(rail).toHaveClass("tablet:top-0");
+    expect(rail).toHaveClass("tablet:h-svh");
+    expect(rail).toHaveClass("hidden");
+  });
+
   it("does not render an admin route", () => {
     render(
       <OwnerShell displayName="Dana Whitfield">
