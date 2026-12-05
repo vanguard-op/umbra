@@ -165,9 +165,15 @@ def test_alembic_chain_round_trips_up_and_down(settings: Settings) -> None:
     revisions = asyncio.run(_scalar(url, "SELECT version_num FROM alembic_version"))
     assert revisions == [head]
 
-    command.downgrade(config, "base")
-    revisions = asyncio.run(_scalar(url, "SELECT version_num FROM alembic_version"))
-    assert revisions == []
+    try:
+        command.downgrade(config, "base")
+        revisions = asyncio.run(_scalar(url, "SELECT version_num FROM alembic_version"))
+        assert revisions == []
 
-    # Every migration reverses cleanly; only Alembic's own bookkeeping table remains.
-    assert _metadata_tables(url) == ["alembic_version"]
+        # Every migration reverses cleanly; only Alembic's own bookkeeping table remains.
+        assert _metadata_tables(url) == ["alembic_version"]
+    finally:
+        # Restore the schema for the rest of the gate suite and the booted API.
+        # A downgrade leaves the database unusable, and the round-trip test is not
+        # the last consumer of the stack.
+        command.upgrade(config, "head")
