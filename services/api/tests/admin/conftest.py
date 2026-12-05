@@ -21,6 +21,7 @@ from app.admin.auth import AdminAuthService
 from app.admin.dependencies import get_admin_auth_service
 from app.admin.router import router as admin_router
 from app.admin.tokens import AdminChallengeStore, AdminRefreshStore
+from app.conversations.safety_jobs import SafetyJobsUnavailable
 from app.errors import register_exception_handlers
 from app.gateway.dependencies import get_database, get_redis
 from app.gateway.idempotency import IdempotencyStore
@@ -57,6 +58,22 @@ class FakeEmailSender:
         raise AssertionError(f"no admin code was delivered to {email}")
 
 
+class FakeSafetyJobs:
+    """The safety publisher as an in-memory port the admin tests can inspect."""
+
+    def __init__(self) -> None:
+        self.releases: list[str] = []
+        self.fail = False
+
+    async def enqueue_check(self, context, *, occurred_at) -> None:
+        raise AssertionError("the admin surface never publishes a safety check")
+
+    async def enqueue_release(self, *, hold_id: str, occurred_at) -> None:
+        if self.fail:
+            raise SafetyJobsUnavailable("the safety queue is unavailable")
+        self.releases.append(hold_id)
+
+
 @pytest.fixture
 async def database(tmp_path: Path) -> AsyncIterator[Database]:
     path = tmp_path / "admin.sqlite3"
@@ -82,11 +99,17 @@ def emails() -> FakeEmailSender:
 
 
 @pytest.fixture
+def safety_jobs() -> FakeSafetyJobs:
+    return FakeSafetyJobs()
+
+
+@pytest.fixture
 def app(
     database: Database,
     fake_redis: Any,
     settings: Settings,
     emails: FakeEmailSender,
+    safety_jobs: FakeSafetyJobs,
 ) -> FastAPI:
     application = FastAPI()
     register_exception_handlers(application)
@@ -98,6 +121,7 @@ def app(
     application.state.idempotency = IdempotencyStore(
         fake_redis, settings.idempotency_ttl_seconds
     )
+    application.state.safety_jobs = safety_jobs
     auth_service = AdminAuthService(
         database=database,
         challenges=AdminChallengeStore(fake_redis, _CHALLENGE_TTL_SECONDS),

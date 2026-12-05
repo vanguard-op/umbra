@@ -25,6 +25,7 @@ from app.admin.schemas import (
 )
 from app.audit import service as audit_service
 from app.audit.schemas import AuditEntry
+from app.conversations.safety_jobs import SafetyJobQueue, SafetyJobsUnavailable
 from app.conversations.schemas import (
     MessageHoldModel,
     MessageModel,
@@ -68,6 +69,9 @@ _HOLD_DECISION_ACTION = {
 _DECIDED = frozenset({ReportStatus.RESOLVED, ReportStatus.DISMISSED})
 _AUDIT_UNAVAILABLE = (
     "The audit store is unavailable, so the privileged action was not recorded."
+)
+_SAFETY_RELEASE_UNAVAILABLE = (
+    "The safety release could not be queued, so the decision was not recorded."
 )
 
 
@@ -185,10 +189,12 @@ class AdminCaseService:
         self,
         *,
         database: Database,
+        safety: SafetyJobQueue,
         analytics: AdminAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._database = database
+        self._safety = safety
         self._analytics = analytics or AdminAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -292,6 +298,15 @@ class AdminCaseService:
                 )
             except SQLAlchemyError as exc:
                 raise _audit_unavailable() from exc
+            # Publish the release before the decision commits: the worker retries
+            # a hold that is still held, and a queue outage rolls the decision
+            # back instead of leaving a decided hold the worker never sees.
+            try:
+                await self._safety.enqueue_release(hold_id=hold.id, occurred_at=now)
+            except SafetyJobsUnavailable as exc:
+                raise ProblemException(
+                    status=503, detail=_SAFETY_RELEASE_UNAVAILABLE
+                ) from exc
             hold.status = status
             hold.reviewed_by_user_id = actor.userId
             hold.reviewed_at = now
