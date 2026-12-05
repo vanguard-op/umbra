@@ -9,41 +9,53 @@ memory is excluded from retrieval immediately even if its vector still exists
 
 PostgreSQL stores vectors in pgvector and ranks with the cosine-distance
 operator. SQLite, used by the unit suite and by a local fallback, stores the
-same vectors as JSON text and computes cosine similarity in Python. Creating the
-index table is idempotent and lazy: the table is not part of the relational
-schema spine and no migration owns it.
+same vectors as JSON text and computes cosine similarity in Python. Alembic owns
+the ``memory_embeddings`` schema: the adapters read and write a migrated store
+and never create tables or extensions at runtime.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import math
 from dataclasses import dataclass
 from datetime import UTC
-from typing import Protocol
+from typing import Any, Protocol
 
-from sqlalchemy import text
+from sqlalchemy import Column, DateTime, Index, String, Table, Text, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.types import UserDefinedType
 
+from app.persistence.base import Base
 from app.persistence.models._common import utcnow
 from app.persistence.models.enums import MemoryKind
 
-_JSON_TABLE = """
-CREATE TABLE IF NOT EXISTS memory_embeddings (
-    memory_id VARCHAR(36) PRIMARY KEY,
-    shadow_id VARCHAR(36) NOT NULL,
-    kind VARCHAR(32) NOT NULL,
-    embedding TEXT NOT NULL,
-    created_at VARCHAR(40) NOT NULL
-)
-"""
 
-_JSON_INDEX = """
-CREATE INDEX IF NOT EXISTS ix_memory_embeddings_shadow
-    ON memory_embeddings (shadow_id)
-"""
+class VectorType(UserDefinedType):
+    """pgvector's ``vector`` column type without a Python driver dependency.
+
+    The migration creates the same type on PostgreSQL. SQLite has no vector
+    type, so the column declares :class:`Text` there and the adapter stores the
+    embedding as JSON.
+    """
+
+    cache_ok = True
+
+    def get_col_spec(self, **kw: Any) -> str:
+        return "vector"
+
+
+memory_embeddings = Table(
+    "memory_embeddings",
+    Base.metadata,
+    Column("memory_id", String(36), primary_key=True),
+    Column("shadow_id", String(36), nullable=False),
+    Column("kind", String(32), nullable=False),
+    Column("embedding", Text().with_variant(VectorType(), "postgresql"), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Index("ix_memory_embeddings_shadow", "shadow_id"),
+)
 
 
 class MemoryIndexError(Exception):
@@ -113,22 +125,6 @@ class SqliteMemoryIndex:
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
-        self._ready = False
-        self._lock = asyncio.Lock()
-
-    async def _ensure(self) -> None:
-        if self._ready:
-            return
-        async with self._lock:
-            if self._ready:
-                return
-            try:
-                async with self._engine.begin() as connection:
-                    await connection.execute(text(_JSON_TABLE))
-                    await connection.execute(text(_JSON_INDEX))
-            except SQLAlchemyError as exc:
-                raise MemoryIndexError("The memory index is unavailable.") from exc
-            self._ready = True
 
     async def upsert(
         self,
@@ -141,7 +137,6 @@ class SqliteMemoryIndex:
         values = _normalized(vector)
         if values is None:
             raise MemoryIndexError("The embedding is empty or malformed.")
-        await self._ensure()
         try:
             async with self._engine.begin() as connection:
                 await connection.execute(
@@ -166,7 +161,6 @@ class SqliteMemoryIndex:
             raise MemoryIndexError("The memory index is unavailable.") from exc
 
     async def remove(self, memory_id: str) -> None:
-        await self._ensure()
         try:
             async with self._engine.begin() as connection:
                 await connection.execute(
@@ -187,7 +181,6 @@ class SqliteMemoryIndex:
         values = _normalized(vector)
         if values is None:
             raise MemoryIndexError("The embedding is empty or malformed.")
-        await self._ensure()
         statement = (
             "SELECT memory_id, kind, embedding, created_at FROM memory_embeddings "
             "WHERE shadow_id = :shadow_id"
@@ -226,37 +219,6 @@ class PgVectorMemoryIndex:
     def __init__(self, engine: AsyncEngine, *, dimensions: int) -> None:
         self._engine = engine
         self._dimensions = dimensions
-        self._ready = False
-        self._lock = asyncio.Lock()
-
-    async def _ensure(self) -> None:
-        if self._ready:
-            return
-        async with self._lock:
-            if self._ready:
-                return
-            try:
-                async with self._engine.begin() as connection:
-                    await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-                    await connection.execute(
-                        text(
-                            "CREATE TABLE IF NOT EXISTS memory_embeddings ("
-                            "memory_id VARCHAR(36) PRIMARY KEY, "
-                            "shadow_id VARCHAR(36) NOT NULL, "
-                            "kind VARCHAR(32) NOT NULL, "
-                            f"embedding vector({self._dimensions}) NOT NULL, "
-                            "created_at TIMESTAMPTZ NOT NULL)"
-                        )
-                    )
-                    await connection.execute(
-                        text(
-                            "CREATE INDEX IF NOT EXISTS ix_memory_embeddings_shadow "
-                            "ON memory_embeddings (shadow_id)"
-                        )
-                    )
-            except SQLAlchemyError as exc:
-                raise MemoryIndexError("The memory index is unavailable.") from exc
-            self._ready = True
 
     @staticmethod
     def _literal(vector: list[float]) -> str:
@@ -275,7 +237,6 @@ class PgVectorMemoryIndex:
             raise MemoryIndexError("The embedding is empty or malformed.")
         if len(values) != self._dimensions:
             raise MemoryIndexError("The embedding does not match the index dimensions.")
-        await self._ensure()
         try:
             async with self._engine.begin() as connection:
                 await connection.execute(
@@ -301,7 +262,6 @@ class PgVectorMemoryIndex:
             raise MemoryIndexError("The memory index is unavailable.") from exc
 
     async def remove(self, memory_id: str) -> None:
-        await self._ensure()
         try:
             async with self._engine.begin() as connection:
                 await connection.execute(
@@ -324,7 +284,6 @@ class PgVectorMemoryIndex:
             raise MemoryIndexError("The embedding is empty or malformed.")
         if len(values) != self._dimensions:
             raise MemoryIndexError("The embedding does not match the index dimensions.")
-        await self._ensure()
         statement = (
             "SELECT memory_id, 1 - (embedding <=> CAST(:embedding AS vector)) AS similarity "
             "FROM memory_embeddings WHERE shadow_id = :shadow_id"

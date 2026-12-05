@@ -5,21 +5,30 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import inspect
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.memory.index import (
     MemoryIndexError,
     PgVectorMemoryIndex,
     SqliteMemoryIndex,
     build_memory_index,
+    memory_embeddings,
 )
 from app.persistence.models.enums import MemoryKind
+
+
+async def _migrate_index_schema(engine: AsyncEngine) -> None:
+    """Create the Alembic-owned index table for a throwaway database."""
+    async with engine.begin() as connection:
+        await connection.run_sync(memory_embeddings.create)
 
 
 async def test_sqlite_index_ranks_filters_and_removes(tmp_path: Path) -> None:
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'index.sqlite3'}")
     index = SqliteMemoryIndex(engine)
     try:
+        await _migrate_index_schema(engine)
         await index.upsert(
             memory_id="mem-morning",
             shadow_id="shadow-1",
@@ -82,6 +91,7 @@ async def test_an_empty_vector_is_rejected(tmp_path: Path) -> None:
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'index.sqlite3'}")
     index = SqliteMemoryIndex(engine)
     try:
+        await _migrate_index_schema(engine)
         with pytest.raises(MemoryIndexError):
             await index.upsert(
                 memory_id="mem-1",
@@ -89,6 +99,27 @@ async def test_an_empty_vector_is_rejected(tmp_path: Path) -> None:
                 kind=MemoryKind.FACT,
                 vector=[],
             )
+    finally:
+        await engine.dispose()
+
+
+async def test_the_index_does_not_create_its_schema_at_runtime(tmp_path: Path) -> None:
+    """A migrated store is a precondition; the adapter never issues DDL."""
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'index.sqlite3'}")
+    index = SqliteMemoryIndex(engine)
+    try:
+        with pytest.raises(MemoryIndexError):
+            await index.search(
+                shadow_id="shadow-1",
+                vector=[1.0, 0.0, 0.0],
+                kinds=None,
+                limit=1,
+            )
+        async with engine.connect() as connection:
+            tables = await connection.run_sync(
+                lambda sync: set(inspect(sync).get_table_names())
+            )
+        assert "memory_embeddings" not in tables
     finally:
         await engine.dispose()
 

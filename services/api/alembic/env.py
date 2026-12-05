@@ -16,6 +16,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
+from app.memory.index import memory_embeddings  # noqa: F401  (registers its table on Base)
 from app.persistence import Base
 from app.settings import get_settings
 
