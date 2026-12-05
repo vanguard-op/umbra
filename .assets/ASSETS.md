@@ -33,30 +33,43 @@ A single horizontal sheet of five outlined navigation icons in this order: home,
 
 | Slot | File | Status |
 |---|---|---|
-| set | navigation-icons/set.svg | Pending |
+| set | navigation-icons/set.svg | Done |
 
-## empty-state — Illustration
-
-**Source:** screens.md → Shared Assets; branding.md → Asset Style Guide → Illustration Direction
-
-**Prompt:**
-```text
-Flat vector illustration in duotone: a single wooden chair standing alone in an empty room, with a long shadow stretching across the floor, showing that the space is ready for a plan. 4:3 frame, 1600x1200 px master, transparent background. Bold outline for the chair and its shadow, medium-weight forms for the room, fine detail only for wood and paper texture; no detail finer than 2 px at the rendered size. Two colours only: deep violet #4B3FBF and amber #D99A3D, with the background transparent. Flat vector with a fine paper grain. The chair is plain and unlabelled. No text, no gradients, no border, no extra furniture, no people. Avoid a crowded room and a sleeping person.
-```
-
-| Slot | File | Status |
-|---|---|---|
-| master | empty-state/master.png | Pending |
-
-## shadow-introduction — Illustration
+## name-card — Illustration
 
 **Source:** screens/05-shadow-introduction.md → Declared Assets; branding.md → Asset Style Guide → Illustration Direction
 
 **Prompt:**
 ```text
-Flat vector illustration in duotone: one standing figure and a longer shadow that reaches toward a door, showing the shadow moving first. 4:3 frame, 1600x1200 px master, transparent background. Bold outline for the figure, the shadow, and the door, medium-weight forms for the room, fine detail only for paper texture; no detail finer than 2 px at the rendered size. Two colours only: deep violet #4B3FBF and amber #D99A3D, with the background transparent. Flat vector with a fine paper grain. No text, no gradients, no border, no second person. Avoid a mirror image.
+Flat vector illustration in duotone: a blank name card, one portrait card with a 3:4 width-to-height ratio and corners rounded at about 6% of its width, standing alone in the frame. One ruled line runs across its upper half and a soft dark shape falls across its lower half as if cast from outside the frame. The ruled line is empty and is where a name will go, so the card reads as one name away. 4:3 frame, 1600x1200 px master, transparent background. Bold outline for the card, medium-weight forms, fine detail only for paper texture; no detail finer than 2 px at the rendered size. Two colours only: deep violet #4B3FBF and amber #D99A3D, with the background transparent. Flat vector with a fine paper grain. The card is unlabelled. No text, no gradients, no border. Avoid a person, a phone frame, a mirror image, a robot, and writing on the card.
 ```
 
 | Slot | File | Status |
 |---|---|---|
-| master | shadow-introduction/master.png | Pending |
+| master | name-card/master.png | Done |
+
+## empty-thread — Illustration
+
+**Source:** screens/07-conversations.md → Declared Assets; branding.md → Asset Style Guide → Illustration Direction
+
+**Prompt:**
+```text
+Flat vector illustration in duotone: two blank message cards, one on each side of the frame, with a clear empty gap of about one card-width between them. Each card is a portrait card with a 3:4 width-to-height ratio and corners rounded at about 6% of its width, carrying a short blank line at the top and a larger blank area below it; the gap between the two cards shows that no message has passed yet. 4:3 frame, 1600x1200 px master, transparent background. Bold outline for the two cards, medium-weight forms, fine detail only for paper texture; no detail finer than 2 px at the rendered size. Two colours only: deep violet #4B3FBF and amber #D99A3D, with the background transparent. Flat vector with a fine paper grain. Both cards are unlabelled. No text, no gradients, no border. Avoid a speech bubble, a full inbox, a tangled knot, a phone frame, and two cards touching.
+```
+
+| Slot | File | Status |
+|---|---|---|
+| master | empty-thread/master.png | Done |
+
+## empty-contact — Illustration
+
+**Source:** screens/09-friends.md → Declared Assets; branding.md → Asset Style Guide → Illustration Direction
+
+**Prompt:**
+```text
+Flat vector illustration in duotone: a blank contact card, one portrait card with a 3:4 width-to-height ratio and corners rounded at about 6% of its width, carrying an empty circular photo frame in its upper half and two short blank lines below it. The empty frame is where a profile photo will go, so the card reads as one friend away. 4:3 frame, 1600x1200 px master, transparent background. Bold outline for the contact card, medium-weight forms, fine detail only for paper texture; no detail finer than 2 px at the rendered size. Two colours only: deep violet #4B3FBF and amber #D99A3D, with the background transparent. Flat vector with a fine paper grain. The card is unlabelled. No text, no gradients, no border. Avoid a generic group icon, two people, a crowd, a phone frame, and writing on the card.
+```
+
+| Slot | File | Status |
+|---|---|---|
+| master | empty-contact/master.png | Done |
