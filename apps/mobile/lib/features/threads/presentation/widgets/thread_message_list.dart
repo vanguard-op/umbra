@@ -174,6 +174,7 @@ class _BubbleRow extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
     final type = tokens.typography;
     final message = item.message;
     final isAgent = message.senderType == 'shadow';
@@ -201,7 +202,7 @@ class _BubbleRow extends StatelessWidget {
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: space.space8 * 8),
           child: Container(
-            padding: EdgeInsets.all(space.space4),
+            padding: EdgeInsets.all(inset),
             decoration: BoxDecoration(
               color: background,
               borderRadius: BorderRadius.circular(UmbraRadii.lg),
@@ -405,8 +406,9 @@ class _DetailRow extends StatelessWidget {
     final colors = tokens.colors;
     final space = tokens.spacing;
     final type = tokens.typography;
+    final gap = space.space1;
     return Padding(
-      padding: EdgeInsets.only(bottom: space.space1),
+      padding: EdgeInsets.only(bottom: gap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

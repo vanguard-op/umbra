@@ -148,6 +148,9 @@ class _ThreadApprovalSheetState extends State<ThreadApprovalSheet> {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
+    final handleGap = space.space3;
+    final railInset = space.space3;
     final type = tokens.typography;
     final action = approval.action;
     final expired =
@@ -161,12 +164,12 @@ class _ThreadApprovalSheetState extends State<ThreadApprovalSheet> {
       container: true,
       label: l10n.threadApprovalRegion,
       child: Container(
-        padding: EdgeInsets.all(space.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.surfaceSecondary,
           borderRadius: BorderRadius.circular(UmbraRadii.lg),
           border: Border.all(color: colors.border),
-          boxShadow: tokens.shadows.shadow3,
+          boxShadow: [...tokens.shadows.shadow3],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +178,7 @@ class _ThreadApprovalSheetState extends State<ThreadApprovalSheet> {
               child: Container(
                 width: space.space8,
                 height: space.space1,
-                margin: EdgeInsets.only(bottom: space.space3),
+                margin: EdgeInsets.only(bottom: handleGap),
                 decoration: BoxDecoration(
                   color: colors.ink300,
                   borderRadius: BorderRadius.circular(UmbraRadii.full),
@@ -227,7 +230,7 @@ class _ThreadApprovalSheetState extends State<ThreadApprovalSheet> {
             SizedBox(height: space.space4),
             Container(
               width: double.infinity,
-              padding: EdgeInsets.only(left: space.space3),
+              padding: EdgeInsets.only(left: railInset),
               decoration: BoxDecoration(
                 border: Border(
                   left: BorderSide(color: colors.dusk300, width: 2),

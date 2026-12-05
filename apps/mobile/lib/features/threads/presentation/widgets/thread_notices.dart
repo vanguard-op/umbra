@@ -27,6 +27,7 @@ class ThreadNoticeCard extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
     final type = tokens.typography;
 
     final (background, border, foreground, icon) = switch (tone) {
@@ -61,7 +62,7 @@ class ThreadNoticeCard extends StatelessWidget {
       liveRegion: tone != ThreadNoticeTone.info,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(space.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(UmbraRadii.md),
