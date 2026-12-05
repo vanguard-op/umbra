@@ -83,9 +83,9 @@ async def test_first_message_identifies_the_agent(
     assert messages.status_code == 200
     items = messages.json()["items"]
     assert len(items) == 1
-    assert items[0]["senderType"] == "shadow"
-    assert items[0]["disclosureLabel"]
-    assert items[0]["body"]
+    assert items[0]["message"]["senderType"] == "shadow"
+    assert items[0]["message"]["disclosureLabel"]
+    assert items[0]["message"]["body"]
 
 
 async def test_create_without_shadow_consent_is_forbidden(

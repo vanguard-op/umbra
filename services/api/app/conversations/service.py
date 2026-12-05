@@ -53,13 +53,14 @@ from app.conversations.safety_jobs import (
 from app.conversations.schemas import (
     CreateMessageRequest,
     CreateThreadRequest,
-    MessageHoldModel,
+    MessageHoldView,
     MessageModel,
     MessagePage,
     ThreadContextRequest,
     ThreadContextResponse,
     ThreadDetail,
     ThreadListItem,
+    ThreadMessage,
     ThreadModel,
     ThreadPage,
     ThreadParticipantModel,
@@ -213,7 +214,7 @@ class ConversationService:
                         lastMessage=(
                             None
                             if last_message is None
-                            else _message_model(last_message, holds.get(last_message.id))
+                            else _thread_message(last_message, holds.get(last_message.id))
                         ),
                         waitingForOwner=waiting,
                     )
@@ -256,7 +257,9 @@ class ConversationService:
                 last = page_rows[-1]
                 next_cursor = encode_cursor(_as_utc(last.created_at), last.id)
         return MessagePage(
-            items=[_message_model(row, holds.get(row.id)) for row in page_rows],
+            items=[
+                _thread_message(row, holds.get(row.id)) for row in page_rows
+            ],
             nextCursor=next_cursor,
         )
 
@@ -402,7 +405,7 @@ class ConversationService:
 
     async def create_message(
         self, *, user_id: str, thread_id: str, payload: CreateMessageRequest
-    ) -> MessageModel:
+    ) -> ThreadMessage:
         now = self._clock()
         async with self._database.unit_of_work() as uow:
             thread = await repository.get_thread_for_participant(
@@ -449,11 +452,13 @@ class ConversationService:
                     status=503, detail=_SAFETY_CHECK_UNAVAILABLE
                 ) from exc
             taken_over = await repository.has_takeover(uow.session, thread_id)
-            result = _message_model(message)
+            result = _thread_message(message)
 
         if not taken_over:
             await self._dispatch_turn(
-                thread_id, triggering_message_id=result.id, sender_type=SenderType.HUMAN
+                thread_id,
+                triggering_message_id=result.message.id,
+                sender_type=SenderType.HUMAN,
             )
         return result
 
@@ -923,7 +928,7 @@ def _participant_model(row: ThreadParticipant) -> ThreadParticipantModel:
     )
 
 
-def _message_model(row: Message, hold: MessageHold | None = None) -> MessageModel:
+def _message_model(row: Message) -> MessageModel:
     return MessageModel(
         id=row.id,
         threadId=row.thread_id,
@@ -934,19 +939,25 @@ def _message_model(row: Message, hold: MessageHold | None = None) -> MessageMode
         disclosureLabel=row.disclosure_label,
         status=row.status,
         createdAt=_as_utc(row.created_at),
-        hold=None if hold is None else _hold_model(hold),
     )
 
 
-def _hold_model(row: MessageHold) -> MessageHoldModel:
-    return MessageHoldModel(
+def _thread_message(row: Message, hold: MessageHold | None = None) -> ThreadMessage:
+    """Pair a Message with its sender-facing hold, never the reviewer identity."""
+    return ThreadMessage(
+        message=_message_model(row),
+        hold=None if hold is None else _hold_view(hold),
+    )
+
+
+def _hold_view(row: MessageHold) -> MessageHoldView:
+    return MessageHoldView(
         id=row.id,
         messageId=row.message_id,
         category=row.category,
         severity=row.severity,
         reason=row.reason,
         status=row.status,
-        reviewedByUserId=row.reviewed_by_user_id,
         reviewedAt=None if row.reviewed_at is None else _as_utc(row.reviewed_at),
         createdAt=_as_utc(row.created_at),
     )

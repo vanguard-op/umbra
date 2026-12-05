@@ -58,10 +58,12 @@ async def test_send_stores_a_human_message_and_dispatches_one_turn(
     )
 
     assert response.status_code == 201
-    message = response.json()
+    envelope = response.json()
+    message = envelope["message"]
     assert message["senderType"] == "human"
     assert message["senderUserId"] == dana.id
     assert message["body"] == "Can you find us a table Thursday?"
+    assert "hold" not in envelope
     assert len(turn_client.requests) == 1
     request = turn_client.requests[0]
     assert request.capability == "conversation"
@@ -93,9 +95,9 @@ async def test_the_shadow_reply_is_delivered_to_both_owners(
 
     assert for_owner.status_code == 200
     items = for_owner.json()["items"]
-    assert [item["senderType"] for item in items] == ["shadow", "human"]
-    assert items[0]["disclosureLabel"]
-    assert items[0]["senderShadowId"] == shadow.id
+    assert [item["message"]["senderType"] for item in items] == ["shadow", "human"]
+    assert items[0]["message"]["disclosureLabel"]
+    assert items[0]["message"]["senderShadowId"] == shadow.id
     assert for_recipient.json()["items"] == items
 
 
@@ -117,10 +119,14 @@ async def test_a_replayed_send_returns_the_first_message(
     )
 
     assert second.status_code == 201
-    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["message"]["id"] == first.json()["message"]["id"]
     assert len(turn_client.requests) == 1
     listed = await client.get(f"/v1/threads/{thread.id}/messages", headers=headers)
-    human = [item for item in listed.json()["items"] if item["senderType"] == "human"]
+    human = [
+        item
+        for item in listed.json()["items"]
+        if item["message"]["senderType"] == "human"
+    ]
     assert len(human) == 1
 
 
@@ -308,8 +314,8 @@ async def test_model_unavailable_posts_a_notice_and_pauses(
     assert sent.status_code == 201
     assert detail.json()["thread"]["status"] == "paused"
     items = messages.json()["items"]
-    assert [item["senderType"] for item in items] == ["system", "human"]
-    assert all(item["senderType"] != "shadow" for item in items)
+    assert [item["message"]["senderType"] for item in items] == ["system", "human"]
+    assert all(item["message"]["senderType"] != "shadow" for item in items)
 
 
 async def test_a_handoff_pauses_without_a_fabricated_reply(
@@ -330,7 +336,10 @@ async def test_a_handoff_pauses_without_a_fabricated_reply(
     )
 
     assert detail.json()["thread"]["status"] == "paused"
-    assert all(item["senderType"] != "shadow" for item in messages.json()["items"])
+    assert all(
+        item["message"]["senderType"] != "shadow"
+        for item in messages.json()["items"]
+    )
 
 
 async def test_low_confidence_pauses_without_a_reply(
@@ -349,7 +358,10 @@ async def test_low_confidence_pauses_without_a_reply(
         f"/v1/threads/{thread.id}/messages", headers=headers
     )
 
-    assert all(item["senderType"] != "shadow" for item in messages.json()["items"])
+    assert all(
+        item["message"]["senderType"] != "shadow"
+        for item in messages.json()["items"]
+    )
 
 
 async def test_a_shadow_message_without_a_label_is_never_delivered(
@@ -368,7 +380,10 @@ async def test_a_shadow_message_without_a_label_is_never_delivered(
         f"/v1/threads/{thread.id}/messages", headers=headers
     )
 
-    assert all(item["senderType"] != "shadow" for item in messages.json()["items"])
+    assert all(
+        item["message"]["senderType"] != "shadow"
+        for item in messages.json()["items"]
+    )
 
 
 async def test_a_confirmation_closes_the_thread_and_emits_the_resolved_event(
@@ -441,7 +456,9 @@ async def test_a_repeated_question_is_flagged_for_the_owner(
         f"/v1/threads/{thread.id}/messages", headers=headers
     )
 
-    labels = [item["disclosureLabel"] for item in messages.json()["items"]]
+    labels = [
+        item["message"]["disclosureLabel"] for item in messages.json()["items"]
+    ]
     assert "Repeat question" in labels
 
 

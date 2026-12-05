@@ -151,6 +151,6 @@ async def test_a_replayed_send_does_not_create_a_second_action(
     )
 
     assert second.status_code == 201
-    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["message"]["id"] == first.json()["message"]["id"]
     log = await client.get("/v1/actions", headers=headers)
     assert len(log.json()["items"]) == 1
