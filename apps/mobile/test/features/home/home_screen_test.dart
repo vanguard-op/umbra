@@ -8,8 +8,10 @@ import 'package:umbra/core/session/session_state.dart';
 import 'package:umbra/core/telemetry/telemetry_providers.dart';
 import 'package:umbra/features/home/data/home_models.dart';
 import 'package:umbra/features/home/data/home_providers.dart';
+import 'package:umbra/features/settings/data/settings_providers.dart';
 
 import '../../core/support/fakes.dart';
+import '../settings/support/settings_fakes.dart';
 import 'support/home_fakes.dart';
 
 final _now = DateTime.utc(2026, 12, 5, 12);
@@ -37,6 +39,10 @@ Future<void> pumpHome(
         homeApiProvider.overrideWithValue(api),
         homeCacheProvider.overrideWithValue(cache ?? FakeHomeCache()),
         homeNowProvider.overrideWithValue(_now),
+        settingsApiProvider.overrideWithValue(FakeSettingsApi()),
+        settingsCacheProvider.overrideWithValue(
+          FakeSettingsCache(profile: settingsUser()),
+        ),
         if (telemetry != null)
           telemetryClientProvider.overrideWithValue(telemetry),
       ],
@@ -316,4 +322,14 @@ void main() {
       expect(telemetry.events.first.properties['kind'], 'owner_shadow');
     },
   );
+
+  testWidgets('the settings action opens Screen 18', (tester) async {
+    await pumpHome(tester, api: FakeHomeApi());
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your profile'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+  });
 }

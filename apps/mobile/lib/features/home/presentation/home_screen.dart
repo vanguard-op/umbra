@@ -8,6 +8,7 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/umbra_state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
+import '../../settings/settings_routes.dart';
 import '../controllers/home_controller.dart';
 import '../data/home_models.dart';
 import '../data/home_providers.dart';
@@ -18,9 +19,9 @@ import 'widgets/thread_row.dart';
 /// Screen 6: Home.
 ///
 /// The single card that needs a decision owns the first view; active threads
-/// stay quiet beneath it. The greeting names the owner, the invitation action
-/// waits in the header until the empty state makes it the one next step, and
-/// the digest card arrives with FEAT-012.
+/// stay quiet beneath it. The greeting names the owner and carries the settings
+/// action, the invitation action waits in the header until the empty state
+/// makes it the one next step, and the digest card arrives with FEAT-012.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -108,6 +109,7 @@ class _HomeContent extends ConsumerWidget {
             displayName: displayName,
             showInvite: !isEmpty,
             onInvite: () => context.go(AppRoute.friends.path),
+            onSettings: () => context.push(SettingsRoutes.settings),
           ),
           if (data.offline) ...[
             SizedBox(height: space.space4),
@@ -173,11 +175,13 @@ class _Greeting extends StatelessWidget {
     required this.displayName,
     required this.showInvite,
     required this.onInvite,
+    required this.onSettings,
   });
 
   final String? displayName;
   final bool showInvite;
   final VoidCallback onInvite;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -191,18 +195,32 @@ class _Greeting extends StatelessWidget {
         : l10n.homeGreeting(name);
 
     // The greeting and the quiet invite action stack so a long display name or
-    // the largest system text scale wraps instead of squeezing the button.
+    // the largest system text scale wraps instead of squeezing the button. The
+    // settings action sits on the greeting line as the app bar's one action.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            greeting,
-            style: tokens.typography.display2.copyWith(
-              color: colors.textPrimary,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  greeting,
+                  style: tokens.typography.display2.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
             ),
-          ),
+            SizedBox(width: space.space2),
+            IconButton(
+              tooltip: l10n.settingsTitle,
+              onPressed: onSettings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
+          ],
         ),
         SizedBox(height: space.space2),
         Text(
