@@ -16,6 +16,7 @@ from pydantic import Field, StringConstraints
 
 from app.actions.schemas import ActionModel
 from app.conversations.schemas import (
+    MessageHoldModel,
     MessageModel,
     ShadowModel,
     ThreadModel,
@@ -31,6 +32,7 @@ ReasonText = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
 ]
 ResolutionStatus = Literal["resolved", "dismissed"]
+HoldDecisionStatus = Literal["cleared", "blocked"]
 
 
 class AdminChallengeRequest(WireModel):
@@ -68,9 +70,14 @@ class AdminReportResolutionRequest(WireModel):
     reason: ReasonText
 
 
-class AdminActionRequest(WireModel):
-    """Body of ``clearReportHold`` (C-002, Screen 21)."""
+class AdminHoldDecisionRequest(WireModel):
+    """Body of ``decideHold`` (C-002 revision 1, Screen 21).
 
+    A hold is decided once: ``held`` is the review state being left behind, so
+    only ``cleared`` and ``blocked`` are accepted at the boundary.
+    """
+
+    status: HoldDecisionStatus
     reason: ReasonText
 
 
@@ -86,27 +93,36 @@ class AdminUserView(ReadModel):
 
 
 class AdminCaseDetail(ReadModel):
-    """One case assembled from the entities Screen 21 reads on one screen."""
+    """One case assembled from the entities Screen 21 reads on one screen.
+
+    ``hold`` is projected when ``Report.holdId`` names a MessageHold. A case
+    whose reporter account was deleted carries ``reporterAccountDeleted`` and no
+    ``reporter``, so the transcript never exposes a deleted identity (C-002,
+    NFR-036).
+    """
 
     report: ReportRead
+    hold: MessageHoldModel | None = None
     thread: ThreadModel | None = None
     participants: list[ThreadParticipantModel]
     messages: list[MessageModel]
     actions: list[ActionModel]
     friendship: FriendshipModel | None = None
-    reporter: AdminUserView
+    reporter: AdminUserView | None = None
+    reporter_account_deleted: bool
     owner: AdminUserView | None = None
     shadow: ShadowModel | None = None
 
 
 __all__ = [
-    "AdminActionRequest",
     "AdminCaseDetail",
     "AdminChallenge",
     "AdminChallengeRequest",
+    "AdminHoldDecisionRequest",
     "AdminReportResolutionRequest",
     "AdminSessionRequest",
     "AdminUserView",
+    "HoldDecisionStatus",
     "ReasonText",
     "ResolutionStatus",
 ]
