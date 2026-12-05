@@ -1,0 +1,47 @@
+post:
+  operationId: declineInvite
+  summary: Decline an invitation without giving a reason. Derived from Invite, Friendship, FEAT-003, Flow 2 alternate path A, and Screen 10.
+  description: |
+    The signed-in recipient declines the invitation. One transaction marks the Invite resolved and
+    consumed and records the Friendship declined with the none consent scope and no reason, so the
+    link can never be used again and the requester sees only that the request closed (FEAT-003,
+    Flow 2 alternate path A, Screen 10). No pending Friendship or usable link is observable after a
+    successful decline. An unknown token returns 404; a resolved, revoked, or expired token returns
+    409. Resolving or declining the same invitation never creates a duplicate Friendship.
+  tags: [Invites]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/InviteToken'
+    - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
+  responses:
+    '200':
+      description: The consumed invitation and the declined Friendship, closed together in one transaction.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/DeclineInviteResponse'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller owns the invitation and cannot decline it, a block stands between the accounts, or the caller is otherwise outside the ownership boundary.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      description: The token is unknown.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '409':
+      description: The invitation was already resolved or declined, was revoked, or has expired; no friendship is created.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

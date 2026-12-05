@@ -124,6 +124,8 @@ paths:
     $ref: './paths/invites-inviteToken.yaml'
   /v1/invites/{inviteToken}/resolution:
     $ref: './paths/invites-inviteToken-resolution.yaml'
+  /v1/invites/{inviteToken}/decline:
+    $ref: './paths/invites-inviteToken-decline.yaml'
   /v1/friend-groups:
     $ref: './paths/friend-groups.yaml'
   /v1/friend-groups/{groupId}:
