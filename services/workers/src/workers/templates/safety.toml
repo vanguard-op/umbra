@@ -1,0 +1,35 @@
+# Safety copy for the asynchronous delivery gate (FEAT-011).
+#
+# These strings are shown to an owner next to a withheld message and to a
+# reviewer in the case. They are fixed text, never assembled from fragments, and
+# they carry no personal data. `docs/Umbra/screens/08-thread.md` declares the
+# crisis alert; C-005 carries no crisis field, so the hold category is the signal
+# the clients render and this file is the published copy behind it.
+
+[holds]
+self_harm = "We paused this message because it may describe self-harm. Someone on our safety team will review it, and the thread stays on hold until they do. You can contact support at any time."
+violence = "We paused this message because it may describe violence toward another person. Someone on our safety team will review it, and the thread stays on hold until they do."
+sexual = "We paused this message because it may involve sexual content. Someone on our safety team will review it, and the thread stays on hold until they do."
+coercion = "We paused this message because it may involve coercion or pressure. Someone on our safety team will review it, and the thread stays on hold until they do."
+unclassified = "This message is on hold while our safety check catches up. Someone on our safety team will review it, and the thread stays on hold until they do."
+
+[crisis]
+default_locale = "en-US"
+
+[crisis.locales.en-US]
+title = "Crisis support"
+emergency_number = "911"
+hotline_name = "988 Suicide & Crisis Lifeline"
+hotline_number = "988"
+hotline_url = "https://988lifeline.org/"
+text = "If you are in immediate danger, call 911. You can also call or text the 988 Suicide & Crisis Lifeline at 988, any time, for free and confidential support."
+fallback_text = "If you are in immediate danger, call 911. For free, confidential support in the United States, call or text 988."
+
+[crisis.locales.en-GB]
+title = "Crisis support"
+emergency_number = "999"
+hotline_name = "Samaritans"
+hotline_number = "116 123"
+hotline_url = "https://www.samaritans.org/"
+text = "If you are in immediate danger, call 999. You can call Samaritans free at 116 123, any time, for confidential support."
+fallback_text = "If you are in immediate danger, call 999. For free, confidential support in the United Kingdom, call Samaritans at 116 123."
