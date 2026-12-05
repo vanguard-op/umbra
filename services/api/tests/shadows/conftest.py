@@ -28,7 +28,6 @@ from app.persistence.models.enums import (  # noqa: E402
 )
 from app.settings import Settings  # noqa: E402
 from app.shadows.dependencies import get_shadow_service  # noqa: E402
-from app.shadows.router import router as shadow_router  # noqa: E402
 from app.shadows.service import ShadowService  # noqa: E402
 
 
@@ -112,7 +111,6 @@ def client(settings: Settings, fake_redis: Any, harness: ShadowHarness) -> Itera
     app = create_app(settings)
     app.state.redis = fake_redis
     app.state.sessions = harness.sessions
-    app.include_router(shadow_router, prefix="/v1")
     app.dependency_overrides[get_shadow_service] = lambda: harness.service
     test_client = TestClient(app)
     try:

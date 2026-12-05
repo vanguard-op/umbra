@@ -1,8 +1,9 @@
-"""FastAPI application factory and process lifecycle (C-001, C-002).
+"""FastAPI application factory and process lifecycle (C-001, C-002, C-005).
 
 The application owns one async database engine, one Redis client, and one
 structured logging configuration for the process. Domain routers attach to the
-``/v1`` and ``/v1/admin`` parents that the frozen contracts define; the gateway
+``/v1`` and ``/v1/admin`` parents that the frozen contracts define, and the
+private domain-context routers attach at the application root; the gateway
 mounts them and holds no domain rules.
 """
 
@@ -20,7 +21,7 @@ from app.gateway.idempotency import IdempotencyStore
 from app.gateway.middleware import RequestContextMiddleware
 from app.gateway.principal import SessionStore
 from app.gateway.redis import create_redis_client
-from app.gateway.routes import admin_router, owner_router
+from app.gateway.routes import admin_router, internal_router, owner_router
 from app.persistence.database import Database
 from app.settings import Settings, get_settings
 from app.telemetry.logging import configure_logging
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(owner_router, prefix="/v1")
     app.include_router(admin_router, prefix="/v1/admin")
+    app.include_router(internal_router)
     return app
 
 
