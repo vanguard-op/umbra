@@ -15,7 +15,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
+from google.adk.sessions import BaseSessionService
+
 from shadow_runtime import __version__
+from shadow_runtime.agents import RedisAgentSessionService
 from shadow_runtime.clients import (
     ClientFailure,
     ConversationClient,
@@ -106,6 +109,7 @@ class TurnPipeline:
         templates: TemplateStore,
         tool_catalog: ToolCatalog,
         telemetry: Telemetry,
+        agent_sessions: BaseSessionService | None = None,
     ) -> None:
         self.settings = settings
         self.conversation = conversation
@@ -119,6 +123,9 @@ class TurnPipeline:
         self.tool_catalog = tool_catalog
         self.tools = ToolDispatcher(tool_catalog)
         self.telemetry = telemetry
+        self.agent_sessions = agent_sessions or RedisAgentSessionService(
+            sessions.redis, ttl_seconds=settings.session_ttl_seconds
+        )
 
     async def run(self, request: TurnRequest) -> TurnResult:
         """Run one turn or return the result already recorded for its key."""
@@ -177,6 +184,7 @@ class TurnPipeline:
             prompts=self.prompts,
             model_gateway=self.model_gateway,
             telemetry=self.telemetry,
+            agent_sessions=self.agent_sessions,
         )
 
         outcome = await self._build_outcome(

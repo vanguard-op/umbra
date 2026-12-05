@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.conversations.models import Message, Thread, ThreadParticipant
+from app.conversations.models import Message, MessageHold, Thread, ThreadParticipant
 from app.conversations.pagination import decode_cursor
 from app.persistence.models.enums import (
     DisclosureState,
@@ -392,6 +392,16 @@ async def latest_messages_for_threads(
     )
     rows = (await session.scalars(statement)).all()
     return {message.thread_id: message for message in rows}
+
+
+async def holds_for_messages(
+    session: AsyncSession, message_ids: Sequence[str]
+) -> dict[str, MessageHold]:
+    """Return the safety hold per message in one query (FEAT-011)."""
+    if not message_ids:
+        return {}
+    statement = select(MessageHold).where(MessageHold.message_id.in_(list(message_ids)))
+    return {hold.message_id: hold for hold in (await session.scalars(statement)).all()}
 
 
 async def has_shadow_message(session: AsyncSession, thread_id: str) -> bool:

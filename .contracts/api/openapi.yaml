@@ -100,6 +100,10 @@ paths:
     $ref: './paths/users-me.yaml'
   /v1/users/me/photo:
     $ref: './paths/users-me-photo.yaml'
+  /v1/users/me/passkeys:
+    $ref: './paths/users-me-passkeys.yaml'
+  /v1/users/me/passkeys/{passkeyId}:
+    $ref: './paths/users-me-passkeys-passkeyId.yaml'
   /v1/shadows/me:
     $ref: './paths/shadows-me.yaml'
   /v1/shadows/me/preview:
@@ -120,6 +124,8 @@ paths:
     $ref: './paths/invites-inviteToken.yaml'
   /v1/invites/{inviteToken}/resolution:
     $ref: './paths/invites-inviteToken-resolution.yaml'
+  /v1/invites/{inviteToken}/decline:
+    $ref: './paths/invites-inviteToken-decline.yaml'
   /v1/friend-groups:
     $ref: './paths/friend-groups.yaml'
   /v1/friend-groups/{groupId}:

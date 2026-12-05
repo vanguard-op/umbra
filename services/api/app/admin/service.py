@@ -1,8 +1,8 @@
-"""Case read, resolution, and safety hold clearance (C-002; FEAT-011, FEAT-014).
+"""Case read, resolution, and safety hold decisions (C-002; FEAT-011, FEAT-014).
 
-One case assembles the report, its thread transcript, participants, action
-history, friendship, reporter, owner, and shadow for Screen 21. Resolution and
-hold clearance are privileged: each writes its append-only audit entry through
+One case assembles the report, its hold, thread transcript, participants, action
+history, friendship, reporter, owner, and shadow for Screen 21. Resolution and a
+hold decision are privileged: each writes its append-only audit entry through
 ``app.audit.service`` inside the same unit of work, so an unavailable audit store
 rolls the decision back instead of leaving an unaudited action behind.
 """
@@ -19,12 +19,14 @@ from app.admin.events import AdminAnalytics
 from app.admin.repository import AdminCaseRepository
 from app.admin.schemas import (
     AdminCaseDetail,
+    AdminHoldDecisionRequest,
     AdminReportResolutionRequest,
     AdminUserView,
 )
 from app.audit import service as audit_service
 from app.audit.schemas import AuditEntry
 from app.conversations.schemas import (
+    MessageHoldModel,
     MessageModel,
     ShadowModel,
     ThreadModel,
@@ -35,11 +37,18 @@ from app.friends.schemas import FriendshipModel
 from app.gateway.principal import Principal
 from app.persistence.database import Database
 from app.persistence.models.actions import Action
-from app.persistence.models.conversations import Message, Thread, ThreadParticipant
+from app.persistence.models.conversations import (
+    Message,
+    MessageHold,
+    Thread,
+    ThreadParticipant,
+)
 from app.persistence.models.enums import (
     ActorRole,
     AuditTargetType,
+    MessageHoldStatus,
     ParticipantRole,
+    ReportSource,
     ReportStatus,
     ThreadKind,
 )
@@ -51,6 +60,10 @@ from app.safety.schemas import ReportRead
 _RESOLUTION_ACTION = {
     "resolved": "resolve_report",
     "dismissed": "dismiss_report",
+}
+_HOLD_DECISION_ACTION = {
+    "cleared": "clear_message_hold",
+    "blocked": "block_message_hold",
 }
 _DECIDED = frozenset({ReportStatus.RESOLVED, ReportStatus.DISMISSED})
 _AUDIT_UNAVAILABLE = (
@@ -147,6 +160,20 @@ def _shadow_model(row: Shadow) -> ShadowModel:
     )
 
 
+def _hold_model(row: MessageHold) -> MessageHoldModel:
+    return MessageHoldModel(
+        id=row.id,
+        messageId=row.message_id,
+        category=row.category,
+        severity=row.severity,
+        reason=row.reason,
+        status=row.status,
+        reviewedByUserId=row.reviewed_by_user_id,
+        reviewedAt=None if row.reviewed_at is None else _as_utc(row.reviewed_at),
+        createdAt=_as_utc(row.created_at),
+    )
+
+
 def _admin_user(row: User) -> AdminUserView:
     return AdminUserView(id=row.id, display_name=row.display_name, status=row.status)
 
@@ -221,38 +248,62 @@ class AdminCaseService:
         self._analytics.report_resolved(actor_id=actor.userId, status=status.value)
         return _report_model(report)
 
-    async def clear_hold(
+    async def decide_hold(
         self,
         *,
-        report_id: str,
-        reason: str,
+        hold_id: str,
+        payload: AdminHoldDecisionRequest,
         actor: Principal,
-    ) -> None:
-        """Record a hold clearance; a report without a held message is a conflict."""
+    ) -> MessageHoldModel:
+        """Clear or block a held message with one audited decision.
+
+        The hold is updated conditionally so a second analyst cannot overwrite
+        the first decision, and the audit entry commits with it (FEAT-011,
+        FEAT-014, NFR-021).
+        """
+        now = self._clock()
+        status = MessageHoldStatus(payload.status)
         async with self._database.unit_of_work() as unit:
             repository = AdminCaseRepository(unit.session)
-            report = await repository.get_report(report_id)
-            if report is None:
-                raise _not_found()
-            if report.message_id is None or report.status in _DECIDED:
-                raise ProblemException(
-                    status=409,
-                    detail="The report has no message on hold.",
-                )
+            hold = await repository.get_hold(hold_id)
+            if hold is None:
+                raise _hold_not_found()
+            if hold.status is not MessageHoldStatus.HELD:
+                raise _hold_already_decided()
+            changed = await repository.decide_hold(
+                hold_id,
+                status=status,
+                reviewed_by_user_id=actor.userId,
+                reviewed_at=now,
+            )
+            if not changed:
+                raise _hold_already_decided()
             try:
-                await audit_service.record_hold_clearance(
+                await audit_service.record(
                     unit.session,
-                    actor_id=actor.userId,
-                    actor_role=ActorRole(actor.role.value),
-                    target_id=report_id,
-                    reason=reason,
+                    AuditEntry(
+                        actor_id=actor.userId,
+                        actor_role=ActorRole(actor.role.value),
+                        action=_HOLD_DECISION_ACTION[payload.status],
+                        target_type=AuditTargetType.MESSAGE,
+                        target_id=hold.message_id,
+                        reason=payload.reason,
+                    ),
                 )
             except SQLAlchemyError as exc:
                 raise _audit_unavailable() from exc
+            hold.status = status
+            hold.reviewed_by_user_id = actor.userId
+            hold.reviewed_at = now
+        return _hold_model(hold)
 
     async def _assemble(
         self, repository: AdminCaseRepository, report: Report
     ) -> AdminCaseDetail:
+        hold: MessageHold | None = None
+        if report.hold_id is not None:
+            hold = await repository.get_hold(report.hold_id)
+
         thread: Thread | None = None
         participants: Sequence[ThreadParticipant] = ()
         messages: Sequence[Message] = ()
@@ -264,12 +315,17 @@ class AdminCaseService:
             messages = await repository.list_messages(thread.id)
             actions = await repository.list_actions(thread.id)
 
-        reporter = await repository.get_user(report.reporter_user_id)
-        if reporter is None:
-            raise ProblemException(
-                status=500,
-                detail="The case could not be assembled.",
-            )
+        reporter_row: User | None = None
+        if report.reporter_user_id is not None:
+            reporter_row = await repository.get_user(report.reporter_user_id)
+        # A person-filed case keeps its pseudonymous reporterRef after the
+        # account is deleted; a safety-check case never had a reporter. Neither
+        # exposes a deleted identity, and the flag tells the console which one
+        # it is showing (C-002, NFR-036).
+        reporter_account_deleted = (
+            reporter_row is None and report.source is ReportSource.USER
+        )
+        reporter = None if reporter_row is None else _admin_user(reporter_row)
 
         owner_participant = _participant_with_role(participants, ParticipantRole.OWNER)
         recipient_participant = _participant_with_role(
@@ -300,12 +356,14 @@ class AdminCaseService:
 
         return AdminCaseDetail(
             report=_report_model(report),
+            hold=None if hold is None else _hold_model(hold),
             thread=None if thread is None else _thread_model(thread),
             participants=[_participant_model(row) for row in participants],
             messages=[_message_model(row) for row in messages],
             actions=[_action_model(row) for row in actions],
             friendship=friendship,
-            reporter=_admin_user(reporter),
+            reporter=reporter,
+            reporter_account_deleted=reporter_account_deleted,
             owner=owner,
             shadow=shadow,
         )
@@ -322,6 +380,17 @@ def _participant_with_role(
 
 def _not_found() -> ProblemException:
     return ProblemException(status=404, detail="The case was not found.")
+
+
+def _hold_not_found() -> ProblemException:
+    return ProblemException(status=404, detail="The safety hold was not found.")
+
+
+def _hold_already_decided() -> ProblemException:
+    return ProblemException(
+        status=409,
+        detail="This safety hold is already decided.",
+    )
 
 
 def _already_decided() -> ProblemException:

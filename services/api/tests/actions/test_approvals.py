@@ -7,8 +7,10 @@ from datetime import timedelta
 
 import httpx
 from action_helpers import NOW, create_thread, create_user, propose, set_rule
+from sqlalchemy import select
 
 from app.actions.service import ActionService
+from app.audit.models import AuditEvent
 from app.persistence.database import Database
 from app.persistence.models.enums import (
     ActionCategory,
@@ -59,6 +61,7 @@ async def test_list_approvals_returns_the_approval_and_its_action(
     assert body["items"][0]["approval"]["status"] == "pending"
     assert body["items"][0]["action"]["id"] == result.action.id
     assert body["items"][0]["action"]["costCents"] == 2500
+    assert "previousAction" not in body["items"][0]
 
 
 async def test_list_approvals_filters_by_action_and_pages(
@@ -118,10 +121,14 @@ async def test_approving_records_the_decision_and_emits_evt_015(
     )
 
     assert response.status_code == 200
-    approval = response.json()
+    body = response.json()
+    approval = body["approval"]
     assert approval["status"] == "approved"
     assert approval["note"] == "Go ahead."
     assert approval["decidedAt"] is not None
+    assert body["action"]["id"] == result.action.id
+    assert body["action"]["status"] == "approved"
+    assert "previousAction" not in body
 
     action = await client.get(f"/v1/actions/{result.action.id}", headers=headers)
     assert action.json()["status"] == "approved"
@@ -150,13 +157,264 @@ async def test_denying_records_the_decision_and_emits_evt_016(
     )
 
     assert response.status_code == 200
-    assert response.json()["status"] == "denied"
+    body = response.json()
+    assert body["approval"]["status"] == "denied"
+    assert body["action"]["status"] == "denied"
+    assert "previousAction" not in body
     action = await client.get(f"/v1/actions/{result.action.id}", headers=headers)
     assert action.json()["status"] == "denied"
     events = [
         record for record in caplog.records if getattr(record, "eventId", None) == "EVT-016"
     ]
     assert len(events) == 1
+
+
+async def _audit_events(database: Database) -> list[AuditEvent]:
+    async with database.session() as session:
+        return list(
+            (
+                await session.scalars(
+                    select(AuditEvent).order_by(AuditEvent.created_at, AuditEvent.action)
+                )
+            ).all()
+        )
+
+
+async def test_an_approved_edit_replaces_the_action_and_returns_both_versions(
+    database: Database,
+    service: ActionService,
+    client: httpx.AsyncClient,
+    auth,
+    caplog,
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+    caplog.set_level(logging.INFO, logger="app.actions.analytics")
+    proposed_description = result.action.description
+    edited_description = "Book a table for two on Friday at eight."
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={
+            "status": "approved",
+            "note": "Moved it to Friday.",
+            "edits": {
+                "description": edited_description,
+                "costCents": 3000,
+            },
+        },
+        headers={**headers, "Idempotency-Key": "edit-and-approve"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["approval"]["status"] == "approved"
+    assert body["approval"]["note"] == "Moved it to Friday."
+    assert body["action"]["description"] == edited_description
+    assert body["action"]["costCents"] == 3000
+    assert body["previousAction"]["description"] == proposed_description
+    assert body["previousAction"]["costCents"] == 2500
+    assert body["previousAction"]["id"] == body["action"]["id"]
+
+    action = await client.get(f"/v1/actions/{result.action.id}", headers=headers)
+    assert action.json()["description"] == edited_description
+    assert action.json()["costCents"] == 3000
+
+    events = await _audit_events(database)
+    assert [event.action for event in events] == ["approve_action", "edit_action"]
+    edit = events[1]
+    assert edit.actor_id == dana.id
+    assert edit.target_type.value == "action"
+    assert edit.target_id == result.action.id
+    assert proposed_description in edit.reason
+    assert "2500 cents" in edit.reason
+    assert edited_description in edit.reason
+    assert "3000 cents" in edit.reason
+    analytics = [
+        record for record in caplog.records if getattr(record, "eventId", None) == "EVT-015"
+    ]
+    assert len(analytics) == 1
+
+
+async def test_an_edit_may_change_only_the_amount(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {"costCents": 2400}},
+        headers={**headers, "Idempotency-Key": "edit-cost"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["action"]["description"] == result.action.description
+    assert body["action"]["costCents"] == 2400
+    assert body["previousAction"]["costCents"] == 2500
+
+
+async def test_an_edit_that_repeats_the_proposed_values_is_refused(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+
+    repeated_both = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={
+            "status": "approved",
+            "edits": {
+                "description": result.action.description,
+                "costCents": 2500,
+            },
+        },
+        headers={**headers, "Idempotency-Key": "repeated-both"},
+    )
+    repeated_one = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {"costCents": 2500}},
+        headers={**headers, "Idempotency-Key": "repeated-one"},
+    )
+
+    assert repeated_both.status_code == 422
+    assert repeated_one.status_code == 422
+    listed = await client.get("/v1/approvals", headers=headers)
+    assert listed.json()["items"][0]["approval"]["status"] == "pending"
+    assert await _audit_events(database) == []
+
+
+async def test_an_empty_edit_is_refused(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {}},
+        headers={**headers, "Idempotency-Key": "empty-edit"},
+    )
+
+    assert response.status_code == 422
+    listed = await client.get("/v1/approvals", headers=headers)
+    assert listed.json()["items"][0]["approval"]["status"] == "pending"
+
+
+async def test_a_denied_decision_cannot_carry_edits(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "denied", "edits": {"costCents": 2000}},
+        headers={**headers, "Idempotency-Key": "deny-with-edit"},
+    )
+
+    assert response.status_code == 422
+    listed = await client.get("/v1/approvals", headers=headers)
+    assert listed.json()["items"][0]["approval"]["status"] == "pending"
+    assert await _audit_events(database) == []
+
+
+async def test_an_edit_outside_the_action_schema_is_refused(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {"costCents": -1}},
+        headers={**headers, "Idempotency-Key": "negative-cost"},
+    )
+
+    assert response.status_code == 422
+    listed = await client.get("/v1/approvals", headers=headers)
+    assert listed.json()["items"][0]["approval"]["status"] == "pending"
+
+
+async def test_a_block_after_an_edit_withdraws_without_applying_the_edit(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+    await set_rule(
+        database,
+        owner_id=dana.id,
+        action_category=ActionCategory.PURCHASES,
+        decision=PolicyDecision.BLOCK,
+        approval_window_minutes=120,
+    )
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={
+            "status": "approved",
+            "edits": {"description": "Book a cheaper table.", "costCents": 1000},
+        },
+        headers={**headers, "Idempotency-Key": "block-after-edit"},
+    )
+
+    assert response.status_code == 409
+    action = await client.get(f"/v1/actions/{result.action.id}", headers=headers)
+    body = action.json()
+    assert body["status"] == "denied"
+    assert body["description"] == result.action.description
+    assert body["costCents"] == 2500
+    listed = await client.get("/v1/approvals", headers=headers)
+    assert listed.json()["items"][0]["approval"]["status"] == "expired"
+    assert await _audit_events(database) == []
+
+
+async def test_policy_re_evaluation_uses_the_edited_spend(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+    await set_rule(
+        database,
+        owner_id=dana.id,
+        action_category=ActionCategory.PURCHASES,
+        decision=PolicyDecision.ALLOW,
+        spend_limit_cents=2000,
+        approval_window_minutes=120,
+    )
+
+    response = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {"costCents": 1500}},
+        headers={**headers, "Idempotency-Key": "cheaper-edit"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["action"]["costCents"] == 1500
+    assert thread.id == result.action.threadId
+
+
+async def test_the_idempotency_fingerprint_includes_the_edits(
+    database: Database, service: ActionService, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _thread, result = await _pending(database, service)
+    headers = await auth(dana.id)
+    idempotent_headers = {**headers, "Idempotency-Key": "same-edit-key"}
+
+    first = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {"costCents": 2000}},
+        headers=idempotent_headers,
+    )
+    second = await client.post(
+        f"/v1/approvals/{result.approval.id}/decision",
+        json={"status": "approved", "edits": {"costCents": 2100}},
+        headers=idempotent_headers,
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 409
 
 
 async def test_the_first_decision_wins(
@@ -178,8 +436,8 @@ async def test_the_first_decision_wins(
 
     assert first.status_code == 200
     assert second.status_code == 200
-    assert second.json()["status"] == "approved"
-    assert second.json()["note"] == "Booked it."
+    assert second.json()["approval"]["status"] == "approved"
+    assert second.json()["approval"]["note"] == "Booked it."
 
 
 async def test_a_replayed_decision_returns_the_first_result_once(

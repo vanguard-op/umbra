@@ -9,15 +9,23 @@ from sqlalchemy import select
 
 from app.persistence.database import Database
 from app.persistence.models.actions import Action
-from app.persistence.models.conversations import Message, Thread, ThreadParticipant
+from app.persistence.models.conversations import (
+    Message,
+    MessageHold,
+    Thread,
+    ThreadParticipant,
+)
 from app.persistence.models.enums import (
     ActionClass,
     ActionStatus,
     DisclosureState,
     FriendshipStatus,
+    MessageHoldCategory,
+    MessageHoldStatus,
     MessageStatus,
     ParticipantRole,
     ReportCategory,
+    ReportSource,
     ReportStatus,
     RiskLevel,
     SenderType,
@@ -127,6 +135,7 @@ async def add_message(
     sender_user_id: str | None = None,
     sender_shadow_id: str | None = None,
     disclosure_label: str = "",
+    status: MessageStatus = MessageStatus.DELIVERED,
     created_at: datetime = NOW,
 ) -> Message:
     message = Message(
@@ -137,7 +146,7 @@ async def add_message(
         sender_shadow_id=sender_shadow_id,
         body=body,
         disclosure_label=disclosure_label,
-        status=MessageStatus.DELIVERED,
+        status=status,
         created_at=created_at,
     )
     async with database.session() as session:
@@ -195,10 +204,37 @@ async def create_action(
     return action
 
 
+async def create_hold(
+    database: Database,
+    *,
+    message_id: str,
+    category: MessageHoldCategory = MessageHoldCategory.SELF_HARM,
+    severity: float | None = 0.91,
+    reason: str = "The message was classified above the delivery threshold.",
+    status: MessageHoldStatus = MessageHoldStatus.HELD,
+) -> MessageHold:
+    hold = MessageHold(
+        id=str(uuid4()),
+        message_id=message_id,
+        category=category,
+        severity=severity,
+        reason=reason,
+        status=status,
+        created_at=NOW,
+    )
+    async with database.session() as session:
+        session.add(hold)
+        await session.commit()
+    return hold
+
+
 async def create_report(
     database: Database,
     *,
-    reporter_user_id: str,
+    reporter_user_id: str | None,
+    reporter_ref: str | None = None,
+    source: ReportSource = ReportSource.USER,
+    hold_id: str | None = None,
     thread_id: str | None = None,
     message_id: str | None = None,
     category: ReportCategory = ReportCategory.HARASSMENT,
@@ -209,6 +245,9 @@ async def create_report(
     report = Report(
         id=str(uuid4()),
         reporter_user_id=reporter_user_id,
+        reporter_ref=reporter_ref,
+        source=source,
+        hold_id=hold_id,
         thread_id=thread_id,
         message_id=message_id,
         category=category,

@@ -13,7 +13,7 @@ from app.gateway.idempotency import IdempotencyStore
 from app.gateway.principal import Principal, SessionStore, get_current_principal
 from app.main import create_app
 from app.persistence.models.enums import UserRole
-from app.policy.router import get_policy_service, router
+from app.policy.router import get_policy_service
 from app.policy.service import PolicyService
 from app.settings import Settings
 from tests.policy.helpers import NOW, InMemoryPolicyStore
@@ -43,7 +43,6 @@ def _build_client(
     app.dependency_overrides[get_policy_service] = lambda: service
     if authenticated:
         app.dependency_overrides[get_current_principal] = lambda: PRINCIPAL
-    app.include_router(router, prefix="/v1")
     return TestClient(app)
 
 

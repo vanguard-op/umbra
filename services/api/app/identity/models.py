@@ -9,5 +9,6 @@ model file.
 from __future__ import annotations
 
 from app.persistence.models import PasskeyCredential, User
+from app.persistence.models.identity import DEFAULT_TIME_ZONE
 
-__all__ = ["PasskeyCredential", "User"]
+__all__ = ["DEFAULT_TIME_ZONE", "PasskeyCredential", "User"]

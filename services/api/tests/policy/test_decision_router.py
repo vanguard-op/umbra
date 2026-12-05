@@ -15,7 +15,7 @@ from app.persistence.models.enums import (
     PolicyDecision,
     PolicyScopeType,
 )
-from app.policy.router import get_policy_service, internal_router, router
+from app.policy.router import get_policy_service
 from app.policy.service import PolicyService
 from app.settings import Settings
 from tests.policy.helpers import NOW, InMemoryPolicyStore, make_rule
@@ -52,17 +52,12 @@ def _build_client(
     settings: Settings,
     fake_redis,
     store: InMemoryPolicyStore,
-    *,
-    include_public_router: bool = False,
 ) -> TestClient:
     app = create_app(settings)
     app.state.redis = fake_redis
     service = PolicyService(store, clock=lambda: NOW)
     app.dependency_overrides[get_redis] = lambda: fake_redis
     app.dependency_overrides[get_policy_service] = lambda: service
-    app.include_router(internal_router)
-    if include_public_router:
-        app.include_router(router, prefix="/v1")
     return TestClient(app)
 
 
@@ -98,12 +93,7 @@ def test_the_internal_route_is_not_on_the_public_v1_surface(
     fake_redis,
     store: InMemoryPolicyStore,
 ) -> None:
-    client = _build_client(
-        settings,
-        fake_redis,
-        store,
-        include_public_router=True,
-    )
+    client = _build_client(settings, fake_redis, store)
     try:
         paths = set(client.app.openapi()["paths"])
         assert "/v1/policy-rules" in paths

@@ -5,6 +5,7 @@
  * Only a same-origin absolute path is accepted, so the `next` parameter cannot become an open
  * redirect or a protocol-relative hop.
  */
+import type { components } from "../api/schema";
 
 export const DEFAULT_AUTHENTICATED_PATH = "/home";
 
@@ -15,6 +16,29 @@ export function isSignedOutRoute(pathname: string): boolean {
   return SIGNED_OUT_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
+}
+
+/**
+ * The one signed-out flow route a signed-in account may still open: a pending account finishes its
+ * adult attestation on Age Attestation (Screen 2). The page, not the coarse middleware gate, checks
+ * the account status and sends a settled account to Home.
+ */
+export const PENDING_ACCOUNT_ROUTES = ["/age"] as const;
+
+export function isPendingAccountRoute(pathname: string): boolean {
+  return PENDING_ACCOUNT_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
+
+type UserStatus = components["schemas"]["status"];
+
+/**
+ * Screen 2's signed-in gate: a pending account stays to record its attestation; every settled
+ * status returns to the authenticated default. Null means no redirect.
+ */
+export function ageDestinationFor(status: UserStatus): string | null {
+  return status === "pending" ? null : DEFAULT_AUTHENTICATED_PATH;
 }
 
 /**

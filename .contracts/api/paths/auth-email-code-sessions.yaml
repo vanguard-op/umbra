@@ -1,7 +1,7 @@
 post:
   operationId: createEmailCodeSession
   summary: Complete sign-in or registration with an email code. Derived from FEAT-001, Flow 1 alternate path B, and Screen 3.
-  description: Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, the age-attestation token is consumed and a User, Shadow, and default policy are created.
+  description: Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, a supplied age-attestation token is consumed and the account starts active; when the token is absent the account starts pending with User.ageAttestedAt null and the owner completes Age Attestation later (FEAT-001 alternate path C). A User, Shadow, and default policy are created either way.
   tags: [Auth]
   security: []
   requestBody:
@@ -12,7 +12,7 @@ post:
           $ref: '../components/schemas.yaml#/EmailCodeSessionRequest'
   responses:
     '201':
-      description: The code was accepted and a session was issued.
+      description: The code was accepted and a session was issued. User.status is pending when a registration code completed without an attestation token.
       content:
         application/json:
           schema:

@@ -32,7 +32,12 @@ export function OwnerShell({ displayName, locale, children }: OwnerShellProps) {
       </a>
 
       <div className="tablet:flex tablet:min-h-svh">
-        <aside className="hidden tablet:flex tablet:w-64 tablet:shrink-0 tablet:flex-col tablet:border-r tablet:border-border tablet:bg-surface-secondary tablet:px-4 tablet:py-6">
+        {/*
+         * Screen 8 keeps its focus on the latest message, so the rail must stay reachable while a
+         * long thread scrolls. Sticky at the viewport top on tablet and desktop (branding.md's
+         * responsive posture); the mobile bottom bar is its own fixed chrome and is unchanged.
+         */}
+        <aside className="hidden tablet:sticky tablet:top-0 tablet:flex tablet:h-svh tablet:w-64 tablet:shrink-0 tablet:flex-col tablet:self-start tablet:overflow-y-auto tablet:border-r tablet:border-border tablet:bg-surface-secondary tablet:px-4 tablet:py-6">
           <Link
             href="/home"
             className="rounded-sm font-display text-heading-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"

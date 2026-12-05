@@ -13,6 +13,19 @@ dependencies = [
     "asyncpg>=0.32.0,<0.33",
     "redis>=8.2.0,<9",
     "httpx>=0.29.0,<1",
+    # Passkey attestation and assertion verification (FEAT-001, NFR-013) imports
+    # `cryptography` directly, so the gateway declares it rather than inheriting
+    # it from the shadow runtime's Agent Development Kit dependency.
+    "cryptography==51.0.0",
+    # FastAPI's multipart form parsing backs the profile-photo upload route
+    # (FEAT-001); it must be declared or the route fails at app startup.
+    "python-multipart==0.0.34",
+]
+
+[dependency-groups]
+# Test-only driver for the in-memory SQLite database the module tests use.
+dev = [
+    "aiosqlite==0.22.1",
 ]
 
 [tool.uv]

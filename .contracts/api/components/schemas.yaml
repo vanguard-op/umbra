@@ -53,6 +53,21 @@ AdminUserView:
     status:
       $ref: '../../schemas/User.json#/properties/status'
 
+PasskeyCredentialView:
+  type: object
+  additionalProperties: false
+  description: One registered passkey projected to its owner. credentialId, publicKey, and signatureCounter are deliberately absent, so no credential secret or verification material reaches a client (NFR-013, NFR-019). lastUsedAt equals createdAt until the passkey first completes a sign-in (PasskeyCredential).
+  required: [id, transports, createdAt, lastUsedAt]
+  properties:
+    id:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/id'
+    transports:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/transports'
+    createdAt:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/createdAt'
+    lastUsedAt:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/lastUsedAt'
+
 Session:
   type: object
   additionalProperties: false
@@ -147,7 +162,7 @@ AdminChallenge:
 RegistrationRequest:
   type: object
   additionalProperties: false
-  required: [email, attestationToken, challengeId, credential]
+  required: [email, challengeId, credential]
   properties:
     email:
       $ref: '../../schemas/User.json#/properties/email'
@@ -157,7 +172,8 @@ RegistrationRequest:
       description: IANA time zone identifier the device reports at registration, validated against the IANA database. Defaults to Etc/UTC when omitted; profile setup or Settings records the zone the owner confirms.
     attestationToken:
       type: string
-      description: Transport-only token returned by the age-attestation operation.
+      minLength: 1
+      description: Transport-only token returned by the age-attestation operation. When present it is consumed and the account starts active; when omitted the account starts pending with ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C).
     challengeId:
       type: string
       description: Transport-only challenge identifier returned by the registration-options operation.
@@ -204,7 +220,8 @@ EmailCodeSessionRequest:
       description: Transport-only one-time email code.
     attestationToken:
       type: string
-      description: Transport-only age-attestation token; required when the code completes a registration.
+      minLength: 1
+      description: Transport-only age-attestation token. When it accompanies a registration code the account starts active; when it is absent the account starts pending and the owner completes Age Attestation later (FEAT-001 alternate path C). Ignored for sign-in.
 
 RefreshRequest:
   type: object
@@ -400,6 +417,17 @@ ResolveInviteRequest:
         - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
       description: Consent scope recorded on the pending Friendship. none records a connection without shadow contact.
 
+DeclineInviteResponse:
+  type: object
+  additionalProperties: false
+  description: The consumed Invite and the declined Friendship a decline produces. The relationship is closed with no reason field, so the requester sees only that the request closed (FEAT-003, Flow 2 alternate path A).
+  required: [invite, friendship]
+  properties:
+    invite:
+      $ref: '#/InviteSummary'
+    friendship:
+      $ref: '../../schemas/Friendship.json'
+
 InvitePage:
   type: object
   additionalProperties: false
@@ -524,6 +552,7 @@ DecideApprovalRequest:
   type: object
   additionalProperties: false
   required: [status]
+  description: The owner's decision on one approval. An approved decision may carry edits to the action's plan text or amount; a denied decision never does.
   properties:
     status:
       allOf:
@@ -531,6 +560,57 @@ DecideApprovalRequest:
       description: Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value.
     note:
       $ref: '../../schemas/Approval.json#/properties/note'
+    edits:
+      $ref: '#/ApprovalActionEdits'
+  allOf:
+    - if:
+        required: [status]
+        properties:
+          status:
+            const: denied
+      then:
+        properties:
+          edits: false
+
+ApprovalActionEdits:
+  type: object
+  additionalProperties: false
+  description: >-
+    Transport-only envelope for the Action parameters the owner changes before approving
+    (FEAT-007 AC3, Screen 8). At least one parameter is required. description carries the plan
+    text, including the time, place, and recipient the sheet shows, so editing it is how the
+    owner changes the time; costCents is the amount. Every other Action property is server-owned
+    and cannot be edited.
+  anyOf:
+    - required: [description]
+    - required: [costCents]
+  properties:
+    description:
+      allOf:
+        - $ref: '../../schemas/Action.json#/properties/description'
+      description: The edited plan text, including the time, place, and recipient. An approved decision replaces Action.description with this value.
+    costCents:
+      allOf:
+        - $ref: '../../schemas/Action.json#/properties/costCents'
+      description: The edited amount in cents. An approved decision replaces Action.costCents with this value.
+
+ApprovalDecision:
+  type: object
+  additionalProperties: false
+  description: >-
+    The recorded decision with the action it decided. previousAction is present only when the
+    owner edited the action before approving, so the client can show both versions at decision
+    time (FEAT-007). Durable previous-version history in the action log lands with FEAT-008.
+  required: [approval, action]
+  properties:
+    approval:
+      $ref: '../../schemas/Approval.json'
+    action:
+      $ref: '../../schemas/Action.json'
+    previousAction:
+      allOf:
+        - $ref: '../../schemas/Action.json'
+      description: Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. This response is the only pre-edit copy returned until the durable history lands with the FEAT-008 action log (C-001 revision 6).
 
 CreateConnectionAuthorizationRequest:
   type: object
@@ -680,7 +760,7 @@ ThreadListItem:
     counterpart:
       $ref: '#/UserSummary'
     lastMessage:
-      $ref: '../../schemas/Message.json'
+      $ref: '#/ThreadMessage'
     waitingForOwner:
       type: boolean
       description: Transport-only view flag for threads with an Approval still pending and before its expiresAt; the Thread entity does not carry it.
@@ -705,10 +785,46 @@ ThreadDetail:
       items:
         $ref: '../../schemas/Shadow.json'
 
+MessageHoldView:
+  type: object
+  additionalProperties: false
+  description: Sender-facing MessageHold projection for a withheld thread message. The identifier, category, severity, reason, status, and timestamps are visible to the sender; reviewedByUserId is deliberately absent so reviewer identity never reaches a client, and severity is the only classifier score exposed (FEAT-011, Screen 8, EVT-024, EVT-025).
+  required: [id, messageId, category, reason, status, createdAt]
+  properties:
+    id:
+      $ref: '../../schemas/MessageHold.json#/properties/id'
+    messageId:
+      $ref: '../../schemas/MessageHold.json#/properties/messageId'
+    category:
+      $ref: '../../schemas/MessageHold.json#/properties/category'
+    severity:
+      $ref: '../../schemas/MessageHold.json#/properties/severity'
+    reason:
+      $ref: '../../schemas/MessageHold.json#/properties/reason'
+    status:
+      $ref: '../../schemas/MessageHold.json#/properties/status'
+    reviewedAt:
+      $ref: '../../schemas/MessageHold.json#/properties/reviewedAt'
+    createdAt:
+      $ref: '../../schemas/MessageHold.json#/properties/createdAt'
+
+ThreadMessage:
+  type: object
+  additionalProperties: false
+  description: One Message in a thread history with the safety hold that withheld it. Message.status carries held or blocked and hold carries the case detail in the same projection; hold is present only while a MessageHold reviews the message, and reviewer identity is never included (FEAT-011, Screen 8).
+  required: [message]
+  properties:
+    message:
+      $ref: '../../schemas/Message.json'
+    hold:
+      allOf:
+        - $ref: '#/MessageHoldView'
+      description: The hold reviewing this message, present when Message.status is held or blocked.
+
 ApprovalListItem:
   type: object
   additionalProperties: false
-  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided.
+  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. This list does not project a previous version of an edited action; the decision response carries previousAction at decision time, and durable previous-version history lands with the FEAT-008 action log (C-001 revision 6).
   required: [approval, action]
   properties:
     approval:
@@ -892,12 +1008,13 @@ ThreadPage:
 MessagePage:
   type: object
   additionalProperties: false
+  description: Cursor page of a thread's message history. Each item pairs the Message with its MessageHold when the delivery gate withheld it (FEAT-011, Screen 8).
   required: [items, nextCursor]
   properties:
     items:
       type: array
       items:
-        $ref: '../../schemas/Message.json'
+        $ref: '#/ThreadMessage'
     nextCursor:
       type: [string, 'null']
       description: Transport-only cursor for the next, older page, or null when the first message is reached.
@@ -937,6 +1054,19 @@ ConnectionPage:
       type: array
       items:
         $ref: '#/ConnectionView'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+PasskeyCredentialPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/PasskeyCredentialView'
     nextCursor:
       type: [string, 'null']
       description: Transport-only cursor for the next page, or null on the last page.

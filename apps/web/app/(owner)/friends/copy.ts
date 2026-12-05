@@ -1,0 +1,215 @@
+/**
+ * Launch-locale copy for Screens 9, 10, and 11 (branding.md → Internationalization).
+ *
+ * The shared `lib/messages` catalog belongs to the web core task, so the friend area keeps its own
+ * catalog inside the route folder it owns. Strings stay here rather than in JSX so the text-expansion
+ * allowance and the locale fallback keep one home per screen.
+ *
+ * The consent disclosure is shared with the public invite consent route (Flow 2) so both places say
+ * exactly the same thing about what a shadow may share and how to stop it.
+ */
+
+export type ConsentChoice = "none" | "one_time" | "persistent";
+
+export const consentChoiceCopy: Readonly<
+  Record<ConsentChoice, { label: string; description: string }>
+> = {
+  one_time: {
+    label: "Just this once",
+    description: "One conversation between your shadows. A second one needs a new decision.",
+  },
+  persistent: {
+    label: "Until I withdraw",
+    description: "Your shadows can keep talking until you change this in Friends.",
+  },
+  none: {
+    label: "No shadow contact",
+    description: "You connect as friends, but your shadows stay apart.",
+  },
+};
+
+export const consentDetailsCopy = {
+  title: "What shadow contact allows",
+  intro:
+    "A shadow is an automated agent that speaks for its owner. Your friend's shadow can message your shadow, and your shadow can answer for you.",
+  allowedHeading: "What it may ask about",
+  allowed: [
+    "Times that work for you, and plans you might join.",
+    "The preferences you have already shared with your shadow.",
+    "Short updates about a plan the two of you are arranging.",
+  ],
+  limitsHeading: "What it will not do",
+  limits:
+    "It will not speak as you, share your memories, or reach anyone else. Every message it sends is labelled as an agent acting for your friend.",
+  stopHeading: "How to stop it",
+  stop:
+    "Change the consent on this friendship, or withdraw the friendship, and no new conversation can start. Conversations already open become read-only.",
+  close: "Close",
+} as const;
+
+export const friendsCopy = {
+  title: "Friends",
+  subtitle: "The people your shadow can reach, and what you have allowed.",
+  invite: "Invite a friend",
+  requests: {
+    label: "Friend requests",
+    pending: (count: number) =>
+      count === 1 ? "1 request pending" : `${count} requests pending`,
+    none: "Nothing pending",
+    action: "Review requests",
+  },
+  listHeading: "Your friends",
+  count: (count: number) =>
+    count === 1 ? "1 connection" : `${count} connections`,
+  groups: {
+    heading: "Groups",
+    hint: "One policy for several friends at a time.",
+    empty: "No groups yet. You can group friends when you set a policy.",
+  },
+  consent: {
+    none: "No shadow contact",
+    one_time: "One-time consent",
+    persistent: "Persistent consent",
+  },
+  empty: {
+    title: "No friends yet.",
+    body: "Invite someone you know. They decide whether their shadow may speak with yours.",
+    action: "Invite a friend",
+    illustrationAlt: "A blank contact card with an empty photo frame",
+  },
+  errors: {
+    friendsTitle: "Your friends could not load.",
+    groupsTitle: "Your groups could not load.",
+    body: "Check your connection and try again.",
+    retry: "Try again",
+  },
+  loading: "Loading your friends",
+  offline: {
+    title: "You're offline",
+    body: "Showing the list you last loaded. It may be out of date.",
+  },
+} as const;
+
+export const requestsCopy = {
+  title: "Friend requests",
+  subtitle: "Choose what a friend's shadow may do before you connect.",
+  back: "Back to friends",
+  incoming: (name: string) => `${name} wants to connect.`,
+  incomingBody: "Their shadow could speak with yours, but only at the level you choose.",
+  outgoing: (name: string) => `Waiting for ${name}.`,
+  outgoingBody: "They will decide whether their shadow may speak with yours.",
+  outgoingBadge: "Waiting",
+  incomingBadge: "Needs your decision",
+  consentLegend: "What your shadow may share",
+  accept: {
+    one_time: "Accept with one conversation",
+    persistent: "Accept with ongoing contact",
+    none: "Accept without shadow contact",
+  },
+  decline: "Decline",
+  detailsTrigger: "What this allows",
+  empty: {
+    title: "No requests waiting.",
+    body: "When someone asks to connect, their request appears here.",
+    action: "Back to friends",
+  },
+  loading: "Loading friend requests",
+  errors: {
+    title: "Requests could not load.",
+    body: "Check your connection and try again.",
+    retry: "Try again",
+  },
+  offline: {
+    title: "You're offline",
+    body: "Showing the last request you loaded. You can decide when you reconnect.",
+  },
+  resolved: {
+    title: "You're connected.",
+    body: "The invitation is used and the link no longer works. The friendship is in your friends list.",
+    action: "See your friends",
+  },
+  closed: {
+    title: "Request closed.",
+    body: "The invitation is used and no new request was created. Your friend sees only that it closed.",
+    action: "Back to friends",
+  },
+  actionErrors: {
+    session: "Your session ended. Sign in again to decide.",
+    offline: "You're offline. Try again when you reconnect.",
+    forbidden: "This request is not available for your account.",
+    conflict: "This request was already decided.",
+    expired: "This request is no longer available.",
+    invalid: "The choice was not valid. Try again.",
+    unavailable: "The service is busy. Try again in a moment.",
+    error: "The request could not be decided. Try again.",
+  },
+} as const;
+
+export const inviteCopy = {
+  title: "Invite a friend",
+  subtitle:
+    "Send a link that lets one person connect with you and choose what their shadow may share.",
+  back: "Back to friends",
+  linkHeading: "Your invite link",
+  linkLabel: "Single-use link",
+  linkPlaceholder: "Create a link to share",
+  linkReady: "Share this link with one person. It stops working once they connect or after seven days.",
+  copy: "Copy link",
+  copied: "Link copied.",
+  copyError: "The link could not be copied. Select it and copy it yourself.",
+  share: "Share",
+  create: "Create invite link",
+  regenerate: "Create a new link",
+  expired: "This link expired. Create a new one when you are ready.",
+  empty: {
+    body: "Create a single-use link, then copy or share it. It works once and expires after seven days.",
+  },
+  shareSheet: {
+    title: "Share invite",
+    body: "Anyone with this link can connect with you once. It stops working after the connection or after seven days.",
+    action: "Share to another app",
+    unsupported: "This browser has no share sheet. Copy the link instead.",
+    close: "Close",
+  },
+  email: {
+    heading: "Or send it by email",
+    field: "Their email address",
+    placeholder: "name@example.com",
+    action: "Send email invite",
+    success: (email: string) => `Invitation sent to ${email}.`,
+    invalid: "Enter a valid email address.",
+  },
+  recent: {
+    heading: "Recent invitations",
+    empty: "No invitations yet.",
+    fallback: "Link invitation",
+    status: {
+      pending: "Waiting",
+      resolved: "Accepted",
+      expired: "Expired",
+      revoked: "Withdrawn",
+    },
+    expires: (date: string) => `Expires ${date}`,
+    expiredAt: (date: string) => `Expired ${date}`,
+  },
+  errors: {
+    body: "Check your connection and try again.",
+    recentTitle: "Recent invitations could not load.",
+    retry: "Try again",
+  },
+  loading: "Loading invitations",
+  offline: {
+    title: "You're offline",
+    body: "Invitations need a connection. You can still copy a link you already created.",
+  },
+  actionErrors: {
+    session: "Your session ended. Sign in again to invite someone.",
+    offline: "You're offline. Try again when you reconnect.",
+    forbidden: "Invitations are not available for this account.",
+    conflict: "That invitation was already used.",
+    expired: "That invitation is no longer available.",
+    invalid: "The invite details were not valid.",
+    unavailable: "The service is busy. Try again in a moment.",
+    error: "The invitation could not be created. Try again.",
+  },
+} as const;

@@ -1,7 +1,7 @@
 post:
   operationId: registerAccount
-  summary: Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.
-  description: Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
+  summary: Create an account with a passkey, active when the attestation is recorded. Derived from User, FEAT-001, and Screen 3.
+  description: Public. Verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. A supplied attestation token is consumed and the account starts active; when the token is absent the account starts pending with User.ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C). An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
   tags: [Auth]
   security: []
   requestBody:
@@ -12,7 +12,7 @@ post:
           $ref: '../components/schemas.yaml#/RegistrationRequest'
   responses:
     '201':
-      description: The account and its shadow were created.
+      description: The account and its shadow were created. User.status is active when the attestation token was recorded and pending when it was not.
       content:
         application/json:
           schema:

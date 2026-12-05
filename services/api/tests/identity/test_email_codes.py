@@ -63,7 +63,10 @@ def test_registration_code_creates_the_account_with_an_attestation(client, harne
     ]
 
 
-def test_registration_code_without_attestation_is_rejected(client, harness, problem):
+def test_registration_code_without_attestation_creates_a_pending_account(
+    client, harness
+):
+    """C-001 revision 4: the email-code path takes the same pending fallback."""
     _send(client, email="new@example.com", purpose="registration")
 
     response = client.post(
@@ -74,8 +77,16 @@ def test_registration_code_without_attestation_is_rejected(client, harness, prob
         },
     )
 
-    problem(response, 400, contains="age")
-    assert harness.users.rows == {}
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["user"]["email"] == "new@example.com"
+    assert payload["user"]["status"] == "pending"
+    assert "ageAttestedAt" not in payload["user"]
+    assert [rule for rule in harness.policies.rules if rule.user_id == payload["user"]["id"]]
+    assert [event[0] for event in harness.analytics.events] == [
+        "EVT-001",
+        "EVT-003",
+    ]
 
 
 def test_registration_code_for_an_existing_address_resumes_sign_in(

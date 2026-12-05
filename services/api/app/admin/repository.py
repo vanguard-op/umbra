@@ -17,8 +17,13 @@ from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.persistence.models.actions import Action
-from app.persistence.models.conversations import Message, Thread, ThreadParticipant
-from app.persistence.models.enums import ReportStatus
+from app.persistence.models.conversations import (
+    Message,
+    MessageHold,
+    Thread,
+    ThreadParticipant,
+)
+from app.persistence.models.enums import MessageHoldStatus, ReportStatus
 from app.persistence.models.identity import Shadow, User
 from app.persistence.models.safety import Report
 from app.persistence.models.social import Friendship
@@ -82,6 +87,37 @@ class AdminCaseRepository:
             .order_by(Action.created_at.asc(), Action.id.asc())
         )
         return result.all()
+
+    async def get_hold(self, hold_id: str) -> MessageHold | None:
+        return await self._session.get(MessageHold, hold_id)
+
+    async def decide_hold(
+        self,
+        hold_id: str,
+        *,
+        status: MessageHoldStatus,
+        reviewed_by_user_id: str,
+        reviewed_at: datetime,
+    ) -> bool:
+        """Record a reviewer decision on a still-held hold.
+
+        The conditional update is the concurrency guard: two analysts acting on
+        one hold cannot both record a decision, and the loser sees the first
+        decision rather than silently overwriting it (FEAT-014).
+        """
+        result = await self._session.execute(
+            update(MessageHold)
+            .where(
+                MessageHold.id == hold_id,
+                MessageHold.status == MessageHoldStatus.HELD,
+            )
+            .values(
+                status=status,
+                reviewed_by_user_id=reviewed_by_user_id,
+                reviewed_at=reviewed_at,
+            )
+        )
+        return bool(result.rowcount)
 
     async def get_user(self, user_id: str) -> User | None:
         return await self._session.get(User, user_id)
