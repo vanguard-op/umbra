@@ -297,7 +297,60 @@ async def test_capability_selector_runs_action_planning_with_a_policy_decision(
     assert result.actionProposal.approvalRequired is True
     assert result.actionProposal.targetService == "calendar"
     assert policy.calls == 1
+    assert policy.last_request.scope is not None
+    assert policy.last_request.scope.friendshipId == "friendship_1"
+    assert policy.last_request.scope.groupIds == ["group_1"]
     assert result.versionStamps.policyDecisionId == "dec_9"
+
+
+async def test_action_planning_omits_a_scope_the_context_does_not_carry(
+    pipeline, conversation, model_gateway, policy
+):
+    conversation.context = conversation.context.model_copy(
+        update={"friendshipId": None, "groupIds": []}
+    )
+    model_gateway.text = json.dumps(
+        {
+            "category": "scheduling",
+            "targetService": "calendar",
+            "description": "Book Tuesday at 10.",
+            "riskLevel": "low",
+            "reversible": True,
+            "costCents": 0,
+            "confidence": 0.91,
+        }
+    )
+
+    await pipeline.run(make_request(capability="action_planning", policy_decision_id=None))
+
+    assert policy.calls == 1
+    assert policy.last_request.scope is None
+
+
+async def test_action_planning_carries_a_group_scope_without_a_friendship(
+    pipeline, conversation, model_gateway, policy
+):
+    conversation.context = conversation.context.model_copy(
+        update={"friendshipId": None, "groupIds": ["group_7"]}
+    )
+    model_gateway.text = json.dumps(
+        {
+            "category": "scheduling",
+            "targetService": "calendar",
+            "description": "Book Tuesday at 10.",
+            "riskLevel": "low",
+            "reversible": True,
+            "costCents": 0,
+            "confidence": 0.91,
+        }
+    )
+
+    await pipeline.run(make_request(capability="action_planning", policy_decision_id=None))
+
+    assert policy.calls == 1
+    assert policy.last_request.scope is not None
+    assert policy.last_request.scope.friendshipId is None
+    assert policy.last_request.scope.groupIds == ["group_7"]
 
 
 async def test_action_planning_block_returns_a_handoff(pipeline, model_gateway, policy):

@@ -137,10 +137,11 @@ class PolicyRule(_Entity):
 class ThreadView(BaseModel):
     """The one thread, its participants, and its history a turn is assembled from.
 
-    C-005 revision 1 carries the friendship consent scope, both participant
-    display names, the running shadow's identity, name, and tone, and the
-    first-message flag. ``ownerUserId`` is the only member derived here, from the
-    owner participant the context already includes.
+    C-005 revision 2 carries the friendship consent scope, both participant
+    display names, the running shadow's identity, name, and tone, the
+    first-message flag, and the relationship and group scope a policy decision
+    carries back. ``ownerUserId`` is the only member derived here, from the owner
+    participant the context already includes.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -149,6 +150,8 @@ class ThreadView(BaseModel):
     participants: list[ThreadParticipant] = Field(default_factory=list, max_length=20)
     messages: list[Message] = Field(default_factory=list, max_length=200)
     shadowConsent: ShadowConsent | None
+    friendshipId: str | None = None
+    groupIds: list[str] = Field(default_factory=list)
     ownerDisplayName: str = Field(min_length=1, max_length=80)
     recipientDisplayName: str | None = Field(default=None, min_length=1, max_length=80)
     shadowName: str = Field(min_length=1, max_length=40)

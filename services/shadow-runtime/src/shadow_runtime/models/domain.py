@@ -45,10 +45,11 @@ class ThreadContextRequest(_DomainModel):
 class ThreadContextResponse(_DomainModel):
     """The thread, its participants, recent messages, and disclosure context.
 
-    C-005 revision 1 carries every fact the disclosure gate labels a message
-    with, so a turn never invents an owner or agent label. ``recipientDisplayName``
-    and ``shadowConsent`` are absent values for an ``owner_shadow`` thread but
-    remain required members of the response.
+    C-005 revision 2 carries every fact the disclosure gate labels a message
+    with, so a turn never invents an owner or agent label, and the relationship
+    and group scope the runtime passes on a policy decision. ``recipientDisplayName``,
+    ``shadowConsent``, and ``friendshipId`` are absent values for an
+    ``owner_shadow`` thread but remain required members of the response.
     """
 
     thread: Thread
@@ -57,6 +58,8 @@ class ThreadContextResponse(_DomainModel):
     ownerDisplayName: str = Field(min_length=1, max_length=80)
     recipientDisplayName: str | None = Field(min_length=1, max_length=80)
     shadowConsent: ShadowConsent | None
+    friendshipId: str | None = Field(min_length=1)
+    groupIds: list[str]
     shadowId: str = Field(min_length=1)
     shadowName: str = Field(min_length=1, max_length=40)
     shadowTone: TonePreset
@@ -97,12 +100,26 @@ class ProposedAction(_DomainModel):
     costCents: int = Field(ge=0)
 
 
+class PolicyDecisionScope(_DomainModel):
+    """The relationship and group scope a proposed action is evaluated within.
+
+    The scope carries only what the thread context returned: the friendship the
+    thread runs under and the owner friend groups that contain the other
+    participant. An absent scope leaves only category- and global-scoped rules
+    able to match; the engine never infers a scope the caller did not pass.
+    """
+
+    friendshipId: str | None = Field(default=None, min_length=1)
+    groupIds: list[str] = Field(default_factory=list)
+
+
 class PolicyDecisionRequest(_DomainModel):
     """One proposed action to evaluate against the owner's current rules."""
 
     ownerUserId: str = Field(min_length=1)
     actorShadowId: str = Field(min_length=1)
     threadId: str = Field(min_length=1)
+    scope: PolicyDecisionScope | None = None
     proposedAction: ProposedAction
 
 
@@ -157,6 +174,7 @@ __all__ = [
     "MemoryRetrievalResponse",
     "PolicyDecisionRequest",
     "PolicyDecisionResponse",
+    "PolicyDecisionScope",
     "ProposedAction",
     "RetrievedMemory",
     "SafetyCheckRequest",

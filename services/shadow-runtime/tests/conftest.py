@@ -238,8 +238,10 @@ def make_thread_context(
     status: str = "active",
     consent: str | None = "persistent",
     first_shadow_message: bool = True,
+    friendship_id: str | None = "friendship_1",
+    group_ids: list[str] | None = None,
 ) -> ThreadContextResponse:
-    """Build one C-005 revision 1 thread context with its disclosure fields."""
+    """Build one C-005 revision 2 thread context with its disclosure and scope fields."""
     return ThreadContextResponse(
         thread=Thread(
             id="thread_1",
@@ -280,6 +282,8 @@ def make_thread_context(
         ownerDisplayName=OWNER_NAME,
         recipientDisplayName=RECIPIENT_NAME,
         shadowConsent=consent,
+        friendshipId=friendship_id,
+        groupIds=["group_1"] if group_ids is None else group_ids,
         shadowId="shadow_1",
         shadowName=SHADOW_NAME,
         shadowTone="plain",

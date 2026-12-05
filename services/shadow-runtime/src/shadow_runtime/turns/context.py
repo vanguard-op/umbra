@@ -48,11 +48,12 @@ def resolve_capability(request: TurnRequest) -> RuntimeCapability:
 
 
 def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
-    """Build the intake and disclosure view from a C-005 revision 1 thread context.
+    """Build the intake and disclosure view from a C-005 revision 2 thread context.
 
     The contract carries the consent scope, both display names, the running
-    shadow's identity, name, and tone, and the first-message flag, so the view
-    uses them verbatim. A shadow message always names the owner and the agent it
+    shadow's identity, name, and tone, the first-message flag, and the
+    relationship and group scope a policy decision carries back, so the view uses
+    them verbatim. A shadow message always names the owner and the agent it
     represents (FEAT-009); there is no generic fallback label.
     """
     return ThreadView(
@@ -60,6 +61,8 @@ def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
         participants=response.participants,
         messages=response.messages,
         shadowConsent=response.shadowConsent,
+        friendshipId=response.friendshipId,
+        groupIds=list(response.groupIds),
         ownerDisplayName=response.ownerDisplayName,
         recipientDisplayName=response.recipientDisplayName,
         shadowName=response.shadowName,
