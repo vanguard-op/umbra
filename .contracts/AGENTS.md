@@ -40,14 +40,18 @@ and guarantees. It never carries behavior, and it never carries an entity defini
 
 ## Profiles
 
-This product ships two HTTP/JSON interfaces that share one profile folder. The owner and recipient API
+This product ships three HTTP/JSON interfaces across two profile folders. The owner and recipient API
 is served under `/v1` for the mobile and web clients; the admin API is served under `/v1/admin` for the
-Trust and Safety console. Both are one OpenAPI 3.1 document with per-path files, and both carry the
-same metadata, lint, breaking-change, and conformance tooling.
+Trust and Safety console. Both are one OpenAPI 3.1 document with per-path files. The internal service
+boundaries in `internal/` are self-contained OpenAPI 3.1 documents for calls the API Gateway,
+Conversation Service, Shadow Runtime, and Model Gateway make to each other on the private network; they
+are never exposed through the API gateway. All three carry the same metadata, lint, breaking-change, and
+conformance tooling.
 
 | Surface | Folder | Format | Metadata | Lint | Breaking change | Conformance |
 |---|---|---|---|---|---|---|
 | HTTP / JSON — Owner and Recipient API and Admin API | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` |
+| HTTP / JSON — Internal service boundaries | `internal/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/internal/*.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against each `C-###-*.yaml` |
 
 ## Writing a contract
 

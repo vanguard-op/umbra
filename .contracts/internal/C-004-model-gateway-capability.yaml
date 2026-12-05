@@ -1,0 +1,333 @@
+openapi: 3.1.0
+info:
+  title: C-004 Model Gateway Capability
+  version: 1.0.0
+  summary: Internal service calls to the Model Gateway.
+  description: |
+    Internal HTTP/JSON boundary for generation, classification, and embedding calls. Each call
+    names one capability and a pinned model version, carries input references rather than copied
+    content, and returns the resolved model version, token usage, and cost metadata. Failures are
+    typed so the caller can apply the fallback its owning feature declares.
+
+    Transport is HTTPS over the private service network with mutual TLS; the boundary is never
+    exposed through the API gateway. Requests and responses are `application/json`, failures are
+    RFC 9457 `application/problem+json`, and timestamps are ISO-8601 UTC. Identifiers are opaque.
+    The gateway owns retries; callers never retry a model call themselves.
+  contact:
+    name: Umbra Platform
+    url: https://umbra.app
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+x-contract-id: C-004
+x-contract-status: frozen
+x-contract-entities: [Message, ShadowMemory]
+x-contract-transport:
+  protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
+  requestMediaType: application/json
+  responseMediaType: application/json
+  problemMediaType: application/problem+json
+  encoding: UTF-8
+  timestamps: ISO-8601 UTC, carried as date-time
+  identifiers: Opaque strings; callers never parse them
+x-contract-guarantees:
+  - Every response carries the resolved modelVersion.
+  - Every response carries input and output token usage and cost metadata.
+  - The gateway owns retries; a typed failure is final for the caller.
+  - A capability and model pin are named on every request and never inferred from the caller.
+  - Input references are never copied into the request body; the gateway receives identifiers only.
+servers:
+  - url: https://model-gateway.internal
+    description: Private service network, never exposed through the API gateway.
+security:
+  - mutualTLS: []
+tags:
+  - name: Capability
+    description: Generation, classification, and embedding through one pinned-model interface.
+paths:
+  /internal/v1/capabilities:
+    post:
+      operationId: invokeCapability
+      summary: Invoke one pinned-model capability.
+      description: |
+        Routes one generation, classification, or embedding request to the pinned model version.
+        The response carries the resolved model version, typed output, token usage, and cost.
+      tags: [Capability]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapabilityRequest'
+      responses:
+        '200':
+          description: The typed capability result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilityResponse'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '422':
+          $ref: '#/components/responses/Refusal'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ConfigurationError'
+        '502':
+          $ref: '#/components/responses/MalformedOutput'
+        '503':
+          $ref: '#/components/responses/ModelUnavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
+components:
+  securitySchemes:
+    mutualTLS:
+      type: mutualTLS
+      description: Service-to-service mutual TLS on the private network.
+  responses:
+    MalformedRequest:
+      description: The request is malformed or does not match the declared shape.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+    Refusal:
+      description: The model refused the request or the request violates the declared constraints.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+    RateLimited:
+      description: The provider or the gateway rate limit was exceeded.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+    ConfigurationError:
+      description: A capability pin or provider configuration is missing or inconsistent.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+    MalformedOutput:
+      description: The provider returned output that does not match the capability response model.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+    ModelUnavailable:
+      description: The pinned model is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+    Timeout:
+      description: The provider did not answer inside the gateway timeout.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ModelProblem'
+  schemas:
+    CapabilityRequest:
+      type: object
+      additionalProperties: false
+      description: One capability invocation against a pinned model version.
+      required: [capability, modelVersion, inputReferences]
+      properties:
+        capability:
+          $ref: '#/components/schemas/Capability'
+        modelVersion:
+          type: string
+          minLength: 1
+          description: Transport-only pinned model version the caller requires.
+        inputReferences:
+          type: array
+          minItems: 1
+          maxItems: 64
+          description: |
+            Transport-only references to the messages, memories, prompts, or templates the gateway
+            resolves. Content is never copied into the request body.
+          items:
+            $ref: '#/components/schemas/InputReference'
+        parameters:
+          $ref: '#/components/schemas/GenerationParameters'
+    Capability:
+      type: string
+      enum: [generation, classification, embedding]
+      description: Transport-only capability name.
+    InputReference:
+      type: object
+      additionalProperties: false
+      description: One opaque reference the gateway resolves before the provider call.
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          enum: [message, memory, prompt, template]
+          description: Transport-only reference class.
+        id:
+          type: string
+          minLength: 1
+          description: Opaque Message or ShadowMemory identifier, or a versioned prompt or template identifier.
+    GenerationParameters:
+      type: object
+      additionalProperties: false
+      description: Transport-only generation parameters. Ignored by classification and embedding calls.
+      properties:
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        topP:
+          type: number
+          minimum: 0
+          maximum: 1
+        seed:
+          type: integer
+        maxOutputTokens:
+          type: integer
+          minimum: 1
+    CapabilityResponse:
+      type: object
+      additionalProperties: false
+      description: One typed capability result with usage, cost, and the resolved model version.
+      required: [capability, modelVersion, output, usage, cost, latencyMs]
+      properties:
+        capability:
+          $ref: '#/components/schemas/Capability'
+        modelVersion:
+          type: string
+          description: Transport-only resolved model version stamped on every response.
+        output:
+          oneOf:
+            - $ref: '#/components/schemas/GenerationOutput'
+            - $ref: '#/components/schemas/ClassificationOutput'
+            - $ref: '#/components/schemas/EmbeddingOutput'
+          discriminator:
+            propertyName: kind
+        usage:
+          $ref: '#/components/schemas/Usage'
+        cost:
+          $ref: '#/components/schemas/Cost'
+        latencyMs:
+          type: integer
+          minimum: 0
+          description: Transport-only gateway-measured latency.
+    GenerationOutput:
+      type: object
+      additionalProperties: false
+      description: Generated text returned for the generation capability.
+      required: [kind, text, finishReason]
+      properties:
+        kind:
+          type: string
+          const: generation
+        text:
+          type: string
+          description: Generated text. Sensitive content; never logged or telemetered.
+        finishReason:
+          type: string
+          enum: [stop, length, refusal]
+          description: Transport-only provider stop reason.
+    ClassificationOutput:
+      type: object
+      additionalProperties: false
+      description: Label and score returned for the classification capability.
+      required: [kind, label, score]
+      properties:
+        kind:
+          type: string
+          const: classification
+        label:
+          type: string
+          description: Transport-only label the classifier selected.
+        score:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Classifier confidence for the selected label.
+    EmbeddingOutput:
+      type: object
+      additionalProperties: false
+      description: Vector returned for the embedding capability.
+      required: [kind, vector, dimensions]
+      properties:
+        kind:
+          type: string
+          const: embedding
+        vector:
+          type: array
+          items:
+            type: number
+          description: Embedding vector. Sensitive content; never logged or telemetered.
+        dimensions:
+          type: integer
+          minimum: 1
+          description: Transport-only vector length.
+    Usage:
+      type: object
+      additionalProperties: false
+      description: Token accounting for one capability call.
+      required: [inputTokens, outputTokens, totalTokens]
+      properties:
+        inputTokens:
+          type: integer
+          minimum: 0
+        outputTokens:
+          type: integer
+          minimum: 0
+        totalTokens:
+          type: integer
+          minimum: 0
+    Cost:
+      type: object
+      additionalProperties: false
+      description: Cost metadata for one capability call.
+      required: [currency, amountMicros]
+      properties:
+        currency:
+          type: string
+          const: USD
+        amountMicros:
+          type: integer
+          minimum: 0
+          description: Cost in millionths of a US dollar.
+    ModelProblem:
+      type: object
+      additionalProperties: false
+      description: RFC 9457 problem details with the internal model failure class.
+      required: [type, title, status, detail, correlationId, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Stable URI that identifies the problem class.
+        title:
+          type: string
+          description: Short, human-readable summary of the problem class.
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP status code repeated in the body.
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+        instance:
+          type: string
+          format: uri
+          description: URI of the specific occurrence, when one is available.
+        correlationId:
+          type: string
+          description: Transport-only request correlation identifier.
+        code:
+          type: string
+          enum: [model_unavailable, timeout, rate_limited, refusal, malformed_output, configuration_error]
+          description: Typed failure class the caller maps to its stated fallback.
