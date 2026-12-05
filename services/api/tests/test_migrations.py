@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0012_memory_vector_index"
+HEAD_REVISION = "0013_memory_source_message"
 
 EXPECTED_TABLES = {
     "actions",
@@ -247,6 +247,95 @@ def test_a_fresh_database_is_migrated_with_the_memory_vector_index(
     assert set(columns) == set(memory_embeddings.c.keys())
     assert columns["memory_id"]["primary_key"]
     assert "ix_memory_embeddings_shadow" in indexes
+
+
+def test_memory_source_message_migration_upgrades_from_the_previous_head(
+    tmp_path: Path,
+) -> None:
+    """An existing memory keeps its statement and gains a nullable source-message link."""
+    url = f"sqlite:///{tmp_path / 'umbra.sqlite3'}"
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "0012_memory_vector_index")
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users ("
+                    "id, display_name, email, photo_url, locale, role,"
+                    " age_attested_at, status, created_at"
+                    ") VALUES ("
+                    "'user-1', 'Dana Whitfield', 'dana@example.com', NULL,"
+                    " 'en-US', 'user', '2026-01-01 00:00:00', 'active',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO shadows ("
+                    "id, user_id, name, tone, status, model_version, created_at"
+                    ") VALUES ("
+                    "'shadow-1', 'user-1', 'Dana', 'plain', 'active',"
+                    " 'test-model', '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO threads ("
+                    "id, kind, status, disclosure_state, created_at, last_message_at"
+                    ") VALUES ("
+                    "'thread-1', 'owner_shadow', 'active', 'labeled',"
+                    " '2026-01-01 00:00:00', '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO shadow_memories ("
+                    "id, shadow_id, kind, content, source_thread_id, confidence,"
+                    " status, created_at, updated_at"
+                    ") VALUES ("
+                    "'memory-1', 'shadow-1', 'preference', 'I prefer morning meetings.',"
+                    " 'thread-1', 0.8, 'active', '2026-01-01 00:00:00',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+
+        command.upgrade(config, "head")
+
+        inspector = inspect(engine)
+        columns = {column["name"]: column for column in inspector.get_columns("shadow_memories")}
+        foreign_keys = {
+            foreign_key["name"]: foreign_key
+            for foreign_key in inspector.get_foreign_keys("shadow_memories")
+        }
+        indexes = {index["name"] for index in inspector.get_indexes("shadow_memories")}
+        with engine.connect() as connection:
+            retained = connection.execute(
+                text(
+                    "SELECT content, source_thread_id, source_message_id "
+                    "FROM shadow_memories WHERE id = 'memory-1'"
+                )
+            ).one()
+    finally:
+        engine.dispose()
+
+    assert columns["source_message_id"]["nullable"] is True
+    assert (
+        foreign_keys["fk_shadow_memories_source_message_id_messages"]["referred_table"]
+        == "messages"
+    )
+    assert (
+        foreign_keys["fk_shadow_memories_source_message_id_messages"]["options"]["ondelete"]
+        == "SET NULL"
+    )
+    assert "ix_shadow_memories_source_message_id" in indexes
+    assert retained == ("I prefer morning meetings.", "thread-1", None)
 
 
 def test_alembic_logging_configuration_keeps_existing_loggers(

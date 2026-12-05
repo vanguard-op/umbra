@@ -193,6 +193,7 @@ def _read(memory: ShadowMemory) -> ShadowMemoryRead:
         kind=memory.kind,
         content=memory.content,
         source_thread_id=memory.source_thread_id,
+        source_message_id=memory.source_message_id,
         confidence=memory.confidence,
         status=memory.status,
         created_at=_as_utc(memory.created_at),
@@ -403,6 +404,7 @@ class MemoryService:
                     confidence=1.0,
                     status=MemoryStatus.ACTIVE,
                     source_thread_id=memory.source_thread_id,
+                    source_message_id=memory.source_message_id,
                     created_at=now,
                     updated_at=now,
                 )
@@ -480,6 +482,7 @@ class MemoryService:
                 confidence=candidate.confidence,
                 status=MemoryStatus.PROPOSED,
                 source_thread_id=candidate.source_thread_id or source_thread_id,
+                source_message_id=candidate.source_message_id,
                 created_at=now,
                 updated_at=now,
             )

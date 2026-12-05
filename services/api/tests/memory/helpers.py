@@ -16,11 +16,13 @@ from sqlalchemy import select
 
 from app.memory.embeddings import EmbeddingUnavailable
 from app.persistence.database import Database
-from app.persistence.models.conversations import Thread
+from app.persistence.models.conversations import Message, Thread
 from app.persistence.models.enums import (
     DisclosureState,
     MemoryKind,
     MemoryStatus,
+    MessageStatus,
+    SenderType,
     ShadowStatus,
     ShadowTone,
     ThreadKind,
@@ -120,6 +122,25 @@ async def create_thread(
     return thread
 
 
+async def create_message(database: Database, *, thread_id: str) -> Message:
+    """Create one system message in a thread so a memory can name it as its source."""
+    message = Message(
+        id=str(uuid4()),
+        thread_id=thread_id,
+        sender_type=SenderType.SYSTEM,
+        sender_user_id=None,
+        sender_shadow_id=None,
+        body="The owner shared a durable preference.",
+        disclosure_label="System",
+        status=MessageStatus.SENT,
+        created_at=NOW,
+    )
+    async with database.session() as session:
+        session.add(message)
+        await session.commit()
+    return message
+
+
 async def insert_memory(
     database: Database,
     *,
@@ -129,6 +150,7 @@ async def insert_memory(
     status: MemoryStatus = MemoryStatus.PROPOSED,
     confidence: float = 0.8,
     source_thread_id: str | None = None,
+    source_message_id: str | None = None,
 ) -> dict[str, Any]:
     """Insert a row directly so lifecycle states can be arranged."""
     memory = ShadowMemory(
@@ -137,6 +159,7 @@ async def insert_memory(
         kind=kind,
         content=content,
         source_thread_id=source_thread_id,
+        source_message_id=source_message_id,
         confidence=confidence,
         status=status,
         created_at=NOW,
