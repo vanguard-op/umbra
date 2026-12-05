@@ -1,0 +1,143 @@
+"""Structured JSON logging with content redaction.
+
+Log records carry an allowlist of operational fields and never a message body,
+memory content, prompt text, token, or unmasked identity (NFR-017, NFR-018,
+NFR-021). A misplaced sensitive field is redacted by name before it reaches the
+sink.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import sys
+from contextvars import ContextVar, Token
+from datetime import UTC, datetime
+from typing import Any
+
+REQUEST_ID: ContextVar[str | None] = ContextVar("request_id", default=None)
+CORRELATION_ID: ContextVar[str | None] = ContextVar("correlation_id", default=None)
+
+REDACTED = "[REDACTED]"
+
+_SENSITIVE_KEY_PARTS = frozenset(
+    {
+        "authorization",
+        "cookie",
+        "token",
+        "password",
+        "secret",
+        "apikey",
+        "accesskey",
+        "pin",
+        "body",
+        "content",
+        "prompt",
+        "template",
+        "email",
+        "displayname",
+        "rationale",
+    }
+)
+
+_RESERVED_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
+    "asctime",
+    "message",
+    "taskName",
+}
+
+
+def set_request_context(request_id: str, correlation_id: str) -> tuple[Token, Token]:
+    """Bind the current request's identifiers for downstream log records."""
+    return REQUEST_ID.set(request_id), CORRELATION_ID.set(correlation_id)
+
+
+def reset_request_context(tokens: tuple[Token, Token]) -> None:
+    request_token, correlation_token = tokens
+    REQUEST_ID.reset(request_token)
+    CORRELATION_ID.reset(correlation_token)
+
+
+def current_request_id() -> str | None:
+    return REQUEST_ID.get()
+
+
+def current_correlation_id() -> str | None:
+    return CORRELATION_ID.get()
+
+
+def _normalise_key(key: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", key.lower())
+
+
+def is_sensitive_key(key: str) -> bool:
+    normalised = _normalise_key(key)
+    return any(part in normalised for part in _SENSITIVE_KEY_PARTS)
+
+
+def redact_value(key: str, value: Any) -> Any:
+    """Redact a structured value by its key name, recursing into containers."""
+    if is_sensitive_key(key):
+        return REDACTED
+    if isinstance(value, dict):
+        return {item_key: redact_value(item_key, item) for item_key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [redact_value(key, item) for item in value]
+    return value
+
+
+class JsonFormatter(logging.Formatter):
+    """Render a log record as one JSON object with no free-form traceback."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        timestamp = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        payload: dict[str, Any] = {
+            "timestamp": timestamp,
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "message": record.getMessage(),
+            "module": record.module,
+        }
+
+        request_id = current_request_id()
+        correlation_id = current_correlation_id()
+        if request_id:
+            payload["requestId"] = request_id
+        if correlation_id:
+            payload["correlationId"] = correlation_id
+
+        for key, value in record.__dict__.items():
+            if key in _RESERVED_ATTRS or key.startswith("_"):
+                continue
+            redacted = redact_value(key, value)
+            if redacted is not None:
+                payload[key] = redacted
+
+        if record.exc_info and record.exc_info[0] is not None:
+            # The class name is enough to triage; the message can carry content.
+            payload["errorType"] = record.exc_info[0].__name__
+
+        return json.dumps(payload, default=str, separators=(",", ":"))
+
+
+def configure_logging(level: str) -> None:
+    """Route process logging through the JSON formatter exactly once."""
+    root = logging.getLogger()
+    root.setLevel(level)
+    for handler in list(root.handlers):
+        if not getattr(handler, "_umbra_json_handler", False):
+            root.removeHandler(handler)
+
+    if not any(getattr(handler, "_umbra_json_handler", False) for handler in root.handlers):
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(JsonFormatter())
+        handler.setLevel(level)
+        handler._umbra_json_handler = True  # type: ignore[attr-defined]
+        root.addHandler(handler)
+
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True
+    logging.getLogger("uvicorn.access").disabled = True

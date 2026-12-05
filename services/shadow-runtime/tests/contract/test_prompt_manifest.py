@@ -1,0 +1,72 @@
+"""Prompt, template, tool-catalog, and generation-pin contract checks."""
+
+from __future__ import annotations
+
+import json
+import tomllib
+from pathlib import Path
+
+from shadow_runtime import ADK_VERSION_PIN
+from shadow_runtime.config import RuntimeCapability
+from shadow_runtime.models.capabilities import RESPONSE_MODELS
+from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore, load_tool_catalog
+
+SERVICE_ROOT = Path(__file__).resolve().parents[2]
+SRC = SERVICE_ROOT / "src" / "shadow_runtime"
+
+
+def test_manifest_covers_every_capability_exactly_once():
+    manifest = json.loads((SRC / "prompts" / "manifest.json").read_text(encoding="utf-8"))
+    assert set(manifest["capabilities"]) == {capability.value for capability in RuntimeCapability}
+
+
+def test_every_prompt_version_file_is_listed_and_present():
+    registry = PromptRegistry.load(SRC / "prompts" / "manifest.json")
+    listed = {
+        (SRC / "prompts" / entry.file).resolve()
+        for entry in registry.manifest.capabilities.values()
+    }
+    on_disk = {path.resolve() for path in (SRC / "prompts").rglob("*.md")}
+    assert on_disk == listed
+
+
+def test_every_prompt_names_a_known_response_model_and_feature_anchor():
+    manifest = json.loads((SRC / "prompts" / "manifest.json").read_text(encoding="utf-8"))
+    for capability, entry in manifest["capabilities"].items():
+        assert entry["responseModel"] in RESPONSE_MODELS, capability
+        assert entry["feature"].startswith("FEAT-"), capability
+        assert entry["activeVersion"] == "v1", capability
+
+
+def test_prompt_files_are_markdown_with_named_slots():
+    for path in (SRC / "prompts").rglob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        assert text.startswith("#"), path
+        assert "{{" in text, path
+
+
+def test_template_manifest_lists_every_template_file():
+    store = TemplateStore.load(SRC / "templates" / "manifest.json")
+    listed = {
+        (SRC / "templates" / entry.file).resolve() for entry in store.manifest.templates.values()
+    }
+    on_disk = {path.resolve() for path in (SRC / "templates").rglob("*.md")}
+    assert on_disk == listed
+    assert store.active_version("message_label") == "v1"
+    assert "{{ownerName}}" in (SRC / "templates" / "message_label" / "v1.md").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_tool_catalog_declares_a_schema_version_and_admits_no_unknown_tool():
+    catalog = load_tool_catalog(SRC / "tools" / "catalog.json")
+    assert catalog.schemaVersion == "v1"
+    assert catalog.tools == []
+
+
+def test_adk_package_pin_matches_pyproject():
+    with (SERVICE_ROOT / "pyproject.toml").open("rb") as handle:
+        pyproject = tomllib.load(handle)
+    dependencies = pyproject["project"]["dependencies"]
+    adk = next(item for item in dependencies if item.startswith("google-adk=="))
+    assert adk == f"google-adk=={ADK_VERSION_PIN}"

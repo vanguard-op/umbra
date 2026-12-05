@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"body\":\"Tuesday at 10 works for both of us.\",\"intent\":\"confirmation\",\"confidence\":0.93}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 120,
+    "outputTokens": 30,
+    "totalTokens": 150
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 420
+  },
+  "latencyMs": 880
+}

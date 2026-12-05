@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "templates": {
+    "message_label": {
+      "activeVersion": "v1",
+      "file": "message_label/v1.md"
+    },
+    "first_message_disclosure": {
+      "activeVersion": "v1",
+      "file": "first_message_disclosure/v1.md"
+    }
+  }
+}
