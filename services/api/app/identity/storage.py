@@ -1,9 +1,10 @@
 """Profile-photo storage in the S3-compatible object store (NFR-038).
 
-Only the authenticated reference is stored on the account; the bytes live under a
-per-owner key in the object store. The client below signs requests with AWS
-Signature Version 4 over the same HTTP client stack the gateway already uses, so
-the service ships no provider SDK. Photos are never written to a public bucket.
+Only the object key is stored on the account; the bytes live under a per-owner key
+in the object store and are read back only through the authenticated owner route.
+The client below signs requests with AWS Signature Version 4 over the same HTTP
+client stack the gateway already uses, so the service ships no provider SDK. Photos
+are never written to a public bucket.
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ class PhotoStore:
     """Boundary for object-store writes; tests substitute an in-memory store."""
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
+        raise NotImplementedError
+
+    async def get(self, key: str) -> bytes:
         raise NotImplementedError
 
     async def delete(self, key: str) -> None:
@@ -95,6 +99,10 @@ class S3PhotoStore(PhotoStore):
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         await self._request("PUT", key, body=data, content_type=content_type)
+
+    async def get(self, key: str) -> bytes:
+        response = await self._request("GET", key, body=b"", content_type=None)
+        return response.content
 
     async def delete(self, key: str) -> None:
         await self._request("DELETE", key, body=b"", content_type=None)
@@ -171,7 +179,7 @@ class S3PhotoStore(PhotoStore):
         *,
         body: bytes,
         content_type: str | None,
-    ) -> None:
+    ) -> httpx.Response:
         url, headers = self._signature_headers(method, key, body, content_type)
         try:
             async with httpx.AsyncClient(timeout=10.0, transport=self._transport) as client:
@@ -180,3 +188,4 @@ class S3PhotoStore(PhotoStore):
             raise PhotoStoreError("The object store did not answer.") from exc
         if response.status_code >= 400:
             raise PhotoStoreError("The object store rejected the photo.")
+        return response

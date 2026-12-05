@@ -240,6 +240,34 @@ async def delete_current_user(
     return Response(status_code=202)
 
 
+@router.get(
+    "/users/me/photo",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The owner's profile photo bytes in the stored image type.",
+            "content": {
+                "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+                "image/png": {"schema": {"type": "string", "format": "binary"}},
+                "image/webp": {"schema": {"type": "string", "format": "binary"}},
+            },
+        },
+        401: {"description": "Missing, expired, or invalid access token."},
+        403: {"description": "Ownership, consent, or role boundary."},
+        404: {"description": "The owner has no profile photo."},
+        429: {"description": "Rate limit exceeded, with Retry-After."},
+        500: {"description": "Unexpected server condition."},
+    },
+)
+async def get_current_user_photo(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+) -> Response:
+    """Serve the owner's stored photo with its image content type (NFR-038)."""
+    data, media_type = await service.read_photo(user_id=principal.userId)
+    return Response(content=data, media_type=media_type)
+
+
 @router.post(
     "/users/me/photo",
     response_model=UserRead,
