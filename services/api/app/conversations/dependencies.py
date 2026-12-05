@@ -1,0 +1,50 @@
+"""Composition for the conversation routes.
+
+The public router depends on the service; the service owns the transaction. The
+Shadow Runtime turn client and the approvals port are read from the application
+state so a test or a later module can replace them without touching the module.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from app.conversations.approvals import NoPendingApprovals, PendingApprovalReader
+from app.conversations.runtime_client import (
+    HttpTurnClient,
+    RuntimeConnection,
+    TurnClient,
+)
+from app.conversations.service import ConversationService
+from app.gateway.dependencies import get_database
+from app.persistence.database import Database
+
+
+def get_turn_client(request: Request) -> TurnClient:
+    """Return the injected turn client or the one the C-003 boundary needs."""
+    injected = getattr(request.app.state, "turn_client", None)
+    if injected is not None:
+        return injected
+    return HttpTurnClient(RuntimeConnection.from_environment())
+
+
+def get_pending_approvals(request: Request) -> PendingApprovalReader:
+    """Return the actions module's reader, or the empty default for this phase."""
+    injected = getattr(request.app.state, "pending_approval_reader", None)
+    if injected is not None:
+        return injected
+    return NoPendingApprovals()
+
+
+def get_conversation_service(
+    database: Annotated[Database, Depends(get_database)],
+    turns: Annotated[TurnClient, Depends(get_turn_client)],
+    approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
+) -> ConversationService:
+    """Build the module service around the process database and its boundaries."""
+    return ConversationService(database=database, turns=turns, approvals=approvals)
+
+
+ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
