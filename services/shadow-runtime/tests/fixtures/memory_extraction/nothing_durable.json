@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"memories\":[]}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 96,
+    "outputTokens": 6,
+    "totalTokens": 102
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 90
+  },
+  "latencyMs": 420
+}
