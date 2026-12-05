@@ -1225,4 +1225,432 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadActionRetry => 'Try again';
+
+  @override
+  String get friendsTitle => 'Friends';
+
+  @override
+  String get friendsSubtitle =>
+      'The people your shadow can reach, and what you have allowed.';
+
+  @override
+  String get friendsInviteAction => 'Invite a friend';
+
+  @override
+  String get friendsRequestsLabel => 'Friend requests';
+
+  @override
+  String get friendsRequestsNone => 'Nothing pending';
+
+  @override
+  String friendsRequestsPending(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count requests pending',
+      one: '1 request pending',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get friendsRequestsAction => 'Review requests';
+
+  @override
+  String get friendsListHeading => 'Your friends';
+
+  @override
+  String friendsConnectionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connections',
+      one: '1 connection',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get friendsGroupsHeading => 'Groups';
+
+  @override
+  String get friendsGroupsHint => 'One policy for several friends at a time.';
+
+  @override
+  String get friendsGroupsEmpty =>
+      'No groups yet. You can group friends when you set a policy.';
+
+  @override
+  String get friendsGroupsError =>
+      'Your groups could not load. Check your connection and try again.';
+
+  @override
+  String get friendsListError =>
+      'Your friends could not load. Check your connection and try again.';
+
+  @override
+  String get friendsGenericError =>
+      'We couldn\'t load your friends. Check your connection and try again.';
+
+  @override
+  String get friendsEmptyIllustrationAlt =>
+      'A blank contact card with an empty photo frame';
+
+  @override
+  String get friendsLoading => 'Loading your friends';
+
+  @override
+  String get friendsOfflineNotice =>
+      'You\'re offline. Showing the list you last loaded.';
+
+  @override
+  String get consentBadgeNone => 'No shadow contact';
+
+  @override
+  String get consentBadgeOneTime => 'One-time consent';
+
+  @override
+  String get consentBadgePersistent => 'Persistent consent';
+
+  @override
+  String get consentChoiceOneTimeLabel => 'Just this once';
+
+  @override
+  String get consentChoiceOneTimeDescription =>
+      'One conversation between your shadows. A second one needs a new decision.';
+
+  @override
+  String get consentChoicePersistentLabel => 'Until I withdraw';
+
+  @override
+  String get consentChoicePersistentDescription =>
+      'Your shadows can keep talking until you change this in Friends.';
+
+  @override
+  String get consentChoiceNoneLabel => 'No shadow contact';
+
+  @override
+  String get consentChoiceNoneDescription =>
+      'You connect as friends, but your shadows stay apart.';
+
+  @override
+  String get consentDetailsTitle => 'What shadow contact allows';
+
+  @override
+  String get consentDetailsIntro =>
+      'A shadow is an automated agent that speaks for its owner. Your friend\'s shadow can message your shadow, and your shadow can answer for you.';
+
+  @override
+  String get consentDetailsAllowedHeading => 'What it may ask about';
+
+  @override
+  String get consentDetailsAllowedPlans =>
+      'Times that work for you, and plans you might join.';
+
+  @override
+  String get consentDetailsAllowedPreferences =>
+      'The preferences you have already shared with your shadow.';
+
+  @override
+  String get consentDetailsAllowedUpdates =>
+      'Short updates about a plan the two of you are arranging.';
+
+  @override
+  String get consentDetailsLimitsHeading => 'What it will not do';
+
+  @override
+  String get consentDetailsLimits =>
+      'It will not speak as you, share your memories, or reach anyone else. Every message it sends is labelled as an agent acting for your friend.';
+
+  @override
+  String get consentDetailsStopHeading => 'How to stop it';
+
+  @override
+  String get consentDetailsStop =>
+      'Change the consent on this friendship, or withdraw the friendship, and no new conversation can start. Conversations already open become read-only.';
+
+  @override
+  String get consentDetailsClose => 'Close';
+
+  @override
+  String get requestsTitle => 'Friend requests';
+
+  @override
+  String get requestsSubtitle =>
+      'Choose what a friend\'s shadow may do before you connect.';
+
+  @override
+  String get requestsBack => 'Back to friends';
+
+  @override
+  String requestsIncoming(String name) {
+    return '$name wants to connect.';
+  }
+
+  @override
+  String get requestsIncomingBody =>
+      'Their shadow could speak with yours, but only at the level you choose.';
+
+  @override
+  String get requestsIncomingBadge => 'Needs your decision';
+
+  @override
+  String get requestsOutgoingHeading => 'Waiting on them';
+
+  @override
+  String requestsOutgoing(String name) {
+    return 'Waiting for $name.';
+  }
+
+  @override
+  String get requestsOutgoingBody =>
+      'They will decide whether their shadow may speak with yours.';
+
+  @override
+  String get requestsOutgoingBadge => 'Waiting';
+
+  @override
+  String get requestsConsentLegend => 'What your shadow may share';
+
+  @override
+  String get requestsAcceptOneTime => 'Accept with one conversation';
+
+  @override
+  String get requestsAcceptPersistent => 'Accept with ongoing contact';
+
+  @override
+  String get requestsAcceptNone => 'Accept without shadow contact';
+
+  @override
+  String get requestsDecline => 'Decline';
+
+  @override
+  String get requestsDetailsTrigger => 'What this allows';
+
+  @override
+  String get requestsEmptyTitle => 'No requests waiting.';
+
+  @override
+  String get requestsEmptyBody =>
+      'When someone asks to connect, their request appears here.';
+
+  @override
+  String get requestsEmptyAction => 'Back to friends';
+
+  @override
+  String get requestsLoading => 'Loading friend requests';
+
+  @override
+  String get requestsLoadError =>
+      'Requests could not load. Check your connection and try again.';
+
+  @override
+  String get requestsOfflineNotice =>
+      'You\'re offline. Showing the last request you loaded. You can decide when you reconnect.';
+
+  @override
+  String requestsClosed(String name) {
+    return '$name\'s request is closed.';
+  }
+
+  @override
+  String get requestsClosedBody =>
+      'They see only that the request closed, never why.';
+
+  @override
+  String get requestsActionSession =>
+      'Your session ended. Sign in again to decide.';
+
+  @override
+  String get requestsActionOffline =>
+      'You\'re offline. Try again when you reconnect.';
+
+  @override
+  String get requestsActionForbidden =>
+      'This request is not available for your account.';
+
+  @override
+  String get requestsActionConflict => 'This request was already decided.';
+
+  @override
+  String get requestsActionExpired => 'This request is no longer available.';
+
+  @override
+  String get requestsActionInvalid => 'The choice was not valid. Try again.';
+
+  @override
+  String get requestsActionUnavailable =>
+      'The service is busy. Try again in a moment.';
+
+  @override
+  String get requestsActionError =>
+      'The request could not be decided. Try again.';
+
+  @override
+  String get inviteTitle => 'Invite a friend';
+
+  @override
+  String get inviteSubtitle =>
+      'Send a link that lets one person connect with you and choose what their shadow may share.';
+
+  @override
+  String get inviteBack => 'Back to friends';
+
+  @override
+  String get inviteLinkHeading => 'Your invite link';
+
+  @override
+  String get inviteLinkLabel => 'Single-use link';
+
+  @override
+  String get inviteLinkPlaceholder => 'Create a link to share';
+
+  @override
+  String get inviteLinkEmpty =>
+      'Create a single-use link, then copy or share it. It works once and expires after seven days.';
+
+  @override
+  String get inviteLinkReady =>
+      'Share this link with one person. It stops working once they connect or after seven days.';
+
+  @override
+  String get inviteCopy => 'Copy link';
+
+  @override
+  String get inviteCopied => 'Link copied.';
+
+  @override
+  String get inviteCopyError =>
+      'The link could not be copied. Select it and copy it yourself.';
+
+  @override
+  String get inviteShare => 'Share';
+
+  @override
+  String get inviteCreate => 'Create invite link';
+
+  @override
+  String get inviteRegenerate => 'Create a new link';
+
+  @override
+  String get inviteCreating => 'Creating your invite link';
+
+  @override
+  String get inviteExpiredNotice =>
+      'This link expired. Create a new one when you are ready.';
+
+  @override
+  String get inviteShareSheetTitle => 'Share invite';
+
+  @override
+  String get inviteShareSheetBody =>
+      'Anyone with this link can connect with you once. It stops working after the connection or after seven days.';
+
+  @override
+  String get inviteShareSheetAction => 'Share to another app';
+
+  @override
+  String get inviteShareUnsupported =>
+      'This device has no share sheet. Copy the link instead.';
+
+  @override
+  String get inviteShareClose => 'Close';
+
+  @override
+  String get inviteShareSubject => 'Join me on Umbra';
+
+  @override
+  String get inviteEmailHeading => 'Or send it by email';
+
+  @override
+  String get inviteEmailField => 'Their email address';
+
+  @override
+  String get inviteEmailPlaceholder => 'name@example.com';
+
+  @override
+  String get inviteEmailAction => 'Send email invite';
+
+  @override
+  String inviteEmailSuccess(String email) {
+    return 'Invitation sent to $email.';
+  }
+
+  @override
+  String get inviteEmailInvalid => 'Enter a valid email address.';
+
+  @override
+  String get inviteRecentHeading => 'Recent invitations';
+
+  @override
+  String get inviteRecentEmpty => 'No invitations yet.';
+
+  @override
+  String get inviteRecentFallback => 'Link invitation';
+
+  @override
+  String get inviteStatusPending => 'Waiting';
+
+  @override
+  String get inviteStatusResolved => 'Accepted';
+
+  @override
+  String get inviteStatusExpired => 'Expired';
+
+  @override
+  String get inviteStatusRevoked => 'Withdrawn';
+
+  @override
+  String inviteExpiresOn(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String inviteExpiredOn(String date) {
+    return 'Expired $date';
+  }
+
+  @override
+  String get inviteRecentError =>
+      'Recent invitations could not load. Check your connection and try again.';
+
+  @override
+  String get inviteLoading => 'Loading invitations';
+
+  @override
+  String get inviteLoadError =>
+      'We couldn\'t load invitations. Check your connection and try again.';
+
+  @override
+  String get inviteOfflineNotice =>
+      'Invitations need a connection. You can still copy a link you already created.';
+
+  @override
+  String get inviteActionSession =>
+      'Your session ended. Sign in again to invite someone.';
+
+  @override
+  String get inviteActionOffline =>
+      'You\'re offline. Try again when you reconnect.';
+
+  @override
+  String get inviteActionForbidden =>
+      'Invitations are not available for this account.';
+
+  @override
+  String get inviteActionConflict => 'That invitation was already used.';
+
+  @override
+  String get inviteActionExpired => 'That invitation is no longer available.';
+
+  @override
+  String get inviteActionInvalid => 'The invite details were not valid.';
+
+  @override
+  String get inviteActionUnavailable =>
+      'The service is busy. Try again in a moment.';
+
+  @override
+  String get inviteActionError =>
+      'The invitation could not be created. Try again.';
 }

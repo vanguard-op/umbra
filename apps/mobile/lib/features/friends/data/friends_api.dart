@@ -1,0 +1,102 @@
+import '../../../core/api/api_client.dart';
+import 'friends_models.dart';
+
+/// The Screen 9-11 slice of C-001: friendship rows, the groups policy scopes
+/// the Friends screen lists, and the single-use invitations Screen 11 issues
+/// (FEAT-003, Flow 2).
+///
+/// Every call goes through [ApiClient], so the bearer, correlation identifier,
+/// refresh, and typed-failure rules stay in one place. EVT-005-EVT-008 are
+/// emitted by the gateway when these writes land; the client never re-dispatches
+/// them, so one action is counted once (`docs/Umbra/analytics.md`).
+class FriendsApi {
+  const FriendsApi(this._client);
+
+  final ApiClient _client;
+
+  /// Lists the owner's friendships, optionally narrowed to one status
+  /// (`GET /v1/friendships`, Screens 9 and 10). Pending and accepted rows share
+  /// the list and are separated by `status`.
+  Future<FriendshipPage> listFriendships({
+    String? status,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final decoded = await _client.getJson(
+      '/v1/friendships',
+      query: {
+        'limit': '$limit',
+        'status': ?(status == null || status.isEmpty ? null : status),
+        'cursor': ?(cursor == null || cursor.isEmpty ? null : cursor),
+      },
+    );
+    return FriendshipPage.fromJson(decoded);
+  }
+
+  /// Lists the named groups the owner uses as policy scopes
+  /// (`GET /v1/friend-groups`, Screen 9).
+  Future<FriendGroupPage> listFriendGroups({
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final decoded = await _client.getJson(
+      '/v1/friend-groups',
+      query: {
+        'limit': '$limit',
+        'cursor': ?(cursor == null || cursor.isEmpty ? null : cursor),
+      },
+    );
+    return FriendGroupPage.fromJson(decoded);
+  }
+
+  /// Stores the addressee's decision on a pending request
+  /// (`POST /v1/friendships/{friendshipId}/decision`, Screen 10).
+  ///
+  /// An acceptance carries the chosen consent scope; a decline carries no
+  /// reason, so the requester sees only that the request closed (FEAT-003).
+  Future<FriendshipEntity> decideFriendship(
+    String friendshipId, {
+    required String status,
+    String? shadowConsent,
+  }) async {
+    final decoded = await _client.postJson(
+      _friendshipPath(friendshipId),
+      body: {'status': status, 'shadowConsent': ?shadowConsent},
+    );
+    return FriendshipEntity.fromJson(decoded);
+  }
+
+  /// Lists the owner's invitations newest first (`GET /v1/invites`, Screen 11).
+  Future<InvitePage> listInvites({
+    String? status,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final decoded = await _client.getJson(
+      '/v1/invites',
+      query: {
+        'limit': '$limit',
+        'status': ?(status == null || status.isEmpty ? null : status),
+        'cursor': ?(cursor == null || cursor.isEmpty ? null : cursor),
+      },
+    );
+    return InvitePage.fromJson(decoded);
+  }
+
+  /// Issues a single-use invitation that expires seven days after creation
+  /// (`POST /v1/invites`, Screen 11).
+  ///
+  /// [invitedEmail] sends the invitation by email instead of leaving the owner
+  /// to share the link. The plaintext token in the response is transport-only
+  /// and stays in memory; it is never persisted or logged.
+  Future<InviteLinkEntity> createInvite({String? invitedEmail}) async {
+    final decoded = await _client.postJson(
+      '/v1/invites',
+      body: invitedEmail == null ? null : {'invitedEmail': invitedEmail},
+    );
+    return InviteLinkEntity.fromJson(decoded);
+  }
+
+  String _friendshipPath(String friendshipId) =>
+      '/v1/friendships/${Uri.encodeComponent(friendshipId)}/decision';
+}
