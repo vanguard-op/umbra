@@ -588,8 +588,8 @@ ApprovalDecision:
   additionalProperties: false
   description: >-
     The recorded decision with the action it decided. previousAction is present only when the
-    owner edited the action before approving, so the client and the action log can show both
-    versions (FEAT-007).
+    owner edited the action before approving, so the client can show both versions at decision
+    time (FEAT-007). Durable previous-version history in the action log lands with FEAT-008.
   required: [approval, action]
   properties:
     approval:
@@ -599,7 +599,7 @@ ApprovalDecision:
     previousAction:
       allOf:
         - $ref: '../../schemas/Action.json'
-      description: Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. The append-only audit record keeps it for the action log.
+      description: Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. This response is the only pre-edit copy returned until the durable history lands with the FEAT-008 action log (C-001 revision 6).
 
 CreateConnectionAuthorizationRequest:
   type: object
@@ -777,17 +777,13 @@ ThreadDetail:
 ApprovalListItem:
   type: object
   additionalProperties: false
-  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. previousAction is present after an approved edit, so the approval history in the action log shows the proposed and edited versions (FEAT-007).
+  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. This list does not project a previous version of an edited action; the decision response carries previousAction at decision time, and durable previous-version history lands with the FEAT-008 action log (C-001 revision 6).
   required: [approval, action]
   properties:
     approval:
       $ref: '../../schemas/Approval.json'
     action:
       $ref: '../../schemas/Action.json'
-    previousAction:
-      allOf:
-        - $ref: '../../schemas/Action.json'
-      description: Transport-only copy of the Action as proposed before an approved edit; omitted when the owner decided without edits. With action, it carries both versions for the log (FEAT-007).
 
 AdminCaseDetail:
   type: object
