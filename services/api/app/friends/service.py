@@ -14,8 +14,10 @@ from datetime import UTC, datetime, timedelta
 
 from app.errors import ProblemException
 from app.friends import repository
+from app.friends.counterparts import CounterpartDirectory
 from app.friends.events import FriendAnalytics
 from app.friends.pagination import decode_cursor, encode_cursor
+from app.friends.policy_scope import group_has_rule
 from app.friends.schemas import (
     AddFriendGroupMemberRequest,
     BlockModel,
@@ -40,11 +42,9 @@ from app.friends.schemas import (
     ResolveInviteRequest,
     UpdateFriendGroupRequest,
     UpdateFriendshipRequest,
-    UserSummary,
 )
 from app.persistence.database import Database
-from app.persistence.models.enums import FriendshipStatus, InviteStatus, ShadowConsent, UserStatus
-from app.persistence.models.identity import User
+from app.persistence.models.enums import FriendshipStatus, InviteStatus, ShadowConsent
 from app.persistence.models.social import (
     Block,
     FriendGroup,
@@ -62,14 +62,6 @@ def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
     return value.astimezone(UTC)
-
-
-def _user_summary(user: User) -> UserSummary:
-    return UserSummary(
-        id=user.id,
-        displayName=user.display_name,
-        photoUrl=user.photo_url,
-    )
 
 
 def _friendship_model(friendship: Friendship) -> FriendshipModel:
@@ -150,8 +142,14 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
 class FriendGraphService:
     """Domain rules for friendships, invites, groups, and blocks."""
 
-    def __init__(self, database: Database, analytics: FriendAnalytics | None = None) -> None:
+    def __init__(
+        self,
+        database: Database,
+        counterparts: CounterpartDirectory,
+        analytics: FriendAnalytics | None = None,
+    ) -> None:
         self._database = database
+        self._counterparts = counterparts
         self._analytics = analytics or FriendAnalytics()
 
     async def list_friendships(
@@ -173,19 +171,19 @@ class FriendGraphService:
             )
             has_more = len(rows) > limit
             page_rows = rows[:limit]
-            users = await repository.get_users(
-                uow.session, {_other_party(row, user_id) for row in page_rows}
+            users = await self._counterparts.get_many(
+                {_other_party(row, user_id) for row in page_rows}
             )
             items: list[FriendshipListItem] = []
             for friendship in page_rows:
                 counterpart = users.get(_other_party(friendship, user_id))
-                if counterpart is None or counterpart.status == UserStatus.DELETED:
-                    # A deleted account closes the contact for the other side.
+                if counterpart is None:
+                    # A closed account closes the contact for the other side.
                     continue
                 items.append(
                     FriendshipListItem(
                         friendship=_friendship_model(friendship),
-                        counterpart=_user_summary(counterpart),
+                        counterpart=counterpart,
                     )
                 )
             next_cursor = None
@@ -199,7 +197,7 @@ class FriendGraphService:
     ) -> FriendshipModel:
         now = datetime.now(UTC)
         async with self._database.unit_of_work() as uow:
-            addressee = await repository.get_active_user(uow.session, payload.addresseeId)
+            addressee = await self._counterparts.get(payload.addresseeId)
             if addressee is None:
                 raise _not_found("The account was not found.")
             if addressee.id == requester_id:
@@ -274,9 +272,7 @@ class FriendGraphService:
                 )
             if friendship.status != FriendshipStatus.PENDING:
                 raise ProblemException(status=409, detail="The request was already decided.")
-            requester = await repository.get_active_user(
-                uow.session, friendship.requester_id
-            )
+            requester = await self._counterparts.get(friendship.requester_id)
             if requester is None:
                 raise _not_found()
             if await repository.get_block_between(
@@ -328,7 +324,7 @@ class FriendGraphService:
             if friendship is None:
                 raise _not_found()
             other_id = _other_party(friendship, user_id)
-            if await repository.get_active_user(uow.session, other_id) is None:
+            if await self._counterparts.get(other_id) is None:
                 raise _not_found()
             if await repository.get_block_between(
                 uow.session, user_id=user_id, blocked_user_id=other_id
@@ -398,7 +394,7 @@ class FriendGraphService:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         now = datetime.now(UTC)
         async with self._database.unit_of_work() as uow:
-            if await repository.get_active_user(uow.session, owner_id) is None:
+            if await self._counterparts.get(owner_id) is None:
                 raise _not_found("The account was not found.")
             invite = await repository.add_invite(
                 uow.session,
@@ -425,7 +421,7 @@ class FriendGraphService:
                 raise _not_found("The invitation is not available.")
             if invite.status != InviteStatus.PENDING:
                 raise _not_found("The invitation is not available.")
-            inviter = await repository.get_active_user(uow.session, invite.owner_id)
+            inviter = await self._counterparts.get(invite.owner_id)
             if inviter is None:
                 raise _not_found("The invitation is not available.")
             result = InviteContext(
@@ -434,7 +430,7 @@ class FriendGraphService:
                     status=invite.status,
                     expiresAt=_as_utc(invite.expires_at),
                 ),
-                inviter=_user_summary(inviter),
+                inviter=inviter,
             )
         return result
 
@@ -465,7 +461,7 @@ class FriendGraphService:
                 raise ProblemException(
                     status=403, detail="The owner cannot resolve their own invitation."
                 )
-            owner = await repository.get_active_user(uow.session, invite.owner_id)
+            owner = await self._counterparts.get(invite.owner_id)
             if owner is None:
                 raise ProblemException(
                     status=409, detail="The invitation is no longer available."
@@ -559,7 +555,7 @@ class FriendGraphService:
             )
             if group is None:
                 raise _not_found()
-            if await repository.policy_rules_using_group(uow.session, group_id):
+            if await group_has_rule(uow.session, owner_id=owner_id, group_id=group_id):
                 raise ProblemException(
                     status=409,
                     detail="Re-scope the policy rules that use this group first.",
@@ -601,7 +597,7 @@ class FriendGraphService:
             )
             if group is None:
                 raise _not_found()
-            member_user = await repository.get_active_user(uow.session, payload.userId)
+            member_user = await self._counterparts.get(payload.userId)
             if member_user is None:
                 raise _not_found("The account was not found.")
             if member_user.id == owner_id:
@@ -658,7 +654,7 @@ class FriendGraphService:
     ) -> BlockModel:
         now = datetime.now(UTC)
         async with self._database.unit_of_work() as uow:
-            blocked = await repository.get_active_user(uow.session, payload.blockedUserId)
+            blocked = await self._counterparts.get(payload.blockedUserId)
             if blocked is None:
                 raise _not_found("The account was not found.")
             if blocked.id == user_id:
