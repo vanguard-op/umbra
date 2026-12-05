@@ -541,6 +541,7 @@ DecideApprovalRequest:
   type: object
   additionalProperties: false
   required: [status]
+  description: The owner's decision on one approval. An approved decision may carry edits to the action's plan text or amount; a denied decision never does.
   properties:
     status:
       allOf:
@@ -548,6 +549,57 @@ DecideApprovalRequest:
       description: Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value.
     note:
       $ref: '../../schemas/Approval.json#/properties/note'
+    edits:
+      $ref: '#/ApprovalActionEdits'
+  allOf:
+    - if:
+        required: [status]
+        properties:
+          status:
+            const: denied
+      then:
+        properties:
+          edits: false
+
+ApprovalActionEdits:
+  type: object
+  additionalProperties: false
+  description: >-
+    Transport-only envelope for the Action parameters the owner changes before approving
+    (FEAT-007 AC3, Screen 8). At least one parameter is required. description carries the plan
+    text, including the time, place, and recipient the sheet shows, so editing it is how the
+    owner changes the time; costCents is the amount. Every other Action property is server-owned
+    and cannot be edited.
+  anyOf:
+    - required: [description]
+    - required: [costCents]
+  properties:
+    description:
+      allOf:
+        - $ref: '../../schemas/Action.json#/properties/description'
+      description: The edited plan text, including the time, place, and recipient. An approved decision replaces Action.description with this value.
+    costCents:
+      allOf:
+        - $ref: '../../schemas/Action.json#/properties/costCents'
+      description: The edited amount in cents. An approved decision replaces Action.costCents with this value.
+
+ApprovalDecision:
+  type: object
+  additionalProperties: false
+  description: >-
+    The recorded decision with the action it decided. previousAction is present only when the
+    owner edited the action before approving, so the client and the action log can show both
+    versions (FEAT-007).
+  required: [approval, action]
+  properties:
+    approval:
+      $ref: '../../schemas/Approval.json'
+    action:
+      $ref: '../../schemas/Action.json'
+    previousAction:
+      allOf:
+        - $ref: '../../schemas/Action.json'
+      description: Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. The append-only audit record keeps it for the action log.
 
 CreateConnectionAuthorizationRequest:
   type: object
@@ -725,13 +777,17 @@ ThreadDetail:
 ApprovalListItem:
   type: object
   additionalProperties: false
-  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided.
+  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. previousAction is present after an approved edit, so the approval history in the action log shows the proposed and edited versions (FEAT-007).
   required: [approval, action]
   properties:
     approval:
       $ref: '../../schemas/Approval.json'
     action:
       $ref: '../../schemas/Action.json'
+    previousAction:
+      allOf:
+        - $ref: '../../schemas/Action.json'
+      description: Transport-only copy of the Action as proposed before an approved edit; omitted when the owner decided without edits. With action, it carries both versions for the log (FEAT-007).
 
 AdminCaseDetail:
   type: object

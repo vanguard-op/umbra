@@ -1,7 +1,15 @@
 post:
   operationId: decideApproval
-  summary: Approve or deny an action. Derived from Approval, FEAT-007, and Screen 8.
-  description: Records the owner's decision against Approval.expiresAt. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. The Idempotency-Key makes a retry safe.
+  summary: Approve, edit, or deny an action. Derived from Approval, Action, FEAT-007, and Screen 8.
+  description: >-
+    Records the owner's decision against Approval.expiresAt. An approved decision may carry edits
+    to Action.description and Action.costCents; the edited values replace the proposed ones and the
+    response returns both versions. Edits are accepted only with an approved decision, must contain
+    at least one editable parameter with a value different from the proposed one, and are validated
+    against the Action schema. The first decision wins; a later decision returns the current result.
+    A decision at or after expiresAt is refused with 409 and the approval is reported as expired. A
+    pending approval is re-evaluated against the current policy before it commits; a block withdraws
+    it with 409. The Idempotency-Key makes a retry safe, and its fingerprint includes the edits.
   tags: [Approvals]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ApprovalId'
@@ -14,11 +22,11 @@ post:
           $ref: '../components/schemas.yaml#/DecideApprovalRequest'
   responses:
     '200':
-      description: The decided Approval.
+      description: The recorded decision, its action, and the proposed action when the owner edited it.
       content:
         application/json:
           schema:
-            $ref: '../../schemas/Approval.json'
+            $ref: '../components/schemas.yaml#/ApprovalDecision'
     '400':
       $ref: '../components/common.yaml#/responses/BadRequest'
     '401':
@@ -32,13 +40,17 @@ post:
     '404':
       $ref: '../components/common.yaml#/responses/NotFound'
     '409':
-      description: The approval expired, was already decided, or the idempotency key is in use with a different payload. An expired approval is not decided and the action is not executed.
+      description: The approval expired, policy withdrew it, it was already decided, or the idempotency key is in use with a different payload. An expired or withdrawn approval is not decided and the action is not executed.
       content:
         application/problem+json:
           schema:
             $ref: '../components/common.yaml#/schemas/Problem'
     '422':
-      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+      description: An edit accompanies a denied decision, omits both editable parameters, repeats the proposed values, or violates the Action schema; the approval stays pending.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
     '429':
       $ref: '../components/common.yaml#/responses/TooManyRequests'
     '500':
