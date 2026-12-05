@@ -14,7 +14,7 @@ from typing import Protocol
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.identity.models import PasskeyCredential, User
+from app.identity.models import DEFAULT_TIME_ZONE, PasskeyCredential, User
 from app.identity.passkeys import StoredCredential, b64url_decode, b64url_encode
 from app.persistence.models._common import utcnow
 from app.persistence.models.enums import UserLocale, UserRole, UserStatus
@@ -132,13 +132,15 @@ def new_user(
     email: str,
     display_name: str,
     locale: UserLocale,
+    time_zone: str = DEFAULT_TIME_ZONE,
     age_attested_at: datetime | None = None,
     status: UserStatus | None = None,
     role: UserRole = UserRole.USER,
 ) -> User:
     """Build a ``User`` row with the server-owned defaults C-001 declares.
 
-    An account without a recorded attestation is pending (FEAT-001).
+    An account without a recorded attestation is pending (FEAT-001). The time
+    zone defaults to Etc/UTC until registration or Profile Setup records a zone.
     """
     if status is None:
         status = (
@@ -148,6 +150,7 @@ def new_user(
         email=email.strip().lower(),
         display_name=display_name,
         locale=locale,
+        time_zone=time_zone,
         role=role,
         age_attested_at=age_attested_at,
         status=status,

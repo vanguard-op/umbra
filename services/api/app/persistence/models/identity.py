@@ -32,6 +32,10 @@ from app.persistence.models.enums import (
     UserStatus,
 )
 
+# C-001 revision 3: a new account starts at Etc/UTC until Profile Setup or
+# Settings records the device zone.
+DEFAULT_TIME_ZONE = "Etc/UTC"
+
 
 class User(Base):
     """One human account holder, either an owner or a staff member."""
@@ -44,6 +48,13 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     photo_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     locale: Mapped[UserLocale] = mapped_column(enum_type(UserLocale, "user_locale"), nullable=False)
+    # FEAT-001, FEAT-005, FEAT-012: the IANA zone digest and quiet hours use.
+    time_zone: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default=DEFAULT_TIME_ZONE,
+        server_default=DEFAULT_TIME_ZONE,
+    )
     role: Mapped[UserRole] = mapped_column(enum_type(UserRole, "user_role"), nullable=False)
     # Null until the adult attestation is recorded; a pending account has no time.
     age_attested_at: Mapped[datetime | None] = mapped_column(

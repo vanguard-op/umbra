@@ -30,7 +30,7 @@ from app.identity.events import (
     EVENT_SHADOW_CREATED,
     AnalyticsEmitter,
 )
-from app.identity.models import User
+from app.identity.models import DEFAULT_TIME_ZONE, User
 from app.identity.passkeys import (
     AssertionResult,
     Challenge,
@@ -285,6 +285,7 @@ class IdentityService:
         attestation_token: str,
         challenge_id: str,
         credential: dict,
+        time_zone: str | None = None,
     ) -> Session:
         if await self._stores.users.get_by_email(email) is not None:
             raise _duplicate_account()
@@ -303,6 +304,7 @@ class IdentityService:
             email=email,
             tone=ShadowTone.PLAIN,
             credential=verified,
+            time_zone=time_zone,
         )
 
     async def sign_in_options(self, *, email: str) -> Challenge:
@@ -400,12 +402,17 @@ class IdentityService:
         session_id: str,
         display_name: str | None,
         locale: UserLocale | None,
+        time_zone: str | None = None,
     ) -> User:
         user = await self._load_owner(user_id)
         if display_name is not None:
             user.display_name = display_name
         if locale is not None:
             user.locale = locale
+        if time_zone is not None:
+            # FEAT-005, FEAT-012: the next digest and the next quiet window not
+            # yet started use the new zone; an in-progress window is untouched.
+            user.time_zone = time_zone
         await self._commit()
         if display_name is not None:
             self._analytics.emit(
@@ -528,11 +535,13 @@ class IdentityService:
         email: str,
         tone: ShadowTone,
         credential: VerifiedCredential | None,
+        time_zone: str | None = None,
     ) -> Session:
         user = new_user(
             email=email,
             display_name=DEFAULT_DISPLAY_NAME,
             locale=UserLocale.EN_US,
+            time_zone=time_zone or DEFAULT_TIME_ZONE,
             age_attested_at=self._clock(),
             status=UserStatus.ACTIVE,
         )

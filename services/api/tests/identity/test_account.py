@@ -25,6 +25,7 @@ def test_get_me_returns_the_contract_projection(client, harness):
         "email": "dana@example.com",
         "photoUrl": "/v1/users/me/photo",
         "locale": "en-US",
+        "timeZone": "Etc/UTC",
         "role": "user",
         "ageAttestedAt": payload["ageAttestedAt"],
         "status": "active",
@@ -69,6 +70,59 @@ def test_update_accepts_one_field(client, harness):
 
     assert response.status_code == 200
     assert response.json()["locale"] == "en-US"
+
+
+def test_update_records_the_time_zone_alone(client, harness):
+    """FEAT-005, FEAT-012: Settings can change the zone without other edits."""
+    user = harness.add_user()
+
+    response = client.patch(
+        "/v1/users/me",
+        headers=_auth(harness, user),
+        json={"timeZone": "Europe/Berlin"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["timeZone"] == "Europe/Berlin"
+    assert harness.users.rows[user.id].time_zone == "Europe/Berlin"
+
+
+def test_every_valid_iana_time_zone_is_accepted(client, harness):
+    user = harness.add_user()
+    headers = _auth(harness, user)
+
+    for zone in ("Etc/UTC", "America/Argentina/Buenos_Aires", "Etc/GMT+5"):
+        response = client.patch(
+            "/v1/users/me", headers=headers, json={"timeZone": zone}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["timeZone"] == zone
+
+
+def test_unknown_time_zone_is_rejected(client, harness, problem):
+    """A syntactically valid key the IANA database does not resolve is a 422."""
+    user = harness.add_user()
+
+    response = client.patch(
+        "/v1/users/me",
+        headers=_auth(harness, user),
+        json={"timeZone": "Mars/Olympus"},
+    )
+
+    problem(response, 422)
+    assert harness.users.rows[user.id].time_zone == "Etc/UTC"
+
+
+def test_malformed_time_zone_is_rejected(client, harness, problem):
+    user = harness.add_user()
+
+    response = client.patch(
+        "/v1/users/me",
+        headers=_auth(harness, user),
+        json={"timeZone": "../../etc/passwd"},
+    )
+
+    problem(response, 422)
 
 
 def test_empty_update_is_rejected(client, harness, problem):

@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -44,6 +46,29 @@ DisplayName = Annotated[
 ]
 
 
+def _validate_iana_time_zone(value: str) -> str:
+    """Reject an identifier the IANA database does not resolve (C-001 revision 3)."""
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("timeZone must be a valid IANA time zone identifier.") from exc
+    return value
+
+
+# The wire pattern from User.timeZone, then a lookup so a syntactically valid
+# but unknown key such as ``Mars/Olympus`` is rejected at the boundary.
+TimeZone = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=64,
+        pattern=r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$",
+    ),
+    AfterValidator(_validate_iana_time_zone),
+]
+
+
 class WireModel(BaseModel):
     """Base for wire models: camelCase aliases, strict unknown-field rejection."""
 
@@ -72,6 +97,7 @@ class UserRead(ReadModel):
     email: str
     photo_url: str | None = None
     locale: UserLocale
+    time_zone: str
     role: UserRole
     age_attested_at: datetime | None = None
     status: UserStatus
@@ -108,6 +134,7 @@ class AuthChallenge(ReadModel):
 
 class RegistrationRequest(WireModel):
     email: EmailAddress
+    time_zone: TimeZone | None = None
     attestation_token: str = Field(min_length=1, max_length=512)
     challenge_id: str = Field(min_length=1, max_length=512)
     credential: dict
@@ -144,6 +171,7 @@ class Session(ReadModel):
 class UpdateCurrentUserRequest(WireModel):
     display_name: DisplayName | None = None
     locale: UserLocale | None = None
+    time_zone: TimeZone | None = None
 
     @field_validator("display_name")
     @classmethod
@@ -154,6 +182,8 @@ class UpdateCurrentUserRequest(WireModel):
 
     @model_validator(mode="after")
     def _require_a_field(self) -> UpdateCurrentUserRequest:
-        if self.display_name is None and self.locale is None:
-            raise ValueError("At least one of displayName or locale is required.")
+        if self.display_name is None and self.locale is None and self.time_zone is None:
+            raise ValueError(
+                "At least one of displayName, locale, or timeZone is required."
+            )
         return self

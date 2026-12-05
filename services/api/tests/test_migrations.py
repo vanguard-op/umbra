@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0013_memory_source_message"
+HEAD_REVISION = "0014_user_time_zone"
 
 EXPECTED_TABLES = {
     "actions",
@@ -336,6 +336,45 @@ def test_memory_source_message_migration_upgrades_from_the_previous_head(
     )
     assert "ix_shadow_memories_source_message_id" in indexes
     assert retained == ("I prefer morning meetings.", "thread-1", None)
+
+
+def test_user_time_zone_migration_defaults_existing_accounts(tmp_path: Path) -> None:
+    """An account that predates C-001 revision 3 starts at Etc/UTC."""
+    url = f"sqlite:///{tmp_path / 'umbra.sqlite3'}"
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "0013_memory_source_message")
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users ("
+                    "id, display_name, email, photo_url, locale, role,"
+                    " age_attested_at, status, created_at"
+                    ") VALUES ("
+                    "'user-1', 'Dana Whitfield', 'dana@example.com', NULL,"
+                    " 'en-US', 'user', '2026-01-01 00:00:00', 'active',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+
+        command.upgrade(config, "head")
+
+        columns = {
+            column["name"]: column for column in inspect(engine).get_columns("users")
+        }
+        with engine.connect() as connection:
+            stored = connection.scalar(
+                text("SELECT time_zone FROM users WHERE id = 'user-1'")
+            )
+    finally:
+        engine.dispose()
+
+    assert columns["time_zone"]["nullable"] is False
+    assert stored == "Etc/UTC"
 
 
 def test_alembic_logging_configuration_keeps_existing_loggers(
