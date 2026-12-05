@@ -99,5 +99,489 @@
   "routeErrorAction": "Go to Home",
   "@routeErrorAction": {
     "description": "Action that leaves an unmatched deep link and opens Home."
+  },
+  "continueLabel": "Continue",
+  "@continueLabel": {
+    "description": "Generic primary action on an onboarding step that advances without saving a named entity."
+  },
+  "backLabel": "Back",
+  "@backLabel": {
+    "description": "Accessible label for the app bar back action."
+  },
+  "supportLinkLabel": "Contact support",
+  "@supportLinkLabel": {
+    "description": "Link that opens a support email from an inline error."
+  },
+  "supportEmail": "support@umbra.app",
+  "@supportEmail": {
+    "description": "The support mailbox the onboarding error states open."
+  },
+  "onboardingGenericError": "Something went wrong. Check your connection and try again.",
+  "@onboardingGenericError": {
+    "description": "Fallback message when an onboarding request fails without a typed explanation."
+  },
+  "onboardingOfflineNotice": "Signing in, creating an account, and saving need a connection.",
+  "@onboardingOfflineNotice": {
+    "description": "Notice shown on onboarding screens while the device is offline."
+  },
+  "welcomeHeadline": "Your shadow, in the room.",
+  "@welcomeHeadline": {
+    "description": "Screen 1 headline; the product's one-line explanation."
+  },
+  "welcomeBody": "A quiet agent that handles plans, keeps your voice, and asks before it acts.",
+  "@welcomeBody": {
+    "description": "Screen 1 supporting line that explains what a shadow does."
+  },
+  "welcomeCreateAccount": "Create account",
+  "@welcomeCreateAccount": {
+    "description": "Screen 1 primary action that starts onboarding."
+  },
+  "welcomeSignIn": "Sign in",
+  "@welcomeSignIn": {
+    "description": "Screen 1 secondary action for an existing account."
+  },
+  "welcomePrivacyNote": "Your shadow can't contact anyone until they agree to it.",
+  "@welcomePrivacyNote": {
+    "description": "Screen 1 privacy note about recipient consent."
+  },
+  "welcomeBrandSemantics": "The Umbra mark: a person and the shadow they cast.",
+  "@welcomeBrandSemantics": {
+    "description": "Screen reader label for the brand mark on Screen 1."
+  },
+  "welcomeErrorHeadline": "That link didn't lead anywhere.",
+  "@welcomeErrorHeadline": {
+    "description": "Screen 1 Error state when a deep link cannot resolve."
+  },
+  "welcomeErrorBody": "Start again from the beginning, or sign in to pick up where you left off.",
+  "@welcomeErrorBody": {
+    "description": "Screen 1 Error state supporting line."
+  },
+  "welcomeErrorAction": "Start again",
+  "@welcomeErrorAction": {
+    "description": "Screen 1 Error state action that clears the failed return path."
+  },
+  "ageAppBarTitle": "Age confirmation",
+  "@ageAppBarTitle": {
+    "description": "Screen 2 app bar title."
+  },
+  "ageHeadline": "A quick check before you start.",
+  "@ageHeadline": {
+    "description": "Screen 2 headline."
+  },
+  "ageBody": "Umbra is for adults. Your shadow can speak for you and act on your behalf, so we need you to confirm you're 18 or older.",
+  "@ageBody": {
+    "description": "Screen 2 explanation of the age floor."
+  },
+  "ageConfirmLabel": "I'm 18 or older",
+  "@ageConfirmLabel": {
+    "description": "Screen 2 checkbox label that records the adult statement."
+  },
+  "ageContinue": "Confirm and continue",
+  "@ageContinue": {
+    "description": "Screen 2 primary action that submits the attestation."
+  },
+  "ageUnderAgeLink": "I'm not 18 yet",
+  "@ageUnderAgeLink": {
+    "description": "Screen 2 secondary action that reveals the age floor state."
+  },
+  "ageFloorHeadline": "Umbra is for adults.",
+  "@ageFloorHeadline": {
+    "description": "Screen 2 Under age state headline."
+  },
+  "ageFloorBody": "We can't create an account for someone under 18. Thanks for understanding.",
+  "@ageFloorBody": {
+    "description": "Screen 2 Under age state explanation."
+  },
+  "ageFloorAction": "Back to Welcome",
+  "@ageFloorAction": {
+    "description": "Screen 2 Under age state action that returns to Welcome."
+  },
+  "agePendingHeadline": "Finish activating your account.",
+  "@agePendingHeadline": {
+    "description": "Screen 2 Pending account state headline."
+  },
+  "agePendingBody": "Until you confirm your age, your shadow can't message friends, accept invites, or act for you.",
+  "@agePendingBody": {
+    "description": "Screen 2 Pending account state names the blocked actions."
+  },
+  "agePendingAction": "Confirm my age",
+  "@agePendingAction": {
+    "description": "Screen 2 Pending account state primary action."
+  },
+  "ageSupportBody": "If the check keeps failing, contact support and we'll help you finish.",
+  "@ageSupportBody": {
+    "description": "Screen 2 Error state supporting line before the support link."
+  },
+  "signUpTitle": "Sign up",
+  "@signUpTitle": {
+    "description": "Screen 3 app bar title when creating an account."
+  },
+  "createTitle": "Create your account",
+  "@createTitle": {
+    "description": "Screen 3 heading when creating an account."
+  },
+  "signInTitle": "Welcome back",
+  "@signInTitle": {
+    "description": "Screen 3 heading when resuming an existing account."
+  },
+  "createBody": "Use a passkey to sign in without a password. Your email is only used for sign-in and recovery.",
+  "@createBody": {
+    "description": "Screen 3 supporting line when creating an account."
+  },
+  "signInBody": "Use your passkey to pick up where you left off.",
+  "@signInBody": {
+    "description": "Screen 3 supporting line when signing in."
+  },
+  "emailLabel": "Email address",
+  "@emailLabel": {
+    "description": "Screen 3 email field label."
+  },
+  "emailHint": "you@example.com",
+  "@emailHint": {
+    "description": "Screen 3 email field hint."
+  },
+  "emailInvalid": "Enter a valid email address.",
+  "@emailInvalid": {
+    "description": "Screen 3 validation message for an invalid address."
+  },
+  "createAccountAction": "Create account",
+  "@createAccountAction": {
+    "description": "Screen 3 primary action when creating an account with a passkey."
+  },
+  "signInAction": "Sign in",
+  "@signInAction": {
+    "description": "Screen 3 primary action when signing in with a passkey."
+  },
+  "useEmailCodeAction": "Use an email code instead",
+  "@useEmailCodeAction": {
+    "description": "Screen 3 action that reveals the one-time email code fallback."
+  },
+  "usePasskeyAction": "Use a passkey instead",
+  "@usePasskeyAction": {
+    "description": "Screen 3 action that returns from the email code fallback to a passkey."
+  },
+  "emailCodeHelper": "We'll email you a one-time code to use instead of a passkey.",
+  "@emailCodeHelper": {
+    "description": "Screen 3 Code fallback helper before a code is requested."
+  },
+  "emailCodeLabel": "One-time code",
+  "@emailCodeLabel": {
+    "description": "Screen 3 email code field label."
+  },
+  "emailCodeHint": "Paste the code from your email",
+  "@emailCodeHint": {
+    "description": "Screen 3 email code field hint."
+  },
+  "emailCodeInvalid": "Enter the code from your email.",
+  "@emailCodeInvalid": {
+    "description": "Screen 3 validation message for an empty code."
+  },
+  "sendEmailCodeAction": "Email me a code",
+  "@sendEmailCodeAction": {
+    "description": "Screen 3 action that requests a one-time email code."
+  },
+  "resendEmailCodeAction": "Send a new code",
+  "@resendEmailCodeAction": {
+    "description": "Screen 3 action that requests another email code."
+  },
+  "resendEmailCodeIn": "Send a new code in {seconds}s",
+  "@resendEmailCodeIn": {
+    "description": "Screen 3 countdown before another code can be requested.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "emailCodeSentNotice": "We sent a code to {email}.",
+  "@emailCodeSentNotice": {
+    "description": "Screen 3 confirmation that an email code was sent. The address is the owner's own address.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyEmailCodeAction": "Use this code",
+  "@verifyEmailCodeAction": {
+    "description": "Screen 3 action that submits the one-time email code."
+  },
+  "duplicateEmailAlert": "That email already has an account. Sign in instead.",
+  "@duplicateEmailAlert": {
+    "description": "Screen 3 Duplicate email state message."
+  },
+  "passkeyUnavailableNotice": "Passkeys aren't available on this device. We'll use an email code instead.",
+  "@passkeyUnavailableNotice": {
+    "description": "Screen 3 Code fallback notice when the authenticator cannot offer a passkey."
+  },
+  "attestationRequiredNotice": "Confirm your age before creating an account.",
+  "@attestationRequiredNotice": {
+    "description": "Screen 3 notice when the visitor reaches sign-up without an attestation token."
+  },
+  "attestationRequiredAction": "Confirm my age",
+  "@attestationRequiredAction": {
+    "description": "Screen 3 action that opens Age Attestation."
+  },
+  "creatingAccountLabel": "Creating your account…",
+  "@creatingAccountLabel": {
+    "description": "Screen 3 progress label while registration runs."
+  },
+  "signingInLabel": "Signing you in…",
+  "@signingInLabel": {
+    "description": "Screen 3 progress label while sign-in runs."
+  },
+  "sendingCodeLabel": "Sending the code…",
+  "@sendingCodeLabel": {
+    "description": "Screen 3 progress label while the email code is requested."
+  },
+  "profileTitle": "Your profile",
+  "@profileTitle": {
+    "description": "Screen 4 app bar title."
+  },
+  "profileHeadline": "How friends will see you.",
+  "@profileHeadline": {
+    "description": "Screen 4 headline."
+  },
+  "profileBody": "Add the name friends will see and, if you like, a photo.",
+  "@profileBody": {
+    "description": "Screen 4 supporting line."
+  },
+  "displayNameLabel": "Display name",
+  "@displayNameLabel": {
+    "description": "Screen 4 display name field label."
+  },
+  "displayNameHint": "The name friends will see",
+  "@displayNameHint": {
+    "description": "Screen 4 display name field hint."
+  },
+  "displayNameCounter": "{count}/80",
+  "@displayNameCounter": {
+    "description": "Screen 4 character count shown when the name approaches or exceeds the limit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "displayNameTooLong": "Keep your name to 80 characters or fewer.",
+  "@displayNameTooLong": {
+    "description": "Screen 4 Long name state validation message."
+  },
+  "photoLabel": "Photo",
+  "@photoLabel": {
+    "description": "Screen 4 photo section label."
+  },
+  "photoAddAction": "Add a photo",
+  "@photoAddAction": {
+    "description": "Screen 4 photo control when no photo is chosen."
+  },
+  "photoChangeAction": "Change photo",
+  "@photoChangeAction": {
+    "description": "Screen 4 photo control when a photo is chosen."
+  },
+  "photoRemoveAction": "Remove photo",
+  "@photoRemoveAction": {
+    "description": "Screen 4 action that clears the chosen photo."
+  },
+  "photoEmptyNote": "JPEG, PNG, or WebP up to 5 MB. You can add one later.",
+  "@photoEmptyNote": {
+    "description": "Screen 4 Empty photo state supporting line and NFR-038 limits."
+  },
+  "photoUnsupported": "That file type isn't supported. Use a JPEG, PNG, or WebP under 5 MB.",
+  "@photoUnsupported": {
+    "description": "Screen 4 photo error for an unsupported file type."
+  },
+  "photoTooLarge": "That photo is larger than 5 MB. Choose a smaller one.",
+  "@photoTooLarge": {
+    "description": "Screen 4 photo error for a file above the NFR-038 limit."
+  },
+  "photoPickerFailed": "We couldn't open your photos. Try again.",
+  "@photoPickerFailed": {
+    "description": "Screen 4 photo error when the platform picker fails."
+  },
+  "photoUploadFailed": "Your photo didn't upload. Try again, or save without it.",
+  "@photoUploadFailed": {
+    "description": "Screen 4 upload error; the rest of the profile stays editable."
+  },
+  "photoRetryAction": "Try the photo again",
+  "@photoRetryAction": {
+    "description": "Screen 4 action that retries the photo upload."
+  },
+  "saveWithoutPhotoAction": "Save without a photo",
+  "@saveWithoutPhotoAction": {
+    "description": "Screen 4 action that completes the profile with a placeholder avatar."
+  },
+  "localeLabel": "Language",
+  "@localeLabel": {
+    "description": "Screen 4 locale selector label."
+  },
+  "localeEnUs": "English (United States)",
+  "@localeEnUs": {
+    "description": "Screen 4 locale option for en-US."
+  },
+  "localeEnGb": "English (United Kingdom)",
+  "@localeEnGb": {
+    "description": "Screen 4 locale option for en-GB."
+  },
+  "timeZoneLabel": "Time zone",
+  "@timeZoneLabel": {
+    "description": "Screen 4 time zone selector label."
+  },
+  "timeZoneUtcLabel": "UTC",
+  "@timeZoneUtcLabel": {
+    "description": "Screen 4 display label for Etc/UTC."
+  },
+  "timeZoneHint": "Used for quiet hours and your digest.",
+  "@timeZoneHint": {
+    "description": "Screen 4 time zone supporting line."
+  },
+  "timeZonePickerTitle": "Choose a time zone",
+  "@timeZonePickerTitle": {
+    "description": "Screen 4 time zone picker title."
+  },
+  "timeZoneSearchHint": "Search time zones",
+  "@timeZoneSearchHint": {
+    "description": "Screen 4 time zone picker search field hint."
+  },
+  "timeZoneNoResults": "No time zones match that search.",
+  "@timeZoneNoResults": {
+    "description": "Screen 4 time zone picker empty search result."
+  },
+  "timeZoneDefaulted": "We couldn't read your device's time zone, so we chose UTC. You can change it.",
+  "@timeZoneDefaulted": {
+    "description": "Screen 4 notice when the device time zone is unavailable."
+  },
+  "profileContinue": "Save and continue",
+  "@profileContinue": {
+    "description": "Screen 4 primary action."
+  },
+  "profileSavingLabel": "Saving…",
+  "@profileSavingLabel": {
+    "description": "Screen 4 progress label while the profile saves."
+  },
+  "profileSaveFailed": "We couldn't save your profile. Your entries are safe. Try again.",
+  "@profileSaveFailed": {
+    "description": "Screen 4 Error state message."
+  },
+  "profileNameRequired": "Enter the name friends will see.",
+  "@profileNameRequired": {
+    "description": "Screen 4 validation message for an empty display name."
+  },
+  "shadowTitle": "Meet your shadow",
+  "@shadowTitle": {
+    "description": "Screen 5 app bar title."
+  },
+  "shadowHeadline": "Give it a name and a voice.",
+  "@shadowHeadline": {
+    "description": "Screen 5 headline."
+  },
+  "shadowBody": "Your shadow speaks in your voice, but it always tells people it's an agent.",
+  "@shadowBody": {
+    "description": "Screen 5 explanation of the shadow and disclosure."
+  },
+  "shadowCardSemantics": "A blank name card, waiting for a name.",
+  "@shadowCardSemantics": {
+    "description": "Screen reader label for the Screen 5 name card illustration."
+  },
+  "shadowNameLabel": "Shadow name",
+  "@shadowNameLabel": {
+    "description": "Screen 5 shadow name field label."
+  },
+  "shadowNameHint": "e.g. Sable",
+  "@shadowNameHint": {
+    "description": "Screen 5 shadow name field hint."
+  },
+  "shadowNameCounter": "{count}/40",
+  "@shadowNameCounter": {
+    "description": "Screen 5 character count shown when the name approaches or exceeds the limit.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shadowNameTooLong": "Keep the name to 40 characters or fewer.",
+  "@shadowNameTooLong": {
+    "description": "Screen 5 validation message for a shadow name above the Shadow.name limit."
+  },
+  "shadowNameRequired": "Give your shadow a name.",
+  "@shadowNameRequired": {
+    "description": "Screen 5 validation message for an empty shadow name."
+  },
+  "toneLabel": "Voice",
+  "@toneLabel": {
+    "description": "Screen 5 tone choice label."
+  },
+  "tonePlain": "Plain",
+  "@tonePlain": {
+    "description": "Screen 5 tone option: plain."
+  },
+  "tonePlainBody": "Direct, clear, and brief.",
+  "@tonePlainBody": {
+    "description": "Screen 5 tone option description: plain."
+  },
+  "toneWarm": "Warm",
+  "@toneWarm": {
+    "description": "Screen 5 tone option: warm."
+  },
+  "toneWarmBody": "Friendly and close, like a good neighbour.",
+  "@toneWarmBody": {
+    "description": "Screen 5 tone option description: warm."
+  },
+  "toneFormal": "Formal",
+  "@toneFormal": {
+    "description": "Screen 5 tone option: formal."
+  },
+  "toneFormalBody": "Measured and precise.",
+  "@toneFormalBody": {
+    "description": "Screen 5 tone option description: formal."
+  },
+  "previewLabel": "Preview",
+  "@previewLabel": {
+    "description": "Screen 5 preview card label."
+  },
+  "previewAgentLabel": "Shadow",
+  "@previewAgentLabel": {
+    "description": "Screen 5 preview card agent label."
+  },
+  "previewLoadingLabel": "Writing a preview…",
+  "@previewLoadingLabel": {
+    "description": "Screen 5 preview card loading state."
+  },
+  "previewNotGenerated": "This is a fixed example, not generated by your shadow yet.",
+  "@previewNotGenerated": {
+    "description": "Screen 5 Model unavailable state note when generated is false."
+  },
+  "shadowDefaultRules": "Under your default rules, your shadow can message and make plans, asks before spending, and won't share your data.",
+  "@shadowDefaultRules": {
+    "description": "Screen 5 summary of the default policy (FEAT-005): messaging and scheduling allow, purchases ask, data sharing block."
+  },
+  "previewPlainFallback": "I can make that work. I'll check the details with you first.",
+  "@previewPlainFallback": {
+    "description": "Screen 5 fixed plain-tone sample when the preview request fails."
+  },
+  "previewWarmFallback": "That sounds lovely — I'd be glad to help set it up. I'll check the details with you first.",
+  "@previewWarmFallback": {
+    "description": "Screen 5 fixed warm-tone sample when the preview request fails."
+  },
+  "previewFormalFallback": "I am able to arrange this. I will confirm the details with you before proceeding.",
+  "@previewFormalFallback": {
+    "description": "Screen 5 fixed formal-tone sample when the preview request fails."
+  },
+  "shadowContinue": "Finish setup",
+  "@shadowContinue": {
+    "description": "Screen 5 primary action."
+  },
+  "shadowSavingLabel": "Saving your shadow…",
+  "@shadowSavingLabel": {
+    "description": "Screen 5 progress label while the shadow saves."
+  },
+  "shadowSaveFailed": "We couldn't save your shadow. Your entries are safe. Try again.",
+  "@shadowSaveFailed": {
+    "description": "Screen 5 Error state message."
+  },
+  "shadowSettingsFailed": "We couldn't load your shadow. Your defaults are ready. You can still continue.",
+  "@shadowSettingsFailed": {
+    "description": "Screen 5 notice when the current shadow could not be read."
   }
 }

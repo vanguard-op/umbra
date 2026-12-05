@@ -8,6 +8,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Umbra'), findsOneWidget);
-    expect(find.text('Plans, handled quietly.'), findsOneWidget);
+    expect(find.text('Your shadow, in the room.'), findsOneWidget);
   });
 }
