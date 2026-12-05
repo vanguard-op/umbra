@@ -24,7 +24,6 @@ from app.gateway.principal import Principal, SessionStore, bearer_scheme
 from app.gateway.redis import get_redis
 from app.identity.config import get_identity_settings
 from app.identity.email import SmtpEmailSender
-from app.identity.events import LogAnalyticsEmitter
 from app.identity.passkeys import WebAuthnPasskeyService
 from app.identity.repository import IdentityStores, SqlPasskeyStore, SqlUserStore
 from app.identity.service import IdentityService
@@ -34,6 +33,8 @@ from app.persistence.database import Database
 from app.policy.service import PolicyService
 from app.shadows.repository import SqlShadowStore
 from app.shadows.service import ShadowService
+from app.telemetry.events import AnalyticsEmitter
+from app.telemetry.jobs import RedisJobQueue
 
 
 async def get_identity_service(
@@ -75,7 +76,9 @@ async def get_identity_service(
             ),
             refresh_tokens=RefreshTokenStore(redis, settings.refresh_token_ttl_days),
             sessions=request.app.state.sessions,
-            analytics=LogAnalyticsEmitter(app_version=settings.build_version),
+            analytics=AnalyticsEmitter(
+                RedisJobQueue(redis), app_version=settings.build_version
+            ),
             email_sender=SmtpEmailSender.from_settings(identity_settings),
             photos=S3PhotoStore.from_settings(identity_settings),
             commit=session.commit,

@@ -51,7 +51,7 @@ class NotificationInviteDelivery:
             invitee_email=invitee_email,
             invite_token=invite_token,
         )
-        if record.status is not DeliveryStatus.SENT:
+        if record.status not in {DeliveryStatus.SENT, DeliveryStatus.QUEUED}:
             # The receipt is the failure record; the invite row stays valid.
             logger.warning(
                 "invite email was not delivered",

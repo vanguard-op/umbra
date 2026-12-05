@@ -66,6 +66,7 @@ class DeliveryChannel(StrEnum):
 class DeliveryStatus(StrEnum):
     """The outcome of one delivery attempt or the reason none was attempted."""
 
+    QUEUED = "queued"
     SENT = "sent"
     FAILED = "failed"
     HELD = "held"

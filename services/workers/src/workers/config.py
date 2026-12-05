@@ -1,9 +1,11 @@
 """Typed worker settings read from the environment.
 
 Every value a job needs at runtime comes from here: the shared infrastructure
-URLs, the topic list, retry bounds, the safety threshold, and the C-004
-classification pin. A job module never carries a literal period, threshold,
-channel, or template string (``services/workers/AGENTS.md``).
+URLs, the topic list, retry bounds, the safety threshold, the C-004
+classification pin, the notification delivery budgets, and the analytics
+warehouse endpoint and sampling rate. A job module never carries a literal
+period, threshold, channel, or template string
+(``services/workers/AGENTS.md``).
 
 Variable names are the deployment contract the API and local Compose already
 use (``DATABASE_URL``, ``REDIS_URL``) plus the ``SAFETY_`` names the safety gate
@@ -43,7 +45,9 @@ class Settings(BaseSettings):
     # A comma-separated topic list. Startup validates that every topic has a
     # handler, so a typo fails boot instead of dropping queued jobs.
     worker_queues: str = Field(
-        default="safety.check,safety.release",
+        default=(
+            "safety.check,safety.release,notifications.deliver,analytics.ingest"
+        ),
         validation_alias="WORKER_QUEUES",
     )
 
@@ -83,6 +87,46 @@ class Settings(BaseSettings):
     )
     risk_threshold: float = Field(
         default=0.5, ge=0, le=1, validation_alias="SAFETY_RISK_THRESHOLD"
+    )
+
+    # Notification delivery (FEAT-003, NFR-004). NFR-004 allows one second for a
+    # push prompt; email may take longer because it is the fallback channel. An
+    # owner with no saved preference gets push only: the in-app notice is always
+    # available, and the product never silently opts an owner into email.
+    notification_push_timeout_seconds: float = Field(
+        default=1.0,
+        gt=0,
+        le=30,
+        validation_alias="NOTIFICATION_PUSH_TIMEOUT_SECONDS",
+    )
+    notification_email_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        le=60,
+        validation_alias="NOTIFICATION_EMAIL_TIMEOUT_SECONDS",
+    )
+    notification_default_channels: Literal["push", "email", "both", "none"] = Field(
+        default="push",
+        validation_alias="NOTIFICATION_DEFAULT_CHANNELS",
+    )
+
+    # Analytics ingestion (analytics.md governance). The warehouse endpoint is
+    # required for the handler to store an event; the sample rate is the 10% the
+    # taxonomy fixes for high-volume delivery events.
+    analytics_warehouse_url: str | None = Field(
+        default=None, validation_alias="ANALYTICS_WAREHOUSE_URL"
+    )
+    analytics_warehouse_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        le=60,
+        validation_alias="ANALYTICS_WAREHOUSE_TIMEOUT_SECONDS",
+    )
+    analytics_delivery_sample_rate: float = Field(
+        default=0.1,
+        ge=0,
+        le=1,
+        validation_alias="ANALYTICS_DELIVERY_SAMPLE_RATE",
     )
 
     @property

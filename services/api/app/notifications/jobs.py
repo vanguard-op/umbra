@@ -1,0 +1,79 @@
+"""Publish notification delivery jobs for the notification worker.
+
+The API notification service writes the job; the worker in
+``services/workers`` owns preference-aware push and email delivery (FEAT-003).
+The payload mirrors ``workers.jobs.notifications.NotificationDeliveryPayload``:
+copy is resolved from the worker's template by kind, so a variable value and a
+rendered body never enter this module.
+
+``notificationId`` is the worker's effect key. It is deterministic for an invite
+(the single-use token hash), so a repeated publish of the same invitation
+produces no second email.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Protocol
+
+from app.notifications.dispatch import NotificationKind
+from app.telemetry.jobs import NOTIFICATION_DELIVERY_TOPIC, JobQueue
+
+
+@dataclass(frozen=True, slots=True)
+class NotificationJob:
+    """One notification the worker should deliver."""
+
+    notification_id: str
+    kind: NotificationKind
+    user_id: str
+    email_to: str | None = None
+    variables: Mapping[str, str] = field(default_factory=dict)
+    data: Mapping[str, str] = field(default_factory=dict)
+    urgent: bool = False
+
+    def payload(self) -> dict[str, object]:
+        """Render the worker's camelCase payload."""
+        return {
+            "notificationId": self.notification_id,
+            "kind": self.kind.value,
+            "userId": self.user_id,
+            "emailTo": self.email_to,
+            "variables": dict(self.variables),
+            "data": dict(self.data),
+            "urgent": self.urgent,
+        }
+
+
+class NotificationJobQueue(Protocol):
+    """The notification topic a producer may publish to."""
+
+    async def enqueue(
+        self, job: NotificationJob, *, occurred_at: datetime | None = None
+    ) -> None: ...
+
+
+class RedisNotificationJobQueue:
+    """Publish notification jobs on the worker's Redis topic."""
+
+    def __init__(self, queue: JobQueue) -> None:
+        self._queue = queue
+
+    async def enqueue(
+        self, job: NotificationJob, *, occurred_at: datetime | None = None
+    ) -> None:
+        await self._queue.publish(
+            topic=NOTIFICATION_DELIVERY_TOPIC,
+            job_id=job.notification_id,
+            payload=job.payload(),
+            occurred_at=occurred_at or datetime.now(UTC),
+        )
+
+
+__all__ = [
+    "NotificationJob",
+    "NotificationJobQueue",
+    "RedisNotificationJobQueue",
+]
