@@ -1,7 +1,7 @@
 get:
   operationId: listMessages
-  summary: Read a thread's message history. Derived from Message and Screen 8.
-  description: Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002.
+  summary: Read a thread's message history. Derived from Message, MessageHold, and Screen 8.
+  description: Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002. Each item pairs the Message with its safety hold when the delivery gate withheld it, so the sender can render the held or blocked state and the self-harm crisis state (FEAT-011, Screen 8).
   tags: [Messages]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ThreadId'
@@ -9,7 +9,7 @@ get:
     - $ref: '../components/common.yaml#/parameters/Limit'
   responses:
     '200':
-      description: A page of Message entities, newest first.
+      description: A page of ThreadMessage projections, newest first, each carrying its hold when the message is held or blocked.
       content:
         application/json:
           schema:
@@ -28,8 +28,8 @@ get:
       $ref: '../components/common.yaml#/responses/InternalError'
 post:
   operationId: createMessage
-  summary: Send an owner message to a thread. Derived from Message, FEAT-004, and Screen 8.
-  description: Sends a human message from the bearer session. The Idempotency-Key makes an offline replay safe; the same key returns the first Message.
+  summary: Send an owner message to a thread. Derived from Message, MessageHold, FEAT-004, and Screen 8.
+  description: Sends a human message from the bearer session. The Idempotency-Key makes an offline replay safe; the same key returns the first result. The response pairs the created Message with its safety hold when the delivery gate withheld it (FEAT-011, Screen 8).
   tags: [Messages]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ThreadId'
@@ -42,11 +42,11 @@ post:
           $ref: '../components/schemas.yaml#/CreateMessageRequest'
   responses:
     '201':
-      description: The created Message.
+      description: The created message with its safety hold when the delivery gate withheld it.
       content:
         application/json:
           schema:
-            $ref: '../../schemas/Message.json'
+            $ref: '../components/schemas.yaml#/ThreadMessage'
     '400':
       $ref: '../components/common.yaml#/responses/BadRequest'
     '401':
