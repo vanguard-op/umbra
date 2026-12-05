@@ -9,9 +9,10 @@ import 'dart:io';
 /// ```
 ///
 /// Each `lib/features/<name>/feature.dart` must export a top-level
-/// `const featureModule`. The generated file is the
-/// only place the core router learns about feature routes, so feature tasks
-/// register in their own folder and never edit `app_router.dart`.
+/// `featureModule`. The generated file is the only place the core router
+/// learns about feature routes, so feature tasks register in their own folder
+/// and never edit `app_router.dart`. The list is `final` rather than `const`
+/// because a `GoRoute` carries a builder closure.
 void main() {
   final featuresDirectory = Directory('lib/features');
   if (!featuresDirectory.existsSync()) {
@@ -66,7 +67,7 @@ void _write(List<_ManifestEntry> entries) {
     ..writeln(
       '/// Every feature module the core router composes, in folder order.',
     )
-    ..writeln('const appFeatureModules = <FeatureModule>[');
+    ..writeln('final appFeatureModules = <FeatureModule>[');
   for (final entry in entries) {
     buffer.writeln('  ${entry.alias}.featureModule,');
   }
