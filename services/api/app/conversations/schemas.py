@@ -1,0 +1,378 @@
+"""Request and response schemas for conversations (C-001, C-003, C-005).
+
+Entity projections reuse the property names ``docs/Umbra/schema.md`` declares and
+the transport envelopes the frozen contracts add. Optional entity properties are
+omitted from a response rather than sent as ``null``; a page's ``nextCursor`` is
+the one nullable field C-001 requires. The internal C-003 and C-005 models mirror
+their contract field names so the Shadow Runtime sees the declared wire shape.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
+
+from app.persistence.models.enums import (
+    DisclosureState,
+    MessageStatus,
+    ParticipantRole,
+    SenderType,
+    ShadowConsent,
+    ShadowStatus,
+    ShadowTone,
+    ThreadKind,
+    ThreadStatus,
+)
+
+_MESSAGE_MAX_LENGTH = 4000
+_DISCLOSURE_LABEL_MAX_LENGTH = 120
+_SEARCH_MAX_LENGTH = 200
+_CURSOR_MAX_LENGTH = 512
+
+
+class _ResponseModel(BaseModel):
+    """A response projection that drops unset optional entity properties."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_serializer(mode="wrap")
+    def _drop_unset(self, handler: object) -> object:
+        data = handler(self)  # type: ignore[operator]
+        if isinstance(data, dict):
+            return {key: value for key, value in data.items() if value is not None}
+        return data
+
+
+class _RequestModel(BaseModel):
+    """A write body; unknown fields are rejected before domain logic runs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class UserSummary(_ResponseModel):
+    """The other party in a conversation view. Email and role are absent."""
+
+    id: str
+    displayName: str
+    photoUrl: str | None = None
+
+
+class ShadowModel(_ResponseModel):
+    """The full ``Shadow`` projection ``ThreadDetail`` carries (C-001)."""
+
+    id: str
+    userId: str
+    name: str
+    tone: ShadowTone
+    status: ShadowStatus
+    modelVersion: str
+    createdAt: datetime
+
+
+class ThreadModel(_ResponseModel):
+    """One Thread entity."""
+
+    id: str
+    kind: ThreadKind
+    status: ThreadStatus
+    disclosureState: DisclosureState
+    createdAt: datetime
+    lastMessageAt: datetime
+
+
+class ThreadParticipantModel(_ResponseModel):
+    """One person's membership in one thread."""
+
+    id: str
+    threadId: str
+    userId: str
+    role: ParticipantRole
+    joinedAt: datetime
+
+
+class MessageModel(_ResponseModel):
+    """One message in a thread."""
+
+    id: str
+    threadId: str
+    senderType: SenderType
+    senderUserId: str | None = None
+    senderShadowId: str | None = None
+    body: str
+    disclosureLabel: str
+    status: MessageStatus
+    createdAt: datetime
+
+
+class ThreadListItem(_ResponseModel):
+    """A thread with the counterpart and last message the list row shows."""
+
+    thread: ThreadModel
+    counterpart: UserSummary | None = None
+    lastMessage: MessageModel | None = None
+    waitingForOwner: bool
+
+
+class ThreadPage(BaseModel):
+    """Cursor page of the caller's threads, newest activity first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[ThreadListItem]
+    nextCursor: str | None
+
+
+class ThreadDetail(_ResponseModel):
+    """The thread, its participant rows, and the projections the header needs."""
+
+    thread: ThreadModel
+    participants: list[ThreadParticipantModel]
+    users: list[UserSummary]
+    shadows: list[ShadowModel]
+
+
+class MessagePage(BaseModel):
+    """Cursor page of a thread's messages, newest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[MessageModel]
+    nextCursor: str | None
+
+
+class CreateThreadRequest(_RequestModel):
+    """Open a thread from a consented friendship or for the owner's own shadow."""
+
+    kind: ThreadKind
+    friendshipId: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _friendship_matches_kind(self) -> CreateThreadRequest:
+        if self.kind is ThreadKind.SHADOW_SHADOW and self.friendshipId is None:
+            raise ValueError("friendshipId is required for a shadow_shadow thread")
+        if self.kind is ThreadKind.OWNER_SHADOW and self.friendshipId is not None:
+            raise ValueError("friendshipId is not used for an owner_shadow thread")
+        return self
+
+
+class UpdateThreadRequest(_RequestModel):
+    """Pause, resume, close, or acknowledge the disclosure on a thread."""
+
+    status: ThreadStatus | None = None
+    disclosureState: DisclosureState | None = None
+
+    @model_validator(mode="after")
+    def _require_a_field(self) -> UpdateThreadRequest:
+        if self.status is None and self.disclosureState is None:
+            raise ValueError("At least one of status or disclosureState is required.")
+        return self
+
+
+class CreateMessageRequest(_RequestModel):
+    """Send a human message into a thread the caller participates in."""
+
+    body: str = Field(min_length=1, max_length=_MESSAGE_MAX_LENGTH)
+
+    @field_validator("body")
+    @classmethod
+    def _reject_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("body must not be blank")
+        return value
+
+
+# -- C-003: Shadow Runtime turn -------------------------------------------------
+
+
+class TurnContext(BaseModel):
+    """Transport-only references the runtime resolves through typed clients."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    memoryIds: list[str] = Field(default_factory=list, max_length=50)
+    policyDecisionId: str | None = None
+    connectionIds: list[str] | None = Field(default=None, max_length=20)
+
+
+class TurnRequest(BaseModel):
+    """One turn submitted to the Shadow Runtime (C-003)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    capability: Literal["conversation", "memory_extraction", "action_planning", "tone_preview"]
+    threadId: str = Field(min_length=1)
+    triggeringMessageId: str = Field(min_length=1)
+    senderType: SenderType
+    context: TurnContext
+    idempotencyKey: str = Field(min_length=1, max_length=255)
+
+
+class TurnReply(BaseModel):
+    """A draft shadow reply the runtime gates before this service persists it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    body: str = Field(min_length=1, max_length=_MESSAGE_MAX_LENGTH)
+    intent: Literal["question", "proposal", "confirmation", "handoff"]
+    disclosureLabel: str = Field(min_length=1, max_length=_DISCLOSURE_LABEL_MAX_LENGTH)
+
+
+class TurnHandoff(BaseModel):
+    """The runtime's decision to return the conversation to the owner."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Literal["low_confidence", "model_refusal", "policy_blocked", "owner_requested"]
+    notifyOwner: bool
+
+
+class TurnActionProposal(BaseModel):
+    """An Action-shaped proposal the runtime never executes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    category: Literal["messaging", "scheduling", "purchase", "data_share"]
+    targetService: Literal["email", "calendar", "none"]
+    description: str = Field(min_length=1, max_length=500)
+    riskLevel: Literal["low", "medium", "high"]
+    reversible: bool
+    costCents: int = Field(ge=0)
+    approvalRequired: bool
+
+
+class TurnVersionStamps(BaseModel):
+    """Reproduction stamps carried on every completed turn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    runtimeVersion: str
+    adkVersion: str
+    promptVersion: str
+    templateVersion: str
+    toolSchemaVersion: str
+    modelVersion: str
+    policyDecisionId: str | None = None
+
+
+class TurnResult(BaseModel):
+    """One typed C-003 result; ``resultType`` selects the populated field."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    turnId: str = Field(min_length=1)
+    resultType: Literal["reply", "memory_candidates", "action_proposal", "handoff"]
+    reply: TurnReply | None = None
+    memoryCandidates: list[dict[str, object]] | None = Field(default=None, max_length=20)
+    actionProposal: TurnActionProposal | None = None
+    handoff: TurnHandoff | None = None
+    confidence: float = Field(ge=0, le=1)
+    versionStamps: TurnVersionStamps
+
+
+class TurnProblem(BaseModel):
+    """RFC 9457 problem details with the internal C-003 error code."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    title: str
+    status: int
+    detail: str
+    instance: str | None = None
+    correlationId: str
+    code: str
+
+
+# -- C-005: Shadow Runtime domain context ---------------------------------------
+
+
+class ProblemCode(StrEnum):
+    """The typed failure classes C-005 declares."""
+
+    MALFORMED_REQUEST = "malformed_request"
+    NOT_FOUND = "not_found"
+    DEPENDENCY_UNAVAILABLE = "dependency_unavailable"
+    RATE_LIMITED = "rate_limited"
+
+
+class DomainProblem(BaseModel):
+    """RFC 9457 problem details with C-005's failure code."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    title: str
+    status: int = Field(ge=100, le=599)
+    detail: str
+    instance: str | None = None
+    correlationId: str
+    code: ProblemCode
+
+
+class ThreadContextRequest(BaseModel):
+    """One request for the thread context a turn needs (C-005)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    threadId: str = Field(min_length=1)
+    messageLimit: int = Field(ge=1, le=200)
+    beforeMessageId: str | None = Field(default=None, min_length=1)
+
+
+class ThreadContextResponse(BaseModel):
+    """The thread, participants, recent messages, and disclosure context (C-005)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    thread: ThreadModel
+    participants: list[ThreadParticipantModel] = Field(max_length=20)
+    messages: list[MessageModel] = Field(max_length=200)
+    ownerDisplayName: str = Field(min_length=1, max_length=80)
+    recipientDisplayName: str | None
+    shadowConsent: ShadowConsent | None
+    friendshipId: str | None
+    groupIds: list[str]
+    shadowId: str = Field(min_length=1)
+    shadowName: str = Field(min_length=1, max_length=40)
+    shadowTone: ShadowTone
+    firstShadowMessage: bool
+    generatedAt: datetime
+
+
+
+__all__ = [
+    "CreateMessageRequest",
+    "CreateThreadRequest",
+    "DomainProblem",
+    "MessageModel",
+    "MessagePage",
+    "ProblemCode",
+    "ShadowModel",
+    "ThreadContextRequest",
+    "ThreadContextResponse",
+    "ThreadDetail",
+    "ThreadListItem",
+    "ThreadModel",
+    "ThreadPage",
+    "ThreadParticipantModel",
+    "TurnActionProposal",
+    "TurnContext",
+    "TurnHandoff",
+    "TurnProblem",
+    "TurnReply",
+    "TurnRequest",
+    "TurnResult",
+    "TurnVersionStamps",
+    "UpdateThreadRequest",
+    "UserSummary",
+]

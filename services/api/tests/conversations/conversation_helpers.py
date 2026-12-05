@@ -1,0 +1,267 @@
+"""Seed helpers and the fake Shadow Runtime client for the conversation tests."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from sqlalchemy import select
+
+from app.conversations.runtime_client import TurnClient
+from app.conversations.schemas import (
+    TurnActionProposal,
+    TurnHandoff,
+    TurnReply,
+    TurnRequest,
+    TurnResult,
+    TurnVersionStamps,
+)
+from app.persistence.database import Database
+from app.persistence.models.conversations import Message, Thread, ThreadParticipant
+from app.persistence.models.enums import (
+    DisclosureState,
+    FriendshipStatus,
+    MessageStatus,
+    ParticipantRole,
+    SenderType,
+    ShadowConsent,
+    ShadowStatus,
+    ShadowTone,
+    ThreadKind,
+    ThreadStatus,
+    UserLocale,
+    UserRole,
+    UserStatus,
+)
+from app.persistence.models.identity import Shadow, User
+from app.persistence.models.social import Block, FriendGroup, FriendGroupMember, Friendship
+
+NOW = datetime.now(UTC)
+STAMPS = TurnVersionStamps(
+    runtimeVersion="test-runtime",
+    adkVersion="2.15.1",
+    promptVersion="conversation-v1",
+    templateVersion="first-message-v1",
+    toolSchemaVersion="tools-v1",
+    modelVersion="test-model",
+)
+
+
+def reply_result(
+    *,
+    body: str = "Shall we say Thursday at seven?",
+    intent: str = "question",
+    confidence: float = 0.9,
+    label: str = "Dana's shadow, an AI agent",
+) -> TurnResult:
+    return TurnResult(
+        turnId=str(uuid4()),
+        resultType="reply",
+        reply=TurnReply(body=body, intent=intent, disclosureLabel=label),
+        confidence=confidence,
+        versionStamps=STAMPS,
+    )
+
+
+def handoff_result(*, reason: str = "low_confidence") -> TurnResult:
+    return TurnResult(
+        turnId=str(uuid4()),
+        resultType="handoff",
+        handoff=TurnHandoff(reason=reason, notifyOwner=True),
+        confidence=0.2,
+        versionStamps=STAMPS,
+    )
+
+
+def action_result(*, approval_required: bool = True) -> TurnResult:
+    return TurnResult(
+        turnId=str(uuid4()),
+        resultType="action_proposal",
+        actionProposal=TurnActionProposal(
+            category="scheduling",
+            targetService="calendar",
+            description="Book a table for two on Thursday at seven.",
+            riskLevel="low",
+            reversible=True,
+            costCents=0,
+            approvalRequired=approval_required,
+        ),
+        confidence=0.92,
+        versionStamps=STAMPS,
+    )
+
+
+class FakeTurnClient(TurnClient):
+    """A programmable C-003 boundary that records every request it receives."""
+
+    def __init__(self) -> None:
+        self.requests: list[TurnRequest] = []
+        self.result: TurnResult | None = None
+        self.error: Exception | None = None
+
+    async def run_turn(self, request: TurnRequest) -> TurnResult:
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        if self.result is not None:
+            return self.result
+        return reply_result()
+
+
+async def create_user(
+    database: Database,
+    *,
+    display_name: str = "Dana Whitfield",
+    email: str | None = None,
+    status: UserStatus = UserStatus.ACTIVE,
+) -> User:
+    user_id = str(uuid4())
+    user = User(
+        id=user_id,
+        display_name=display_name,
+        email=email or f"{user_id}@example.test",
+        locale=UserLocale.EN_US,
+        role=UserRole.USER,
+        age_attested_at=NOW,
+        status=status,
+        created_at=NOW,
+    )
+    shadow = Shadow(
+        user_id=user_id,
+        name=f"{display_name.split()[0]}'s shadow",
+        tone=ShadowTone.PLAIN,
+        status=ShadowStatus.ACTIVE,
+        model_version="test-model",
+        created_at=NOW,
+    )
+    async with database.session() as session:
+        session.add(user)
+        session.add(shadow)
+        await session.commit()
+    return user
+
+
+async def get_shadow(database: Database, user_id: str) -> Shadow:
+    async with database.session() as session:
+        shadow = await session.scalar(select(Shadow).where(Shadow.user_id == user_id))
+    assert shadow is not None
+    return shadow
+
+
+async def create_friendship(
+    database: Database,
+    *,
+    requester_id: str,
+    addressee_id: str,
+    status: FriendshipStatus = FriendshipStatus.ACCEPTED,
+    shadow_consent: ShadowConsent = ShadowConsent.PERSISTENT,
+) -> Friendship:
+    friendship = Friendship(
+        id=str(uuid4()),
+        requester_id=requester_id,
+        addressee_id=addressee_id,
+        status=status,
+        shadow_consent=shadow_consent,
+        created_at=NOW,
+        responded_at=NOW,
+    )
+    async with database.session() as session:
+        session.add(friendship)
+        await session.commit()
+    return friendship
+
+
+async def create_block(
+    database: Database, *, user_id: str, blocked_user_id: str
+) -> Block:
+    block = Block(id=str(uuid4()), user_id=user_id, blocked_user_id=blocked_user_id, created_at=NOW)
+    async with database.session() as session:
+        session.add(block)
+        await session.commit()
+    return block
+
+
+async def create_group(
+    database: Database, *, owner_id: str, name: str, member_ids: list[str] | None = None
+) -> FriendGroup:
+    group = FriendGroup(id=str(uuid4()), owner_id=owner_id, name=name, created_at=NOW)
+    async with database.session() as session:
+        session.add(group)
+        for member_id in member_ids or []:
+            session.add(
+                FriendGroupMember(
+                    id=str(uuid4()),
+                    group_id=group.id,
+                    user_id=member_id,
+                    added_at=NOW,
+                )
+            )
+        await session.commit()
+    return group
+
+
+async def create_thread(
+    database: Database,
+    *,
+    kind: ThreadKind,
+    participant_ids: list[str],
+    status: ThreadStatus = ThreadStatus.ACTIVE,
+    disclosure_state: DisclosureState = DisclosureState.LABELED,
+    last_message_at: datetime | None = None,
+) -> Thread:
+    moment = last_message_at or NOW
+    thread = Thread(
+        id=str(uuid4()),
+        kind=kind,
+        status=status,
+        disclosure_state=disclosure_state,
+        created_at=moment - timedelta(minutes=1),
+        last_message_at=moment,
+    )
+    async with database.session() as session:
+        session.add(thread)
+        for index, user_id in enumerate(participant_ids):
+            session.add(
+                ThreadParticipant(
+                    id=str(uuid4()),
+                    thread_id=thread.id,
+                    user_id=user_id,
+                    role=ParticipantRole.OWNER if index == 0 else ParticipantRole.RECIPIENT,
+                    joined_at=NOW,
+                )
+            )
+        await session.commit()
+    return thread
+
+
+async def add_message(
+    database: Database,
+    *,
+    thread_id: str,
+    sender_type: SenderType,
+    body: str,
+    disclosure_label: str = "",
+    sender_user_id: str | None = None,
+    sender_shadow_id: str | None = None,
+    status: MessageStatus = MessageStatus.DELIVERED,
+    created_at: datetime | None = None,
+) -> Message:
+    moment = created_at or NOW
+    message = Message(
+        id=str(uuid4()),
+        thread_id=thread_id,
+        sender_type=sender_type,
+        sender_user_id=sender_user_id,
+        sender_shadow_id=sender_shadow_id,
+        body=body,
+        disclosure_label=disclosure_label,
+        status=status,
+        created_at=moment,
+    )
+    async with database.session() as session:
+        session.add(message)
+        thread = await session.get(Thread, thread_id)
+        assert thread is not None
+        thread.last_message_at = moment
+        await session.commit()
+    return message
