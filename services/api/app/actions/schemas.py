@@ -70,15 +70,15 @@ class ApprovalModel(_ResponseModel):
 
 
 class ApprovalListItem(_ResponseModel):
-    """One approval with the proposed action the sheet renders (C-001).
+    """One approval with the proposed action the sheet renders (C-001 rev 6).
 
-    ``previousAction`` is present only when the approval was decided with edits,
-    so the action log carries the proposed and edited versions (FEAT-007 AC3).
+    The list does not project the action before an edit; the decision response
+    carries ``previousAction`` at decision time, and durable previous-version
+    history lands with the FEAT-008 action log.
     """
 
     approval: ApprovalModel
     action: ActionModel
-    previousAction: ActionModel | None = None
 
 
 class ApprovalDecision(_ResponseModel):
