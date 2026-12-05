@@ -29,7 +29,15 @@ export type Approval = components["schemas"]["Approval"];
 export type ApprovalListItem = components["schemas"]["ApprovalListItem"];
 export type Friendship = components["schemas"]["Friendship"];
 export type Report = components["schemas"]["Report"];
-export type ReportCategory = components["schemas"]["Report"]["category"];
+/**
+ * `schema.md` and C-001 declare `Report.category` `safety` for a case the safety check opens
+ * (FEAT-011), but the committed generated client predates that revision. Re-state the union so a
+ * system-filed report is typed without casting the contract away.
+ */
+export type ReportCategory = components["schemas"]["Report"]["category"] | "safety";
+
+/** The classes a person may choose when filing; `safety` is a system-opened case only. */
+export type UserReportCategory = Exclude<ReportCategory, "safety">;
 export type FriendshipConsent = Friendship["shadowConsent"];
 export type ThreadStatus = Thread["status"];
 
@@ -94,8 +102,8 @@ export interface ThreadScreenProps {
   heldMessages?: readonly HeldMessage[];
 }
 
-/** Narrows a select value to the report classes C-001 accepts. */
-export function isReportCategory(value: string): value is ReportCategory {
+/** Narrows a select value to the report classes a person may file. */
+export function isReportCategory(value: string): value is UserReportCategory {
   return (
     value === "harassment" ||
     value === "impersonation" ||
