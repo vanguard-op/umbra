@@ -18,6 +18,7 @@ from conversation_helpers import FakeTurnClient
 from fastapi import FastAPI
 from sqlalchemy import event
 
+from app.actions.router import router as actions_router
 from app.conversations.router import internal_router
 from app.conversations.router import router as conversations_router
 from app.errors import register_exception_handlers
@@ -61,6 +62,7 @@ def app(
     application = FastAPI()
     register_exception_handlers(application)
     application.include_router(conversations_router, prefix="/v1")
+    application.include_router(actions_router, prefix="/v1")
     application.include_router(internal_router)
     application.state.database = database
     application.state.redis = fake_redis

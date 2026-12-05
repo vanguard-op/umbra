@@ -245,6 +245,7 @@ async def test_a_paused_thread_holds_shadow_delivery(
         reply_result(),
         owner_shadow_id=shadow.id,
         owner_user_id=dana.id,
+        turn_key=f"{thread.id}:message-1",
     )
 
     async with database.session() as session:
@@ -277,6 +278,7 @@ async def test_consent_withdrawal_stops_an_in_flight_shadow_message(
         reply_result(),
         owner_shadow_id=shadow.id,
         owner_user_id=dana.id,
+        turn_key=f"{thread.id}:message-1",
     )
 
     async with database.session() as session:

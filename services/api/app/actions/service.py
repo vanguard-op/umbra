@@ -92,6 +92,8 @@ class ActionProposalInput:
 
     ``scope`` is the friendship and friend-group context the Policy Engine
     evaluates; the conversation path supplies it from the thread (C-005).
+    ``idempotency_key`` lets that path supply the C-003 turn key, so a replayed
+    turn returns the first Action even when the runtime words the plan anew.
     """
 
     thread_id: str
@@ -104,6 +106,7 @@ class ActionProposalInput:
     reversible: bool
     cost_cents: int
     scope: ResolutionScope | None = None
+    idempotency_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -171,10 +174,12 @@ class ActionService:
         A blocked proposal is recorded as ``denied`` and gets no approval. An
         allowed proposal is recorded without an approval; execution is Phase 2.
         A high-risk proposal requires approval even when the rule allows it, as
-        FEAT-007 describes. A replayed proposal returns the first Action.
+        FEAT-007 describes. A replayed proposal returns the first Action; the
+        conversation path pins the key to the C-003 turn so a replayed turn is
+        recognised even when its plan is worded differently.
         """
         now = self._clock()
-        key = proposal_idempotency_key(proposal)
+        key = proposal.idempotency_key or proposal_idempotency_key(proposal)
         created: Action | None = None
         approval_row: Approval | None = None
         async with self._database.unit_of_work() as uow:
@@ -423,6 +428,58 @@ class ActionApprovalReader:
             return await repository.pending_thread_ids(session, thread_ids, now=now)
 
 
+class ActionProposalRecorder:
+    """The conversations module's write for one C-003 action proposal.
+
+    A conversation turn never touches the action tables; it asks this port, which
+    builds the proposal with the thread's C-005 policy scope and records it
+    through the action service. Policy, the approval window, and the replay guard
+    stay in this module (FEAT-004 AC3, FEAT-007).
+    """
+
+    def __init__(self, service: ActionService) -> None:
+        self._service = service
+
+    async def record(
+        self,
+        *,
+        thread_id: str,
+        owner_user_id: str,
+        actor_shadow_id: str,
+        turn_key: str,
+        category: ActionClass,
+        target_service: TargetService,
+        description: str,
+        risk_level: RiskLevel,
+        reversible: bool,
+        cost_cents: int,
+        relationship_id: str | None,
+        group_ids: Sequence[str],
+    ) -> None:
+        scope = (
+            ResolutionScope(
+                relationship_id=relationship_id, group_ids=frozenset(group_ids)
+            )
+            if relationship_id is not None or group_ids
+            else None
+        )
+        await self._service.propose(
+            ActionProposalInput(
+                thread_id=thread_id,
+                owner_user_id=owner_user_id,
+                actor_shadow_id=actor_shadow_id,
+                category=category,
+                target_service=target_service,
+                description=description,
+                risk_level=risk_level,
+                reversible=reversible,
+                cost_cents=cost_cents,
+                scope=scope,
+                idempotency_key=turn_key,
+            )
+        )
+
+
 def _approval_requirement(
     resolution: PolicyResolution, risk_level: RiskLevel
 ) -> tuple[bool, int | None]:
@@ -504,6 +561,7 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
 __all__ = [
     "ActionApprovalReader",
     "ActionProposalInput",
+    "ActionProposalRecorder",
     "ActionService",
     "ProposalResult",
     "proposal_idempotency_key",

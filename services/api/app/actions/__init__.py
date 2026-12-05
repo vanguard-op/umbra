@@ -14,6 +14,7 @@ from app.actions.router import router
 from app.actions.service import (
     ActionApprovalReader,
     ActionProposalInput,
+    ActionProposalRecorder,
     ActionService,
     ProposalResult,
     proposal_idempotency_key,
@@ -23,6 +24,7 @@ __all__ = [
     "ActionAnalytics",
     "ActionApprovalReader",
     "ActionProposalInput",
+    "ActionProposalRecorder",
     "ActionService",
     "ProposalResult",
     "proposal_idempotency_key",

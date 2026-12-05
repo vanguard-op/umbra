@@ -23,13 +23,16 @@ from pydantic import (
 )
 
 from app.persistence.models.enums import (
+    ActionClass,
     DisclosureState,
     MessageStatus,
     ParticipantRole,
+    RiskLevel,
     SenderType,
     ShadowConsent,
     ShadowStatus,
     ShadowTone,
+    TargetService,
     ThreadKind,
     ThreadStatus,
 )
@@ -237,14 +240,20 @@ class TurnHandoff(BaseModel):
 
 
 class TurnActionProposal(BaseModel):
-    """An Action-shaped proposal the runtime never executes."""
+    """An Action-shaped proposal the runtime never executes.
+
+    The vocabulary is the Action entity's (``docs/Umbra/schema.md``), so the
+    proposal can be recorded without a translation table. ``approvalRequired`` is
+    transport-only: the actions module re-evaluates policy before it records an
+    Approval.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["messaging", "scheduling", "purchase", "data_share"]
-    targetService: Literal["email", "calendar", "none"]
+    category: ActionClass
+    targetService: TargetService
     description: str = Field(min_length=1, max_length=500)
-    riskLevel: Literal["low", "medium", "high"]
+    riskLevel: RiskLevel
     reversible: bool
     costCents: int = Field(ge=0)
     approvalRequired: bool

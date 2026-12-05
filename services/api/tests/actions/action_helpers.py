@@ -29,6 +29,7 @@ from app.persistence.models.enums import (
 )
 from app.persistence.models.identity import Shadow, User
 from app.persistence.models.policy import PolicyRule
+from app.policy.resolver import ResolutionScope
 
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 
@@ -172,6 +173,8 @@ async def propose(
     risk_level: RiskLevel = RiskLevel.LOW,
     reversible: bool = True,
     cost_cents: int = 0,
+    scope: ResolutionScope | None = None,
+    idempotency_key: str | None = None,
 ) -> ProposalResult:
     shadow = await get_shadow(database, owner.id)
     return await service.propose(
@@ -185,6 +188,8 @@ async def propose(
             risk_level=risk_level,
             reversible=reversible,
             cost_cents=cost_cents,
+            scope=scope,
+            idempotency_key=idempotency_key,
         )
     )
 

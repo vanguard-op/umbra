@@ -3,9 +3,7 @@
 ``ThreadListItem.waitingForOwner`` reports whether a thread has an Approval that is
 still pending and before its expiry. Approvals are owned by the actions module, so
 this module never queries the ``approvals`` or ``actions`` tables: it asks the
-port below. Until the actions module ships its reader, the default answers that no
-approval is waiting, which is true for a deployment where no action has been
-proposed yet.
+port below, which the conversation dependencies wire to the actions reader.
 """
 
 from __future__ import annotations
@@ -26,7 +24,7 @@ class PendingApprovalReader(Protocol):
 
 
 class NoPendingApprovals:
-    """Default reader used until the actions module exposes its query."""
+    """Empty reader for a service built without the actions module's port."""
 
     async def pending_thread_ids(
         self, thread_ids: Sequence[str], *, now: datetime

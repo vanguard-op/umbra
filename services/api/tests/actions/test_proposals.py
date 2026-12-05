@@ -16,16 +16,22 @@ from action_helpers import (
 )
 from sqlalchemy import select
 
-from app.actions.service import ActionApprovalReader, ActionService
+from app.actions.service import (
+    ActionApprovalReader,
+    ActionProposalRecorder,
+    ActionService,
+)
 from app.persistence.database import Database
-from app.persistence.models.actions import Approval
+from app.persistence.models.actions import Action, Approval
 from app.persistence.models.enums import (
     ActionCategory,
     ActionClass,
     ActionStatus,
     ApprovalStatus,
     PolicyDecision,
+    PolicyScopeType,
     RiskLevel,
+    TargetService,
 )
 from app.policy.resolver import degraded_resolution
 
@@ -267,3 +273,109 @@ async def test_the_proposal_carries_the_owner_shadow(
     assert result.action.actorShadowId == shadow.id
     assert result.action.threadId == thread.id
     assert result.action.ownerUserId == dana.id
+
+
+async def test_a_replayed_turn_key_returns_the_first_action(
+    database: Database, service: ActionService
+) -> None:
+    dana = await create_user(database)
+    thread = await create_thread(database, owner_id=dana.id)
+    turn_key = f"{thread.id}:message-1"
+
+    first = await propose(
+        service,
+        database,
+        owner=dana,
+        thread=thread,
+        category=ActionClass.PURCHASE,
+        cost_cents=2500,
+        idempotency_key=turn_key,
+    )
+    replay = await propose(
+        service,
+        database,
+        owner=dana,
+        thread=thread,
+        category=ActionClass.PURCHASE,
+        cost_cents=2500,
+        description="Book the same table, worded differently.",
+        idempotency_key=turn_key,
+    )
+
+    assert replay.action.id == first.action.id
+    assert replay.approval is not None and first.approval is not None
+    assert replay.approval.id == first.approval.id
+    async with database.session() as session:
+        actions = (await session.scalars(select(Action))).all()
+    assert len(actions) == 1
+
+
+async def test_the_recorder_records_a_turn_keyed_proposal(
+    database: Database, service: ActionService
+) -> None:
+    dana = await create_user(database)
+    thread = await create_thread(database, owner_id=dana.id)
+    shadow = await get_shadow(database, dana.id)
+    turn_key = f"{thread.id}:message-1"
+    recorder = ActionProposalRecorder(service)
+
+    for description in ("Book a table.", "Book the table again."):
+        await recorder.record(
+            thread_id=thread.id,
+            owner_user_id=dana.id,
+            actor_shadow_id=shadow.id,
+            turn_key=turn_key,
+            category=ActionClass.PURCHASE,
+            target_service=TargetService.CALENDAR,
+            description=description,
+            risk_level=RiskLevel.LOW,
+            reversible=True,
+            cost_cents=2500,
+            relationship_id=None,
+            group_ids=[],
+        )
+
+    async with database.session() as session:
+        actions = (await session.scalars(select(Action))).all()
+        approvals = (await session.scalars(select(Approval))).all()
+    assert len(actions) == 1
+    assert len(approvals) == 1
+    assert approvals[0].status is ApprovalStatus.PENDING
+
+
+async def test_the_recorder_applies_the_relationship_scope(
+    database: Database, service: ActionService
+) -> None:
+    dana = await create_user(database)
+    thread = await create_thread(database, owner_id=dana.id)
+    await set_rule(
+        database,
+        owner_id=dana.id,
+        action_category=ActionCategory.SCHEDULING,
+        decision=PolicyDecision.ASK,
+        approval_window_minutes=90,
+        scope_type=PolicyScopeType.RELATIONSHIP,
+        scope_id="friendship-1",
+    )
+    shadow = await get_shadow(database, dana.id)
+    recorder = ActionProposalRecorder(service)
+
+    await recorder.record(
+        thread_id=thread.id,
+        owner_user_id=dana.id,
+        actor_shadow_id=shadow.id,
+        turn_key=f"{thread.id}:message-1",
+        category=ActionClass.SCHEDULING,
+        target_service=TargetService.CALENDAR,
+        description="Book a table.",
+        risk_level=RiskLevel.LOW,
+        reversible=True,
+        cost_cents=0,
+        relationship_id="friendship-1",
+        group_ids=[],
+    )
+
+    async with database.session() as session:
+        approval = (await session.scalars(select(Approval))).one()
+    assert approval.status is ApprovalStatus.PENDING
+    assert approval.expires_at.replace(tzinfo=NOW.tzinfo) == NOW + timedelta(minutes=90)
