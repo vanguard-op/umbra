@@ -7,7 +7,8 @@ delivery record per attempt so the caller can report a receipt without reading a
 provider response.
 
 An approval prompt is urgent: NFR-004 fixes its visibility at one second, so it
-is never held for quiet hours. Every other notification respects them.
+is never held for quiet hours. Account-security notices also arrive immediately
+(architecture.md); every other notification respects the owner's stored zone.
 
 A delivery record carries pseudonymous identifiers and a fixed reason code; the
 recipient address, display name, title, and body never enter a record or a log
@@ -43,8 +44,16 @@ class NotificationKind(StrEnum):
     """Why a notification is sent. The kind selects copy and quiet-hours policy."""
 
     APPROVAL_PROMPT = "approval_prompt"
+    SECURITY_NOTICE = "security_notice"
     FRIEND_REQUEST = "friend_request"
     INVITE = "invite"
+
+
+# NFR-004 and architecture.md: the approval prompt and account-security notices
+# are delivered immediately, whatever the owner's quiet window says.
+_QUIET_HOURS_BYPASS = frozenset(
+    {NotificationKind.APPROVAL_PROMPT, NotificationKind.SECURITY_NOTICE}
+)
 
 
 class DeliveryChannel(StrEnum):
@@ -126,13 +135,13 @@ class NotificationDispatcher:
         notification: Notification,
         *,
         preference: NotificationPreference,
-        local_now: datetime | None = None,
+        time_zone: str,
     ) -> list[DeliveryRecord]:
         """Deliver according to the owner's preference and quiet window.
 
-        ``local_now`` is the owner's local clock. With no stored timezone the
-        caller supplies it; the dispatcher falls back to UTC rather than reading
-        an ambient local clock.
+        ``time_zone`` is the owner's stored ``User.timeZone``. The dispatcher
+        converts its injected server clock into that zone, so the instant is
+        never supplied or interpreted by the caller.
         """
         channels = self._channels(preference.channels)
         if not channels:
@@ -145,11 +154,15 @@ class NotificationDispatcher:
                 )
             ]
 
-        moment = local_now or self._clock()
-        if not notification.urgent and is_quiet_hours(
-            quiet_start=preference.quiet_start,
-            quiet_end=preference.quiet_end,
-            local_now=moment,
+        if (
+            not notification.urgent
+            and notification.kind not in _QUIET_HOURS_BYPASS
+            and is_quiet_hours(
+                quiet_start=preference.quiet_start,
+                quiet_end=preference.quiet_end,
+                time_zone=time_zone,
+                now=self._clock(),
+            )
         ):
             return [
                 self._record(

@@ -145,6 +145,27 @@ async def test_quiet_hours_may_wrap_midnight(
     assert response.json()["quietStart"] == "22:30"
 
 
+async def test_equal_quiet_bounds_are_saved_as_no_window(
+    client: httpx.AsyncClient, auth, database
+) -> None:
+    dana = await create_user(database)
+
+    response = await client.put(
+        "/v1/notification-preference",
+        json={
+            "digestHour": 9,
+            "channels": "push",
+            "quietStart": "22:00",
+            "quietEnd": "22:00",
+        },
+        headers=await auth(dana.id),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["quietStart"] == "22:00"
+    assert response.json()["quietEnd"] == "22:00"
+
+
 async def test_invalid_preference_values_are_rejected(
     client: httpx.AsyncClient, auth, database
 ) -> None:
@@ -156,7 +177,6 @@ async def test_invalid_preference_values_are_rejected(
         {"digestHour": -1, "channels": "push"},
         {"digestHour": 9, "channels": "sms"},
         {"digestHour": 9, "channels": "push", "quietStart": "22:00"},
-        {"digestHour": 9, "channels": "push", "quietStart": "22:00", "quietEnd": "22:00"},
         {"digestHour": 9, "channels": "push", "quietStart": "25:00", "quietEnd": "07:00"},
         {"digestHour": 9, "channels": "push", "quietStart": "22:00", "quietEnd": "7am"},
         {"digestHour": 9, "channels": "push", "unexpected": True},
