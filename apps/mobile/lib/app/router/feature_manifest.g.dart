@@ -3,9 +3,11 @@
 // ignore_for_file: prefer_const_constructors
 
 import 'feature_module.dart';
+import '../../features/home/feature.dart' as home;
 import '../../features/onboarding/feature.dart' as onboarding;
 
 /// Every feature module the core router composes, in folder order.
 final appFeatureModules = <FeatureModule>[
+  home.featureModule,
   onboarding.featureModule,
 ];

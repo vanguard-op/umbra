@@ -44,4 +44,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/master.svg
+    - assets/empty-thread/master.png
     - assets/name-card/master.png

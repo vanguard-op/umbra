@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:umbra/app/app.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
+import 'package:umbra/features/home/data/home_providers.dart';
 import 'package:umbra/features/onboarding/data/onboarding_providers.dart';
 
 import '../../core/support/fakes.dart';
+import '../home/support/home_fakes.dart';
 import 'support/onboarding_fakes.dart';
 
 void main() {
@@ -37,6 +39,8 @@ void main() {
           ),
           timeZoneServiceProvider.overrideWithValue(FakeTimeZoneService()),
           onboardingDraftStoreProvider.overrideWithValue(FakeDraftStore()),
+          homeApiProvider.overrideWithValue(FakeHomeApi()),
+          homeCacheProvider.overrideWithValue(FakeHomeCache()),
         ],
         child: const UmbraApp(),
       ),

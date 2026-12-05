@@ -583,5 +583,226 @@
   "shadowSettingsFailed": "We couldn't load your shadow. Your defaults are ready. You can still continue.",
   "@shadowSettingsFailed": {
     "description": "Screen 5 notice when the current shadow could not be read."
+  },
+  "homeGreeting": "Welcome back, {name}",
+  "@homeGreeting": {
+    "description": "Screen 6 app bar greeting that names the owner.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreetingFallback": "Welcome back",
+  "@homeGreetingFallback": {
+    "description": "Screen 6 greeting when the owner display name is not loaded."
+  },
+  "homeSubtitle": "Here is what needs you now.",
+  "@homeSubtitle": {
+    "description": "Screen 6 supporting line under the greeting."
+  },
+  "homeInviteAction": "Invite a friend",
+  "@homeInviteAction": {
+    "description": "Screen 6 action that opens Invite Friend; it is the single empty-state action."
+  },
+  "homeDecisionLabel": "Needs your decision",
+  "@homeDecisionLabel": {
+    "description": "Label on the Screen 6 decision card."
+  },
+  "homeDecisionDetail": "Open the conversation to review the details.",
+  "@homeDecisionDetail": {
+    "description": "Screen 6 decision card supporting line."
+  },
+  "homeDecisionExpires": "Expires {when}",
+  "@homeDecisionExpires": {
+    "description": "Screen 6 decision card expiry line.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "homeReviewApprovals": "{count, plural, =1{Review approvals} other{Review approvals ({count})}}",
+  "@homeReviewApprovals": {
+    "description": "Screen 6 primary action that opens the first waiting approval.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeThreadsHeading": "Active threads",
+  "@homeThreadsHeading": {
+    "description": "Screen 6 active-threads section heading."
+  },
+  "homeThreadsAll": "All conversations",
+  "@homeThreadsAll": {
+    "description": "Screen 6 link that opens Conversations."
+  },
+  "homeThreadsEmpty": "No conversation in the last seven days.",
+  "@homeThreadsEmpty": {
+    "description": "Screen 6 Active threads empty line."
+  },
+  "homeThreadsFriends": "See your friends",
+  "@homeThreadsFriends": {
+    "description": "Screen 6 link from the active-threads empty line to Friends."
+  },
+  "homeApprovalsError": "Approvals could not load. Check your connection and try again.",
+  "@homeApprovalsError": {
+    "description": "Screen 6 inline error when the approvals section fails."
+  },
+  "homeThreadsError": "Active threads could not load. Check your connection and try again.",
+  "@homeThreadsError": {
+    "description": "Screen 6 inline error when the active-threads section fails."
+  },
+  "homeGenericError": "We couldn't load your home. Check your connection and try again.",
+  "@homeGenericError": {
+    "description": "Screen 6 Error state when the screen itself fails to compose."
+  },
+  "conversationsTitle": "Conversations",
+  "@conversationsTitle": {
+    "description": "Screen 7 app bar title."
+  },
+  "conversationsSubtitle": "Every conversation your shadow is part of, in one place.",
+  "@conversationsSubtitle": {
+    "description": "Screen 7 supporting line under the title."
+  },
+  "conversationsSearchLabel": "Search conversations",
+  "@conversationsSearchLabel": {
+    "description": "Accessible label and placeholder for the Screen 7 search field."
+  },
+  "conversationsSearchPlaceholder": "Search by friend or message",
+  "@conversationsSearchPlaceholder": {
+    "description": "Screen 7 search field placeholder."
+  },
+  "conversationsClearSearch": "Clear search",
+  "@conversationsClearSearch": {
+    "description": "Accessible label for clearing the Screen 7 search field."
+  },
+  "conversationsFiltersLabel": "Filter conversations",
+  "@conversationsFiltersLabel": {
+    "description": "Accessible label for the Screen 7 filter tabs."
+  },
+  "conversationsTabActive": "Active",
+  "@conversationsTabActive": {
+    "description": "Screen 7 active filter tab."
+  },
+  "conversationsTabWaiting": "Waiting",
+  "@conversationsTabWaiting": {
+    "description": "Screen 7 waiting filter tab."
+  },
+  "conversationsTabClosed": "Closed",
+  "@conversationsTabClosed": {
+    "description": "Screen 7 closed filter tab."
+  },
+  "conversationsEmptyIllustrationAlt": "Two blank message cards with an empty gap between them",
+  "@conversationsEmptyIllustrationAlt": {
+    "description": "Screen 7 Empty thread illustration description for assistive technology."
+  },
+  "conversationsNoMatchTitle": "No conversation matches.",
+  "@conversationsNoMatchTitle": {
+    "description": "Screen 7 empty state when a search or filter matches nothing."
+  },
+  "conversationsNoMatchBody": "Try a different search or filter.",
+  "@conversationsNoMatchBody": {
+    "description": "Screen 7 no-match supporting line."
+  },
+  "conversationsNoMatchAction": "Clear filters",
+  "@conversationsNoMatchAction": {
+    "description": "Screen 7 action that clears the search and filter."
+  },
+  "conversationsError": "Conversations could not load. Check your connection and try again.",
+  "@conversationsError": {
+    "description": "Screen 7 inline error when the list fails."
+  },
+  "conversationsGenericError": "We couldn't load your conversations. Check your connection and try again.",
+  "@conversationsGenericError": {
+    "description": "Screen 7 Error state when the screen itself fails to compose."
+  },
+  "conversationsLoading": "Loading conversations",
+  "@conversationsLoading": {
+    "description": "Screen 7 loading semantics label."
+  },
+  "threadFallbackName": "A friend",
+  "@threadFallbackName": {
+    "description": "Row name when the counterpart is absent from the thread list page."
+  },
+  "threadNoMessage": "No messages yet.",
+  "@threadNoMessage": {
+    "description": "Thread row preview when the conversation has no message."
+  },
+  "threadStatusWaiting": "Waiting on you",
+  "@threadStatusWaiting": {
+    "description": "Thread row next action when an approval waits on the owner."
+  },
+  "threadStatusActive": "In progress",
+  "@threadStatusActive": {
+    "description": "Thread row next action for an active thread."
+  },
+  "threadStatusPaused": "Paused",
+  "@threadStatusPaused": {
+    "description": "Thread row next action for a paused thread."
+  },
+  "threadStatusClosed": "Closed",
+  "@threadStatusClosed": {
+    "description": "Thread row next action for a closed thread."
+  },
+  "timeInMinutes": "{count, plural, =1{in 1 minute} other{in {count} minutes}}",
+  "@timeInMinutes": {
+    "description": "Relative future time in minutes for a decision expiry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeInHours": "{count, plural, =1{in 1 hour} other{in {count} hours}}",
+  "@timeInHours": {
+    "description": "Relative future time in hours for a decision expiry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeInDays": "{count, plural, =1{in 1 day} other{in {count} days}}",
+  "@timeInDays": {
+    "description": "Relative future time in days for a decision expiry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeJustNow": "Just now",
+  "@timeJustNow": {
+    "description": "Relative time under one minute for a thread row or decision card."
+  },
+  "timeMinutesAgo": "{count, plural, =1{1 minute ago} other{{count} minutes ago}}",
+  "@timeMinutesAgo": {
+    "description": "Relative time in minutes for a thread row or decision card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "{count, plural, =1{1 hour ago} other{{count} hours ago}}",
+  "@timeHoursAgo": {
+    "description": "Relative time in hours for a thread row or decision card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeDaysAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "@timeDaysAgo": {
+    "description": "Relative time in days for a thread row or decision card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
