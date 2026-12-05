@@ -22,7 +22,7 @@ value from these documents in code, comments, or this file; consume it.
 | Model pin, model-change gate, and upgrade rules | `docs/Umbra/architecture.md` — model behavior and upgrade rules |
 | Scenario behavior under judgement | `docs/Umbra/features/` for the `FEAT-###` a suite covers |
 | Recorded outputs and the runtime evaluation hook | `services/shadow-runtime/AGENTS.md` |
-| Model capability interface | the frozen `C-004` in `.contracts/internal/` |
+| Model capability interface | the frozen `C-004` in `.contracts/api/` |
 | Run cadence, ownership, and escalation | `docs/Umbra/nfr.md`, `docs/Umbra/operations.md` |
 
 ## Structure

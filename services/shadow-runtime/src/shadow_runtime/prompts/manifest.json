@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "capabilities": {
+    "conversation": {
+      "activeVersion": "v1",
+      "file": "conversation/v1.md",
+      "responseModel": "ConversationDraft",
+      "feature": "FEAT-004"
+    },
+    "memory_extraction": {
+      "activeVersion": "v1",
+      "file": "memory_extraction/v1.md",
+      "responseModel": "MemoryExtractionDraft",
+      "feature": "FEAT-002"
+    },
+    "action_planning": {
+      "activeVersion": "v1",
+      "file": "action_planning/v1.md",
+      "responseModel": "ActionPlanDraft",
+      "feature": "FEAT-006"
+    },
+    "tone": {
+      "activeVersion": "v1",
+      "file": "tone/v1.md",
+      "responseModel": "ToneDraft",
+      "feature": "FEAT-013"
+    }
+  }
+}
