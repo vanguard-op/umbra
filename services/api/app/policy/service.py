@@ -332,14 +332,23 @@ class PolicyService:
     async def decide(self, request: PolicyDecisionRequest) -> PolicyDecisionResponse:
         """Answer one C-005 decision without writing a domain record.
 
-        The request names the thread the action belongs to, not a Friendship or
-        group identifier, so only account-wide and category rules apply here.
-        A caller that owns the relationship resolves the scoped decision through
-        :meth:`resolve_for_user`. A store failure raises instead of falling back
-        to the degraded ``ask``, because C-005 declares ``dependency_unavailable``
-        for this boundary and the runtime maps it to its own fallback.
+        The request carries the relationship and group scope the thread context
+        returned, so relationship- and group-scoped rules participate with the
+        FEAT-005 precedence. When the scope is absent, only category- and
+        global-scoped rules can match; the engine never infers one. A store
+        failure raises instead of falling back to the degraded ``ask``, because
+        C-005 declares ``dependency_unavailable`` for this boundary and the
+        runtime maps it to its own fallback.
         """
         action_category = _POLICY_CATEGORY[request.proposed_action.category]
+        scope = ResolutionScope(
+            relationship_id=(
+                request.scope.friendship_id if request.scope is not None else None
+            ),
+            group_ids=frozenset(
+                request.scope.group_ids if request.scope is not None else ()
+            ),
+        )
         evaluated_at = self._clock()
         try:
             rules = await self._store.rules_for_decision(
@@ -359,6 +368,7 @@ class PolicyService:
             rules,
             action_category=action_category,
             now=evaluated_at,
+            scope=scope,
             spend_cents=request.proposed_action.cost_cents,
         )
         return PolicyDecisionResponse(
