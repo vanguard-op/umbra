@@ -457,6 +457,7 @@ class _TimeZoneField extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final tokens = context.umbra;
     final inputs = tokens.inputs;
+    final horizontal = tokens.spacing.space4;
     final label = timeZone == 'Etc/UTC' ? l10n.timeZoneUtcLabel : timeZone;
 
     return Semantics(
@@ -474,7 +475,7 @@ class _TimeZoneField extends StatelessWidget {
           child: SizedBox(
             height: inputs.height,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: tokens.spacing.space4),
+              padding: EdgeInsets.symmetric(horizontal: horizontal),
               child: Row(
                 children: [
                   Expanded(
@@ -599,6 +600,7 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
     final l10n = AppLocalizations.of(context);
     final tokens = context.umbra;
     final colors = tokens.colors;
+    final inset = tokens.spacing.space5;
 
     return Material(
       color: colors.surface,
@@ -607,9 +609,9 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
-              tokens.spacing.space5,
-              tokens.spacing.space5,
-              tokens.spacing.space5,
+              inset,
+              inset,
+              inset,
               tokens.spacing.space3,
             ),
             child: Row(
@@ -634,7 +636,7 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: tokens.spacing.space5),
+            padding: EdgeInsets.symmetric(horizontal: inset),
             child: TextField(
               controller: _search,
               autofocus: true,
@@ -650,7 +652,7 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
             child: _filtered.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(tokens.spacing.space5),
+                      padding: EdgeInsets.all(inset),
                       child: Text(
                         l10n.timeZoneNoResults,
                         textAlign: TextAlign.center,

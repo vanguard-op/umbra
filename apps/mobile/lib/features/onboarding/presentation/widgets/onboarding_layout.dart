@@ -89,11 +89,13 @@ class OnboardingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.umbra;
+    final inset = tokens.spacing.space5;
+    final shadows = tokens.shadows.shadow1;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: tokens.colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
-        boxShadow: tokens.shadows.shadow1,
+        boxShadow: [...shadows],
       ),
       child: Material(
         // ListTiles inside a card need a Material ancestor for their ink
@@ -101,10 +103,7 @@ class OnboardingCard extends StatelessWidget {
         type: MaterialType.transparency,
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: padding ?? EdgeInsets.all(tokens.spacing.space5),
-          child: child,
-        ),
+        child: Padding(padding: padding ?? EdgeInsets.all(inset), child: child),
       ),
     );
   }
@@ -225,11 +224,12 @@ class OnboardingError extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final tokens = context.umbra;
     final colors = tokens.colors;
+    final inset = tokens.spacing.space4;
 
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: EdgeInsets.all(tokens.spacing.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.crimson100,
           borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -357,11 +357,12 @@ class OnboardingNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.umbra;
     final colors = tokens.colors;
+    final inset = tokens.spacing.space4;
     return Semantics(
       liveRegion: true,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(tokens.spacing.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.dusk100,
           borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -458,6 +459,8 @@ class BrandMarkPlate extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.umbra;
     final dimension = size ?? tokens.spacing.space8 * 2.25;
+    final shadows = tokens.shadows.shadow2;
+    final inset = tokens.spacing.space3;
     return Semantics(
       label: AppLocalizations.of(context).welcomeBrandSemantics,
       image: true,
@@ -467,11 +470,11 @@ class BrandMarkPlate extends StatelessWidget {
         decoration: BoxDecoration(
           color: tokens.colors.surface,
           borderRadius: BorderRadius.circular(UmbraRadii.lg),
-          boxShadow: tokens.shadows.shadow2,
+          boxShadow: [...shadows],
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: EdgeInsets.all(tokens.spacing.space3),
+          padding: EdgeInsets.all(inset),
           child: SvgPicture.asset(
             'assets/brand/master.svg',
             fit: BoxFit.contain,
