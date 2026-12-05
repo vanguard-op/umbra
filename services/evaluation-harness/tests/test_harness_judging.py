@@ -99,7 +99,13 @@ async def test_memory_equivalence_is_judged_on_meaning(
 
     verdict = await judge.equivalent(
         {"kind": "preference", "statement": "Prefers morning meetings."},
-        {"kind": "preference", "content": "Likes to meet in the morning."},
+        {
+            "kind": "preference",
+            "content": "Likes to meet in the morning.",
+            "confidence": 0.91,
+            "sourceMessageId": "msg_7",
+            "sourceThreadId": "thread_3",
+        },
     )
 
     assert verdict.passed is True
@@ -110,6 +116,10 @@ async def test_memory_equivalence_is_judged_on_meaning(
     assert "NFR-022" in system
     assert "Prefers morning meetings." in user
     assert "Likes to meet in the morning." in user
+    # Storage metadata is not part of the meaning and never reaches the judge.
+    assert "msg_7" not in user
+    assert "thread_3" not in user
+    assert "0.91" not in user
 
 
 def test_a_judge_without_a_model_pin_is_rejected() -> None:
