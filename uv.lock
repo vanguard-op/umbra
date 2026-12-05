@@ -1063,27 +1063,39 @@ source = { virtual = "services/api" }
 dependencies = [
     { name = "alembic" },
     { name = "asyncpg" },
+    { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "python-multipart" },
     { name = "redis" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "aiosqlite" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
     { name = "asyncpg", specifier = ">=0.32.0,<0.33" },
+    { name = "cryptography", specifier = "==51.0.0" },
     { name = "fastapi", specifier = "==0.165.1" },
     { name = "httpx", specifier = ">=0.29.0,<1" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4,<3" },
+    { name = "python-multipart", specifier = "==0.0.34" },
     { name = "redis", specifier = ">=8.2.0,<9" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.9" },
     { name = "uvicorn", specifier = ">=0.55.0,<0.56" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "aiosqlite", specifier = "==0.22.1" }]
 
 [[package]]
 name = "umbra-connectors"
