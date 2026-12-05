@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-5
+x-contract-status: frozen-revision-6
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -17,6 +17,9 @@ x-contract-revisions:
   - revision: 5
     settledBy: '#162'
     summary: Add the approval edit shape; an approved decision may carry edited Action.description and Action.costCents, the response and the action log carry both the proposed and edited versions, and the edit is validated and audited (FEAT-007, Screen 8).
+  - revision: 6
+    settledBy: '#202'
+    summary: Defer the durable previous-action projection to the FEAT-008 action log; the approvals list no longer carries previousAction, while the decision response keeps it so the owner still sees both versions at decision time.
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -124,7 +127,7 @@ guarantees:
   - The owner device list returns every registered PasskeyCredential's transports, registration time, and last-used time; a passkey that has never signed in reports its registration time as lastUsedAt (FEAT-001, NFR-019)
   - An Approval past Approval.expiresAt cannot be decided and is reported as expired (FEAT-007)
   - An approved decision may edit only Action.description and Action.costCents; category, target service, risk level, reversibility, identity, and lifecycle fields stay server-owned (FEAT-007, Screen 8)
-  - An edited approval validates the edit against the Action schema and re-evaluates the current policy before it commits; the append-only audit record keeps the proposed and edited versions, and the approval history in the action log returns both (FEAT-007)
+  - An edited approval validates the edit against the Action schema and re-evaluates the current policy before it commits; the decision response returns the proposed Action as previousAction so the owner sees both versions at decision time. Durable previous-version history in the action log lands with FEAT-008 (C-001 revision 6)
   - A denied decision carrying edits, an edits object that omits both editable parameters or repeats the proposed values, or a value outside the Action schema is refused with 422 and the approval stays pending (FEAT-007)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
