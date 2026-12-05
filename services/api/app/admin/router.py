@@ -22,13 +22,14 @@ from app.admin.dependencies import (
     require_enforcer,
 )
 from app.admin.schemas import (
-    AdminActionRequest,
     AdminCaseDetail,
     AdminChallenge,
     AdminChallengeRequest,
+    AdminHoldDecisionRequest,
     AdminReportResolutionRequest,
     AdminSessionRequest,
 )
+from app.conversations.schemas import MessageHoldModel
 from app.gateway.dependencies import rate_limit
 from app.gateway.principal import Principal, bearer_scheme
 from app.identity.rate_limit import public_rate_limit
@@ -162,23 +163,21 @@ async def resolve_admin_report(
 
 
 @router.post(
-    "/reports/{reportId}/hold-clearance",
-    status_code=204,
-    operation_id="clearReportHold",
+    "/holds/{holdId}/decision",
+    response_model=MessageHoldModel,
+    response_model_exclude_none=True,
+    operation_id="decideHold",
     tags=["Admin Enforcement"],
     dependencies=[Depends(_write_limit)],
 )
-async def clear_report_hold(
-    reportId: ReportId,
-    payload: AdminActionRequest,
+async def decide_hold(
+    holdId: Annotated[str, Path(min_length=1)],
+    payload: AdminHoldDecisionRequest,
     principal: EnforcerPrincipalDep,
     service: AdminCaseServiceDep,
-) -> Response:
-    """Clear a safety hold with a reason and an audit entry."""
-    await service.clear_hold(
-        report_id=reportId, reason=payload.reason, actor=principal
-    )
-    return Response(status_code=204)
+) -> MessageHoldModel:
+    """Clear or block a held message with a reason and an audit entry."""
+    return await service.decide_hold(hold_id=holdId, payload=payload, actor=principal)
 
 
 __all__ = ["router"]

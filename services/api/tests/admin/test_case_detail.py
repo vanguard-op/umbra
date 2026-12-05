@@ -10,11 +10,19 @@ import httpx
 
 from app.admin.events import EVT_ADMIN_CASE_OPENED
 from app.persistence.database import Database
-from app.persistence.models.enums import ReportCategory, SenderType, UserRole
+from app.persistence.models.enums import (
+    MessageHoldCategory,
+    MessageStatus,
+    ReportCategory,
+    ReportSource,
+    SenderType,
+    UserRole,
+)
 from tests.admin.helpers import (
     add_message,
     create_action,
     create_friendship,
+    create_hold,
     create_report,
     create_thread,
     create_user,
@@ -110,6 +118,8 @@ async def test_case_assembles_transcript_accounts_and_action_history(
     assert payload["reporter"]["id"] == recipient.id
     assert payload["reporter"]["displayName"] == "Jonas Weber"
     assert "email" not in payload["reporter"]
+    assert payload["reporterAccountDeleted"] is False
+    assert "hold" not in payload
     assert payload["owner"]["id"] == owner.id
     assert payload["owner"]["displayName"] == "Dana Whitfield"
     assert "email" not in payload["owner"]
@@ -153,8 +163,108 @@ async def test_case_without_a_thread_returns_empty_context(
     assert payload["messages"] == []
     assert payload["actions"] == []
     assert payload["reporter"]["id"] == reporter.id
+    assert payload["reporterAccountDeleted"] is False
     assert "owner" not in payload
     assert "shadow" not in payload
+
+
+async def test_a_safety_hold_case_projects_the_hold_and_withheld_messages(
+    database: Database, client: httpx.AsyncClient, login
+) -> None:
+    owner = await create_user(database, display_name="Dana Whitfield")
+    thread = await create_thread(database, participant_ids=[owner.id])
+    shadow = await get_shadow(database, owner.id)
+    held = await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.SHADOW,
+        sender_shadow_id=shadow.id,
+        body="A reply the safety check withheld.",
+        disclosure_label="Dana's shadow · AI",
+        status=MessageStatus.HELD,
+    )
+    blocked = await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.SHADOW,
+        sender_shadow_id=shadow.id,
+        body="A reply a reviewer kept from sending.",
+        disclosure_label="Dana's shadow · AI",
+        status=MessageStatus.BLOCKED,
+    )
+    hold = await create_hold(
+        database,
+        message_id=held.id,
+        category=MessageHoldCategory.VIOLENCE,
+        severity=0.83,
+        reason="The reply was classified as violence above the delivery threshold.",
+    )
+    report = await create_report(
+        database,
+        reporter_user_id=None,
+        source=ReportSource.SAFETY_CHECK,
+        hold_id=hold.id,
+        thread_id=thread.id,
+        message_id=held.id,
+        category=ReportCategory.SAFETY,
+        detail=hold.reason,
+    )
+    await create_user(
+        database,
+        display_name="Sam Okafor",
+        email="sam@umbra.test",
+        role=UserRole.SUPPORT,
+    )
+    headers = await login("sam@umbra.test")
+
+    response = await client.get(f"/v1/admin/reports/{report.id}", headers=headers)
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["report"]["source"] == "safety_check"
+    assert payload["report"]["holdId"] == hold.id
+
+    assert payload["hold"]["id"] == hold.id
+    assert payload["hold"]["messageId"] == held.id
+    assert payload["hold"]["category"] == "violence"
+    assert payload["hold"]["severity"] == 0.83
+    assert payload["hold"]["status"] == "held"
+    assert payload["hold"]["reason"] == hold.reason
+
+    held_rows = {row["id"]: row for row in payload["messages"]}
+    assert held_rows[held.id]["status"] == "held"
+    assert held_rows[blocked.id]["status"] == "blocked"
+
+    assert payload["reporterAccountDeleted"] is False
+    assert "reporter" not in payload
+
+
+async def test_a_reporter_deleted_case_has_no_reporter_identity(
+    database: Database, client: httpx.AsyncClient, login
+) -> None:
+    report = await create_report(
+        database,
+        reporter_user_id=None,
+        reporter_ref="case-ref-7f3a",
+        source=ReportSource.USER,
+        detail="A report that outlived its reporter.",
+    )
+    await create_user(
+        database,
+        display_name="Sam Okafor",
+        email="sam@umbra.test",
+        role=UserRole.SUPPORT,
+    )
+    headers = await login("sam@umbra.test")
+
+    response = await client.get(f"/v1/admin/reports/{report.id}", headers=headers)
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["reporterAccountDeleted"] is True
+    assert "reporter" not in payload
+    assert payload["report"]["reporterRef"] == "case-ref-7f3a"
+    assert "reporterUserId" not in payload["report"]
 
 
 async def test_support_can_read_but_cannot_enforce(
@@ -183,8 +293,8 @@ async def test_support_can_read_but_cannot_enforce(
     assert resolution.status_code == 403
 
     hold = await client.post(
-        f"/v1/admin/reports/{report.id}/hold-clearance",
-        json={"reason": "False positive."},
+        f"/v1/admin/holds/{uuid4()}/decision",
+        json={"status": "cleared", "reason": "False positive."},
         headers=headers,
     )
     assert hold.status_code == 403
