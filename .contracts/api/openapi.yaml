@@ -35,6 +35,8 @@ tags:
     description: Owner-controlled shadow memories.
   - name: Friendships
     description: Friend requests, consent scope, decisions, and revocation.
+  - name: Invites
+    description: Single-use invitations, their expiry, and the signed-out consent resume.
   - name: Friend Groups
     description: Named friend groups used as policy scopes.
   - name: Blocks
@@ -96,6 +98,8 @@ paths:
     $ref: './paths/auth-sign-out.yaml'
   /v1/users/me:
     $ref: './paths/users-me.yaml'
+  /v1/users/me/photo:
+    $ref: './paths/users-me-photo.yaml'
   /v1/shadows/me:
     $ref: './paths/shadows-me.yaml'
   /v1/shadows/me/preview:
@@ -110,6 +114,12 @@ paths:
     $ref: './paths/friendships-friendshipId.yaml'
   /v1/friendships/{friendshipId}/decision:
     $ref: './paths/friendships-friendshipId-decision.yaml'
+  /v1/invites:
+    $ref: './paths/invites.yaml'
+  /v1/invites/{inviteToken}:
+    $ref: './paths/invites-inviteToken.yaml'
+  /v1/invites/{inviteToken}/resolution:
+    $ref: './paths/invites-inviteToken-resolution.yaml'
   /v1/friend-groups:
     $ref: './paths/friend-groups.yaml'
   /v1/friend-groups/{groupId}:

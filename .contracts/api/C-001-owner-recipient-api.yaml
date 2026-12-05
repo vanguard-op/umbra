@@ -1,6 +1,10 @@
 x-contract-id: C-001
-x-contract-status: frozen
-x-contract-entities: [User, Shadow, ShadowMemory, Friendship, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
+x-contract-status: frozen-revision-1
+x-contract-entities: [User, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
+x-contract-revisions:
+  - revision: 1
+    settledBy: P1-02
+    summary: Invite creation, resolution, and signed-out consent resume; profile photo upload, replace, and remove; approval expiry.
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -36,6 +40,7 @@ authentication:
     - POST /v1/auth/email-codes
     - POST /v1/auth/email-code-sessions
     - POST /v1/auth/refresh
+    - GET /v1/invites/{inviteToken}
   revocation: Sign-out revokes the session; consent withdrawal revokes sessions tied to that consent (NFR-019)
 
 authorization:
@@ -72,6 +77,7 @@ idempotency:
     - POST /v1/actions/{actionId}/execution
     - POST /v1/actions/{actionId}/undo
     - POST /v1/approvals/{approvalId}/decision
+    - POST /v1/invites/{inviteToken}/resolution
   purchaseCoverage: Action execution covers purchase actions; the same key prevents a second payment
   replay: The same key with the same payload returns the first result; the same key with a different payload returns 409
 
@@ -82,6 +88,8 @@ conventions:
     - ShadowMemory.content is returned only to its owner
     - Connection.tokenRef is never returned
     - Message.body is never written to logs
+    - Invite.tokenHash is never returned; the plaintext link token appears only in the create response
+    - User.photoUrl is an authenticated reference; photo bytes are served only through authenticated requests (NFR-038)
 
 guarantees:
   - Every write is validated against the declared schema before persistence (NFR-018)
@@ -90,6 +98,10 @@ guarantees:
   - A deleted connection removes its vault reference immediately (NFR-035)
   - A replayed idempotent write never creates a second message, event, or payment (FEAT-006)
   - A consent withdrawal stops new shadow messages immediately and makes the thread read-only (FEAT-010)
+  - A single-use invite resolves at most once; an expired, revoked, or already resolved link creates no friendship (FEAT-003)
+  - A pending invite expires seven days after creation (FEAT-003)
+  - Profile photos accept JPEG, PNG, or WebP up to 5 MB and are stored under a per-owner key (NFR-038)
+  - An Approval past Approval.expiresAt cannot be decided and is reported as expired (FEAT-007)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:
@@ -105,6 +117,9 @@ operations:
   - {method: GET, path: '/v1/users/me', operationId: getCurrentUser}
   - {method: PATCH, path: '/v1/users/me', operationId: updateCurrentUser}
   - {method: DELETE, path: '/v1/users/me', operationId: deleteCurrentUser}
+  - {method: POST, path: '/v1/users/me/photo', operationId: uploadCurrentUserPhoto}
+  - {method: PUT, path: '/v1/users/me/photo', operationId: replaceCurrentUserPhoto}
+  - {method: DELETE, path: '/v1/users/me/photo', operationId: removeCurrentUserPhoto}
   - {method: GET, path: '/v1/shadows/me', operationId: getCurrentShadow}
   - {method: PATCH, path: '/v1/shadows/me', operationId: updateCurrentShadow}
   - {method: POST, path: '/v1/shadows/me/preview', operationId: previewShadowReply}
@@ -117,6 +132,10 @@ operations:
   - {method: PATCH, path: '/v1/friendships/{friendshipId}', operationId: updateFriendship}
   - {method: DELETE, path: '/v1/friendships/{friendshipId}', operationId: revokeFriendship}
   - {method: POST, path: '/v1/friendships/{friendshipId}/decision', operationId: decideFriendship}
+  - {method: GET, path: '/v1/invites', operationId: listInvites}
+  - {method: POST, path: '/v1/invites', operationId: createInvite}
+  - {method: GET, path: '/v1/invites/{inviteToken}', operationId: getInviteContext}
+  - {method: POST, path: '/v1/invites/{inviteToken}/resolution', operationId: resolveInvite}
   - {method: GET, path: '/v1/friend-groups', operationId: listFriendGroups}
   - {method: POST, path: '/v1/friend-groups', operationId: createFriendGroup}
   - {method: PATCH, path: '/v1/friend-groups/{groupId}', operationId: updateFriendGroup}

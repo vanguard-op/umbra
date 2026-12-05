@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/invite.schema.json",
+  "title": "Invite",
+  "description": "One single-use, expiring link that an owner shares to add a known person; resolving it produces or resumes a pending Friendship.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "ownerId": {
+      "type": "string",
+      "description": "References the User who created the invite."
+    },
+    "tokenHash": {
+      "type": "string",
+      "description": "Hash of the link token, never the token itself. Sensitive personal data."
+    },
+    "invitedEmail": {
+      "type": "string",
+      "format": "email",
+      "description": "Email the invite was addressed to, when one was given. Personal data."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "resolved",
+        "expired",
+        "revoked"
+      ],
+      "description": "Invite lifecycle: pending until a recipient resolves it, expired at expiresAt, or revoked by the owner; a resolved invite can never resolve again."
+    },
+    "friendshipId": {
+      "type": "string",
+      "description": "References the Friendship the invite produced or resumed, once resolved."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the link stops being usable, seven days after creation."
+    },
+    "resolvedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time a recipient resolved the invite."
+    }
+  },
+  "required": [
+    "id",
+    "ownerId",
+    "tokenHash",
+    "status",
+    "createdAt",
+    "expiresAt"
+  ]
+}

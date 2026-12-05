@@ -59,6 +59,11 @@
       "type": "string",
       "description": "Local time when shadow contact may resume."
     },
+    "approvalWindowMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Minutes an ask decision stays open before it expires; the default policy sets 1440."
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time",

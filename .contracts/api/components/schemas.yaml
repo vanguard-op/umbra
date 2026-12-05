@@ -1,13 +1,15 @@
 UserSummary:
   type: object
   additionalProperties: false
-  description: Minimum User projection used for the other party in a social-graph view. Email and role are deliberately absent.
+  description: Minimum User projection used for the other party in a social-graph view. Email and role are deliberately absent; photoUrl is present only when the owner has a photo.
   required: [id, displayName]
   properties:
     id:
       $ref: '../../schemas/User.json#/properties/id'
     displayName:
       $ref: '../../schemas/User.json#/properties/displayName'
+    photoUrl:
+      $ref: '../../schemas/User.json#/properties/photoUrl'
 
 AdminUserView:
   type: object
@@ -190,6 +192,16 @@ UpdateCurrentUserRequest:
     locale:
       $ref: '../../schemas/User.json#/properties/locale'
 
+ProfilePhotoUpload:
+  type: object
+  additionalProperties: false
+  required: [photo]
+  properties:
+    photo:
+      type: string
+      format: binary
+      description: Transport-only image part. JPEG, PNG, or WebP up to 5 MB (NFR-038).
+
 UpdateCurrentShadowRequest:
   type: object
   additionalProperties: false
@@ -272,6 +284,98 @@ DecideFriendshipRequest:
         - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
       description: Consent scope granted on acceptance. Required when status is accepted.
 
+InviteView:
+  type: object
+  additionalProperties: false
+  description: Invite projection returned to its owner. tokenHash is deliberately absent; the plaintext token is returned once by the create operation and never again.
+  required: [id, ownerId, status, createdAt, expiresAt]
+  properties:
+    id:
+      $ref: '../../schemas/Invite.json#/properties/id'
+    ownerId:
+      $ref: '../../schemas/Invite.json#/properties/ownerId'
+    invitedEmail:
+      $ref: '../../schemas/Invite.json#/properties/invitedEmail'
+    status:
+      $ref: '../../schemas/Invite.json#/properties/status'
+    friendshipId:
+      $ref: '../../schemas/Invite.json#/properties/friendshipId'
+    createdAt:
+      $ref: '../../schemas/Invite.json#/properties/createdAt'
+    expiresAt:
+      $ref: '../../schemas/Invite.json#/properties/expiresAt'
+    resolvedAt:
+      $ref: '../../schemas/Invite.json#/properties/resolvedAt'
+
+InviteSummary:
+  type: object
+  additionalProperties: false
+  description: Public invite projection for the recipient's consent step. tokenHash and invitedEmail are deliberately absent.
+  required: [id, status, expiresAt]
+  properties:
+    id:
+      $ref: '../../schemas/Invite.json#/properties/id'
+    status:
+      $ref: '../../schemas/Invite.json#/properties/status'
+    expiresAt:
+      $ref: '../../schemas/Invite.json#/properties/expiresAt'
+
+CreateInviteRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    invitedEmail:
+      allOf:
+        - $ref: '../../schemas/Invite.json#/properties/invitedEmail'
+      description: Optional address to send the invitation to. Omit it for a link shared through the device.
+
+InviteLink:
+  type: object
+  additionalProperties: false
+  description: Creation response. The plaintext token is transport-only and returned once so the client can build the shareable link.
+  required: [invite, token]
+  properties:
+    invite:
+      $ref: '#/InviteView'
+    token:
+      type: string
+      minLength: 1
+      description: Transport-only single-use token embedded in the shareable invite link. It is shown once at creation and never returned again.
+
+InviteContext:
+  type: object
+  additionalProperties: false
+  description: Public context for a pending invitation. A signed-out recipient reads it before choosing consent.
+  required: [invite, inviter]
+  properties:
+    invite:
+      $ref: '#/InviteSummary'
+    inviter:
+      $ref: '#/UserSummary'
+
+ResolveInviteRequest:
+  type: object
+  additionalProperties: false
+  required: [shadowConsent]
+  properties:
+    shadowConsent:
+      allOf:
+        - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
+      description: Consent scope recorded on the pending Friendship. none records a connection without shadow contact.
+
+InvitePage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/InviteView'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
 CreateFriendGroupRequest:
   type: object
   additionalProperties: false
@@ -325,6 +429,8 @@ CreatePolicyRuleRequest:
       $ref: '../../schemas/PolicyRule.json#/properties/quietStart'
     quietEnd:
       $ref: '../../schemas/PolicyRule.json#/properties/quietEnd'
+    approvalWindowMinutes:
+      $ref: '../../schemas/PolicyRule.json#/properties/approvalWindowMinutes'
 
 UpdatePolicyRuleRequest:
   type: object
@@ -345,6 +451,8 @@ UpdatePolicyRuleRequest:
       $ref: '../../schemas/PolicyRule.json#/properties/quietStart'
     quietEnd:
       $ref: '../../schemas/PolicyRule.json#/properties/quietEnd'
+    approvalWindowMinutes:
+      $ref: '../../schemas/PolicyRule.json#/properties/approvalWindowMinutes'
 
 CreateThreadRequest:
   type: object
@@ -524,7 +632,7 @@ ThreadListItem:
       $ref: '../../schemas/Message.json'
     waitingForOwner:
       type: boolean
-      description: Transport-only view flag for threads with an Approval still pending; the Thread entity does not carry it.
+      description: Transport-only view flag for threads with an Approval still pending and before its expiresAt; the Thread entity does not carry it.
 
 ThreadDetail:
   type: object
@@ -549,6 +657,7 @@ ThreadDetail:
 ApprovalListItem:
   type: object
   additionalProperties: false
+  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided.
   required: [approval, action]
   properties:
     approval:

@@ -1,0 +1,61 @@
+get:
+  operationId: listInvites
+  summary: List the owner's invitations. Derived from Invite, FEAT-003, and Screen 11.
+  description: Returns the owner's invitations newest first so the invite screen can show pending links and their expiry. Only the creating owner sees an invitation here; tokenHash is never returned.
+  tags: [Invites]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: status
+      in: query
+      required: false
+      description: Return only invitations in this state.
+      schema:
+        $ref: '../../schemas/Invite.json#/properties/status'
+  responses:
+    '200':
+      description: A page of the owner's invitations.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/InvitePage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+post:
+  operationId: createInvite
+  summary: Create a single-use invitation. Derived from Invite, FEAT-003, and Screen 11.
+  description: Issues a single-use invitation that expires seven days after creation. The plaintext token is returned once in the shareable link; the Invite record carries the pending status and expiry. Creating an invitation does not create a friendship.
+  tags: [Invites]
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/CreateInviteRequest'
+  responses:
+    '201':
+      description: The created invitation and its one-time link token.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/InviteLink'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

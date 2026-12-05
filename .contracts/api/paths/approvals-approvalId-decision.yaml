@@ -1,7 +1,7 @@
 post:
   operationId: decideApproval
   summary: Approve or deny an action. Derived from Approval, FEAT-007, and Screen 8.
-  description: Records the owner's decision. The first decision wins; a later decision returns the current result. The Idempotency-Key makes a retry safe.
+  description: Records the owner's decision against Approval.expiresAt. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. The Idempotency-Key makes a retry safe.
   tags: [Approvals]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ApprovalId'
@@ -32,7 +32,7 @@ post:
     '404':
       $ref: '../components/common.yaml#/responses/NotFound'
     '409':
-      description: The approval expired, was already decided, or the idempotency key is in use with a different payload.
+      description: The approval expired, was already decided, or the idempotency key is in use with a different payload. An expired approval is not decided and the action is not executed.
       content:
         application/problem+json:
           schema:

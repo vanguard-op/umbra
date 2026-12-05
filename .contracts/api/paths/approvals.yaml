@@ -1,7 +1,7 @@
 get:
   operationId: listApprovals
   summary: List approvals waiting on the owner. Derived from Approval, Action, FEAT-007, and Screen 6.
-  description: Returns approvals with their proposed action, newest first. Filter by status or action to build the home prompt and the action-detail history.
+  description: Returns approvals with their proposed action, newest first. Filter by status or action to build the home prompt and the action-detail history. Each Approval carries expiresAt set from the matching rule's approval window; a request past that time is reported as expired and can no longer be decided.
   tags: [Approvals]
   parameters:
     - $ref: '../components/common.yaml#/parameters/Cursor'
@@ -9,7 +9,7 @@ get:
     - name: status
       in: query
       required: false
-      description: Return only approvals in this state.
+      description: Return only approvals in this state. pending returns only requests that are still decidable.
       schema:
         $ref: '../../schemas/Approval.json#/properties/status'
     - name: actionId

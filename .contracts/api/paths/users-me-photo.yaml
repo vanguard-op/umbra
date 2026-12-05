@@ -1,0 +1,96 @@
+post:
+  operationId: uploadCurrentUserPhoto
+  summary: Upload the owner's profile photo. Derived from User.photoUrl, NFR-038, and Screen 4.
+  description: Stores a JPEG, PNG, or WebP image up to 5 MB under a per-owner key and sets User.photoUrl to the authenticated reference. An owner who already has a photo replaces it with the PUT operation. Omitting a photo leaves the account on its placeholder avatar.
+  tags: [Account]
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema:
+          $ref: '../components/schemas.yaml#/ProfilePhotoUpload'
+  responses:
+    '201':
+      description: The owner's User with the new photo reference.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/User.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '409':
+      description: A profile photo already exists; use PUT to replace it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      description: The image type is unsupported or the file exceeds 5 MB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+put:
+  operationId: replaceCurrentUserPhoto
+  summary: Replace the owner's profile photo. Derived from User.photoUrl, NFR-038, and Screens 4 and 18.
+  description: Replaces the stored photo with a JPEG, PNG, or WebP image up to 5 MB and updates User.photoUrl. The previous photo is removed from the object store.
+  tags: [Account]
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema:
+          $ref: '../components/schemas.yaml#/ProfilePhotoUpload'
+  responses:
+    '200':
+      description: The owner's User with the replaced photo reference.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/User.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      description: The owner has no profile photo to replace; use POST to upload one.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      description: The image type is unsupported or the file exceeds 5 MB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: removeCurrentUserPhoto
+  summary: Remove the owner's profile photo. Derived from User.photoUrl, NFR-038, and Screens 4 and 18.
+  description: Removes the stored photo, clears User.photoUrl, and returns the account to its placeholder avatar. Removing a photo that is already absent is a no-op and still returns 204.
+  tags: [Account]
+  responses:
+    '204':
+      description: The owner has no profile photo.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
