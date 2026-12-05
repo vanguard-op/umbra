@@ -119,6 +119,7 @@ async def test_withdrawing_consent_closes_the_open_thread(
     assert thread.status_code == 201, thread.text
     thread_id = thread.json()["thread"]["id"]
 
+    start = gate.event_log_size()
     withdrawn = await gate_http.patch(
         f"/v1/friendships/{friendship['id']}",
         json={"shadowConsent": "none"},
@@ -126,6 +127,15 @@ async def test_withdrawing_consent_closes_the_open_thread(
     )
     assert withdrawn.status_code == 200, withdrawn.text
     assert withdrawn.json()["shadowConsent"] == "none"
+
+    events = [
+        record
+        for record in gate.read_api_events(start=start)
+        if record.get("userId") == sam.user["id"]
+        and record.get("eventId") in {"EVT-008", "EVT-022"}
+    ]
+    assert [record["eventId"] for record in events] == ["EVT-022"], events
+    assert events[0]["shadowConsent"] == "none"
 
     detail = await gate_http.get(f"/v1/threads/{thread_id}", headers=dana.headers)
     assert detail.status_code == 200, detail.text
