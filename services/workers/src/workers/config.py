@@ -1,0 +1,105 @@
+"""Typed worker settings read from the environment.
+
+Every value a job needs at runtime comes from here: the shared infrastructure
+URLs, the topic list, retry bounds, the safety threshold, and the C-004
+classification pin. A job module never carries a literal period, threshold,
+channel, or template string (``services/workers/AGENTS.md``).
+
+Variable names are the deployment contract the API and local Compose already
+use (``DATABASE_URL``, ``REDIS_URL``) plus the ``SAFETY_`` names the safety gate
+declares, so one environment file configures both processes.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Process configuration for the worker service."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+        populate_by_name=True,
+    )
+
+    environment: Literal["development", "test", "staging", "production"] = Field(
+        default="development", validation_alias="ENVIRONMENT"
+    )
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
+        default="INFO", validation_alias="LOG_LEVEL"
+    )
+
+    database_url: str = Field(validation_alias="DATABASE_URL")
+    redis_url: str = Field(validation_alias="REDIS_URL")
+
+    # A comma-separated topic list. Startup validates that every topic has a
+    # handler, so a typo fails boot instead of dropping queued jobs.
+    worker_queues: str = Field(
+        default="safety.check,safety.release",
+        validation_alias="WORKER_QUEUES",
+    )
+
+    # Bounded retries, then dead-letter. The consumer schedules the next attempt
+    # in the queue rather than sleeping in the process.
+    max_attempts: int = Field(default=5, ge=1, le=20, validation_alias="WORKER_MAX_ATTEMPTS")
+    backoff_base_seconds: float = Field(
+        default=2.0, ge=0, validation_alias="WORKER_BACKOFF_BASE_SECONDS"
+    )
+    backoff_max_seconds: float = Field(
+        default=300.0, ge=0, validation_alias="WORKER_BACKOFF_MAX_SECONDS"
+    )
+    dead_letter_topic: str = Field(
+        default="dead-letter", validation_alias="WORKER_DEAD_LETTER_TOPIC"
+    )
+
+    poll_interval_seconds: float = Field(default=0.5, gt=0, le=30)
+    batch_size: int = Field(default=10, ge=1, le=500)
+    effect_key_ttl_seconds: int = Field(default=86_400, ge=60)
+
+    # C-004: the classifier is a pinned capability call. "unset" means no
+    # classifier is configured, so the safety path fails closed.
+    model_gateway_url: str | None = Field(
+        default=None, validation_alias="SAFETY_MODEL_GATEWAY_URL"
+    )
+    classification_model_version: str = Field(
+        default="unset",
+        min_length=1,
+        max_length=128,
+        validation_alias="SAFETY_CLASSIFICATION_MODEL_VERSION",
+    )
+    classification_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        le=60,
+        validation_alias="SAFETY_CLASSIFICATION_TIMEOUT_SECONDS",
+    )
+    risk_threshold: float = Field(
+        default=0.5, ge=0, le=1, validation_alias="SAFETY_RISK_THRESHOLD"
+    )
+
+    @property
+    def queues(self) -> list[str]:
+        """The topics this process consumes, in declared order."""
+        return [topic.strip() for topic in self.worker_queues.split(",") if topic.strip()]
+
+    @property
+    def classifier_configured(self) -> bool:
+        """Whether a C-004 classification call can be composed."""
+        return bool(self.model_gateway_url) and self.classification_model_version != "unset"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process settings, validated once."""
+    return Settings()
+
+
+__all__ = ["Settings", "get_settings"]
