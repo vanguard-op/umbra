@@ -53,11 +53,13 @@
     },
     "quietStart": {
       "type": "string",
-      "description": "Local time when shadow contact starts being held."
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight."
     },
     "quietEnd": {
       "type": "string",
-      "description": "Local time when shadow contact may resume."
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "Local wall-clock end of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone, when shadow contact may resume."
     },
     "approvalWindowMinutes": {
       "type": "integer",
@@ -74,6 +76,14 @@
       "format": "date-time",
       "description": "Last change time in UTC."
     }
+  },
+  "dependentRequired": {
+    "quietStart": [
+      "quietEnd"
+    ],
+    "quietEnd": [
+      "quietStart"
+    ]
   },
   "required": [
     "id",

@@ -10,8 +10,33 @@
       "description": "Stable identifier."
     },
     "reporterUserId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the User who filed the report; null for a safety-check case or after the reporter's account is deleted. Personal data."
+    },
+    "reporterRef": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Pseudonymous reference minted when a person files the report and kept after the reporter's account is deleted, so the case keeps a stable reference without identity; null for a safety-check case. Pseudonymous personal data."
+    },
+    "source": {
       "type": "string",
-      "description": "References the User who filed the report."
+      "enum": [
+        "user",
+        "safety_check"
+      ],
+      "description": "Who opened the case: a person filing a report or the safety check holding a message."
+    },
+    "holdId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the MessageHold this case reviews, when the case reviews a safety hold."
     },
     "threadId": {
       "type": "string",
@@ -29,14 +54,15 @@
         "sexual",
         "self_harm",
         "spam",
-        "privacy"
+        "privacy",
+        "safety"
       ],
-      "description": "Report class."
+      "description": "Report class; safety marks a case the safety check opened, whose precise risk class is on the hold."
     },
     "detail": {
       "type": "string",
       "maxLength": 2000,
-      "description": "Reporter description. Sensitive personal data."
+      "description": "Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data."
     },
     "status": {
       "type": "string",
@@ -62,6 +88,8 @@
   "required": [
     "id",
     "reporterUserId",
+    "reporterRef",
+    "source",
     "category",
     "detail",
     "status",

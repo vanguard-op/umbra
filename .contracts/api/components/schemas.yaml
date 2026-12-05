@@ -613,6 +613,20 @@ AdminActionRequest:
     reason:
       $ref: '../../schemas/AuditEvent.json#/properties/reason'
 
+AdminHoldDecisionRequest:
+  type: object
+  additionalProperties: false
+  required: [status, reason]
+  properties:
+    status:
+      allOf:
+        - $ref: '../../schemas/MessageHold.json#/properties/status'
+      description: Decision envelope. Only cleared or blocked are accepted here; the resulting MessageHold carries the value.
+    reason:
+      allOf:
+        - $ref: '../../schemas/AuditEvent.json#/properties/reason'
+      description: Reason recorded on the audit entry for this decision.
+
 ConnectionView:
   type: object
   additionalProperties: false
@@ -693,11 +707,15 @@ ApprovalListItem:
 AdminCaseDetail:
   type: object
   additionalProperties: false
-  description: One case assembled from the entities the admin console must read on one screen.
-  required: [report, participants, messages, actions, reporter]
+  description: One case assembled from the entities the admin console must read on one screen. A safety-check case projects its MessageHold; a case whose reporter account was deleted keeps the pseudonymous reporterRef and omits reporter.
+  required: [report, participants, messages, actions, reporterAccountDeleted]
   properties:
     report:
       $ref: '../../schemas/Report.json'
+    hold:
+      allOf:
+        - $ref: '../../schemas/MessageHold.json'
+      description: The hold this case reviews, present when Report.holdId names one.
     thread:
       $ref: '../../schemas/Thread.json'
     participants:
@@ -706,6 +724,7 @@ AdminCaseDetail:
         $ref: '../../schemas/ThreadParticipant.json'
     messages:
       type: array
+      description: The thread transcript in order. A message withheld by a safety check carries status held or blocked; the hold that reviews it is projected separately.
       items:
         $ref: '../../schemas/Message.json'
     actions:
@@ -715,7 +734,12 @@ AdminCaseDetail:
     friendship:
       $ref: '../../schemas/Friendship.json'
     reporter:
-      $ref: '#/AdminUserView'
+      allOf:
+        - $ref: '#/AdminUserView'
+      description: The filing User account, present when a person filed the case and the account still exists; omitted when the reporter's account was deleted or the safety check opened the case.
+    reporterAccountDeleted:
+      type: boolean
+      description: Transport-only flag. True when a person filed the case and that account has since been deleted, so reporterRef keeps the pseudonymous reference and reporter is absent.
     owner:
       $ref: '#/AdminUserView'
     shadow:
@@ -734,7 +758,7 @@ AdminMetrics:
     safetyHolds:
       type: integer
       minimum: 0
-      description: Count of reports whose message is held for safety review.
+      description: Count of MessageHold entities in the held review state.
     failedActions:
       type: integer
       minimum: 0
