@@ -18,7 +18,7 @@ from app.actions.dependencies import ActionServiceDep
 from app.actions.schemas import (
     ActionModel,
     ActionPage,
-    ApprovalModel,
+    ApprovalDecision,
     ApprovalPage,
     DecideApprovalRequest,
 )
@@ -116,7 +116,7 @@ async def list_approvals(
 
 @router.post(
     "/approvals/{approvalId}/decision",
-    response_model=ApprovalModel,
+    response_model=ApprovalDecision,
     operation_id="decideApproval",
     tags=["Approvals"],
     dependencies=[Depends(_write_limit)],
@@ -128,13 +128,18 @@ async def decide_approval(
     service: ActionServiceDep,
     idempotency_key: IdempotencyKeyDep,
     idempotency: IdempotencyDep,
-) -> ApprovalModel | JSONResponse:
-    """Approve or deny one approval; the first decision wins (Screen 8)."""
+) -> ApprovalDecision | JSONResponse:
+    """Approve, edit, or deny one approval; the first decision wins (Screen 8)."""
     fingerprint = request_fingerprint(
         {
             "approvalId": approvalId,
             "status": payload.status,
             "note": payload.note,
+            "edits": (
+                None
+                if payload.edits is None
+                else payload.edits.model_dump(mode="json", exclude_none=True)
+            ),
         }
     )
     replay = await idempotency.begin(idempotency_key, fingerprint)

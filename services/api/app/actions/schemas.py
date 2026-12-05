@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from app.persistence.models.enums import (
     ActionClass,
@@ -70,10 +70,23 @@ class ApprovalModel(_ResponseModel):
 
 
 class ApprovalListItem(_ResponseModel):
-    """One approval with the proposed action the sheet renders (C-001)."""
+    """One approval with the proposed action the sheet renders (C-001).
+
+    ``previousAction`` is present only when the approval was decided with edits,
+    so the action log carries the proposed and edited versions (FEAT-007 AC3).
+    """
 
     approval: ApprovalModel
     action: ActionModel
+    previousAction: ActionModel | None = None
+
+
+class ApprovalDecision(_ResponseModel):
+    """The recorded decision, its action, and the action before an edit (C-001)."""
+
+    approval: ApprovalModel
+    action: ActionModel
+    previousAction: ActionModel | None = None
 
 
 class ActionPage(BaseModel):
@@ -94,6 +107,27 @@ class ApprovalPage(BaseModel):
     nextCursor: str | None
 
 
+class ApprovalActionEdits(BaseModel):
+    """The Action parameters an approved decision may change (C-001, FEAT-007 AC3).
+
+    ``description`` carries the plan text, including the time, place, and
+    recipient, so it is how the owner changes the time; ``costCents`` is the
+    amount. Every other Action property is server-owned. At least one parameter
+    is required, and the contract validates the values against the Action schema.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: str | None = Field(default=None, max_length=500)
+    costCents: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _requires_an_editable_parameter(self) -> ApprovalActionEdits:
+        if self.description is None and self.costCents is None:
+            raise ValueError("An edit must change description or costCents.")
+        return self
+
+
 class DecideApprovalRequest(BaseModel):
     """Body of ``decideApproval``; only a final owner decision is accepted."""
 
@@ -101,11 +135,20 @@ class DecideApprovalRequest(BaseModel):
 
     status: Literal["approved", "denied"]
     note: str | None = Field(default=None, max_length=_NOTE_MAX_LENGTH)
+    edits: ApprovalActionEdits | None = None
+
+    @model_validator(mode="after")
+    def _edits_only_accompany_approval(self) -> DecideApprovalRequest:
+        if self.edits is not None and self.status == "denied":
+            raise ValueError("A denied decision cannot carry edits.")
+        return self
 
 
 __all__ = [
     "ActionModel",
     "ActionPage",
+    "ApprovalActionEdits",
+    "ApprovalDecision",
     "ApprovalListItem",
     "ApprovalModel",
     "ApprovalPage",
