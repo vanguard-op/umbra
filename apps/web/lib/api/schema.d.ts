@@ -14,8 +14,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record the visitor's adult attestation. Derived from User.ageAttestedAt, FEAT-001, and Screen 2.
-         * @description Public. A true statement returns a single-use attestation token that registration consumes. A false statement returns the age-floor problem and creates no account.
+         * Record the visitor's adult attestation. Derived from User, FEAT-001, Flow 1, and Screen 2.
+         * @description Accepts an anonymous visitor or a bearer session. A true statement returns a single-use attestation token that registration consumes. When a bearer session is present, the attestation is recorded on that account instead of waiting for a registration: User.ageAttestedAt is set, a pending account moves to active in the same session, and the actions FEAT-001 blocks become available. A false statement returns the age-floor problem and creates or activates no account.
          */
         post: operations["createAgeAttestation"];
         delete?: never;
@@ -54,8 +54,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.
-         * @description Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate.
+         * Create an account with a passkey, active when the attestation is recorded. Derived from User, FEAT-001, and Screen 3.
+         * @description Public. Verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. A supplied attestation token is consumed and the account starts active; when the token is absent the account starts pending with User.ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C). An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
          */
         post: operations["registerAccount"];
         delete?: never;
@@ -135,7 +135,7 @@ export interface paths {
         put?: never;
         /**
          * Complete sign-in or registration with an email code. Derived from FEAT-001, Flow 1 alternate path B, and Screen 3.
-         * @description Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, the age-attestation token is consumed and a User, Shadow, and default policy are created.
+         * @description Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, a supplied age-attestation token is consumed and the account starts active; when the token is absent the account starts pending with User.ageAttestedAt null and the owner completes Age Attestation later (FEAT-001 alternate path C). A User, Shadow, and default policy are created either way.
          */
         post: operations["createEmailCodeSession"];
         delete?: never;
@@ -206,8 +206,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update the owner's display name or locale. Derived from User and Screens 4 and 18.
-         * @description Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned.
+         * Update the owner's display name, locale, or time zone. Derived from User and Screens 4 and 18.
+         * @description Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned. timeZone is a valid IANA identifier and defaults to Etc/UTC at account creation.
          */
         patch: operations["updateCurrentUser"];
         trace?: never;
@@ -239,6 +239,46 @@ export interface paths {
          * @description Removes the stored photo, clears User.photoUrl, and returns the account to its placeholder avatar. Removing a photo that is already absent is a no-op and still returns 204.
          */
         delete: operations["removeCurrentUserPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the passkeys registered to the owner's account. Derived from PasskeyCredential, FEAT-001, NFR-019, and Screen 18.
+         * @description Returns the bearer session's own registered passkeys as a cursor page. Each item carries its authenticator transports, registration time, and last-used time; a passkey that has never completed a sign-in reports its registration time as lastUsedAt. The WebAuthn credential id, public key, and signature counter never leave the server.
+         */
+        get: operations["listPasskeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/passkeys/{passkeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one registered passkey from the owner's account. Derived from PasskeyCredential, FEAT-001, NFR-019, and Screen 18.
+         * @description Revokes the passkey so it can no longer complete a sign-in and drops it from the owner's device list. The owner's other passkeys and the one-time email code stay available. A passkey that the account does not own is reported as not found.
+         */
+        delete: operations["removePasskey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -858,8 +898,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve or deny an action. Derived from Approval, FEAT-007, and Screen 8.
-         * @description Records the owner's decision against Approval.expiresAt. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. The Idempotency-Key makes a retry safe.
+         * Approve, edit, or deny an action. Derived from Approval, Action, FEAT-007, and Screen 8.
+         * @description Records the owner's decision against Approval.expiresAt. An approved decision may carry edits to Action.description and Action.costCents; the edited values replace the proposed ones and the response returns both versions. Edits are accepted only with an approved decision, must contain at least one editable parameter with a value different from the proposed one, and are validated against the Action schema. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. A pending approval is re-evaluated against the current policy before it commits; a block withdraws it with 409. The Idempotency-Key makes a retry safe, and its fingerprint includes the edits.
          */
         post: operations["decideApproval"];
         delete?: never;
@@ -1116,7 +1156,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/reports/{reportId}/hold-clearance": {
+    "/v1/admin/holds/{holdId}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -1126,10 +1166,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Clear a safety hold on a reported message. Derived from FEAT-011, FEAT-014, and Screen 21; the schema has no hold property.
-         * @description Releases the held message so it may send and writes one immutable audit entry with the reason. The hold state itself is not an entity property, so this operation returns no body.
+         * Clear or block a safety hold by its identifier with a reason. Derived from MessageHold, FEAT-011, FEAT-014, and Screen 21.
+         * @description Records the reviewer and time on the hold and returns the decided MessageHold. One immutable audit entry names the reviewer, the action, and the reason; a cleared message may send only after that entry commits, and a blocked message never sends.
          */
-        post: operations["clearReportHold"];
+        post: operations["decideHold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1315,10 +1355,14 @@ export interface components {
              */
             expiresAt: string;
         };
+        /** @description Owner's current IANA time zone, such as Europe/Berlin; digest and quiet hours are evaluated in this zone. Captured from the device at profile setup, defaults to Etc/UTC, and is editable in Settings. Personal data. */
+        timeZone: string;
         RegistrationRequest: {
             email: components["schemas"]["email"];
-            /** @description Transport-only token returned by the age-attestation operation. */
-            attestationToken: string;
+            /** @description IANA time zone identifier the device reports at registration, validated against the IANA database. Defaults to Etc/UTC when omitted; profile setup or Settings records the zone the owner confirms. */
+            timeZone?: components["schemas"]["timeZone"];
+            /** @description Transport-only token returned by the age-attestation operation. When present it is consumed and the account starts active; when omitted the account starts pending with ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C). */
+            attestationToken?: string;
             /** @description Transport-only challenge identifier returned by the registration-options operation. */
             challengeId: string;
             /** @description Transport-only WebAuthn registration credential JSON. */
@@ -1357,7 +1401,7 @@ export interface components {
          * @description Creation time in UTC.
          */
         createdAt: string;
-        /** @description The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038). */
+        /** @description The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038). timeZone is the owner's IANA zone that digest and quiet-hour evaluation use (FEAT-012). */
         UserView: {
             id: components["schemas"]["id"];
             displayName: components["schemas"]["displayName"];
@@ -1365,6 +1409,8 @@ export interface components {
             /** @description Authenticated read path /v1/users/me/photo when the owner has a photo; omitted otherwise. The object key stays server-side (NFR-038). */
             photoUrl?: components["schemas"]["photoUrl"];
             locale: components["schemas"]["locale"];
+            /** @description IANA time zone identifier, for example Europe/Berlin, validated against the IANA database. A new account starts at Etc/UTC until profile setup or Settings records the device zone. */
+            timeZone: components["schemas"]["timeZone"];
             role: components["schemas"]["role"];
             ageAttestedAt?: components["schemas"]["ageAttestedAt"];
             status: components["schemas"]["status"];
@@ -1408,7 +1454,7 @@ export interface components {
             email: components["schemas"]["email"];
             /** @description Transport-only one-time email code. */
             code: string;
-            /** @description Transport-only age-attestation token; required when the code completes a registration. */
+            /** @description Transport-only age-attestation token. When it accompanies a registration code the account starts active; when it is absent the account starts pending and the owner completes Age Attestation later (FEAT-001 alternate path C). Ignored for sign-in. */
             attestationToken?: string;
         };
         RefreshRequest: {
@@ -1418,6 +1464,8 @@ export interface components {
         UpdateCurrentUserRequest: {
             displayName?: components["schemas"]["displayName"];
             locale?: components["schemas"]["locale"];
+            /** @description IANA time zone identifier, validated against the IANA database. A change applies to the next digest and the next quiet window not yet started (schema.md). */
+            timeZone?: components["schemas"]["timeZone"];
         };
         ProfilePhotoUpload: {
             /**
@@ -1425,6 +1473,25 @@ export interface components {
              * @description Transport-only image part. JPEG, PNG, or WebP up to 5 MB (NFR-038).
              */
             photo: string;
+        };
+        /** @description Authenticator transports reported at registration, space separated. */
+        transports: string;
+        /**
+         * Format: date-time
+         * @description Time the passkey last completed sign-in, set to the creation time until the first sign-in. Personal data.
+         */
+        lastUsedAt: string;
+        /** @description One registered passkey projected to its owner. credentialId, publicKey, and signatureCounter are deliberately absent, so no credential secret or verification material reaches a client (NFR-013, NFR-019). lastUsedAt equals createdAt until the passkey first completes a sign-in (PasskeyCredential). */
+        PasskeyCredentialView: {
+            id: components["schemas"]["id"];
+            transports: components["schemas"]["transports"];
+            createdAt: components["schemas"]["createdAt"];
+            lastUsedAt: components["schemas"]["lastUsedAt"];
+        };
+        PasskeyCredentialPage: {
+            items: components["schemas"]["PasskeyCredentialView"][];
+            /** @description Transport-only cursor for the next page, or null on the last page. */
+            nextCursor: string | null;
         };
         /**
          * Shadow
@@ -1504,8 +1571,10 @@ export interface components {
             kind: "preference" | "boundary" | "relationship" | "fact";
             /** @description The remembered statement. Sensitive personal data. */
             content: string;
-            /** @description References the Thread where the statement was made, when one exists. */
-            sourceThreadId?: string;
+            /** @description References the Thread where the statement was made, when one exists. Cleared when the thread is deleted; the memory keeps its statement. */
+            sourceThreadId?: string | null;
+            /** @description References the Message where the statement was made, when one exists. Cleared when that message is deleted or its thread is deleted; the memory keeps its statement. */
+            sourceMessageId?: string | null;
             /** @description Model confidence at extraction. */
             confidence: number;
             /**
@@ -1796,9 +1865,9 @@ export interface components {
             decision: "allow" | "ask" | "block";
             /** @description Maximum spend in cents for an allowed purchase. */
             spendLimitCents?: number;
-            /** @description Local time when shadow contact starts being held. */
+            /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
             quietStart?: string;
-            /** @description Local time when shadow contact may resume. */
+            /** @description Local wall-clock end of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone, when shadow contact may resume. */
             quietEnd?: string;
             /** @description Minutes an ask decision stays open before it expires; the default policy sets 1440. */
             approvalWindowMinutes?: number;
@@ -1827,9 +1896,9 @@ export interface components {
         decision: "allow" | "ask" | "block";
         /** @description Maximum spend in cents for an allowed purchase. */
         spendLimitCents: number;
-        /** @description Local time when shadow contact starts being held. */
+        /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
         quietStart: string;
-        /** @description Local time when shadow contact may resume. */
+        /** @description Local wall-clock end of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone, when shadow contact may resume. */
         quietEnd: string;
         /** @description Minutes an ask decision stays open before it expires; the default policy sets 1440. */
         approvalWindowMinutes: number;
@@ -1920,10 +1989,10 @@ export interface components {
             /** @description Label shown with the message to identify an agent. */
             disclosureLabel: string;
             /**
-             * @description Delivery state.
+             * @description Delivery state: sent when the sender submits it, delivered when the recipient receives it, failed when delivery fails, held when a safety review withholds it until a reviewer decides, or blocked when a reviewer keeps it from sending.
              * @enum {string}
              */
-            status: "sent" | "delivered" | "failed";
+            status: "sent" | "delivered" | "failed" | "held" | "blocked";
             /**
              * Format: date-time
              * @description Creation time in UTC.
@@ -2100,7 +2169,7 @@ export interface components {
              */
             decidedAt?: string;
         };
-        /** @description One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. */
+        /** @description One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. This list does not project a previous version of an edited action; the decision response carries previousAction at decision time, and durable previous-version history lands with the FEAT-008 action log (C-001 revision 6). */
         ApprovalListItem: {
             approval: components["schemas"]["Approval"];
             action: components["schemas"]["Action"];
@@ -2112,10 +2181,30 @@ export interface components {
         };
         /** @description Owner note or denial reason. Personal data. */
         note: string;
+        /** @description Plain description of the action. */
+        description: string;
+        /** @description Expected or actual cost in cents. */
+        costCents: number;
+        /** @description Transport-only envelope for the Action parameters the owner changes before approving (FEAT-007 AC3, Screen 8). At least one parameter is required. description carries the plan text, including the time, place, and recipient the sheet shows, so editing it is how the owner changes the time; costCents is the amount. Every other Action property is server-owned and cannot be edited. */
+        ApprovalActionEdits: {
+            /** @description The edited plan text, including the time, place, and recipient. An approved decision replaces Action.description with this value. */
+            description?: components["schemas"]["description"];
+            /** @description The edited amount in cents. An approved decision replaces Action.costCents with this value. */
+            costCents?: components["schemas"]["costCents"];
+        } | unknown | unknown;
+        /** @description The owner's decision on one approval. An approved decision may carry edits to the action's plan text or amount; a denied decision never does. */
         DecideApprovalRequest: {
             /** @description Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value. */
             status: components["schemas"]["Approval_properties-status"];
             note?: components["schemas"]["note"];
+            edits?: components["schemas"]["ApprovalActionEdits"];
+        } & unknown;
+        /** @description The recorded decision with the action it decided. previousAction is present only when the owner edited the action before approving, so the client can show both versions at decision time (FEAT-007). Durable previous-version history in the action log lands with FEAT-008. */
+        ApprovalDecision: {
+            approval: components["schemas"]["Approval"];
+            action: components["schemas"]["Action"];
+            /** @description Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. This response is the only pre-edit copy returned until the durable history lands with the FEAT-008 action log (C-001 revision 6). */
+            previousAction?: components["schemas"]["Action"];
         };
         /** @description References the User who granted access. */
         "properties-userId": string;
@@ -2183,18 +2272,27 @@ export interface components {
         Report: {
             /** @description Stable identifier. */
             id: string;
-            /** @description References the User who filed the report. */
-            reporterUserId: string;
+            /** @description References the User who filed the report; null for a safety-check case or after the reporter's account is deleted. Personal data. */
+            reporterUserId: string | null;
+            /** @description Pseudonymous reference minted when a person files the report and kept after the reporter's account is deleted, so the case keeps a stable reference without identity; null for a safety-check case. Pseudonymous personal data. */
+            reporterRef: string | null;
+            /**
+             * @description Who opened the case: a person filing a report or the safety check holding a message.
+             * @enum {string}
+             */
+            source: "user" | "safety_check";
+            /** @description References the MessageHold this case reviews, when the case reviews a safety hold. */
+            holdId?: string | null;
             /** @description References the reported Thread. */
             threadId?: string;
             /** @description References the reported Message when one is named. */
             messageId?: string;
             /**
-             * @description Report class.
+             * @description Report class; safety marks a case the safety check opened, whose precise risk class is on the hold.
              * @enum {string}
              */
-            category: "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy";
-            /** @description Reporter description. Sensitive personal data. */
+            category: "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy" | "safety";
+            /** @description Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data. */
             detail: string;
             /**
              * @description Case state.
@@ -2222,11 +2320,11 @@ export interface components {
         /** @description References the reported Message when one is named. */
         messageId: string;
         /**
-         * @description Report class.
+         * @description Report class; safety marks a case the safety check opened, whose precise risk class is on the hold.
          * @enum {string}
          */
-        "properties-category": "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy";
-        /** @description Reporter description. Sensitive personal data. */
+        "properties-category": "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy" | "safety";
+        /** @description Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data. */
         detail: string;
         CreateReportRequest: {
             threadId?: components["schemas"]["threadId"];
@@ -2243,28 +2341,28 @@ export interface components {
             id: string;
             /** @description References the User who owns the preference. */
             userId: string;
-            /** @description Local hour when the digest is sent. */
+            /** @description Local hour in the owner's time zone when the digest is sent. */
             digestHour: number;
             /**
              * @description Allowed delivery channels.
              * @enum {string}
              */
             channels: "push" | "email" | "both" | "none";
-            /** @description Local time when notifications pause. */
+            /** @description Local wall-clock start of the notification quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
             quietStart?: string;
-            /** @description Local time when notifications resume. */
+            /** @description Local wall-clock end of the notification quiet window as HH:MM in 24-hour form in the owner's time zone, when non-urgent notifications may resume. */
             quietEnd?: string;
         };
-        /** @description Local hour when the digest is sent. */
+        /** @description Local hour in the owner's time zone when the digest is sent. */
         digestHour: number;
         /**
          * @description Allowed delivery channels.
          * @enum {string}
          */
         channels: "push" | "email" | "both" | "none";
-        /** @description Local time when notifications pause. */
+        /** @description Local wall-clock start of the notification quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
         "properties-quietStart": string;
-        /** @description Local time when notifications resume. */
+        /** @description Local wall-clock end of the notification quiet window as HH:MM in 24-hour form in the owner's time zone, when non-urgent notifications may resume. */
         "properties-quietEnd": string;
         PutNotificationPreferenceRequest: {
             digestHour: components["schemas"]["digestHour"];
@@ -2290,21 +2388,63 @@ export interface components {
             /** @description Transport-only second-factor one-time code. */
             code: string;
         };
+        /**
+         * MessageHold
+         * @description One safety hold on a message the delivery gate withheld, reviewed through the case it opened.
+         */
+        MessageHold: {
+            /** @description Stable identifier; the hold identifier a reviewer uses to clear or block the message. */
+            id: string;
+            /** @description References the withheld Message. */
+            messageId: string;
+            /**
+             * @description Risk class that triggered the hold, or unclassified when the safety check could not run.
+             * @enum {string}
+             */
+            category: "self_harm" | "violence" | "sexual" | "coercion" | "unclassified";
+            /** @description Classifier score from 0 to 1; null when the safety check did not run. */
+            severity?: number | null;
+            /** @description Short rationale shown to the sender and the reviewer. Contains no personal data. */
+            reason: string;
+            /**
+             * @description Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending.
+             * @enum {string}
+             */
+            status: "held" | "cleared" | "blocked";
+            /** @description References the staff User who cleared or blocked the hold; null until a reviewer decides. */
+            reviewedByUserId?: string | null;
+            /**
+             * Format: date-time
+             * @description Time a reviewer cleared or blocked the hold; null until then.
+             */
+            reviewedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation time in UTC.
+             */
+            createdAt: string;
+        };
         /** @description Staff-facing User projection for a case account panel. Email is deliberately absent. */
         AdminUserView: {
             id: components["schemas"]["id"];
             displayName: components["schemas"]["displayName"];
             status: components["schemas"]["status"];
         };
-        /** @description One case assembled from the entities the admin console must read on one screen. */
+        /** @description One case assembled from the entities the admin console must read on one screen. A safety-check case projects its MessageHold; a case whose reporter account was deleted keeps the pseudonymous reporterRef and omits reporter. */
         AdminCaseDetail: {
             report: components["schemas"]["Report"];
+            /** @description The hold this case reviews, present when Report.holdId names one. */
+            hold?: components["schemas"]["MessageHold"];
             thread?: components["schemas"]["Thread"];
             participants: components["schemas"]["ThreadParticipant"][];
+            /** @description The thread transcript in order. A message withheld by a safety check carries status held or blocked; the hold that reviews it is projected separately. */
             messages: components["schemas"]["Message"][];
             actions: components["schemas"]["Action"][];
             friendship?: components["schemas"]["Friendship"];
-            reporter: components["schemas"]["AdminUserView"];
+            /** @description The filing User account, present when a person filed the case and the account still exists; omitted when the reporter's account was deleted or the safety check opened the case. */
+            reporter?: components["schemas"]["AdminUserView"];
+            /** @description Transport-only flag. True when a person filed the case and that account has since been deleted, so reporterRef keeps the pseudonymous reference and reporter is absent. */
+            reporterAccountDeleted: boolean;
             owner?: components["schemas"]["AdminUserView"];
             shadow?: components["schemas"]["Shadow"];
         };
@@ -2313,6 +2453,17 @@ export interface components {
         AdminReportResolutionRequest: {
             /** @description Resolution envelope. Only resolved or dismissed are accepted here; the resulting Report carries the value. */
             status: components["schemas"]["Report_properties-status"];
+            /** @description Reason recorded on the audit entry for this decision. */
+            reason: components["schemas"]["reason"];
+        };
+        /**
+         * @description Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending.
+         * @enum {string}
+         */
+        "MessageHold_properties-status": "held" | "cleared" | "blocked";
+        AdminHoldDecisionRequest: {
+            /** @description Decision envelope. Only cleared or blocked are accepted here; the resulting MessageHold carries the value. */
+            status: components["schemas"]["MessageHold_properties-status"];
             /** @description Reason recorded on the audit entry for this decision. */
             reason: components["schemas"]["reason"];
         };
@@ -2340,6 +2491,8 @@ export interface components {
              * @enum {string}
              */
             locale: "en-US" | "en-GB";
+            /** @description Owner's current IANA time zone, such as Europe/Berlin; digest and quiet hours are evaluated in this zone. Captured from the device at profile setup, defaults to Etc/UTC, and is editable in Settings. Personal data. */
+            timeZone: string;
             /**
              * @description Access role for the product and console.
              * @enum {string}
@@ -2424,7 +2577,7 @@ export interface components {
         AdminMetrics: {
             /** @description Count of reports in the open state. */
             openReports: number;
-            /** @description Count of reports whose message is held for safety review. */
+            /** @description Count of MessageHold entities in the held review state. */
             safetyHolds: number;
             /** @description Count of actions in the failed or cancelled state. */
             failedActions: number;
@@ -2438,6 +2591,15 @@ export interface components {
     responses: {
         /** @description The request is malformed or does not match the declared shape. */
         BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The access token is missing, expired, or invalid. */
+        Unauthorized: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2483,15 +2645,6 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The access token is missing, expired, or invalid. */
-        Unauthorized: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
         /** @description The caller lacks the role, ownership, or consent the operation requires. */
         Forbidden: {
             headers: {
@@ -2525,6 +2678,8 @@ export interface components {
         Cursor: string;
         /** @description Maximum number of items to return. Transport-only paging control; a page never exceeds 100 items. */
         Limit: number;
+        /** @description Opaque PasskeyCredential identifier. It is never the WebAuthn credential id. */
+        PasskeyId: string;
         /** @description Opaque ShadowMemory identifier. */
         MemoryId: string;
         /** @description Opaque Friendship identifier. */
@@ -2551,6 +2706,8 @@ export interface components {
         ConnectionId: string;
         /** @description Opaque Report identifier; the admin console calls it a case identifier. */
         ReportId: string;
+        /** @description Opaque MessageHold identifier. */
+        HoldId: string;
         /** @description Opaque Shadow identifier. */
         ShadowId: string;
     };
@@ -2573,7 +2730,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The adult attestation was recorded. */
+            /** @description The adult attestation was recorded. A bearer session also updates the caller's account. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2583,7 +2740,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            /** @description The visitor stated they are under 18; no account is created. */
+            401: components["responses"]["Unauthorized"];
+            /** @description The visitor stated they are under 18; no account is created or activated. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2640,7 +2798,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The account and its shadow were created. */
+            /** @description The account and its shadow were created. User.status is active when the attestation token was recorded and pending when it was not. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2772,7 +2930,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The code was accepted and a session was issued. */
+            /** @description The code was accepted and a session was issued. User.status is pending when a registration code completed without an attestation token. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3089,6 +3247,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPasskeys: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor returned as nextCursor by the previous page. Transport-only paging control. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Maximum number of items to return. Transport-only paging control; a page never exceeds 100 items. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the owner's passkey projections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyCredentialPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque PasskeyCredential identifier. It is never the WebAuthn credential id. */
+                passkeyId: components["parameters"]["PasskeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The passkey was removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -4626,13 +4840,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The decided Approval. */
+            /** @description The recorded decision, its action, and the proposed action when the owner edited it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Approval"];
+                    "application/json": components["schemas"]["ApprovalDecision"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4647,7 +4861,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            /** @description The approval expired, was already decided, or the idempotency key is in use with a different payload. An expired approval is not decided and the action is not executed. */
+            /** @description The approval expired, policy withdrew it, it was already decided, or the idempotency key is in use with a different payload. An expired or withdrawn approval is not decided and the action is not executed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4656,7 +4870,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            422: components["responses"]["UnprocessableEntity"];
+            /** @description An edit accompanies a denied decision, omits both editable parameters, repeats the proposed values, or violates the Action schema; the approval stays pending. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -5091,34 +5313,36 @@ export interface operations {
             };
         };
     };
-    clearReportHold: {
+    decideHold: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque Report identifier; the admin console calls it a case identifier. */
-                reportId: components["parameters"]["ReportId"];
+                /** @description Opaque MessageHold identifier. */
+                holdId: components["parameters"]["HoldId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminActionRequest"];
+                "application/json": components["schemas"]["AdminHoldDecisionRequest"];
             };
         };
         responses: {
-            /** @description The hold was cleared and audited. */
-            204: {
+            /** @description The decided MessageHold, carrying the reviewer, the decision time, and the cleared or blocked status. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MessageHold"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The report has no message on hold. */
+            /** @description The hold was already cleared or blocked. */
             409: {
                 headers: {
                     [name: string]: unknown;
