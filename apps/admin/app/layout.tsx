@@ -26,6 +26,9 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Umbra — Trust & Safety",
   description: "The staff console for Umbra.",
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
