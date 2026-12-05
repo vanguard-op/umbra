@@ -12,10 +12,14 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Protocol
 from uuid import uuid4
 
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.audit import AuditEntry, record, record_suspension
 from app.errors import ProblemException
 from app.gateway.principal import Principal, SessionStore
 from app.identity.email import EmailSender
@@ -34,11 +38,18 @@ from app.identity.passkeys import (
     PasskeyService,
     VerifiedCredential,
 )
-from app.identity.repository import IdentityStores, new_user
+from app.identity.repository import IdentityStores, SqlUserStore, new_user
 from app.identity.schemas import AgeAttestation, Session, UserRead
 from app.identity.storage import PhotoStore, PhotoStoreError
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore
-from app.persistence.models.enums import ShadowTone, UserLocale, UserStatus
+from app.persistence.database import Database
+from app.persistence.models.enums import (
+    ActorRole,
+    AuditTargetType,
+    ShadowTone,
+    UserLocale,
+    UserStatus,
+)
 from app.policy.service import PolicyService
 from app.shadows.service import ShadowService
 
@@ -53,6 +64,146 @@ _IMAGE_TYPES = {
     "webp": "image/webp",
 }
 _UNSUPPORTED_PHOTO = "Choose a JPEG, PNG, or WebP image up to 5 MB."
+
+# FEAT-011: an automated safety detection is a system actor; only the Trust and
+# Safety roles may also suspend an account (C-002 authorization).
+SYSTEM_ACTOR_ID = "system"
+MINOR_DETECTION_REASON = "A safety check detected the participant is below 18."
+MINOR_ESCALATION_ACTION = "escalate_minor_case"
+MINOR_ESCALATION_REASON = "The under-18 case was escalated to the Trust and Safety Lead."
+_SUSPENSION_ROLES = frozenset(
+    {ActorRole.SYSTEM, ActorRole.TRUST_SAFETY, ActorRole.TRUST_SAFETY_LEAD}
+)
+
+
+class SuspensionOutcome(StrEnum):
+    """What the identity operation did for one detected under-18 participant."""
+
+    SUSPENDED = "suspended"
+    ALREADY_SUSPENDED = "already_suspended"
+    NOT_FOUND = "not_found"
+    DELETED = "deleted"
+
+
+class SuspensionAudit(Protocol):
+    """The two append-only entries a minor detection writes in its transaction."""
+
+    async def record_suspension(
+        self, *, actor_id: str, actor_role: ActorRole, target_id: str, reason: str
+    ) -> None: ...
+
+    async def record_escalation(
+        self,
+        *,
+        actor_id: str,
+        actor_role: ActorRole,
+        target_id: str,
+        thread_id: str | None,
+        reason: str,
+    ) -> None: ...
+
+
+class SqlSuspensionAudit:
+    """Write the suspension and escalation through the audit module's only path."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def record_suspension(
+        self, *, actor_id: str, actor_role: ActorRole, target_id: str, reason: str
+    ) -> None:
+        await record_suspension(
+            self._session,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            target_type=AuditTargetType.USER,
+            target_id=target_id,
+            reason=reason,
+        )
+
+    async def record_escalation(
+        self,
+        *,
+        actor_id: str,
+        actor_role: ActorRole,
+        target_id: str,
+        thread_id: str | None,
+        reason: str,
+    ) -> None:
+        # The schema has no system-filed case entity, so the escalation is the
+        # append-only audit entry tied to the thread where the signal was seen.
+        target_type = AuditTargetType.THREAD if thread_id is not None else AuditTargetType.USER
+        await record(
+            self._session,
+            AuditEntry(
+                actor_id=actor_id,
+                actor_role=actor_role,
+                action=MINOR_ESCALATION_ACTION,
+                target_type=target_type,
+                target_id=thread_id or target_id,
+                reason=reason,
+            ),
+        )
+
+
+class AccountSuspensionService:
+    """Suspend an account for a confirmed under-18 detection (FEAT-011).
+
+    The operation is role-scoped, idempotent, and audited in the same unit of
+    work as the account change. A repeated detection observes the suspended
+    state and writes nothing, so a case is escalated exactly once. An audit
+    failure rolls the account change back and propagates: the caller must fail
+    closed rather than report a suspension that did not happen.
+    """
+
+    def __init__(
+        self,
+        *,
+        database: Database,
+        audit_factory: Callable[[AsyncSession], SuspensionAudit] | None = None,
+    ) -> None:
+        self._database = database
+        self._audit_factory = audit_factory or SqlSuspensionAudit
+
+    async def suspend_for_detected_minor(
+        self,
+        *,
+        user_id: str,
+        thread_id: str | None = None,
+        actor_id: str = SYSTEM_ACTOR_ID,
+        actor_role: ActorRole = ActorRole.SYSTEM,
+        reason: str = MINOR_DETECTION_REASON,
+    ) -> SuspensionOutcome:
+        """Suspend one detected minor and record the escalation exactly once."""
+        if actor_role not in _SUSPENSION_ROLES:
+            raise ProblemException(
+                status=403,
+                detail="This role cannot suspend an account.",
+            )
+        async with self._database.unit_of_work() as unit:
+            user = await SqlUserStore(unit.session).get_by_id(user_id)
+            if user is None:
+                return SuspensionOutcome.NOT_FOUND
+            if user.status is UserStatus.DELETED:
+                return SuspensionOutcome.DELETED
+            if user.status is UserStatus.SUSPENDED:
+                return SuspensionOutcome.ALREADY_SUSPENDED
+            user.status = UserStatus.SUSPENDED
+            audit = self._audit_factory(unit.session)
+            await audit.record_suspension(
+                actor_id=actor_id,
+                actor_role=actor_role,
+                target_id=user.id,
+                reason=reason,
+            )
+            await audit.record_escalation(
+                actor_id=actor_id,
+                actor_role=actor_role,
+                target_id=user.id,
+                thread_id=thread_id,
+                reason=MINOR_ESCALATION_REASON,
+            )
+            return SuspensionOutcome.SUSPENDED
 
 
 def detect_image(data: bytes) -> tuple[str, str] | None:

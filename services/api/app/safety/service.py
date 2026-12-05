@@ -8,8 +8,10 @@ The safety service classifies one incoming or outgoing message through C-004 and
 returns the C-005 delivery decision. A severity above the configured threshold
 blocks an outgoing shadow message and holds any other message; a participant
 reported below 18 fails closed as well. An unavailable classifier is a typed
-failure, never an allow. The service never writes a message, thread, account, or
-audit row.
+failure, never an allow. A confirmed under-18 participant is handed to the
+identity suspension operation, which suspends the account and records the case
+escalation in its own audited unit of work; the safety service writes no account
+or audit row itself.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Protocol
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -73,6 +76,14 @@ class Assessment:
             RiskCategory.SELF_HARM,
             RiskCategory.SUICIDE,
         }
+
+
+class MinorSuspensionGateway(Protocol):
+    """The identity operation the safety path calls for a detected minor."""
+
+    async def suspend_for_detected_minor(
+        self, *, user_id: str, thread_id: str | None = None
+    ) -> object: ...
 
 
 def assess(
@@ -240,17 +251,24 @@ class SafetyService:
         classifier: SafetyClassifier,
         conversations: ConversationService,
         settings_threshold: float,
+        minor_suspensions: MinorSuspensionGateway,
         analytics: SafetyAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._classifier = classifier
         self._conversations = conversations
         self._threshold = settings_threshold
+        self._minor_suspensions = minor_suspensions
         self._analytics = analytics or SafetyAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def check(self, payload: SafetyCheckRequest) -> SafetyCheckResponse:
         """Return one typed decision or fail closed with C-005's 503."""
+        if payload.participant_age_status is ParticipantAgeStatus.MINOR:
+            # FEAT-011: a confirmed under-18 signal suspends the account and
+            # escalates before the delivery decision is returned. The decision
+            # below still fails closed if the suspension could not be recorded.
+            await self._suspend_minor(payload)
         try:
             classification = await self._classifier.classify(
                 body=payload.body,
@@ -283,6 +301,51 @@ class SafetyService:
             rationale=assessment.rationale,
             checkedAt=checked_at,
         )
+
+    async def _suspend_minor(self, payload: SafetyCheckRequest) -> None:
+        """Suspend the participant the under-18 check is made for."""
+        user_id = await self._participant_for_check(payload)
+        if user_id is None:
+            return
+        try:
+            await self._minor_suspensions.suspend_for_detected_minor(
+                user_id=user_id,
+                thread_id=payload.thread_id,
+            )
+        except SQLAlchemyError as exc:
+            # The identity write and its audit entry are one transaction. An
+            # unavailable audit store leaves the account untouched, so the
+            # caller must hold the message rather than proceed.
+            raise SafetyProblem.dependency_unavailable() from exc
+
+    async def _participant_for_check(self, payload: SafetyCheckRequest) -> str | None:
+        """Resolve the participant whose message the check is made for.
+
+        C-005 carries no user identifier, so the thread participant roles
+        resolve it: an outgoing message belongs to the owner, an incoming one
+        to the recipient when a shadow_shadow thread has one.
+        """
+        try:
+            context = await self._conversations.fetch_thread_context(
+                ThreadContextRequest(threadId=payload.thread_id, messageLimit=1)
+            )
+        except (ConversationProblem, SQLAlchemyError) as exc:
+            raise SafetyProblem.dependency_unavailable() from exc
+        role = (
+            ParticipantRole.OWNER
+            if payload.direction is SafetyDirection.OUTGOING
+            else ParticipantRole.RECIPIENT
+        )
+        participant = next(
+            (member for member in context.participants if member.role is role),
+            None,
+        )
+        if participant is None:
+            participant = next(
+                (member for member in context.participants if member.role is ParticipantRole.OWNER),
+                None,
+            )
+        return None if participant is None else participant.userId
 
     async def _owner_for_thread(self, thread_id: str) -> str | None:
         """Resolve the thread owner for the pseudonymous safety events.
