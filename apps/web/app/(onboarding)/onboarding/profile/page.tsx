@@ -7,6 +7,7 @@ import { getOnboardingCopy } from "../../../(public)/onboarding-copy";
 import { getSessionApi } from "../../../../lib/api/server";
 
 import { ProfileForm } from "./profile-form";
+import { DEFAULT_TIME_ZONE, timeZoneOptions } from "./time-zones";
 
 /**
  * Screen 4: Profile Setup (`/onboarding/profile`), FEAT-001, EVT-004.
@@ -41,6 +42,8 @@ export default async function ProfilePage() {
           <ProfileForm
             initialDisplayName={user.data.displayName}
             initialLocale={user.data.locale}
+            initialTimeZone={user.data.timeZone ?? DEFAULT_TIME_ZONE}
+            timeZones={timeZoneOptions(user.data.timeZone)}
             {...(photo === undefined ? {} : { initialPhoto: photo, showPhoto: true })}
             locale={user.data.locale}
           />

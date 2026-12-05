@@ -15,6 +15,7 @@ const USER = {
   displayName: "Dana",
   email: "dana@example.com",
   locale: "en-US" as const,
+  timeZone: "Etc/UTC",
   role: "user" as const,
   status: "active" as const,
   createdAt: "2025-12-01T00:00:00.000Z",
@@ -102,6 +103,13 @@ describe("signed-out gate", () => {
     );
 
     expect(response.headers.get("location")).toBe("https://app.test/home");
+  });
+
+  it("lets a signed-in account reach Age Attestation so the page can check its status", async () => {
+    const response = await middleware(request("/age", activeSession()));
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("location")).toBeNull();
   });
 });
 
