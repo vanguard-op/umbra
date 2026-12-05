@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-2
+x-contract-status: frozen-revision-3
 x-contract-entities: [User, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -8,6 +8,9 @@ x-contract-revisions:
   - revision: 2
     settledBy: '#122'
     summary: Authenticated owner photo read; User.photoUrl resolves to the read path, and UserSummary.photoUrl is withdrawn so no object key or inaccessible photo path reaches a client.
+  - revision: 3
+    settledBy: '#149'
+    summary: Expose User.timeZone on the session and current-user projections, accept it on registration and PATCH /v1/users/me, and default a new account to Etc/UTC.
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

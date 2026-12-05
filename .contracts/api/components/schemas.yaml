@@ -12,8 +12,8 @@ UserSummary:
 UserView:
   type: object
   additionalProperties: false
-  description: The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038).
-  required: [id, displayName, email, locale, role, status, createdAt]
+  description: The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038). timeZone is the owner's IANA zone that digest and quiet-hour evaluation use (FEAT-012).
+  required: [id, displayName, email, locale, timeZone, role, status, createdAt]
   properties:
     id:
       $ref: '../../schemas/User.json#/properties/id'
@@ -27,6 +27,10 @@ UserView:
       description: Authenticated read path /v1/users/me/photo when the owner has a photo; omitted otherwise. The object key stays server-side (NFR-038).
     locale:
       $ref: '../../schemas/User.json#/properties/locale'
+    timeZone:
+      allOf:
+        - $ref: '../../schemas/User.json#/properties/timeZone'
+      description: IANA time zone identifier, for example Europe/Berlin, validated against the IANA database. A new account starts at Etc/UTC until profile setup or Settings records the device zone.
     role:
       $ref: '../../schemas/User.json#/properties/role'
     ageAttestedAt:
@@ -147,6 +151,10 @@ RegistrationRequest:
   properties:
     email:
       $ref: '../../schemas/User.json#/properties/email'
+    timeZone:
+      allOf:
+        - $ref: '../../schemas/User.json#/properties/timeZone'
+      description: IANA time zone identifier the device reports at registration, validated against the IANA database. Defaults to Etc/UTC when omitted; profile setup or Settings records the zone the owner confirms.
     attestationToken:
       type: string
       description: Transport-only token returned by the age-attestation operation.
@@ -216,6 +224,10 @@ UpdateCurrentUserRequest:
       $ref: '../../schemas/User.json#/properties/displayName'
     locale:
       $ref: '../../schemas/User.json#/properties/locale'
+    timeZone:
+      allOf:
+        - $ref: '../../schemas/User.json#/properties/timeZone'
+      description: IANA time zone identifier, validated against the IANA database. A change applies to the next digest and the next quiet window not yet started (schema.md).
 
 ProfilePhotoUpload:
   type: object

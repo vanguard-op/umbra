@@ -1,7 +1,7 @@
 post:
   operationId: registerAccount
   summary: Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.
-  description: Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate.
+  description: Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
   tags: [Auth]
   security: []
   requestBody:
