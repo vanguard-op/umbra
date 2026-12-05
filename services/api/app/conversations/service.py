@@ -43,6 +43,13 @@ from app.conversations.runtime_client import (
     TurnUnavailable,
     turn_idempotency_key,
 )
+from app.conversations.safety_jobs import (
+    PARTICIPANT_AGE_ADULT,
+    SafetyCheckContext,
+    SafetyDirection,
+    SafetyJobQueue,
+    SafetyJobsUnavailable,
+)
 from app.conversations.schemas import (
     CreateMessageRequest,
     CreateThreadRequest,
@@ -93,6 +100,13 @@ _REPEAT_QUESTION_NOTICE = (
     "Your shadow asked a question it already asked. You can correct its memory so "
     "it does not repeat the question."
 )
+_SAFETY_CHECK_UNAVAILABLE = (
+    "The safety check could not be queued, so the message was not sent. Try again in a moment."
+)
+_SAFETY_REPLY_UNAVAILABLE = (
+    "The shadow's reply could not be safety-checked, so the thread is paused and "
+    "nothing was sent on your behalf. Try again in a moment."
+)
 _SYSTEM_LABEL = "System notice"
 _REPEAT_LABEL = "Repeat question"
 
@@ -120,6 +134,7 @@ class ConversationService:
         shadows: ShadowDirectory,
         friends: FriendDirectory,
         proposals: ActionProposalWriter,
+        safety: SafetyJobQueue,
         approvals: PendingApprovalReader | None = None,
         analytics: ConversationAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
@@ -130,6 +145,7 @@ class ConversationService:
         self._shadows = shadows
         self._friends = friends
         self._proposals = proposals
+        self._safety = safety
         self._approvals = approvals or NoPendingApprovals()
         self._analytics = analytics or ConversationAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -414,6 +430,24 @@ class ConversationService:
                 sender_user_id=user_id,
             )
             await repository.touch_thread(uow.session, thread, _as_utc(message.created_at))
+            # FEAT-011: the message is not delivered until the safety worker
+            # decides. Publishing inside this transaction means a queue outage
+            # rolls the message back instead of storing an unchecked send.
+            try:
+                await self._safety.enqueue_check(
+                    SafetyCheckContext(
+                        message_id=message.id,
+                        thread_id=thread_id,
+                        sender_type=SenderType.HUMAN.value,
+                        direction=SafetyDirection.INCOMING,
+                        participant_age_status=PARTICIPANT_AGE_ADULT,
+                    ),
+                    occurred_at=_as_utc(message.created_at),
+                )
+            except SafetyJobsUnavailable as exc:
+                raise ProblemException(
+                    status=503, detail=_SAFETY_CHECK_UNAVAILABLE
+                ) from exc
             taken_over = await repository.has_takeover(uow.session, thread_id)
             result = _message_model(message)
 
@@ -574,13 +608,17 @@ class ConversationService:
         except TurnMalformed:
             await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
             return
-        await self._apply_result(
-            thread_id,
-            result,
-            owner_shadow_id=owner_shadow_id,
-            owner_user_id=owner_user_id,
-            turn_key=request.idempotencyKey,
-        )
+        try:
+            await self._apply_result(
+                thread_id,
+                result,
+                owner_shadow_id=owner_shadow_id,
+                owner_user_id=owner_user_id,
+                turn_key=request.idempotencyKey,
+            )
+        except SafetyJobsUnavailable:
+            # The reply transaction rolled back; nothing unchecked is stored.
+            await self._fallback(thread_id, _SAFETY_REPLY_UNAVAILABLE)
 
     async def _apply_result(
         self,
@@ -640,9 +678,23 @@ class ConversationService:
                     sender_type=SenderType.SHADOW,
                     body=reply.body,
                     disclosure_label=reply.disclosureLabel,
-                    status=MessageStatus.DELIVERED,
+                    # FEAT-011: the shadow message is submitted, not delivered,
+                    # until the safety worker returns its decision.
+                    status=MessageStatus.SENT,
                     created_at=now,
                     sender_shadow_id=owner_shadow_id,
+                )
+                # A queue failure aborts this transaction, so no unchecked
+                # shadow message is stored and the caller pauses the thread.
+                await self._safety.enqueue_check(
+                    SafetyCheckContext(
+                        message_id=message.id,
+                        thread_id=thread_id,
+                        sender_type=SenderType.SHADOW.value,
+                        direction=SafetyDirection.OUTGOING,
+                        participant_age_status=PARTICIPANT_AGE_ADULT,
+                    ),
+                    occurred_at=_as_utc(message.created_at),
                 )
                 await repository.touch_thread(uow.session, thread, _as_utc(message.created_at))
                 if reply.intent == "confirmation":
