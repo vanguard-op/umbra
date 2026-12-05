@@ -1,7 +1,7 @@
 """Wire models for the frozen C-004 Model Gateway capability boundary.
 
 The models mirror the shapes, enums, and constraints in
-``.contracts/internal/C-004-model-gateway-capability.yaml``. They carry no
+``.contracts/api/C-004-model-gateway-capability.yaml`` revision 1. They carry no
 behavior beyond the contract's own validations, so a route can return a typed
 schema instead of a bare ``dict``.
 """
@@ -25,9 +25,10 @@ class ContractModel(BaseModel):
 
 
 Capability = Literal["generation", "classification", "embedding"]
-InputKind = Literal["message", "memory", "prompt", "template"]
+ContentRole = Literal["system", "developer", "user", "assistant"]
 FinishReason = Literal["stop", "length", "refusal"]
 FailureCode = Literal[
+    "malformed_request",
     "model_unavailable",
     "timeout",
     "rate_limited",
@@ -37,11 +38,12 @@ FailureCode = Literal[
 ]
 
 
-class InputReference(ContractModel):
-    """One opaque reference the gateway resolves before the provider call."""
+class ContentItem(ContractModel):
+    """One typed input item the caller composed for the pinned provider."""
 
-    kind: InputKind
-    id: str = Field(min_length=1)
+    role: ContentRole
+    kind: Literal["text"]
+    text: str = Field(max_length=32_000)
 
 
 class GenerationParameters(ContractModel):
@@ -58,7 +60,7 @@ class CapabilityRequest(ContractModel):
 
     capability: Capability
     model_version: str = Field(min_length=1)
-    input_references: list[InputReference] = Field(min_length=1, max_length=64)
+    input: list[ContentItem] = Field(min_length=1, max_length=64)
     parameters: GenerationParameters | None = None
 
 
