@@ -227,6 +227,42 @@ def test_quiet_hours_are_reported_without_changing_the_decision() -> None:
     assert outside.quiet_hours_active is False
 
 
+def test_an_overnight_quiet_window_wraps_midnight() -> None:
+    rule = make_rule(
+        rule_id="overnight",
+        decision=PolicyDecision.ALLOW,
+        quiet_start="22:00",
+        quiet_end="07:00",
+    )
+
+    before = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 5, 21, 59))
+    start = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 5, 22, 0))
+    midnight = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 6, 0, 0))
+    end = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 6, 7, 0))
+    after = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 6, 7, 1))
+
+    assert before.quiet_hours_active is False
+    assert start.quiet_hours_active is True
+    assert midnight.quiet_hours_active is True
+    assert end.quiet_hours_active is False
+    assert after.quiet_hours_active is False
+
+
+def test_equal_quiet_bounds_mean_no_window() -> None:
+    rule = make_rule(
+        rule_id="equal",
+        decision=PolicyDecision.ALLOW,
+        quiet_start="08:00",
+        quiet_end="08:00",
+    )
+
+    at_boundary = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 5, 8, 0))
+    elsewhere = _resolve([rule], ActionCategory.MESSAGING, now=datetime(2026, 12, 5, 12, 0))
+
+    assert at_boundary.quiet_hours_active is False
+    assert elsewhere.quiet_hours_active is False
+
+
 def test_resolution_is_deterministic_and_ignores_input_order() -> None:
     first = make_rule(rule_id="a", scope_type=PolicyScopeType.GLOBAL)
     second = make_rule(

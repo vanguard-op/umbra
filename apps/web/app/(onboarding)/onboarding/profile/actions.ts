@@ -7,6 +7,8 @@ import { getSessionApi } from "../../../../lib/api/server";
 
 import type { components } from "../../../../lib/api/schema";
 
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from "./time-zones";
+
 export type ProfileFailureCode =
   | "network"
   | "rate_limited"
@@ -60,9 +62,10 @@ function photoFrom(formData: FormData): File | null {
 /**
  * Saves Screen 4 and moves to Shadow Introduction (FEAT-001, EVT-004, NFR-038).
  *
- * The text profile is written first so a failed photo upload never discards the entered name or
- * locale; the screen then offers retry or continue-without-photo. A photo is validated against the
- * same type and size constraints the gateway enforces before it leaves the browser boundary.
+ * The text profile is written first so a failed photo upload never discards the entered name,
+ * locale, or time zone; the screen then offers retry or continue-without-photo. A photo is
+ * validated against the same type and size constraints the gateway enforces before it leaves the
+ * browser boundary. The time zone defaults to `Etc/UTC` and must be an IANA identifier.
  */
 export async function saveProfile(formData: FormData): Promise<ProfileOutcome> {
   const session = await getSessionApi();
@@ -70,8 +73,13 @@ export async function saveProfile(formData: FormData): Promise<ProfileOutcome> {
 
   const rawName = formData.get("displayName");
   const rawLocale = formData.get("locale");
+  const rawTimeZone = formData.get("timeZone");
   const displayName = typeof rawName === "string" ? rawName.trim() : "";
   const locale = typeof rawLocale === "string" ? rawLocale : "";
+  const timeZone =
+    typeof rawTimeZone === "string" && rawTimeZone.trim().length > 0
+      ? rawTimeZone.trim()
+      : DEFAULT_TIME_ZONE;
 
   if (displayName.length === 0 || displayName.length > 80 || !LOCALES.has(locale)) {
     return { ok: false, code: "validation" };
@@ -79,6 +87,7 @@ export async function saveProfile(formData: FormData): Promise<ProfileOutcome> {
   if (locale !== "en-US" && locale !== "en-GB") {
     return { ok: false, code: "validation" };
   }
+  if (!isValidTimeZone(timeZone)) return { ok: false, code: "validation" };
   const validatedLocale: components["schemas"]["locale"] = locale;
 
   const photo = photoFrom(formData);
@@ -90,7 +99,7 @@ export async function saveProfile(formData: FormData): Promise<ProfileOutcome> {
   }
 
   const profile = await session.client.call("updateCurrentUser", {
-    body: { displayName, locale: validatedLocale },
+    body: { displayName, locale: validatedLocale, timeZone },
   });
   if (!profile.ok) return mapFailure(profile.failure);
 

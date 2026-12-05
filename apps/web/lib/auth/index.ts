@@ -13,7 +13,10 @@ export {
 } from "./session";
 export {
   DEFAULT_AUTHENTICATED_PATH,
+  PENDING_ACCOUNT_ROUTES,
   SIGNED_OUT_ROUTES,
+  ageDestinationFor,
+  isPendingAccountRoute,
   isSignedOutRoute,
   returnPathFor,
   sanitizeReturnPath,

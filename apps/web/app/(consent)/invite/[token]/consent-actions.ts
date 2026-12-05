@@ -89,9 +89,9 @@ export interface DeclineInviteActionInput {
 /**
  * Declines an invitation without giving a reason (Flow 2, alternate path A).
  *
- * The contract has no separate decline-invite operation, so the invitation is resolved with no
- * shadow contact and the resulting pending friendship is declined at once: the link is consumed and
- * the request closes. Retrying with the same key replays the resolution and repeats only the decline.
+ * `declineInvite` consumes the invitation and closes the friendship in one transaction, so no
+ * pending friendship is visible between the writes. Retrying with the same key returns the first
+ * result instead of consuming the link twice.
  */
 export async function declineInviteAction(
   input: DeclineInviteActionInput,
@@ -107,25 +107,11 @@ export async function declineInviteAction(
   const auth = await sessionClient();
   if (!auth.ok) return { ok: false, code: auth.code };
 
-  const resolved = await auth.client.call("resolveInvite", {
+  const declined = await auth.client.call("declineInvite", {
     path: { inviteToken: token },
-    body: { shadowConsent: "none" },
     idempotencyKey,
   });
-  if (!resolved.ok) return { ok: false, code: inviteFailureCode(resolved.failure) };
-
-  const me = await auth.client.call("getCurrentUser");
-  if (!me.ok) return { ok: false, code: actionFailureCode(me.failure) };
-
-  if (resolved.data.addresseeId === me.data.id) {
-    const declined = await auth.client.call("decideFriendship", {
-      path: { friendshipId: resolved.data.id },
-      body: { status: "declined" },
-    });
-    if (!declined.ok && declined.failure.code !== "conflict") {
-      return { ok: false, code: actionFailureCode(declined.failure) };
-    }
-  }
+  if (!declined.ok) return { ok: false, code: inviteFailureCode(declined.failure) };
 
   redirect("/friends/requests?invite=declined");
 }

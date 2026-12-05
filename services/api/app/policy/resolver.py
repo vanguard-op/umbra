@@ -138,9 +138,9 @@ def quiet_hours_active(rule: PolicyRule, now: datetime) -> bool:
     """Return whether ``now`` falls in the matched rule's quiet window.
 
     ``now`` is the owner's local time: the caller supplies it, because the rule
-    carries no timezone. The start is inclusive and the end is exclusive. An
-    overnight window (end before start) is honoured defensively even though the
-    editor rejects it.
+    carries no timezone. The start is inclusive and the end is exclusive. Equal
+    bounds mean no window; a start later than the end is an overnight window that
+    wraps midnight.
     """
     if not rule.quiet_start or not rule.quiet_end:
         return False

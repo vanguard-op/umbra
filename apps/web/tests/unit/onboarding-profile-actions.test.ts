@@ -20,6 +20,7 @@ function profileBody(overrides: Record<string, string> = {}): FormData {
   const body = new FormData();
   body.set("displayName", overrides.displayName ?? "Dana Whitfield");
   body.set("locale", overrides.locale ?? "en-US");
+  body.set("timeZone", overrides.timeZone ?? "Etc/UTC");
   return body;
 }
 
@@ -40,13 +41,35 @@ describe("Profile Setup actions (FEAT-001, EVT-004, NFR-038)", () => {
     const outcome = await saveProfile(profileBody());
 
     expect(mocks.call).toHaveBeenCalledWith("updateCurrentUser", {
-      body: { displayName: "Dana Whitfield", locale: "en-US" },
+      body: { displayName: "Dana Whitfield", locale: "en-US", timeZone: "Etc/UTC" },
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/onboarding/profile");
     expect(outcome).toEqual({ ok: true, destination: "/onboarding/shadow" });
   });
 
-  it("rejects an empty or overlong name and an unsupported locale before writing", async () => {
+  it("submits the chosen IANA time zone", async () => {
+    mocks.call.mockResolvedValue({ ok: true, data: {} });
+
+    await saveProfile(profileBody({ timeZone: "Europe/Berlin" }));
+
+    expect(mocks.call).toHaveBeenCalledWith("updateCurrentUser", {
+      body: { displayName: "Dana Whitfield", locale: "en-US", timeZone: "Europe/Berlin" },
+    });
+  });
+
+  it("falls back to Etc/UTC when the form omits the time zone", async () => {
+    mocks.call.mockResolvedValue({ ok: true, data: {} });
+    const body = profileBody();
+    body.delete("timeZone");
+
+    await saveProfile(body);
+
+    expect(mocks.call).toHaveBeenCalledWith("updateCurrentUser", {
+      body: { displayName: "Dana Whitfield", locale: "en-US", timeZone: "Etc/UTC" },
+    });
+  });
+
+  it("rejects an empty or overlong name, an unsupported locale, and an invalid time zone before writing", async () => {
     await expect(saveProfile(profileBody({ displayName: "   " }))).resolves.toEqual({
       ok: false,
       code: "validation",
@@ -55,6 +78,10 @@ describe("Profile Setup actions (FEAT-001, EVT-004, NFR-038)", () => {
       saveProfile(profileBody({ displayName: "a".repeat(81) })),
     ).resolves.toEqual({ ok: false, code: "validation" });
     await expect(saveProfile(profileBody({ locale: "fr-FR" }))).resolves.toEqual({
+      ok: false,
+      code: "validation",
+    });
+    await expect(saveProfile(profileBody({ timeZone: "Mars/Olympus_Mons" }))).resolves.toEqual({
       ok: false,
       code: "validation",
     });

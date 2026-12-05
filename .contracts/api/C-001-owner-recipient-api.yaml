@@ -1,6 +1,6 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-6
-x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
+x-contract-status: frozen-revision-9
+x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
     settledBy: P1-02
@@ -20,6 +20,15 @@ x-contract-revisions:
   - revision: 6
     settledBy: '#202'
     summary: Defer the durable previous-action projection to the FEAT-008 action log; the approvals list no longer carries previousAction, while the decision response keeps it so the owner still sees both versions at decision time.
+  - revision: 7
+    settledBy: '#206'
+    summary: Add an authenticated invite decline that closes the Invite and the Friendship in one transaction, records no reason, and replaces the non-atomic resolve-with-none followed by a declined decision (FEAT-003, Flow 2 alternate path A, Screen 10).
+  - revision: 8
+    settledBy: '#212'
+    summary: Project MessageHold on message and thread-history reads so a held or blocked message carries its hold identifier, category, severity, reason, status, and timestamps in the same projection; reviewer identity stays server-side and severity is the only classifier score exposed (FEAT-011, Screen 8, EVT-024, EVT-025).
+  - revision: 9
+    settledBy: '#233'
+    summary: Let UpdatePolicyRuleRequest clear PolicyRule.spendLimitCents with null while an omitted field still means unchanged; a cleared limit leaves no spend ceiling so the resolver applies no limit under the rule, and it differs from zero, which blocks spending (FEAT-005, Screen 13).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -96,6 +105,7 @@ idempotency:
     - POST /v1/actions/{actionId}/undo
     - POST /v1/approvals/{approvalId}/decision
     - POST /v1/invites/{inviteToken}/resolution
+    - POST /v1/invites/{inviteToken}/decline
   purchaseCoverage: Action execution covers purchase actions; the same key prevents a second payment
   replay: The same key with the same payload returns the first result; the same key with a different payload returns 409
 
@@ -110,6 +120,8 @@ conventions:
     - User.photoUrl is the authenticated read path /v1/users/me/photo; the object key never leaves the server and photo bytes are served only through authenticated requests (NFR-038)
     - UserSummary.photoUrl is deliberately absent because the photo read is owner-scoped; another person's object key or photo path is never exposed to a client
     - PasskeyCredential.credentialId, publicKey, and signatureCounter are never returned; the owner device list exposes only the stable id, transports, createdAt, and lastUsedAt (NFR-013, NFR-019)
+    - MessageHold.reviewedByUserId is never returned on the owner and recipient surface; a sender sees the hold identifier, category, severity, reason, status, and its timestamps, but never the reviewer's identity (FEAT-011, Screen 8)
+    - MessageHold.severity is the only classifier score a sender sees; no raw score, token, or model detail beyond the entity's 0-to-1 severity reaches a client (FEAT-011)
 
 guarantees:
   - Every write is validated against the declared schema before persistence (NFR-018)
@@ -119,6 +131,10 @@ guarantees:
   - A replayed idempotent write never creates a second message, event, or payment (FEAT-006)
   - A consent withdrawal stops new shadow messages immediately and makes the thread read-only (FEAT-010)
   - A single-use invite resolves at most once; an expired, revoked, or already resolved link creates no friendship (FEAT-003)
+  - A message withheld by the delivery gate is returned with its MessageHold in the same message projection; Message.status carries held or blocked and the hold carries its identifier, category, severity, reason, status, createdAt, and reviewedAt (FEAT-011, Screen 8, EVT-024)
+  - A hold names its review outcome through MessageHold.status and reviewedAt, so a sender can tell a message held for review from one a reviewer blocked; the reviewer's identity is never part of that projection (FEAT-011, Screen 8)
+  - A held message carrying the self_harm category returns the reason and category the client uses to show crisis resources (FEAT-011, Screen 8, EVT-025)
+  - A declined invite is consumed and its Friendship ends declined in one transaction, so the link is unusable and no pending friendship is observable; neither party sees a reason, and the requester sees only that the request closed (FEAT-003, Flow 2 alternate path A, Screen 10)
   - A pending invite expires seven days after creation (FEAT-003)
   - Profile photos accept JPEG, PNG, or WebP up to 5 MB and are stored under a per-owner key (NFR-038)
   - The owner's profile photo is read only through GET /v1/users/me/photo; the object key never reaches a client (NFR-038)
@@ -166,6 +182,7 @@ operations:
   - {method: POST, path: '/v1/invites', operationId: createInvite}
   - {method: GET, path: '/v1/invites/{inviteToken}', operationId: getInviteContext}
   - {method: POST, path: '/v1/invites/{inviteToken}/resolution', operationId: resolveInvite}
+  - {method: POST, path: '/v1/invites/{inviteToken}/decline', operationId: declineInvite}
   - {method: GET, path: '/v1/friend-groups', operationId: listFriendGroups}
   - {method: POST, path: '/v1/friend-groups', operationId: createFriendGroup}
   - {method: PATCH, path: '/v1/friend-groups/{groupId}', operationId: updateFriendGroup}

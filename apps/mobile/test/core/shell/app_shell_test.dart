@@ -85,8 +85,8 @@ void main() {
     await pumpApp(tester, session: const SignedOut());
 
     expect(find.text('Umbra'), findsOneWidget);
-    expect(find.text('Plans, handled quietly.'), findsOneWidget);
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Your shadow, in the room.'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
@@ -99,7 +99,8 @@ void main() {
     );
 
     expect(find.byType(NavigationBar), findsNothing);
-    expect(find.text('Get started'), findsNothing);
-    expect(find.text('Umbra'), findsOneWidget);
+    expect(find.text('Finish activating your account.'), findsOneWidget);
+    expect(find.text('Confirm my age'), findsOneWidget);
+    expect(find.text('Umbra'), findsNothing);
   });
 }

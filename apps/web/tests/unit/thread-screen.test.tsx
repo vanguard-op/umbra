@@ -207,7 +207,10 @@ beforeEach(() => {
   actions.withdrawThreadConsent.mockResolvedValue({ ok: true, data: FRIENDSHIP });
   actions.decideThreadApproval.mockResolvedValue({
     ok: true,
-    data: { ...APPROVAL.approval, status: "approved" },
+    data: {
+      approval: { ...APPROVAL.approval, status: "approved" },
+      action: { ...ACTION, status: "approved" },
+    },
   });
 });
 
@@ -255,10 +258,17 @@ describe("ThreadScreen", () => {
       {
         messageId: "m-held",
         category: "self_harm",
+        severity: 0.82,
         reason: "The message describes self-harm intent.",
         status: "held",
       },
-      { messageId: "m-hidden", category: "self_harm", reason: "Hidden", status: "held" },
+      {
+        messageId: "m-hidden",
+        category: "self_harm",
+        severity: 0.9,
+        reason: "Hidden",
+        status: "held",
+      },
     ];
 
     const { events } = renderScreen({
@@ -270,6 +280,7 @@ describe("ThreadScreen", () => {
     expect(screen.getByText("This thread is paused")).toBeVisible();
     expect(screen.getByText("This message is held for review")).toBeVisible();
     expect(screen.getByText("Self-harm risk")).toBeVisible();
+    expect(screen.getByText("82%")).toBeVisible();
     expect(screen.getByText("The message describes self-harm intent.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute(
       "href",
@@ -287,6 +298,38 @@ describe("ThreadScreen", () => {
     expect(events.find((event) => event.name === "crisis_resource_shown")?.payload).toEqual({
       category: "self_harm",
     });
+  });
+
+  it("renders a blocked message with its projected category, severity, and reason", () => {
+    const blocked = message({
+      id: "m-blocked",
+      body: "I know where he lives.",
+      senderShadowId: "s1",
+      disclosureLabel: "Dana's shadow",
+      status: "blocked",
+    });
+
+    renderScreen({
+      messages: [blocked],
+      heldMessages: [
+        {
+          messageId: "m-blocked",
+          category: "violence",
+          severity: 0.74,
+          reason: "The message describes violence toward another person.",
+          status: "blocked",
+        },
+      ],
+    });
+
+    expect(screen.getByText("This message was blocked")).toBeVisible();
+    expect(screen.getByText("Violence risk")).toBeVisible();
+    expect(screen.getByText("74%")).toBeVisible();
+    expect(screen.getByText("The message describes violence toward another person.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Contact support" })).toHaveAttribute(
+      "href",
+      "mailto:support@umbra.app",
+    );
   });
 
   it("approves a ready request and leaves the action detail exits disabled", async () => {
@@ -307,6 +350,85 @@ describe("ThreadScreen", () => {
     );
     expect(await screen.findByText("Approved. Your shadow can continue.")).toBeVisible();
     await waitFor(() => expect(eventNames(events)).toContain("action_approved"));
+  });
+
+  it("edits the plan and amount before approving and shows both versions", async () => {
+    const editedDescription = "Book a table for four on Saturday at 8:00 PM.";
+    actions.decideThreadApproval.mockResolvedValue({
+      ok: true,
+      data: {
+        approval: { ...APPROVAL.approval, status: "approved" },
+        action: {
+          ...ACTION,
+          status: "approved",
+          description: editedDescription,
+          costCents: 1800,
+        },
+        previousAction: ACTION,
+      },
+    });
+
+    const { events } = renderScreen({ approval: APPROVAL });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Plan and time"), {
+      target: { value: editedDescription },
+    });
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "18.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve edited action" }));
+
+    await waitFor(() =>
+      expect(actions.decideThreadApproval).toHaveBeenCalledWith(
+        expect.objectContaining({
+          threadId: "t1",
+          approvalId: "ap1",
+          status: "approved",
+          edits: { description: editedDescription, costCents: 1800 },
+        }),
+      ),
+    );
+    expect(await screen.findByText("Approved with your changes.")).toBeVisible();
+    expect(screen.getByText("Approved plan")).toBeVisible();
+    expect(screen.getByText(editedDescription)).toBeVisible();
+    expect(screen.getByText("Proposed plan")).toBeVisible();
+    expect(screen.getByText("$18.00")).toBeVisible();
+    expect(screen.getAllByText("$12.50").length).toBeGreaterThan(1);
+    await waitFor(() => expect(eventNames(events)).toContain("action_approved"));
+  });
+
+  it("refuses an edit that changes nothing", () => {
+    renderScreen({ approval: APPROVAL });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve edited action" }));
+
+    expect(screen.getByText("Change the plan or amount before approving.")).toBeVisible();
+    expect(actions.decideThreadApproval).not.toHaveBeenCalled();
+  });
+
+  it("denies an approval without sending edits", async () => {
+    actions.decideThreadApproval.mockResolvedValue({
+      ok: true,
+      data: {
+        approval: { ...APPROVAL.approval, status: "denied" },
+        action: { ...ACTION, status: "denied" },
+      },
+    });
+
+    const { events } = renderScreen({ approval: APPROVAL });
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+
+    await waitFor(() =>
+      expect(actions.decideThreadApproval).toHaveBeenCalledWith(
+        expect.objectContaining({ threadId: "t1", approvalId: "ap1", status: "denied" }),
+      ),
+    );
+    const call = actions.decideThreadApproval.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(call).not.toHaveProperty("edits");
+    expect(
+      await screen.findByText("Denied. Your shadow will tell the other side that the plan changed."),
+    ).toBeVisible();
+    await waitFor(() => expect(eventNames(events)).toContain("action_denied"));
   });
 
   it("explains an expired request and asks the shadow for a new plan", () => {

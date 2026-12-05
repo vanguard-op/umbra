@@ -61,6 +61,7 @@ async def test_list_approvals_returns_the_approval_and_its_action(
     assert body["items"][0]["approval"]["status"] == "pending"
     assert body["items"][0]["action"]["id"] == result.action.id
     assert body["items"][0]["action"]["costCents"] == 2500
+    assert "previousAction" not in body["items"][0]
 
 
 async def test_list_approvals_filters_by_action_and_pages(

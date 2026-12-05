@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from conversation_helpers import FakeTurnClient
+from conversation_helpers import FakeSafetyJobQueue, FakeTurnClient
 from fastapi import FastAPI
 from sqlalchemy import event
 
@@ -56,8 +56,17 @@ def turn_client() -> FakeTurnClient:
 
 
 @pytest.fixture
+def safety_jobs() -> FakeSafetyJobQueue:
+    return FakeSafetyJobQueue()
+
+
+@pytest.fixture
 def app(
-    database: Database, fake_redis, settings: Settings, turn_client: FakeTurnClient
+    database: Database,
+    fake_redis,
+    settings: Settings,
+    turn_client: FakeTurnClient,
+    safety_jobs: FakeSafetyJobQueue,
 ) -> FastAPI:
     application = FastAPI()
     register_exception_handlers(application)
@@ -72,6 +81,7 @@ def app(
         fake_redis, settings.idempotency_ttl_seconds
     )
     application.state.turn_client = turn_client
+    application.state.safety_jobs = safety_jobs
     application.dependency_overrides[get_database] = lambda: database
     application.dependency_overrides[get_redis] = lambda: fake_redis
     return application

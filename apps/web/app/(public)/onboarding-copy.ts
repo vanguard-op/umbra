@@ -111,6 +111,8 @@ export interface OnboardingCopy {
       enUS: string;
       enGB: string;
     };
+    timeZoneLabel: string;
+    timeZoneHint: string;
     continue: string;
     photoTypeError: string;
     photoSizeError: string;
@@ -262,6 +264,8 @@ const enUS: OnboardingCopy = {
       enUS: "English (United States)",
       enGB: "English (United Kingdom)",
     },
+    timeZoneLabel: "Time zone",
+    timeZoneHint: "Sets when your digest arrives and when quiet hours apply.",
     continue: "Continue",
     photoTypeError: "Use a JPEG, PNG, or WebP image.",
     photoSizeError: "That image is larger than 5 MB.",

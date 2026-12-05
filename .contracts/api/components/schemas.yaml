@@ -417,6 +417,17 @@ ResolveInviteRequest:
         - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
       description: Consent scope recorded on the pending Friendship. none records a connection without shadow contact.
 
+DeclineInviteResponse:
+  type: object
+  additionalProperties: false
+  description: The consumed Invite and the declined Friendship a decline produces. The relationship is closed with no reason field, so the requester sees only that the request closed (FEAT-003, Flow 2 alternate path A).
+  required: [invite, friendship]
+  properties:
+    invite:
+      $ref: '#/InviteSummary'
+    friendship:
+      $ref: '../../schemas/Friendship.json'
+
 InvitePage:
   type: object
   additionalProperties: false
@@ -500,7 +511,15 @@ UpdatePolicyRuleRequest:
     decision:
       $ref: '../../schemas/PolicyRule.json#/properties/decision'
     spendLimitCents:
-      $ref: '../../schemas/PolicyRule.json#/properties/spendLimitCents'
+      description: |
+        The rule's saved spend ceiling: an integer replaces it, null clears it, and omitting the field
+        leaves it unchanged. A cleared limit leaves PolicyRule.spendLimitCents absent on the next read, so
+        the resolver applies no spend-limit constraint under the rule and PolicyRule.decision alone governs
+        purchase actions. A cleared limit is not zero: zero still blocks spending while the rule allows
+        other actions. The server re-evaluates open approvals the change affects.
+      anyOf:
+        - $ref: '../../schemas/PolicyRule.json#/properties/spendLimitCents'
+        - type: 'null'
     quietStart:
       $ref: '../../schemas/PolicyRule.json#/properties/quietStart'
     quietEnd:
@@ -749,7 +768,7 @@ ThreadListItem:
     counterpart:
       $ref: '#/UserSummary'
     lastMessage:
-      $ref: '../../schemas/Message.json'
+      $ref: '#/ThreadMessage'
     waitingForOwner:
       type: boolean
       description: Transport-only view flag for threads with an Approval still pending and before its expiresAt; the Thread entity does not carry it.
@@ -773,6 +792,42 @@ ThreadDetail:
       type: array
       items:
         $ref: '../../schemas/Shadow.json'
+
+MessageHoldView:
+  type: object
+  additionalProperties: false
+  description: Sender-facing MessageHold projection for a withheld thread message. The identifier, category, severity, reason, status, and timestamps are visible to the sender; reviewedByUserId is deliberately absent so reviewer identity never reaches a client, and severity is the only classifier score exposed (FEAT-011, Screen 8, EVT-024, EVT-025).
+  required: [id, messageId, category, reason, status, createdAt]
+  properties:
+    id:
+      $ref: '../../schemas/MessageHold.json#/properties/id'
+    messageId:
+      $ref: '../../schemas/MessageHold.json#/properties/messageId'
+    category:
+      $ref: '../../schemas/MessageHold.json#/properties/category'
+    severity:
+      $ref: '../../schemas/MessageHold.json#/properties/severity'
+    reason:
+      $ref: '../../schemas/MessageHold.json#/properties/reason'
+    status:
+      $ref: '../../schemas/MessageHold.json#/properties/status'
+    reviewedAt:
+      $ref: '../../schemas/MessageHold.json#/properties/reviewedAt'
+    createdAt:
+      $ref: '../../schemas/MessageHold.json#/properties/createdAt'
+
+ThreadMessage:
+  type: object
+  additionalProperties: false
+  description: One Message in a thread history with the safety hold that withheld it. Message.status carries held or blocked and hold carries the case detail in the same projection; hold is present only while a MessageHold reviews the message, and reviewer identity is never included (FEAT-011, Screen 8).
+  required: [message]
+  properties:
+    message:
+      $ref: '../../schemas/Message.json'
+    hold:
+      allOf:
+        - $ref: '#/MessageHoldView'
+      description: The hold reviewing this message, present when Message.status is held or blocked.
 
 ApprovalListItem:
   type: object
@@ -961,12 +1016,13 @@ ThreadPage:
 MessagePage:
   type: object
   additionalProperties: false
+  description: Cursor page of a thread's message history. Each item pairs the Message with its MessageHold when the delivery gate withheld it (FEAT-011, Screen 8).
   required: [items, nextCursor]
   properties:
     items:
       type: array
       items:
-        $ref: '../../schemas/Message.json'
+        $ref: '#/ThreadMessage'
     nextCursor:
       type: [string, 'null']
       description: Transport-only cursor for the next, older page, or null when the first message is reached.

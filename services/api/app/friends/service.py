@@ -28,6 +28,7 @@ from app.friends.schemas import (
     CreateFriendshipRequest,
     CreateInviteRequest,
     DecideFriendshipRequest,
+    DeclineInviteResponse,
     FriendGroupMemberModel,
     FriendGroupMemberPage,
     FriendGroupModel,
@@ -518,6 +519,87 @@ class FriendGraphService:
         if payload.shadowConsent != ShadowConsent.NONE:
             self._analytics.shadow_consent_granted(
                 user_id=recipient_id, shadow_consent=consent
+            )
+        return result
+
+    async def decline_invite(
+        self, *, recipient_id: str, token: str
+    ) -> DeclineInviteResponse:
+        """Decline an invitation, closing the invite and the friendship in one transaction.
+
+        C-001 revision 7 replaces resolve-with-none followed by a declined decision: the
+        invite is consumed and the friendship ends declined with the none consent scope in
+        the same unit of work, with no reason recorded (FEAT-003, Flow 2 alternate path A).
+        """
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            invite = await repository.get_invite_by_hash(
+                uow.session, token_hash, for_update=True
+            )
+            if invite is None:
+                raise _not_found("The invitation is not available.")
+            if invite.status == InviteStatus.PENDING and _as_utc(invite.expires_at) <= now:
+                invite.status = InviteStatus.EXPIRED
+                await uow.commit()
+                raise ProblemException(
+                    status=409,
+                    detail="The invitation has expired. Ask the owner for a new one.",
+                )
+            if invite.status != InviteStatus.PENDING:
+                raise ProblemException(
+                    status=409,
+                    detail="The invitation was already used or withdrawn.",
+                )
+            if invite.owner_id == recipient_id:
+                raise ProblemException(
+                    status=403, detail="The owner cannot decline their own invitation."
+                )
+            owner = await self._counterparts.get(invite.owner_id)
+            if owner is None:
+                raise ProblemException(
+                    status=409, detail="The invitation is no longer available."
+                )
+            if await repository.get_block_between(
+                uow.session, user_id=owner.id, blocked_user_id=recipient_id
+            ) or await repository.get_block_between(
+                uow.session, user_id=recipient_id, blocked_user_id=owner.id
+            ):
+                raise ProblemException(
+                    status=403, detail="The invitation is not available for this account."
+                )
+
+            friendship = await repository.find_friendship_between(
+                uow.session, owner.id, recipient_id
+            )
+            if friendship is not None:
+                if friendship.status != FriendshipStatus.PENDING:
+                    raise ProblemException(
+                        status=409,
+                        detail="A friendship already exists between the accounts.",
+                    )
+            else:
+                friendship = await repository.add_friendship(
+                    uow.session,
+                    requester_id=owner.id,
+                    addressee_id=recipient_id,
+                    status=FriendshipStatus.DECLINED,
+                    shadow_consent=ShadowConsent.NONE,
+                    created_at=now,
+                )
+            friendship.status = FriendshipStatus.DECLINED
+            friendship.shadow_consent = ShadowConsent.NONE
+            friendship.responded_at = now
+            invite.status = InviteStatus.RESOLVED
+            invite.friendship_id = friendship.id
+            invite.resolved_at = now
+            result = DeclineInviteResponse(
+                invite=InviteSummary(
+                    id=invite.id,
+                    status=invite.status,
+                    expiresAt=_as_utc(invite.expires_at),
+                ),
+                friendship=_friendship_model(friendship),
             )
         return result
 

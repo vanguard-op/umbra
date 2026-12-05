@@ -75,8 +75,80 @@ class ApiClient {
     String? idempotencyKey,
     bool authenticated = true,
     bool refreshOnUnauthorized = true,
+  }) {
+    return _sendWithRetry(
+      method: method,
+      uri: _resolve(path, query),
+      body: body,
+      idempotencyKey: idempotencyKey,
+      authenticated: authenticated,
+      refreshOnUnauthorized: refreshOnUnauthorized,
+    );
+  }
+
+  /// Sends a multipart form with one file part (C-001 profile photo upload).
+  ///
+  /// The same bearer, correlation, refresh, and typed-failure rules as [send]
+  /// apply, so a feature never constructs its own authenticated request.
+  Future<Map<String, Object?>> postMultipartJson(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    required String contentType,
+    Map<String, String> fields = const {},
+    bool authenticated = true,
+  }) async => asObjectMap(
+    await _sendWithRetry(
+      method: 'POST',
+      uri: _resolve(path, null),
+      multipart: _MultipartPayload(
+        field: field,
+        bytes: bytes,
+        filename: filename,
+        contentType: contentType,
+        fields: fields,
+      ),
+      authenticated: authenticated,
+      refreshOnUnauthorized: true,
+    ),
+  );
+
+  /// Sends a multipart form with one file part, replacing an existing file
+  /// (C-001 profile photo replace).
+  Future<Map<String, Object?>> putMultipartJson(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    required String contentType,
+    Map<String, String> fields = const {},
+    bool authenticated = true,
+  }) async => asObjectMap(
+    await _sendWithRetry(
+      method: 'PUT',
+      uri: _resolve(path, null),
+      multipart: _MultipartPayload(
+        field: field,
+        bytes: bytes,
+        filename: filename,
+        contentType: contentType,
+        fields: fields,
+      ),
+      authenticated: authenticated,
+      refreshOnUnauthorized: true,
+    ),
+  );
+
+  Future<Object?> _sendWithRetry({
+    required String method,
+    required Uri uri,
+    Object? body,
+    String? idempotencyKey,
+    _MultipartPayload? multipart,
+    bool authenticated = true,
+    bool refreshOnUnauthorized = true,
   }) async {
-    final uri = _resolve(path, query);
     final correlationId = _uuid.v4();
     var retried = false;
 
@@ -84,7 +156,7 @@ class ApiClient {
       final headers = <String, String>{
         'Accept': 'application/json',
         'X-Correlation-Id': correlationId,
-        'Content-Type': ?_contentType(body),
+        'Content-Type': ?(multipart == null ? _contentType(body) : null),
         'Idempotency-Key': ?idempotencyKey,
       };
       final tokens = _sessionStore.current;
@@ -92,50 +164,21 @@ class ApiClient {
         headers['Authorization'] = 'Bearer ${tokens.accessToken}';
       }
 
-      http.Response response;
-      try {
-        final request = http.Request(method, uri)..headers.addAll(headers);
-        if (body != null) {
-          request.body = jsonEncode(body);
-        }
-        final streamed = await _httpClient
-            .send(request)
-            .timeout(_requestTimeout);
-        response = await http.Response.fromStream(streamed)
-            .timeout(_requestTimeout);
-      } on TimeoutException {
-        throw ApiException(
-          NetworkFailure(
-            detail: 'The request timed out.',
-            correlationId: correlationId,
-          ),
-        );
-      } on SocketException {
-        throw ApiException(
-          NetworkFailure(
-            detail: 'The device could not reach the API.',
-            correlationId: correlationId,
-          ),
-        );
-      } on http.ClientException catch (error) {
-        throw ApiException(
-          NetworkFailure(detail: error.message, correlationId: correlationId),
-        );
-      } on HandshakeException {
-        throw ApiException(
-          NetworkFailure(
-            detail: 'The secure connection to the API failed.',
-            correlationId: correlationId,
-          ),
-        );
-      }
+      final request = _buildRequest(
+        method: method,
+        uri: uri,
+        headers: headers,
+        body: body,
+        multipart: multipart,
+      );
+      final response = await _perform(request, correlationId);
 
       if (response.statusCode == 401 &&
           authenticated &&
           refreshOnUnauthorized &&
           !retried &&
-          !path.endsWith('/auth/refresh') &&
-          !path.endsWith('/auth/sign-out')) {
+          !uri.path.endsWith('/auth/refresh') &&
+          !uri.path.endsWith('/auth/sign-out')) {
         retried = true;
         final refreshed = await refreshTokens();
         if (refreshed) {
@@ -151,6 +194,70 @@ class ApiClient {
       }
 
       return _decode(response, correlationId);
+    }
+  }
+
+  http.BaseRequest _buildRequest({
+    required String method,
+    required Uri uri,
+    required Map<String, String> headers,
+    Object? body,
+    _MultipartPayload? multipart,
+  }) {
+    if (multipart != null) {
+      final request = http.MultipartRequest(method, uri)
+        ..headers.addAll(headers)
+        ..fields.addAll(multipart.fields)
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            multipart.field,
+            multipart.bytes,
+            filename: multipart.filename,
+            contentType: http.MediaType.parse(multipart.contentType),
+          ),
+        );
+      return request;
+    }
+
+    final request = http.Request(method, uri)..headers.addAll(headers);
+    if (body != null) {
+      request.body = jsonEncode(body);
+    }
+    return request;
+  }
+
+  Future<http.Response> _perform(
+    http.BaseRequest request,
+    String correlationId,
+  ) async {
+    try {
+      final streamed = await _httpClient.send(request).timeout(_requestTimeout);
+      return await http.Response.fromStream(streamed).timeout(_requestTimeout);
+    } on TimeoutException {
+      throw ApiException(
+        NetworkFailure(
+          detail: 'The request timed out.',
+          correlationId: correlationId,
+        ),
+      );
+    } on SocketException {
+      throw ApiException(
+        NetworkFailure(
+          detail: 'The device could not reach the API.',
+          correlationId: correlationId,
+        ),
+      );
+    } on http.ClientException catch (error) {
+      throw ApiException(
+        NetworkFailure(detail: error.message, correlationId: correlationId),
+      );
+    } on HandshakeException {
+      throw ApiException(
+        NetworkFailure(
+          detail: 'The secure connection to the API failed.',
+          correlationId: correlationId,
+        ),
+      );
     }
   }
 
@@ -287,6 +394,22 @@ class ApiClient {
     final seconds = raw == null ? null : int.tryParse(raw);
     return seconds == null ? null : Duration(seconds: seconds);
   }
+}
+
+class _MultipartPayload {
+  const _MultipartPayload({
+    required this.field,
+    required this.bytes,
+    required this.filename,
+    required this.contentType,
+    required this.fields,
+  });
+
+  final String field;
+  final List<int> bytes;
+  final String filename;
+  final String contentType;
+  final Map<String, String> fields;
 }
 
 /// Narrows a decoded C-001 object, reporting a contract breach as a typed

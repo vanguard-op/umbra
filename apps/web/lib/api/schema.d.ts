@@ -508,6 +508,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/invites/{inviteToken}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an invitation without giving a reason. Derived from Invite, Friendship, FEAT-003, Flow 2 alternate path A, and Screen 10.
+         * @description The signed-in recipient declines the invitation. One transaction marks the Invite resolved and
+         *     consumed and records the Friendship declined with the none consent scope and no reason, so the
+         *     link can never be used again and the requester sees only that the request closed (FEAT-003,
+         *     Flow 2 alternate path A, Screen 10). No pending Friendship or usable link is observable after a
+         *     successful decline. An unknown token returns 404; a resolved, revoked, or expired token returns
+         *     409. Resolving or declining the same invitation never creates a duplicate Friendship.
+         */
+        post: operations["declineInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/friend-groups": {
         parameters: {
             query?: never;
@@ -1742,6 +1767,11 @@ export interface components {
         ResolveInviteRequest: {
             /** @description Consent scope recorded on the pending Friendship. none records a connection without shadow contact. */
             shadowConsent: components["schemas"]["shadowConsent"];
+        };
+        /** @description The consumed Invite and the declined Friendship a decline produces. The relationship is closed with no reason field, so the requester sees only that the request closed (FEAT-003, Flow 2 alternate path A). */
+        DeclineInviteResponse: {
+            invite: components["schemas"]["InviteSummary"];
+            friendship: components["schemas"]["Friendship"];
         };
         /**
          * FriendGroup
@@ -3858,6 +3888,63 @@ export interface operations {
                 };
             };
             422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    declineInvite: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key that makes the write safe to retry. Transport-only envelope; a replay with the same key returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Opaque single-use token from the shareable invite link. Sensitive; it is never logged. */
+                inviteToken: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The consumed invitation and the declined Friendship, closed together in one transaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclineInviteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller owns the invitation and cannot decline it, a block stands between the accounts, or the caller is otherwise outside the ownership boundary. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The token is unknown. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The invitation was already resolved or declined, was revoked, or has expired; no friendship is created. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

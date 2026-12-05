@@ -30,11 +30,14 @@ _SCOPED_TYPES = frozenset({PolicyScopeType.RELATIONSHIP, PolicyScopeType.GROUP})
 
 
 def validate_quiet_window(start: str, end: str) -> None:
-    """Reject a malformed or non-advancing quiet-hours window (Screen 13)."""
+    """Reject a malformed quiet-hours window (FEAT-005, Screen 13).
+
+    Equal bounds are valid and mean no window. A start later than the end is a
+    valid overnight window that wraps midnight. Only a boundary that is not a
+    local clock time is rejected.
+    """
     if not _TIME_PATTERN.match(start) or not _TIME_PATTERN.match(end):
         raise ValueError("quiet hours must use HH:MM or HH:MM:SS")
-    if end <= start:
-        raise ValueError("quiet hours must end after they start")
 
 
 def validate_scope(scope_type: PolicyScopeType, scope_id: str | None) -> None:

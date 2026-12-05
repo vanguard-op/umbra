@@ -12,6 +12,7 @@ abstract class User with _$User {
     required String email,
     String? photoUrl,
     required String locale,
+    @Default('Etc/UTC') String timeZone,
     required String role,
     DateTime? ageAttestedAt,
     required String status,

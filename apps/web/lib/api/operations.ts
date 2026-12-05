@@ -39,6 +39,7 @@ export const OPERATIONS = {
   createInvite: { method: "POST", path: "/v1/invites" },
   getInviteContext: { method: "GET", path: "/v1/invites/{inviteToken}" },
   resolveInvite: { method: "POST", path: "/v1/invites/{inviteToken}/resolution" },
+  declineInvite: { method: "POST", path: "/v1/invites/{inviteToken}/decline" },
   listFriendGroups: { method: "GET", path: "/v1/friend-groups" },
   createFriendGroup: { method: "POST", path: "/v1/friend-groups" },
   updateFriendGroup: { method: "PATCH", path: "/v1/friend-groups/{groupId}" },

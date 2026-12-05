@@ -324,3 +324,156 @@ async def test_invite_email_must_be_an_address(
     )
 
     assert response.status_code == 422
+
+
+async def test_decline_consumes_the_invite_and_closes_the_friendship_atomically(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+    key = str(uuid4())
+
+    dropped = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(jonas.id)), "Idempotency-Key": key},
+    )
+
+    assert dropped.status_code == 200
+    body = dropped.json()
+    assert body["invite"]["status"] == "resolved"
+    assert body["friendship"]["status"] == "declined"
+    assert body["friendship"]["shadowConsent"] == "none"
+    assert body["friendship"]["requesterId"] == dana.id
+    assert body["friendship"]["addresseeId"] == jonas.id
+    assert body["friendship"]["respondedAt"]
+    assert "reason" not in dropped.text
+
+    listing = await client.get("/v1/invites", headers=await auth(dana.id))
+    invite = listing.json()["items"][0]
+    assert invite["status"] == "resolved"
+    assert invite["friendshipId"] == body["friendship"]["id"]
+
+    async with database.session() as session:
+        rows = (await session.scalars(Friendship.__table__.select())).all()
+        stored_invite = await session.get(Invite, body["invite"]["id"])
+        stored_friendship = await session.get(Friendship, body["friendship"]["id"])
+    assert len(rows) == 1
+    assert stored_friendship.status == FriendshipStatus.DECLINED
+    assert stored_invite.status == InviteStatus.RESOLVED
+
+
+async def test_decline_replays_with_the_same_key_and_rejects_a_second_decline(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+    key = str(uuid4())
+
+    first = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(jonas.id)), "Idempotency-Key": key},
+    )
+    replay = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(jonas.id)), "Idempotency-Key": key},
+    )
+    second = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert first.status_code == 200
+    assert replay.status_code == 200
+    assert replay.json() == first.json()
+    assert second.status_code == 409
+
+    async with database.session() as session:
+        assert len((await session.scalars(Friendship.__table__.select())).all()) == 1
+
+
+async def test_decline_requires_an_idempotency_key(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+
+    response = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers=await auth(jonas.id),
+    )
+
+    assert response.status_code == 422
+
+
+async def test_owner_cannot_decline_their_own_invite(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+
+    response = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(dana.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert response.status_code == 403
+
+
+async def test_expired_invite_cannot_be_declined(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = "expired-decline-token"
+    invite = await create_invite(
+        database,
+        owner_id=dana.id,
+        token_hash=_hash(token),
+        expires_at=datetime.now(UTC) - timedelta(hours=1),
+    )
+
+    response = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert response.status_code == 409
+
+    async with database.session() as session:
+        stored = await session.get(Invite, invite.id)
+        assert stored.status == InviteStatus.EXPIRED
+        assert (await session.scalars(Friendship.__table__.select())).all() == []
+
+
+async def test_decline_closes_an_existing_pending_friendship_without_duplicating_it(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    existing = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.PENDING,
+        shadow_consent=ShadowConsent.ONE_TIME,
+    )
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+
+    dropped = await client.post(
+        f"/v1/invites/{token}/decline",
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert dropped.status_code == 200
+    assert dropped.json()["friendship"]["id"] == existing.id
+    assert dropped.json()["friendship"]["status"] == "declined"
+    assert dropped.json()["friendship"]["shadowConsent"] == "none"
+
+    async with database.session() as session:
+        rows = (await session.scalars(Friendship.__table__.select())).all()
+        stored = await session.get(Friendship, existing.id)
+        assert len(rows) == 1
+        assert stored.status == FriendshipStatus.DECLINED
