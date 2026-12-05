@@ -43,6 +43,31 @@ async def test_request_is_pending_for_both_parties(
         assert "email" not in counterpart
 
 
+async def test_counterparts_never_expose_a_photo_key(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    photo_key = "users/jonas/photo/secret.jpg"
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas", photo_url=photo_key)
+    created = await client.post(
+        "/v1/friendships",
+        json={"addresseeId": jonas.id},
+        headers=await auth(dana.id),
+    )
+    assert created.status_code == 201
+
+    listing = await client.get(
+        "/v1/friendships", params={"status": "pending"}, headers=await auth(dana.id)
+    )
+
+    assert listing.status_code == 200
+    counterpart = listing.json()["items"][0]["counterpart"]
+    # C-001 revision 2: the owner-scoped photo read never reaches another party.
+    assert counterpart == {"id": jonas.id, "displayName": "Jonas"}
+    assert photo_key not in listing.text
+    assert "/v1/users/me/photo" not in listing.text
+
+
 async def test_mutual_requests_merge_into_one_pending_friendship(
     database, client: httpx.AsyncClient, auth
 ) -> None:
