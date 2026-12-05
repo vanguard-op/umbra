@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-6
+x-contract-status: frozen-revision-7
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -20,6 +20,9 @@ x-contract-revisions:
   - revision: 6
     settledBy: '#202'
     summary: Defer the durable previous-action projection to the FEAT-008 action log; the approvals list no longer carries previousAction, while the decision response keeps it so the owner still sees both versions at decision time.
+  - revision: 7
+    settledBy: '#206'
+    summary: Add an authenticated invite decline that closes the Invite and the Friendship in one transaction, records no reason, and replaces the non-atomic resolve-with-none followed by a declined decision (FEAT-003, Flow 2 alternate path A, Screen 10).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -96,6 +99,7 @@ idempotency:
     - POST /v1/actions/{actionId}/undo
     - POST /v1/approvals/{approvalId}/decision
     - POST /v1/invites/{inviteToken}/resolution
+    - POST /v1/invites/{inviteToken}/decline
   purchaseCoverage: Action execution covers purchase actions; the same key prevents a second payment
   replay: The same key with the same payload returns the first result; the same key with a different payload returns 409
 
@@ -119,6 +123,7 @@ guarantees:
   - A replayed idempotent write never creates a second message, event, or payment (FEAT-006)
   - A consent withdrawal stops new shadow messages immediately and makes the thread read-only (FEAT-010)
   - A single-use invite resolves at most once; an expired, revoked, or already resolved link creates no friendship (FEAT-003)
+  - A declined invite is consumed and its Friendship ends declined in one transaction, so the link is unusable and no pending friendship is observable; neither party sees a reason, and the requester sees only that the request closed (FEAT-003, Flow 2 alternate path A, Screen 10)
   - A pending invite expires seven days after creation (FEAT-003)
   - Profile photos accept JPEG, PNG, or WebP up to 5 MB and are stored under a per-owner key (NFR-038)
   - The owner's profile photo is read only through GET /v1/users/me/photo; the object key never reaches a client (NFR-038)
@@ -166,6 +171,7 @@ operations:
   - {method: POST, path: '/v1/invites', operationId: createInvite}
   - {method: GET, path: '/v1/invites/{inviteToken}', operationId: getInviteContext}
   - {method: POST, path: '/v1/invites/{inviteToken}/resolution', operationId: resolveInvite}
+  - {method: POST, path: '/v1/invites/{inviteToken}/decline', operationId: declineInvite}
   - {method: GET, path: '/v1/friend-groups', operationId: listFriendGroups}
   - {method: POST, path: '/v1/friend-groups', operationId: createFriendGroup}
   - {method: PATCH, path: '/v1/friend-groups/{groupId}', operationId: updateFriendGroup}

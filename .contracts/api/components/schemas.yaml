@@ -417,6 +417,17 @@ ResolveInviteRequest:
         - $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
       description: Consent scope recorded on the pending Friendship. none records a connection without shadow contact.
 
+DeclineInviteResponse:
+  type: object
+  additionalProperties: false
+  description: The consumed Invite and the declined Friendship a decline produces. The relationship is closed with no reason field, so the requester sees only that the request closed (FEAT-003, Flow 2 alternate path A).
+  required: [invite, friendship]
+  properties:
+    invite:
+      $ref: '#/InviteSummary'
+    friendship:
+      $ref: '../../schemas/Friendship.json'
+
 InvitePage:
   type: object
   additionalProperties: false
