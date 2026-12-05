@@ -136,12 +136,19 @@ class TurnPipeline:
             )
         except UpstreamRejected as exc:
             raise _dependency_failure(exc, "The Conversation Service rejected the turn.") from exc
-        except (ServiceUnavailable, MalformedUpstream) as exc:
+        except MalformedUpstream as exc:
+            # C-005 revision 1 carries the disclosure context; a response that
+            # omits a required field cannot label the owner truthfully, so it
+            # fails as a configuration error rather than a generic outage.
+            raise ConfigurationError(
+                "The thread context does not match the C-005 shape."
+            ) from exc
+        except ServiceUnavailable as exc:
             raise DependencyUnavailable("The Conversation Service is unavailable.") from exc
         except ClientFailure as exc:  # pragma: no cover - defensive
             raise DependencyUnavailable("The Conversation Service is unavailable.") from exc
 
-        thread = assemble_thread_view(thread_context, capability=capability)
+        thread = assemble_thread_view(thread_context)
         check_intake(request, thread)
 
         try:

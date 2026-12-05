@@ -9,7 +9,7 @@ from __future__ import annotations
 import httpx
 
 from shadow_runtime.clients.base import HttpServiceClient
-from shadow_runtime.models.domain import ThreadContextEnvelope, ThreadContextRequest
+from shadow_runtime.models.domain import ThreadContextRequest, ThreadContextResponse
 
 THREAD_CONTEXT_PATH = "/internal/v1/thread-context"
 
@@ -22,6 +22,6 @@ class ConversationClient:
 
     async def fetch_thread_context(
         self, request: ThreadContextRequest
-    ) -> ThreadContextEnvelope:
-        """Return the thread, its participants, and recent messages."""
-        return await self._http.post_model(THREAD_CONTEXT_PATH, request, ThreadContextEnvelope)
+    ) -> ThreadContextResponse:
+        """Return the thread, its participants, messages, and disclosure context."""
+        return await self._http.post_model(THREAD_CONTEXT_PATH, request, ThreadContextResponse)

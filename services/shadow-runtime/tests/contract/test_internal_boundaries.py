@@ -18,7 +18,6 @@ from shadow_runtime.models.domain import (
     MemoryRetrievalRequest,
     PolicyDecisionRequest,
     SafetyCheckRequest,
-    ThreadContextEnvelope,
     ThreadContextRequest,
     ThreadContextResponse,
 )
@@ -83,6 +82,13 @@ def test_c005_request_shapes_match_the_contract():
         "thread",
         "participants",
         "messages",
+        "ownerDisplayName",
+        "recipientDisplayName",
+        "shadowConsent",
+        "shadowId",
+        "shadowName",
+        "shadowTone",
+        "firstShadowMessage",
         "generatedAt",
     }
     assert set(MemoryRetrievalRequest.model_fields) == {
@@ -107,15 +113,24 @@ def test_c005_request_shapes_match_the_contract():
     }
 
 
-def test_thread_context_envelope_adds_only_the_runtime_transport_fields():
-    assert set(ThreadContextEnvelope.model_fields) - set(ThreadContextResponse.model_fields) == {
-        "shadowConsent",
+def test_thread_context_response_requires_every_c005_revision_1_disclosure_field():
+    required = {
+        name
+        for name, field in ThreadContextResponse.model_fields.items()
+        if field.is_required()
+    }
+    assert required == {
+        "thread",
+        "participants",
+        "messages",
         "ownerDisplayName",
-        "shadowName",
-        "firstShadowMessage",
+        "recipientDisplayName",
+        "shadowConsent",
         "shadowId",
-        "ownerUserId",
-        "tone",
+        "shadowName",
+        "shadowTone",
+        "firstShadowMessage",
+        "generatedAt",
     }
 
 
