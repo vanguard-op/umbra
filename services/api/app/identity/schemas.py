@@ -135,7 +135,9 @@ class AuthChallenge(ReadModel):
 class RegistrationRequest(WireModel):
     email: EmailAddress
     time_zone: TimeZone | None = None
-    attestation_token: str = Field(min_length=1, max_length=512)
+    # C-001 revision 4: a registration without a token starts pending and the
+    # owner records the attestation from Age Attestation (FEAT-001 path C).
+    attestation_token: str | None = Field(default=None, min_length=1, max_length=512)
     challenge_id: str = Field(min_length=1, max_length=512)
     credential: dict
 
@@ -166,6 +168,26 @@ class Session(ReadModel):
     token_type: Literal["Bearer"] = "Bearer"
     expires_in: int = Field(ge=1)
     user: UserRead
+
+
+class PasskeyCredentialView(ReadModel):
+    """One registered passkey as its owner sees it (C-001 revision 4).
+
+    The WebAuthn credential id, public key, and signature counter are deliberately
+    absent: the device list carries only what NFR-019 lets the owner see.
+    """
+
+    id: str
+    transports: str
+    created_at: datetime
+    last_used_at: datetime
+
+
+class PasskeyCredentialPage(ReadModel):
+    """Cursor page of the owner's registered passkeys."""
+
+    items: list[PasskeyCredentialView]
+    next_cursor: str | None
 
 
 class UpdateCurrentUserRequest(WireModel):

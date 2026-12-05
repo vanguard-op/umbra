@@ -156,13 +156,61 @@ class FakePasskeyStore:
 
     def __init__(self) -> None:
         self.rows: dict[str, Any] = {}
+        self.ids: dict[str, str] = {}
         self.deleted_for_user: list[str] = []
 
     async def save(self, credential: Any) -> None:
-        self.rows[credential.credential_id] = credential
+        from dataclasses import replace
+
+        created_at = credential.created_at or utcnow()
+        self.rows[credential.credential_id] = replace(
+            credential,
+            created_at=created_at,
+            last_used_at=credential.last_used_at or created_at,
+        )
+        self.ids.setdefault(credential.credential_id, new_identifier())
 
     async def get(self, credential_id: str) -> Any | None:
         return self.rows.get(credential_id)
+
+    async def list_for_user(
+        self, user_id: str, *, cursor: str | None, limit: int
+    ) -> list[Any]:
+        from app.identity.pagination import decode_cursor
+        from app.identity.repository import PasskeyCredentialSummary
+
+        rows = [row for row in self.rows.values() if row.user_id == user_id]
+        ordered = sorted(
+            rows,
+            key=lambda row: (row.created_at, self.ids[row.credential_id]),
+            reverse=True,
+        )
+        if cursor is not None:
+            timestamp, identifier = decode_cursor(cursor)
+            ordered = [
+                row
+                for row in ordered
+                if (row.created_at, self.ids[row.credential_id])
+                < (timestamp, identifier)
+            ]
+        return [
+            PasskeyCredentialSummary(
+                id=self.ids[row.credential_id],
+                transports=" ".join(row.transports),
+                created_at=row.created_at,
+                last_used_at=row.last_used_at,
+            )
+            for row in ordered[: limit + 1]
+        ]
+
+    async def delete_owned(self, user_id: str, passkey_id: str) -> bool:
+        for credential_id, identifier in list(self.ids.items()):
+            if identifier != passkey_id or self.rows[credential_id].user_id != user_id:
+                continue
+            del self.rows[credential_id]
+            del self.ids[credential_id]
+            return True
+        return False
 
     async def record_assertion(
         self, credential_id: str, *, sign_count: int, used_at: Any
@@ -184,6 +232,7 @@ class FakePasskeyStore:
         for credential_id, credential in list(self.rows.items()):
             if credential.user_id == user_id:
                 del self.rows[credential_id]
+                self.ids.pop(credential_id, None)
 
 
 class FakeEmailSender:

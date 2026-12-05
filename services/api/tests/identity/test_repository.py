@@ -156,6 +156,69 @@ async def test_deleting_an_account_removes_only_its_passkeys(session: AsyncSessi
     assert await store.get("other-key") is not None
 
 
+async def test_listing_passkeys_returns_the_owner_projection(session: AsyncSession):
+    """C-001 revision 4: the device list carries no credential secret."""
+    owner = await _add_user(session, email="owner@example.com")
+    other = await _add_user(session, email="other@example.com")
+    store = SqlPasskeyStore(session)
+    created_at = utcnow()
+    for credential_id, user_id in (("owner-key", owner.id), ("other-key", other.id)):
+        await store.save(
+            StoredCredential(
+                credential_id=credential_id,
+                user_id=user_id,
+                public_key=b"\x01\x02",
+                sign_count=0,
+                transports=("internal", "hybrid"),
+                created_at=created_at,
+                last_used_at=created_at,
+            )
+        )
+    await session.commit()
+
+    rows = await store.list_for_user(owner.id, cursor=None, limit=50)
+
+    assert [row.id for row in rows] != []
+    assert rows[0].id != "owner-key"
+    assert rows[0].transports == "internal hybrid"
+    assert rows[0].created_at.replace(tzinfo=UTC) == created_at
+    assert rows[0].last_used_at.replace(tzinfo=UTC) == created_at
+    assert not hasattr(rows[0], "credential_id")
+    assert not hasattr(rows[0], "public_key")
+
+
+async def test_deleting_an_owned_passkey_removes_only_that_row(session: AsyncSession):
+    owner = await _add_user(session, email="owner@example.com")
+    other = await _add_user(session, email="other@example.com")
+    store = SqlPasskeyStore(session)
+    for credential_id, user_id in (
+        ("owner-key-1", owner.id),
+        ("owner-key-2", owner.id),
+        ("other-key", other.id),
+    ):
+        await store.save(
+            StoredCredential(
+                credential_id=credential_id,
+                user_id=user_id,
+                public_key=b"\x01",
+                sign_count=0,
+                transports=(),
+            )
+        )
+    await session.commit()
+    owned = await store.list_for_user(owner.id, cursor=None, limit=50)
+    target = owned[0]
+
+    removed = await store.delete_owned(owner.id, target.id)
+    await session.commit()
+
+    assert removed is True
+    assert await store.delete_owned(other.id, target.id) is False
+    remaining = await store.list_for_user(owner.id, cursor=None, limit=50)
+    assert len(remaining) == 1
+    assert len(await store.list_for_user(other.id, cursor=None, limit=50)) == 1
+
+
 async def test_pending_account_has_no_attestation_time(session: AsyncSession) -> None:
     user = new_user(
         email="pending@example.com",
