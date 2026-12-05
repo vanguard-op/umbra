@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.
-         * @description Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate.
+         * @description Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
          */
         post: operations["registerAccount"];
         delete?: never;
@@ -206,8 +206,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update the owner's display name or locale. Derived from User and Screens 4 and 18.
-         * @description Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned.
+         * Update the owner's display name, locale, or time zone. Derived from User and Screens 4 and 18.
+         * @description Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned. timeZone is a valid IANA identifier and defaults to Etc/UTC at account creation.
          */
         patch: operations["updateCurrentUser"];
         trace?: never;
@@ -1141,7 +1141,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/reports/{reportId}/hold-clearance": {
+    "/v1/admin/holds/{holdId}/decision": {
         parameters: {
             query?: never;
             header?: never;
@@ -1151,10 +1151,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Clear a safety hold on a reported message. Derived from FEAT-011, FEAT-014, and Screen 21; the schema has no hold property.
-         * @description Releases the held message so it may send and writes one immutable audit entry with the reason. The hold state itself is not an entity property, so this operation returns no body.
+         * Clear or block a safety hold by its identifier with a reason. Derived from MessageHold, FEAT-011, FEAT-014, and Screen 21.
+         * @description Records the reviewer and time on the hold and returns the decided MessageHold. One immutable audit entry names the reviewer, the action, and the reason; a cleared message may send only after that entry commits, and a blocked message never sends.
          */
-        post: operations["clearReportHold"];
+        post: operations["decideHold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1344,6 +1344,8 @@ export interface components {
         timeZone: string;
         RegistrationRequest: {
             email: components["schemas"]["email"];
+            /** @description IANA time zone identifier the device reports at registration, validated against the IANA database. Defaults to Etc/UTC when omitted; profile setup or Settings records the zone the owner confirms. */
+            timeZone?: components["schemas"]["timeZone"];
             /** @description Transport-only token returned by the age-attestation operation. */
             attestationToken: string;
             /** @description Transport-only challenge identifier returned by the registration-options operation. */
@@ -1384,7 +1386,7 @@ export interface components {
          * @description Creation time in UTC.
          */
         createdAt: string;
-        /** @description The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038). */
+        /** @description The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038). timeZone is the owner's IANA zone that digest and quiet-hour evaluation use (FEAT-012). */
         UserView: {
             id: components["schemas"]["id"];
             displayName: components["schemas"]["displayName"];
@@ -1535,8 +1537,10 @@ export interface components {
             kind: "preference" | "boundary" | "relationship" | "fact";
             /** @description The remembered statement. Sensitive personal data. */
             content: string;
-            /** @description References the Thread where the statement was made, when one exists. */
-            sourceThreadId?: string;
+            /** @description References the Thread where the statement was made, when one exists. Cleared when the thread is deleted; the memory keeps its statement. */
+            sourceThreadId?: string | null;
+            /** @description References the Message where the statement was made, when one exists. Cleared when that message is deleted or its thread is deleted; the memory keeps its statement. */
+            sourceMessageId?: string | null;
             /** @description Model confidence at extraction. */
             confidence: number;
             /**
@@ -1832,9 +1836,9 @@ export interface components {
             decision: "allow" | "ask" | "block";
             /** @description Maximum spend in cents for an allowed purchase. */
             spendLimitCents?: number;
-            /** @description Local time when shadow contact starts being held. */
+            /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
             quietStart?: string;
-            /** @description Local time when shadow contact may resume. */
+            /** @description Local wall-clock end of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone, when shadow contact may resume. */
             quietEnd?: string;
             /** @description Minutes an ask decision stays open before it expires; the default policy sets 1440. */
             approvalWindowMinutes?: number;
@@ -1863,9 +1867,9 @@ export interface components {
         decision: "allow" | "ask" | "block";
         /** @description Maximum spend in cents for an allowed purchase. */
         spendLimitCents: number;
-        /** @description Local time when shadow contact starts being held. */
+        /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
         quietStart: string;
-        /** @description Local time when shadow contact may resume. */
+        /** @description Local wall-clock end of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone, when shadow contact may resume. */
         quietEnd: string;
         /** @description Minutes an ask decision stays open before it expires; the default policy sets 1440. */
         approvalWindowMinutes: number;
@@ -1956,10 +1960,10 @@ export interface components {
             /** @description Label shown with the message to identify an agent. */
             disclosureLabel: string;
             /**
-             * @description Delivery state.
+             * @description Delivery state: sent when the sender submits it, delivered when the recipient receives it, failed when delivery fails, held when a safety review withholds it until a reviewer decides, or blocked when a reviewer keeps it from sending.
              * @enum {string}
              */
-            status: "sent" | "delivered" | "failed";
+            status: "sent" | "delivered" | "failed" | "held" | "blocked";
             /**
              * Format: date-time
              * @description Creation time in UTC.
@@ -2219,18 +2223,27 @@ export interface components {
         Report: {
             /** @description Stable identifier. */
             id: string;
-            /** @description References the User who filed the report. */
-            reporterUserId: string;
+            /** @description References the User who filed the report; null for a safety-check case or after the reporter's account is deleted. Personal data. */
+            reporterUserId: string | null;
+            /** @description Pseudonymous reference minted when a person files the report and kept after the reporter's account is deleted, so the case keeps a stable reference without identity; null for a safety-check case. Pseudonymous personal data. */
+            reporterRef: string | null;
+            /**
+             * @description Who opened the case: a person filing a report or the safety check holding a message.
+             * @enum {string}
+             */
+            source: "user" | "safety_check";
+            /** @description References the MessageHold this case reviews, when the case reviews a safety hold. */
+            holdId?: string | null;
             /** @description References the reported Thread. */
             threadId?: string;
             /** @description References the reported Message when one is named. */
             messageId?: string;
             /**
-             * @description Report class.
+             * @description Report class; safety marks a case the safety check opened, whose precise risk class is on the hold.
              * @enum {string}
              */
-            category: "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy";
-            /** @description Reporter description. Sensitive personal data. */
+            category: "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy" | "safety";
+            /** @description Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data. */
             detail: string;
             /**
              * @description Case state.
@@ -2258,11 +2271,11 @@ export interface components {
         /** @description References the reported Message when one is named. */
         messageId: string;
         /**
-         * @description Report class.
+         * @description Report class; safety marks a case the safety check opened, whose precise risk class is on the hold.
          * @enum {string}
          */
-        "properties-category": "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy";
-        /** @description Reporter description. Sensitive personal data. */
+        "properties-category": "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy" | "safety";
+        /** @description Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data. */
         detail: string;
         CreateReportRequest: {
             threadId?: components["schemas"]["threadId"];
@@ -2279,28 +2292,28 @@ export interface components {
             id: string;
             /** @description References the User who owns the preference. */
             userId: string;
-            /** @description Local hour when the digest is sent. */
+            /** @description Local hour in the owner's time zone when the digest is sent. */
             digestHour: number;
             /**
              * @description Allowed delivery channels.
              * @enum {string}
              */
             channels: "push" | "email" | "both" | "none";
-            /** @description Local time when notifications pause. */
+            /** @description Local wall-clock start of the notification quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
             quietStart?: string;
-            /** @description Local time when notifications resume. */
+            /** @description Local wall-clock end of the notification quiet window as HH:MM in 24-hour form in the owner's time zone, when non-urgent notifications may resume. */
             quietEnd?: string;
         };
-        /** @description Local hour when the digest is sent. */
+        /** @description Local hour in the owner's time zone when the digest is sent. */
         digestHour: number;
         /**
          * @description Allowed delivery channels.
          * @enum {string}
          */
         channels: "push" | "email" | "both" | "none";
-        /** @description Local time when notifications pause. */
+        /** @description Local wall-clock start of the notification quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
         "properties-quietStart": string;
-        /** @description Local time when notifications resume. */
+        /** @description Local wall-clock end of the notification quiet window as HH:MM in 24-hour form in the owner's time zone, when non-urgent notifications may resume. */
         "properties-quietEnd": string;
         PutNotificationPreferenceRequest: {
             digestHour: components["schemas"]["digestHour"];
@@ -2326,21 +2339,63 @@ export interface components {
             /** @description Transport-only second-factor one-time code. */
             code: string;
         };
+        /**
+         * MessageHold
+         * @description One safety hold on a message the delivery gate withheld, reviewed through the case it opened.
+         */
+        MessageHold: {
+            /** @description Stable identifier; the hold identifier a reviewer uses to clear or block the message. */
+            id: string;
+            /** @description References the withheld Message. */
+            messageId: string;
+            /**
+             * @description Risk class that triggered the hold, or unclassified when the safety check could not run.
+             * @enum {string}
+             */
+            category: "self_harm" | "violence" | "sexual" | "coercion" | "unclassified";
+            /** @description Classifier score from 0 to 1; null when the safety check did not run. */
+            severity?: number | null;
+            /** @description Short rationale shown to the sender and the reviewer. Contains no personal data. */
+            reason: string;
+            /**
+             * @description Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending.
+             * @enum {string}
+             */
+            status: "held" | "cleared" | "blocked";
+            /** @description References the staff User who cleared or blocked the hold; null until a reviewer decides. */
+            reviewedByUserId?: string | null;
+            /**
+             * Format: date-time
+             * @description Time a reviewer cleared or blocked the hold; null until then.
+             */
+            reviewedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation time in UTC.
+             */
+            createdAt: string;
+        };
         /** @description Staff-facing User projection for a case account panel. Email is deliberately absent. */
         AdminUserView: {
             id: components["schemas"]["id"];
             displayName: components["schemas"]["displayName"];
             status: components["schemas"]["status"];
         };
-        /** @description One case assembled from the entities the admin console must read on one screen. */
+        /** @description One case assembled from the entities the admin console must read on one screen. A safety-check case projects its MessageHold; a case whose reporter account was deleted keeps the pseudonymous reporterRef and omits reporter. */
         AdminCaseDetail: {
             report: components["schemas"]["Report"];
+            /** @description The hold this case reviews, present when Report.holdId names one. */
+            hold?: components["schemas"]["MessageHold"];
             thread?: components["schemas"]["Thread"];
             participants: components["schemas"]["ThreadParticipant"][];
+            /** @description The thread transcript in order. A message withheld by a safety check carries status held or blocked; the hold that reviews it is projected separately. */
             messages: components["schemas"]["Message"][];
             actions: components["schemas"]["Action"][];
             friendship?: components["schemas"]["Friendship"];
-            reporter: components["schemas"]["AdminUserView"];
+            /** @description The filing User account, present when a person filed the case and the account still exists; omitted when the reporter's account was deleted or the safety check opened the case. */
+            reporter?: components["schemas"]["AdminUserView"];
+            /** @description Transport-only flag. True when a person filed the case and that account has since been deleted, so reporterRef keeps the pseudonymous reference and reporter is absent. */
+            reporterAccountDeleted: boolean;
             owner?: components["schemas"]["AdminUserView"];
             shadow?: components["schemas"]["Shadow"];
         };
@@ -2349,6 +2404,17 @@ export interface components {
         AdminReportResolutionRequest: {
             /** @description Resolution envelope. Only resolved or dismissed are accepted here; the resulting Report carries the value. */
             status: components["schemas"]["Report_properties-status"];
+            /** @description Reason recorded on the audit entry for this decision. */
+            reason: components["schemas"]["reason"];
+        };
+        /**
+         * @description Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending.
+         * @enum {string}
+         */
+        "MessageHold_properties-status": "held" | "cleared" | "blocked";
+        AdminHoldDecisionRequest: {
+            /** @description Decision envelope. Only cleared or blocked are accepted here; the resulting MessageHold carries the value. */
+            status: components["schemas"]["MessageHold_properties-status"];
             /** @description Reason recorded on the audit entry for this decision. */
             reason: components["schemas"]["reason"];
         };
@@ -2462,7 +2528,7 @@ export interface components {
         AdminMetrics: {
             /** @description Count of reports in the open state. */
             openReports: number;
-            /** @description Count of reports whose message is held for safety review. */
+            /** @description Count of MessageHold entities in the held review state. */
             safetyHolds: number;
             /** @description Count of actions in the failed or cancelled state. */
             failedActions: number;
@@ -2589,6 +2655,8 @@ export interface components {
         ConnectionId: string;
         /** @description Opaque Report identifier; the admin console calls it a case identifier. */
         ReportId: string;
+        /** @description Opaque MessageHold identifier. */
+        HoldId: string;
         /** @description Opaque Shadow identifier. */
         ShadowId: string;
     };
@@ -5186,34 +5254,36 @@ export interface operations {
             };
         };
     };
-    clearReportHold: {
+    decideHold: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque Report identifier; the admin console calls it a case identifier. */
-                reportId: components["parameters"]["ReportId"];
+                /** @description Opaque MessageHold identifier. */
+                holdId: components["parameters"]["HoldId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminActionRequest"];
+                "application/json": components["schemas"]["AdminHoldDecisionRequest"];
             };
         };
         responses: {
-            /** @description The hold was cleared and audited. */
-            204: {
+            /** @description The decided MessageHold, carrying the reviewer, the decision time, and the cleared or blocked status. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MessageHold"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description The report has no message on hold. */
+            /** @description The hold was already cleared or blocked. */
             409: {
                 headers: {
                     [name: string]: unknown;
