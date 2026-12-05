@@ -27,12 +27,24 @@ PolicyScopeType = Literal["global", "category", "relationship", "group"]
 PolicyActionCategory = Literal["messaging", "scheduling", "purchases", "data_sharing"]
 PolicyDecision = Literal["allow", "ask", "block"]
 ShadowConsent = Literal["none", "one_time", "persistent"]
+TonePreset = Literal["plain", "warm", "formal"]
+ParticipantRole = Literal["owner", "recipient", "observer"]
 
 
 class _Entity(BaseModel):
     """Entity models reject fields the specification does not declare."""
 
     model_config = ConfigDict(extra="forbid")
+
+
+class ThreadParticipant(_Entity):
+    """One person's membership in one thread."""
+
+    id: str
+    threadId: str
+    userId: str
+    role: ParticipantRole
+    joinedAt: AwareDatetime
 
 
 class Thread(_Entity):
@@ -123,50 +135,24 @@ class PolicyRule(_Entity):
 
 
 class ThreadView(BaseModel):
-    """Transport-only view the Conversation Service returns for intake.
+    """The one thread, its participants, and its history a turn is assembled from.
 
-    The entity ``Thread`` does not carry consent or display names, but intake needs
-    both to refuse an inactive or unconsented thread and to render disclosure.
-    These fields are resolved by the owning domain service and never persisted by
-    the runtime.
+    C-005 returns the thread, participants, and messages. Intake and the
+    disclosure gate also need the consent scope, display names, the running
+    shadow, and the first-message state; a C-005 thread-context response may
+    carry them as transport-only enrichment, and the runtime derives what it can
+    from the records when they are absent.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     thread: Thread
+    participants: list[ThreadParticipant] = Field(default_factory=list, max_length=20)
+    messages: list[Message] = Field(default_factory=list, max_length=200)
     shadowConsent: ShadowConsent | None = None
     ownerDisplayName: str = Field(min_length=1, max_length=80)
     shadowName: str = Field(min_length=1, max_length=40)
     firstShadowMessage: bool
-
-
-class MessageList(BaseModel):
-    """Transport-only message-history envelope from the Conversation Service."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    messages: list[Message]
-
-
-class PolicyDecisionView(BaseModel):
-    """Transport-only Policy Engine decision the turn context names."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: str
-    decision: PolicyDecision
-    actionCategory: PolicyActionCategory | None = None
-    reason: str | None = None
-
-
-class SafetyClassification(BaseModel):
-    """Transport-only classification the Safety Service returns (FEAT-011).
-
-    ``rationale`` carries no personal data by contract; the runtime never logs it.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    category: str | None = None
-    severity: float = Field(ge=0, le=1)
-    rationale: str = ""
+    shadowId: str | None = None
+    ownerUserId: str | None = None
+    tone: TonePreset = "plain"

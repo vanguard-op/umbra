@@ -1,26 +1,27 @@
-"""Typed Policy Engine client.
+"""Typed Policy Engine client over the C-005 policy-decision boundary.
 
-The Policy Engine owns decisions. The runtime reads the decision the turn context
-names and never resolves a policy rule itself.
+The Policy Engine owns decisions and creates no Approval. The runtime asks for
+one deterministic decision for a proposed action and never resolves a rule.
 """
 
 from __future__ import annotations
 
-from urllib.parse import quote
-
 import httpx
 
 from shadow_runtime.clients.base import HttpServiceClient
-from shadow_runtime.models.entities import PolicyDecisionView
+from shadow_runtime.models.domain import PolicyDecisionRequest, PolicyDecisionResponse
+
+DECISION_PATH = "/internal/v1/policy-decisions"
 
 
 class PolicyClient:
-    """Read one policy decision by its opaque identifier."""
+    """Request one policy decision for a proposed action (C-005)."""
 
     def __init__(self, base_url: str, http: httpx.AsyncClient, timeout: float) -> None:
         self._http = HttpServiceClient(base_url, http, timeout)
 
-    async def get_decision(self, decision_id: str) -> PolicyDecisionView:
-        """Return the decision the Policy Engine recorded for ``decision_id``."""
-        path = f"/internal/v1/policy-decisions/{quote(decision_id, safe='')}"
-        return await self._http.get_model(path, PolicyDecisionView)
+    async def request_decision(
+        self, request: PolicyDecisionRequest
+    ) -> PolicyDecisionResponse:
+        """Return allow, ask, or block with the matched rule, when one applies."""
+        return await self._http.post_model(DECISION_PATH, request, PolicyDecisionResponse)

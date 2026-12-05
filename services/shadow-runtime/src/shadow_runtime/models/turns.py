@@ -28,9 +28,13 @@ class TurnContext(_ContractModel):
     connectionIds: list[str] | None = Field(default=None, max_length=20)
 
 
+Capability = Literal["conversation", "memory_extraction", "action_planning", "tone_preview"]
+
+
 class TurnRequest(_ContractModel):
     """One turn to run through the Shadow Runtime pipeline."""
 
+    capability: Capability
     threadId: str = Field(min_length=1)
     triggeringMessageId: str = Field(min_length=1)
     senderType: SenderType
@@ -76,7 +80,11 @@ class Handoff(_ContractModel):
 
 
 class VersionStamps(_ContractModel):
-    """Reproduction stamps carried on every completed turn."""
+    """Reproduction stamps carried on every completed turn.
+
+    ``policyDecisionId`` is absent when the turn context carries none (C-003
+    revision 1).
+    """
 
     runtimeVersion: str
     adkVersion: str
@@ -84,7 +92,7 @@ class VersionStamps(_ContractModel):
     templateVersion: str
     toolSchemaVersion: str
     modelVersion: str
-    policyDecisionId: str
+    policyDecisionId: str | None = None
 
 
 class TurnResult(_ContractModel):
@@ -121,10 +129,14 @@ class TurnResult(_ContractModel):
 
 
 ProblemCode = Literal[
+    "malformed_request",
     "model_unavailable",
     "safety_hold",
     "consent_withdrawn",
     "configuration_error",
+    "inactive_thread",
+    "dependency_unavailable",
+    "rate_limited",
 ]
 
 

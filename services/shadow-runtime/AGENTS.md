@@ -40,7 +40,7 @@ memories, the Action Executor owns actions, and the Policy Engine owns decisions
 | `src/shadow_runtime/memory/` | Memory extraction and retrieval orchestration for FEAT-002: candidate `ShadowMemory` records, ranked retrieval through the Memory Service (which owns the pgvector index), and correction handling. |
 | `src/shadow_runtime/planning/` | Action-plan assembly for FEAT-006 and handoff decisions for FEAT-004. Emits an `Action`-shaped proposal; never executes it. |
 | `src/shadow_runtime/sessions/` | Per-thread session state, the turn idempotency key derived from `threadId` and the triggering `messageId`, and the stored turn result. |
-| `src/shadow_runtime/clients/` | Typed clients for the Model Gateway, Memory Service, Policy Engine, Conversation Service, and Safety Service. The only boundary for model and domain-service calls. |
+| `src/shadow_runtime/clients/` | Typed clients for the Model Gateway (C-004) and the domain-context boundary (C-005): Conversation Service, Memory Service, Policy Engine, and Safety Service. The only boundary for model and domain-service calls. |
 | `src/shadow_runtime/evaluation/` | `run_scenario(...)`, the hook the Evaluation Harness calls; returns structured output and version stamps, and reads no expected labels. |
 | `src/shadow_runtime/telemetry/` | `EVT-029`, model-call failure, token and cost records, and redaction of message and memory content. |
 | `tests/unit/` | Capability tests replayed from recorded fixtures. |
@@ -49,10 +49,12 @@ memories, the Action Executor owns actions, and the Policy Engine owns decisions
 | `tests/evals/` | Offline tests for the evaluation hook. Golden datasets and judged thresholds live outside this directory. |
 
 Every turn runs intake, session load, context assembly (memory retrieval plus the policy and tone
-context the capability needs), generation, and Pydantic validation. A message turn then runs the
-Safety Service check, disclosure gate, reply-length limit, and typed reply; an extraction or planning
-turn returns its typed result after validation. Intake refuses a thread that is not `active`; on a
-`shadow_shadow` thread it also requires current shadow consent. A failed gate ends the turn; it never
+context the capability needs), generation, and Pydantic validation. The request's `capability`
+selector runs conversation, memory extraction, action planning, or tone preview (C-003 revision 1).
+A message turn then runs the Safety Service check, disclosure gate, reply-length limit, and typed
+reply; an extraction or planning turn returns its typed result after validation. Intake refuses a
+thread that is not `active`; when the C-005 thread context carries the shadow consent scope, a
+`shadow_shadow` thread also requires current shadow consent. A failed gate ends the turn; it never
 falls through to the next stage. A repeated turn key returns the recorded result without calling a
 model.
 
@@ -71,8 +73,8 @@ keys; logs carry the correlation id and typed codes, never message text, memory 
 identity.
 
 The turn result and its telemetry carry `runtimeVersion`, `adkVersion`, the prompt, template, and tool
-schema versions, the model pin, and the policy decision identifier, so support can reproduce a turn
-without owner content.
+schema versions, the model pin, and the policy decision identifier when one scopes the turn, so
+support can reproduce a turn without owner content.
 
 ## Task rules
 

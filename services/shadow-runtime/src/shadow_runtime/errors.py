@@ -1,8 +1,8 @@
 """Typed turn failures rendered as RFC 9457 problem details (C-003).
 
-Every failure carries one of the contract's four error codes. Response bodies
-never contain message text, memory content, a stack trace, provider text, or the
-rejected input value.
+Every failure carries one of the contract's declared error codes. Response
+bodies never contain message text, memory content, a stack trace, provider text,
+or the rejected input value.
 """
 
 from __future__ import annotations
@@ -40,26 +40,29 @@ _DEFAULT_TITLES: dict[int, str] = {
 _DEFAULT_DETAILS: dict[int, str] = {
     400: "The request is malformed.",
     401: "Authentication is required.",
-    403: "The thread does not permit this turn.",
+    403: "The thread or consent does not permit this turn.",
     404: "The requested resource was not found.",
     405: "The method is not allowed for this resource.",
     409: "The turn was held and must not be delivered.",
-    422: "The request did not match the declared schema.",
+    422: "The thread is not active.",
     429: "The rate limit was exceeded.",
     500: "A configuration error prevented the turn.",
-    503: "The pinned model is unavailable.",
+    503: "A required dependency is unavailable.",
 }
 
-# C-003 names four codes on TurnProblem. Shape and state failures use the closest
-# declared class because the contract does not define distinct codes for them.
+# C-003 revision 1 names eight failure classes. A malformed request is the
+# fallback for the shapes the contract does not give a more specific class.
 _DEFAULT_CODES: dict[int, ProblemCode] = {
-    400: "configuration_error",
+    400: "malformed_request",
+    401: "consent_withdrawn",
     403: "consent_withdrawn",
+    404: "malformed_request",
+    405: "malformed_request",
     409: "safety_hold",
-    422: "configuration_error",
-    429: "model_unavailable",
+    422: "inactive_thread",
+    429: "rate_limited",
     500: "configuration_error",
-    503: "model_unavailable",
+    503: "dependency_unavailable",
 }
 
 
@@ -83,6 +86,13 @@ class TurnFailure(Exception):
         super().__init__(self.detail)
 
 
+class MalformedRequest(TurnFailure):
+    """The request does not match the declared C-003 shape."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status=400, code="malformed_request", detail=detail)
+
+
 class ConfigurationError(TurnFailure):
     """A prompt, template, pin, or session-state version is missing or inconsistent."""
 
@@ -91,10 +101,17 @@ class ConfigurationError(TurnFailure):
 
 
 class ConsentWithdrawn(TurnFailure):
-    """The thread is inactive or shadow consent is not current."""
+    """The thread participant has withdrawn shadow consent."""
 
     def __init__(self, detail: str) -> None:
         super().__init__(status=403, code="consent_withdrawn", detail=detail)
+
+
+class InactiveThread(TurnFailure):
+    """The thread is not active, so the turn cannot run."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status=422, code="inactive_thread", detail=detail)
 
 
 class SafetyHold(TurnFailure):
@@ -109,6 +126,21 @@ class ModelUnavailable(TurnFailure):
 
     def __init__(self, detail: str) -> None:
         super().__init__(status=503, code="model_unavailable", detail=detail)
+
+
+class DependencyUnavailable(TurnFailure):
+    """A required domain service is unavailable or rejected the call."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status=503, code="dependency_unavailable", detail=detail)
+
+
+class RateLimited(TurnFailure):
+    """The caller or an upstream dependency exceeded a rate limit."""
+
+    def __init__(self, detail: str, retry_after: int | None = None) -> None:
+        headers = {"Retry-After": str(retry_after)} if retry_after is not None else {}
+        super().__init__(status=429, code="rate_limited", detail=detail, headers=headers)
 
 
 def _title_for(status: int) -> str:
@@ -180,7 +212,7 @@ async def _validation_exception_handler(
 ) -> JSONResponse:
     # The validation error list echoes the rejected input, which may be message
     # text. Report the class only.
-    return problem_response(request, status=422)
+    return problem_response(request, status=400, code="malformed_request")
 
 
 async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:

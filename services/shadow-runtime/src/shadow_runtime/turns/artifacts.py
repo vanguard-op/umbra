@@ -83,10 +83,23 @@ class PromptRegistry:
         """Return the active prompt entry for ``capability``."""
         return self.manifest.capabilities[capability]
 
-    def reference(self, capability: RuntimeCapability) -> str:
-        """Return the opaque prompt reference sent to the Model Gateway."""
+    def render(self, capability: RuntimeCapability, values: dict[str, str]) -> str:
+        """Fill every named slot in the active prompt; a missing slot is a configuration error."""
         entry = self.entry(capability)
-        return f"{capability.value}@{entry.activeVersion}"
+        try:
+            path = _safe_child(self.root, entry.file)
+            template = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise ConfigurationError(f"{capability.value} prompt file is missing.") from exc
+
+        slots = set(_SLOT.findall(template))
+        missing = slots - set(values)
+        if missing:
+            raise ConfigurationError(f"{capability.value} prompt is missing context for a slot.")
+        rendered = _SLOT.sub(lambda match: values[match.group(1)], template).strip()
+        if not rendered:
+            raise ConfigurationError(f"{capability.value} prompt rendered empty.")
+        return rendered
 
 
 class TemplateEntry(BaseModel):
@@ -144,10 +157,6 @@ class TemplateStore:
             return self.manifest.templates[name].activeVersion
         except KeyError as exc:
             raise ConfigurationError(f"Template {name} is not declared.") from exc
-
-    def reference(self, name: str) -> str:
-        """Return the opaque template reference sent to the Model Gateway."""
-        return f"{name}@{self.active_version(name)}"
 
     def render(self, name: str, values: dict[str, str]) -> str:
         """Fill every named slot in ``name``; a missing slot is a configuration error."""

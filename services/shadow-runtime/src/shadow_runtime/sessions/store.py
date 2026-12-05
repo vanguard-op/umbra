@@ -99,7 +99,7 @@ class SessionStore:
         """
         await self.redis.set(
             turn_key(idempotency_key),
-            result.model_dump_json(),
+            result.model_dump_json(exclude_none=True),
             ex=self.idempotency_ttl_seconds,
         )
         await self.redis.set(

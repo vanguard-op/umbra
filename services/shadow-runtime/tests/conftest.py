@@ -48,13 +48,19 @@ from shadow_runtime.models.capabilities import (  # noqa: E402
     GenerationOutput,
     Usage,
 )
+from shadow_runtime.models.domain import (  # noqa: E402
+    MemoryRetrievalResponse,
+    PolicyDecisionResponse,
+    RetrievedMemory,
+    SafetyCheckResponse,
+    ThreadContextEnvelope,
+    ThreadContextRequest,
+)
 from shadow_runtime.models.entities import (  # noqa: E402
     Message,
-    PolicyDecisionView,
-    SafetyClassification,
     ShadowMemory,
     Thread,
-    ThreadView,
+    ThreadParticipant,
 )
 from shadow_runtime.sessions.store import SessionStore  # noqa: E402
 from shadow_runtime.telemetry.events import Telemetry  # noqa: E402
@@ -98,30 +104,17 @@ class FakeRedis:
 
 
 class FakeConversationClient:
-    """Returns one thread view and message history without a socket."""
+    """Returns one C-005 thread context without a socket."""
 
     def __init__(self) -> None:
-        self.thread = make_thread_view()
-        self.messages = [
-            Message(
-                id="msg_1",
-                threadId="thread_1",
-                senderType="human",
-                senderUserId="user_1",
-                body="Can we do Tuesday at 10?",
-                disclosureLabel="human",
-                status="sent",
-                createdAt=CREATED_AT,
-            )
-        ]
+        self.context = make_thread_context()
         self.calls = 0
 
-    async def load_thread(self, thread_id: str) -> ThreadView:
+    async def fetch_thread_context(
+        self, request: ThreadContextRequest
+    ) -> ThreadContextEnvelope:
         self.calls += 1
-        return self.thread
-
-    async def load_messages(self, thread_id: str) -> list[Message]:
-        return self.messages
+        return self.context
 
 
 class FakeMemoryClient:
@@ -142,46 +135,64 @@ class FakeMemoryClient:
             )
         ]
         self.fail = False
+        self.calls = 0
+        self.last_request = None
 
-    async def resolve(self, ids: list[str]) -> list[ShadowMemory]:
+    async def retrieve(self, request) -> MemoryRetrievalResponse:
+        self.calls += 1
+        self.last_request = request
         if self.fail:
             raise ServiceUnavailable()
-        return self.memories
+        return MemoryRetrievalResponse(
+            memories=[RetrievedMemory(memory=memory, relevance=0.9) for memory in self.memories]
+        )
 
 
 class FakePolicyClient:
-    """Returns one decision or raises an unavailable error."""
+    """Returns one C-005 policy decision or raises an unavailable error."""
 
     def __init__(self) -> None:
-        self.decision = PolicyDecisionView(
-            id="decision_1",
+        self.decision = PolicyDecisionResponse(
+            decisionId="decision_1",
             decision="allow",
-            actionCategory="scheduling",
             reason="default allow",
+            evaluatedAt=CREATED_AT,
+            approvalWindowMinutes=1440,
         )
         self.fail = False
+        self.calls = 0
+        self.last_request = None
 
-    async def get_decision(self, decision_id: str) -> PolicyDecisionView:
+    async def request_decision(self, request) -> PolicyDecisionResponse:
+        self.calls += 1
+        self.last_request = request
         if self.fail:
             raise ServiceUnavailable()
         return self.decision
 
 
 class FakeSafetyClient:
-    """Returns a classification without sending text anywhere."""
+    """Returns a C-005 classification without sending text anywhere."""
 
     def __init__(self) -> None:
-        self.classification = SafetyClassification(severity=0.05)
+        self.decision = "allow"
+        self.severity = 0.05
         self.fail = False
         self.calls = 0
         self.last_text = ""
 
-    async def classify(self, request) -> SafetyClassification:
+    async def check(self, request) -> SafetyCheckResponse:
         self.calls += 1
-        self.last_text = request.text
+        self.last_text = request.body
         if self.fail:
             raise ServiceUnavailable()
-        return self.classification
+        return SafetyCheckResponse(
+            decision=self.decision,
+            riskCategory="none",
+            severity=self.severity,
+            rationale="",
+            checkedAt=CREATED_AT,
+        )
 
 
 class FakeModelGateway:
@@ -197,12 +208,15 @@ class FakeModelGateway:
         )
         self.finish_reason = "stop"
         self.fail = False
+        self.error: Exception | None = None
         self.calls = 0
         self.last_request: CapabilityRequest | None = None
 
     async def invoke(self, request: CapabilityRequest) -> CapabilityResponse:
         self.calls += 1
         self.last_request = request
+        if self.error is not None:
+            raise self.error
         if self.fail:
             raise ServiceUnavailable()
         return CapabilityResponse(
@@ -217,15 +231,15 @@ class FakeModelGateway:
         )
 
 
-def make_thread_view(
+def make_thread_context(
     *,
     kind: str = "shadow_shadow",
     status: str = "active",
     consent: str | None = "persistent",
-    first_shadow_message: bool = False,
-) -> ThreadView:
-    """Build one thread view with the entity fields the contract declares."""
-    return ThreadView(
+    first_shadow_message: bool | None = None,
+) -> ThreadContextEnvelope:
+    """Build one C-005 thread context with its transport-only enrichment."""
+    return ThreadContextEnvelope(
         thread=Thread(
             id="thread_1",
             kind=kind,
@@ -234,10 +248,35 @@ def make_thread_view(
             createdAt=CREATED_AT,
             lastMessageAt=CREATED_AT,
         ),
+        participants=[
+            ThreadParticipant(
+                id="participant_1",
+                threadId="thread_1",
+                userId="user_1",
+                role="owner",
+                joinedAt=CREATED_AT,
+            )
+        ],
+        messages=[
+            Message(
+                id="msg_1",
+                threadId="thread_1",
+                senderType="human",
+                senderUserId="user_1",
+                body="Can we do Tuesday at 10?",
+                disclosureLabel="human",
+                status="sent",
+                createdAt=CREATED_AT,
+            )
+        ],
+        generatedAt=CREATED_AT,
         shadowConsent=consent,
         ownerDisplayName=OWNER_NAME,
         shadowName=SHADOW_NAME,
         firstShadowMessage=first_shadow_message,
+        shadowId="shadow_1",
+        ownerUserId="user_1",
+        tone="plain",
     )
 
 

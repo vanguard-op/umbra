@@ -23,6 +23,7 @@ from shadow_runtime.models.turns import (
 
 def test_turn_request_required_and_optional_fields_match_the_contract():
     assert set(TurnRequest.model_fields) == {
+        "capability",
         "threadId",
         "triggeringMessageId",
         "senderType",
@@ -30,6 +31,7 @@ def test_turn_request_required_and_optional_fields_match_the_contract():
         "idempotencyKey",
     }
     assert {name for name, field in TurnRequest.model_fields.items() if field.is_required()} == {
+        "capability",
         "threadId",
         "triggeringMessageId",
         "senderType",
@@ -39,9 +41,28 @@ def test_turn_request_required_and_optional_fields_match_the_contract():
     assert TurnRequest.model_config["extra"] == "forbid"
 
 
+def test_capability_selector_is_exactly_the_contract_enum():
+    assert set(typing.get_args(TurnRequest.model_fields["capability"].annotation)) == {
+        "conversation",
+        "memory_extraction",
+        "action_planning",
+        "tone_preview",
+    }
+    with pytest.raises(ValidationError):
+        TurnRequest(
+            capability="summarise",
+            threadId="thread_1",
+            triggeringMessageId="msg_1",
+            senderType="human",
+            context={"memoryIds": []},
+            idempotencyKey="idem",
+        )
+
+
 def test_turn_context_caps_memory_and_connection_references():
     assert set(TurnContext.model_fields) == {"memoryIds", "policyDecisionId", "connectionIds"}
     assert TurnContext.model_fields["memoryIds"].is_required()
+    assert not TurnContext.model_fields["policyDecisionId"].is_required()
 
     with pytest.raises(ValidationError):
         TurnContext(memoryIds=[f"m{index}" for index in range(51)])
@@ -74,6 +95,18 @@ def test_turn_result_required_fields_and_discriminator_enums_match_the_contract(
     }
 
 
+def test_version_stamps_policy_decision_is_optional():
+    stamps = VersionStamps(
+        runtimeVersion="0.0.0",
+        adkVersion="2.15.1",
+        promptVersion="v1",
+        templateVersion="v1",
+        toolSchemaVersion="v1",
+        modelVersion="gemini-2.5-pro-001",
+    )
+    assert stamps.policyDecisionId is None
+
+
 def test_result_requires_the_field_its_type_selects():
     stamps = VersionStamps(
         runtimeVersion="0.0.0",
@@ -82,7 +115,6 @@ def test_result_requires_the_field_its_type_selects():
         templateVersion="v1",
         toolSchemaVersion="v1",
         modelVersion="gemini-2.5-pro-001",
-        policyDecisionId="none",
     )
     with pytest.raises(ValidationError):
         TurnResult(turnId="t1", resultType="reply", confidence=0.9, versionStamps=stamps)
@@ -134,10 +166,14 @@ def test_memory_candidate_and_handoff_shapes():
 
 def test_problem_code_enum_is_exactly_the_contract_set():
     assert set(typing.get_args(ProblemCode)) == {
+        "malformed_request",
         "model_unavailable",
         "safety_hold",
         "consent_withdrawn",
         "configuration_error",
+        "inactive_thread",
+        "dependency_unavailable",
+        "rate_limited",
     }
     with pytest.raises(ValidationError):
         TurnProblem(
@@ -152,6 +188,7 @@ def test_problem_code_enum_is_exactly_the_contract_set():
 
 def test_turn_request_round_trips_a_contract_payload():
     payload = {
+        "capability": "conversation",
         "threadId": "thread_1",
         "triggeringMessageId": "msg_1",
         "senderType": "shadow",
@@ -159,10 +196,11 @@ def test_turn_request_round_trips_a_contract_payload():
         "idempotencyKey": "thread_1:msg_1",
     }
     request = TurnRequest.model_validate(payload)
-    assert request.model_dump(mode="json") == {
+    assert request.model_dump(mode="json", exclude_none=True) == {
+        "capability": "conversation",
         "threadId": "thread_1",
         "triggeringMessageId": "msg_1",
         "senderType": "shadow",
-        "context": {"memoryIds": ["mem_1"], "policyDecisionId": None, "connectionIds": ["conn_1"]},
+        "context": {"memoryIds": ["mem_1"], "connectionIds": ["conn_1"]},
         "idempotencyKey": "thread_1:msg_1",
     }
