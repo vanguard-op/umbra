@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
+from app.actions.service import ActionProposalRecorder, ActionService
 from app.conversations.runtime_client import TurnClient
 from app.conversations.schemas import (
     TurnActionProposal,
@@ -74,17 +75,25 @@ def handoff_result(*, reason: str = "low_confidence") -> TurnResult:
     )
 
 
-def action_result(*, approval_required: bool = True) -> TurnResult:
+def action_result(
+    *,
+    approval_required: bool = True,
+    category: str = "scheduling",
+    target_service: str = "calendar",
+    description: str = "Book a table for two on Thursday at seven.",
+    risk_level: str = "low",
+    cost_cents: int = 0,
+) -> TurnResult:
     return TurnResult(
         turnId=str(uuid4()),
         resultType="action_proposal",
         actionProposal=TurnActionProposal(
-            category="scheduling",
-            targetService="calendar",
-            description="Book a table for two on Thursday at seven.",
-            riskLevel="low",
+            category=category,
+            targetService=target_service,
+            description=description,
+            riskLevel=risk_level,
             reversible=True,
-            costCents=0,
+            costCents=cost_cents,
             approvalRequired=approval_required,
         ),
         confidence=0.92,
@@ -158,6 +167,7 @@ def build_service(database: Database, turn_client: TurnClient, *, friendship=Non
         counterparts=StubCounterparts(),
         shadows=StubShadows(),
         friends=StubFriends(friendship),
+        proposals=ActionProposalRecorder(ActionService(database=database)),
     )
 
 

@@ -17,12 +17,18 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from app.conversations.approvals import NoPendingApprovals, PendingApprovalReader
+from app.actions.service import (
+    ActionApprovalReader,
+    ActionProposalRecorder,
+    ActionService,
+)
+from app.conversations.approvals import PendingApprovalReader
 from app.conversations.directories import (
     IdentityCounterparts,
     ServiceFriends,
     ServiceShadows,
 )
+from app.conversations.proposals import ActionProposalWriter
 from app.conversations.runtime_client import (
     HttpTurnClient,
     RuntimeConnection,
@@ -45,18 +51,31 @@ def get_turn_client(request: Request) -> TurnClient:
     return HttpTurnClient(RuntimeConnection.from_environment())
 
 
-def get_pending_approvals(request: Request) -> PendingApprovalReader:
-    """Return the actions module's reader, or the empty default for this phase."""
+def get_pending_approvals(
+    request: Request, database: Annotated[Database, Depends(get_database)]
+) -> PendingApprovalReader:
+    """Return the injected reader or the actions module's pending query."""
     injected = getattr(request.app.state, "pending_approval_reader", None)
     if injected is not None:
         return injected
-    return NoPendingApprovals()
+    return ActionApprovalReader(database)
+
+
+def get_action_proposal_writer(
+    request: Request, database: Annotated[Database, Depends(get_database)]
+) -> ActionProposalWriter:
+    """Return the injected writer or the actions module's proposal recorder."""
+    injected = getattr(request.app.state, "action_proposal_writer", None)
+    if injected is not None:
+        return injected
+    return ActionProposalRecorder(ActionService(database=database))
 
 
 def get_conversation_service(
     database: Annotated[Database, Depends(get_database)],
     turns: Annotated[TurnClient, Depends(get_turn_client)],
     approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
+    proposals: Annotated[ActionProposalWriter, Depends(get_action_proposal_writer)],
     identity: IdentityServiceDep,
     shadows: ShadowServiceDep,
     friends: Annotated[FriendGraphService, Depends(get_friend_graph_service)],
@@ -66,6 +85,7 @@ def get_conversation_service(
         database=database,
         turns=turns,
         approvals=approvals,
+        proposals=proposals,
         counterparts=IdentityCounterparts(identity),
         shadows=ServiceShadows(shadows),
         friends=ServiceFriends(friends),

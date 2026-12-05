@@ -10,7 +10,8 @@ The service owns the transaction boundary. A turn is dispatched after the human
 message commits, because the Shadow Runtime reads the thread context back over
 C-005; the runtime's own C-003 key makes a repeated turn idempotent. When the
 runtime cannot answer, the fallback posts a handoff notice and pauses the thread
-without fabricating a reply.
+without fabricating a reply. An action proposal goes through the actions module's
+port, which records the Action and its Approval, then the thread pauses on it.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from app.conversations.events import ConversationAnalytics
 from app.conversations.models import Message, Thread, ThreadParticipant
 from app.conversations.pagination import decode_cursor, encode_cursor
 from app.conversations.problem import ConversationProblem
+from app.conversations.proposals import ActionProposalWriter
 from app.conversations.repository import TAKEOVER_LABEL
 from app.conversations.runtime_client import (
     TurnClient,
@@ -53,6 +55,7 @@ from app.conversations.schemas import (
     ThreadModel,
     ThreadPage,
     ThreadParticipantModel,
+    TurnActionProposal,
     TurnContext,
     TurnRequest,
     TurnResult,
@@ -115,6 +118,7 @@ class ConversationService:
         counterparts: CounterpartDirectory,
         shadows: ShadowDirectory,
         friends: FriendDirectory,
+        proposals: ActionProposalWriter,
         approvals: PendingApprovalReader | None = None,
         analytics: ConversationAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
@@ -124,6 +128,7 @@ class ConversationService:
         self._counterparts = counterparts
         self._shadows = shadows
         self._friends = friends
+        self._proposals = proposals
         self._approvals = approvals or NoPendingApprovals()
         self._analytics = analytics or ConversationAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -560,6 +565,7 @@ class ConversationService:
             result,
             owner_shadow_id=owner_shadow_id,
             owner_user_id=owner_user_id,
+            turn_key=request.idempotencyKey,
         )
 
     async def _apply_result(
@@ -569,6 +575,7 @@ class ConversationService:
         *,
         owner_shadow_id: str,
         owner_user_id: str,
+        turn_key: str,
     ) -> None:
         if result.resultType == "reply":
             reply = result.reply
@@ -659,12 +666,81 @@ class ConversationService:
             return
         if result.resultType == "action_proposal":
             # FEAT-004: policy asks for a decision, so the thread pauses. The
-            # actions module owns the Action and Approval rows (#58).
-            await self._pause(thread_id)
+            # actions module owns the Action and Approval rows and applies its
+            # own policy check; this path only supplies the thread context.
+            await self._record_proposal(
+                thread_id,
+                turn_key=turn_key,
+                proposal=result.actionProposal,
+                owner_shadow_id=owner_shadow_id,
+                owner_user_id=owner_user_id,
+            )
             return
         # A conversation turn returns a reply or a handoff; anything else is a
         # configuration mismatch, so the declared fallback applies.
         await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+
+    async def _record_proposal(
+        self,
+        thread_id: str,
+        *,
+        turn_key: str,
+        proposal: TurnActionProposal | None,
+        owner_shadow_id: str,
+        owner_user_id: str,
+    ) -> None:
+        """Record a turn's proposal, then pause the thread on its approval.
+
+        The actions module owns the Action and Approval rows and applies policy.
+        This path contributes the C-005 relationship and group scope plus the
+        C-003 turn key; a replayed turn therefore returns the first Action. A
+        turn that lost its thread, consent, or ownership writes nothing.
+        """
+        if proposal is None:
+            await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+            return
+        relationship_id: str | None = None
+        group_ids: list[str] = []
+        async with self._database.unit_of_work() as uow:
+            thread = await repository.get_thread(uow.session, thread_id)
+            if thread is None or thread.status is not ThreadStatus.ACTIVE:
+                return
+            if await repository.has_takeover(uow.session, thread_id):
+                return
+            if thread.kind is ThreadKind.SHADOW_SHADOW:
+                participants = await repository.list_participants(uow.session, thread_id)
+                recipient = _participant_with_role(
+                    participants, ParticipantRole.RECIPIENT
+                )
+                if recipient is None:
+                    return
+                friendship = await self._friends.find_friendship(
+                    owner_user_id, recipient.user_id
+                )
+                if friendship is None or not permits_contact(friendship):
+                    # Consent withdrew while the turn was in flight: the shadow
+                    # proposes nothing and the thread pauses (C-001 guarantee).
+                    thread.status = ThreadStatus.PAUSED
+                    return
+                relationship_id = friendship.id
+                group_ids = await self._friends.list_group_ids(
+                    owner_id=owner_user_id, other_user_id=recipient.user_id
+                )
+        await self._proposals.record(
+            thread_id=thread_id,
+            owner_user_id=owner_user_id,
+            actor_shadow_id=owner_shadow_id,
+            turn_key=turn_key,
+            category=proposal.category,
+            target_service=proposal.targetService,
+            description=proposal.description,
+            risk_level=proposal.riskLevel,
+            reversible=proposal.reversible,
+            cost_cents=proposal.costCents,
+            relationship_id=relationship_id,
+            group_ids=group_ids,
+        )
+        await self._pause(thread_id)
 
     async def _fallback(self, thread_id: str, body: str) -> None:
         now = self._clock()
