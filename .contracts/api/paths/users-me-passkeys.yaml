@@ -1,0 +1,25 @@
+get:
+  operationId: listPasskeys
+  summary: List the passkeys registered to the owner's account. Derived from PasskeyCredential, FEAT-001, NFR-019, and Screen 18.
+  description: Returns the bearer session's own registered passkeys as a cursor page. Each item carries its authenticator transports, registration time, and last-used time; a passkey that has never completed a sign-in reports its registration time as lastUsedAt. The WebAuthn credential id, public key, and signature counter never leave the server.
+  tags: [Account]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of the owner's passkey projections.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/PasskeyCredentialPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

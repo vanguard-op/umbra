@@ -53,6 +53,21 @@ AdminUserView:
     status:
       $ref: '../../schemas/User.json#/properties/status'
 
+PasskeyCredentialView:
+  type: object
+  additionalProperties: false
+  description: One registered passkey projected to its owner. credentialId, publicKey, and signatureCounter are deliberately absent, so no credential secret or verification material reaches a client (NFR-013, NFR-019). lastUsedAt equals createdAt until the passkey first completes a sign-in (PasskeyCredential).
+  required: [id, transports, createdAt, lastUsedAt]
+  properties:
+    id:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/id'
+    transports:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/transports'
+    createdAt:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/createdAt'
+    lastUsedAt:
+      $ref: '../../schemas/PasskeyCredential.json#/properties/lastUsedAt'
+
 Session:
   type: object
   additionalProperties: false
@@ -147,7 +162,7 @@ AdminChallenge:
 RegistrationRequest:
   type: object
   additionalProperties: false
-  required: [email, attestationToken, challengeId, credential]
+  required: [email, challengeId, credential]
   properties:
     email:
       $ref: '../../schemas/User.json#/properties/email'
@@ -157,7 +172,8 @@ RegistrationRequest:
       description: IANA time zone identifier the device reports at registration, validated against the IANA database. Defaults to Etc/UTC when omitted; profile setup or Settings records the zone the owner confirms.
     attestationToken:
       type: string
-      description: Transport-only token returned by the age-attestation operation.
+      minLength: 1
+      description: Transport-only token returned by the age-attestation operation. When present it is consumed and the account starts active; when omitted the account starts pending with ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C).
     challengeId:
       type: string
       description: Transport-only challenge identifier returned by the registration-options operation.
@@ -204,7 +220,8 @@ EmailCodeSessionRequest:
       description: Transport-only one-time email code.
     attestationToken:
       type: string
-      description: Transport-only age-attestation token; required when the code completes a registration.
+      minLength: 1
+      description: Transport-only age-attestation token. When it accompanies a registration code the account starts active; when it is absent the account starts pending and the owner completes Age Attestation later (FEAT-001 alternate path C). Ignored for sign-in.
 
 RefreshRequest:
   type: object
@@ -937,6 +954,19 @@ ConnectionPage:
       type: array
       items:
         $ref: '#/ConnectionView'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
+PasskeyCredentialPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/PasskeyCredentialView'
     nextCursor:
       type: [string, 'null']
       description: Transport-only cursor for the next page, or null on the last page.
