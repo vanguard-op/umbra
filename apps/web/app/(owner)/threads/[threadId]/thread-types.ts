@@ -36,16 +36,36 @@ export type ThreadStatus = Thread["status"];
 /** Risk classes a hold can carry (schema.md → MessageHold.category). */
 export type HoldCategory = "self_harm" | "violence" | "sexual" | "coercion" | "unclassified";
 
+/** Review states a hold can carry (schema.md → MessageHold.status). */
+export type HoldStatus = "held" | "cleared" | "blocked";
+
 /**
- * The owner-visible slice of a hold. C-001 revision 3 does not project MessageHold yet, so the
- * server composition supplies an empty set; the screen still renders the held/blocked state from
- * `Message.status` and accepts this projection when the contract exposes it.
+ * The owner-visible slice of a hold, projected by C-001 revision 8. Reviewer identity is never
+ * part of this slice, and severity is the only classifier score exposed to a sender.
  */
 export interface HeldMessage {
   messageId: string;
   category: HoldCategory;
+  /** Classifier score from 0 to 1; absent or null when the safety check did not run. */
+  severity?: number | null;
   reason: string;
-  status: "held" | "cleared" | "blocked";
+  status: HoldStatus;
+}
+
+/** The two Action parameters an approved decision may change (C-001 revision 5, FEAT-007). */
+export interface ApprovalActionEdits {
+  description?: string;
+  costCents?: number;
+}
+
+/**
+ * The decision response. `previousAction` is present only when the owner edited the action before
+ * approving, so the screen can show both versions at decision time (C-001 revision 5).
+ */
+export interface ApprovalDecision {
+  approval: Approval;
+  action: Action;
+  previousAction?: Action;
 }
 
 /** A failure safe to hand to a client: no provider text or Problem.detail leaves the server. */
@@ -70,7 +90,7 @@ export interface ThreadScreenProps {
   timeZone: string;
   /** ISO instant captured by the server so the first client render matches hydration. */
   initialNow: string;
-  /** Holds projected for this thread; empty until C-001 exposes MessageHold. */
+  /** Holds projected alongside the thread history by C-001 revision 8. */
   heldMessages?: readonly HeldMessage[];
 }
 

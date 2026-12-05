@@ -21,9 +21,11 @@ import { refreshSessionTokens } from "../../../../lib/auth/refresh";
 import { writeSession } from "../../../../lib/auth/session";
 import { isAccessTokenExpired } from "../../../../lib/auth/session-cookie";
 
+import { readApprovalDecision } from "./thread-projection";
 import type {
   ActionResult,
-  Approval,
+  ApprovalActionEdits,
+  ApprovalDecision,
   Friendship,
   Message,
   Report,
@@ -167,25 +169,76 @@ export async function takeOverThread(input: {
   return result;
 }
 
-/** Approves or denies a pending action approval (FEAT-007). */
+/**
+ * Validates the owner's edit against the Action fields C-001 revision 5 exposes: plan text and
+ * amount. Returns undefined when no edit was supplied, null when the edit is malformed.
+ */
+function normalizeEdits(
+  edits: ApprovalActionEdits | undefined,
+): ApprovalActionEdits | null | undefined {
+  if (edits === undefined) return undefined;
+
+  const normalized: ApprovalActionEdits = {};
+  if (edits.description !== undefined) {
+    if (typeof edits.description !== "string") return null;
+    const description = edits.description.trim();
+    if (description.length === 0 || description.length > 500) return null;
+    normalized.description = description;
+  }
+  if (edits.costCents !== undefined) {
+    if (
+      typeof edits.costCents !== "number" ||
+      !Number.isInteger(edits.costCents) ||
+      edits.costCents < 0
+    ) {
+      return null;
+    }
+    normalized.costCents = edits.costCents;
+  }
+  if (normalized.description === undefined && normalized.costCents === undefined) return null;
+  return normalized;
+}
+
+/**
+ * Approves, edits, or denies a pending action approval (FEAT-007; C-001 revision 5). An approved
+ * decision may carry `edits` for the action's plan text or amount; a denied decision never does.
+ */
 export async function decideThreadApproval(input: {
   threadId: string;
   approvalId: string;
   status: "approved" | "denied";
   idempotencyKey: string;
-}): Promise<ActionResult<Approval>> {
-  if (!validThreadId(input.threadId) || input.approvalId.length === 0) return invalid();
+  edits?: ApprovalActionEdits;
+}): Promise<ActionResult<ApprovalDecision>> {
+  if (!validThreadId(input.threadId) || typeof input.approvalId !== "string") return invalid();
+  if (input.approvalId.length === 0 || typeof input.idempotencyKey !== "string") return invalid();
+  if (input.idempotencyKey.length === 0) return invalid();
   if (input.status !== "approved" && input.status !== "denied") return invalid();
+  if (input.status === "denied" && input.edits !== undefined) return invalid();
+
+  const edits = normalizeEdits(input.edits);
+  if (edits === null) return invalid();
+
+  // The generated client predates the `edits` envelope, so the body is kept in a named variable of
+  // the wider type: it is structurally the generated request body plus the revision-5 field.
+  const body: { status: "approved" | "denied"; edits?: ApprovalActionEdits } =
+    edits === undefined ? { status: input.status } : { status: input.status, edits };
 
   const result = await callWithSession((client) =>
     client.call("decideApproval", {
       path: { approvalId: input.approvalId },
-      body: { status: input.status },
+      body,
       idempotencyKey: input.idempotencyKey,
     }),
   );
-  if (result.ok) revalidateThread(input.threadId);
-  return result;
+  if (!result.ok) return result;
+
+  const decision = readApprovalDecision(result.data);
+  if (decision === null) {
+    return { ok: false, failure: { code: "unexpected", status: 502 } };
+  }
+  revalidateThread(input.threadId);
+  return { ok: true, data: decision };
 }
 
 /** Files an abuse report against a thread, optionally naming one message (FEAT-010). */

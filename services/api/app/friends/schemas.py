@@ -230,6 +230,17 @@ class ResolveInviteRequest(_RequestModel):
     shadowConsent: ShadowConsent
 
 
+class DeclineInviteResponse(_ResponseModel):
+    """The consumed invitation and the declined friendship a decline produces.
+
+    C-001 revision 7 closes both records in one transaction and records no reason, so the
+    requester sees only that the request closed (FEAT-003, Flow 2 alternate path A).
+    """
+
+    invite: InviteSummary
+    friendship: FriendshipModel
+
+
 class CreateFriendGroupRequest(_RequestModel):
     """Create a named friend group."""
 

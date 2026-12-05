@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +27,19 @@ from workers.db import Database  # noqa: E402
 from workers.dispatch import HandlerRegistry  # noqa: E402
 from workers.envelope import Envelope  # noqa: E402
 from workers.idempotency import EffectKeyGuard  # noqa: E402
+from workers.jobs.analytics import (  # noqa: E402
+    ANALYTICS_INGEST_TOPIC,
+    AnalyticsJobs,
+    AnalyticsJobSettings,
+)
+from workers.jobs.notifications import (  # noqa: E402
+    NOTIFICATION_METADATA,
+    DeliveryReceipt,
+    EmailMessage,
+    NotificationJobs,
+    NotificationJobSettings,
+    PushMessage,
+)
 from workers.jobs.safety import (  # noqa: E402
     SAFETY_CHECK_TOPIC,
     SAFETY_METADATA,
@@ -360,3 +373,277 @@ def make_consumer(
     )
     queue = RedisQueue(fake_redis, clock=lambda: queue_clock[0])
     return Consumer(settings=settings, registry=registry, queue=queue), queue
+
+
+# -- Notification harness -----------------------------------------------------
+
+NOTIFICATION_USERS = NOTIFICATION_METADATA.tables["users"]
+NOTIFICATION_PREFERENCES = NOTIFICATION_METADATA.tables["notification_preferences"]
+
+
+class MutableClock:
+    """A controllable server clock; tests advance it instead of sleeping."""
+
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)
+
+
+class FakePushClient:
+    """Programmable push provider double."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self.error = error
+        self.messages: list[PushMessage] = []
+
+    async def send(self, message: PushMessage) -> str | None:
+        if self.error is not None:
+            raise self.error
+        self.messages.append(message)
+        return "push-receipt"
+
+
+class FakeEmailClient:
+    """Programmable transactional email double."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self.error = error
+        self.messages: list[EmailMessage] = []
+
+    async def send(self, message: EmailMessage) -> str | None:
+        if self.error is not None:
+            raise self.error
+        self.messages.append(message)
+        return "email-receipt"
+
+
+class FakeScheduler:
+    """Record quiet-hours deferrals instead of writing to Redis."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self.error = error
+        self.scheduled: list[tuple[str, Envelope, float]] = []
+
+    async def enqueue(
+        self, topic: str, envelope: Envelope, *, delay_seconds: float = 0.0
+    ) -> None:
+        if self.error is not None:
+            raise self.error
+        self.scheduled.append((topic, envelope, delay_seconds))
+
+
+class NotificationSeeder:
+    """Insert the account and preference rows a notification reads."""
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+        self._counter = 0
+
+    def _identifier(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}-{self._counter}"
+
+    async def user(
+        self,
+        *,
+        email: str = "owner@example.test",
+        time_zone: str = "Etc/UTC",
+    ) -> str:
+        user_id = self._identifier("user")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(NOTIFICATION_USERS).values(
+                    id=user_id, email=email, time_zone=time_zone
+                )
+            )
+        return user_id
+
+    async def preference(
+        self,
+        user_id: str,
+        *,
+        channels: str = "push",
+        quiet_start: str | None = None,
+        quiet_end: str | None = None,
+        digest_hour: int = 9,
+    ) -> str:
+        preference_id = self._identifier("preference")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(NOTIFICATION_PREFERENCES).values(
+                    id=preference_id,
+                    user_id=user_id,
+                    digest_hour=digest_hour,
+                    channels=channels,
+                    quiet_start=quiet_start,
+                    quiet_end=quiet_end,
+                )
+            )
+        return preference_id
+
+    async def owner(
+        self,
+        *,
+        email: str = "owner@example.test",
+        time_zone: str = "Etc/UTC",
+        channels: str = "push",
+        quiet_start: str | None = None,
+        quiet_end: str | None = None,
+    ) -> str:
+        user_id = await self.user(email=email, time_zone=time_zone)
+        await self.preference(
+            user_id,
+            channels=channels,
+            quiet_start=quiet_start,
+            quiet_end=quiet_end,
+        )
+        return user_id
+
+
+@pytest.fixture
+async def notification_database(tmp_path: Path) -> AsyncIterator[Database]:
+    database = Database(
+        f"sqlite+aiosqlite:///{tmp_path / 'notifications.sqlite3'}"
+    )
+    async with database.engine.begin() as connection:
+        await connection.run_sync(NOTIFICATION_METADATA.create_all)
+    try:
+        yield database
+    finally:
+        await database.dispose()
+
+
+@pytest.fixture
+def notification_seeder(notification_database: Database) -> NotificationSeeder:
+    return NotificationSeeder(notification_database)
+
+
+@pytest.fixture
+def notification_clock() -> MutableClock:
+    return MutableClock(NOW)
+
+
+@pytest.fixture
+def push_client() -> FakePushClient:
+    return FakePushClient()
+
+
+@pytest.fixture
+def email_client() -> FakeEmailClient:
+    return FakeEmailClient()
+
+
+@pytest.fixture
+def scheduler() -> FakeScheduler:
+    return FakeScheduler()
+
+
+@pytest.fixture
+def receipts() -> list[DeliveryReceipt]:
+    return []
+
+
+@pytest.fixture
+def notification_jobs(
+    notification_database: Database,
+    fake_redis: FakeRedis,
+    notification_clock: MutableClock,
+    push_client: FakePushClient,
+    email_client: FakeEmailClient,
+    scheduler: FakeScheduler,
+    receipts: list[DeliveryReceipt],
+) -> NotificationJobs:
+    return NotificationJobs(
+        settings=NotificationJobSettings(),
+        database=notification_database,
+        guard=EffectKeyGuard(fake_redis, ttl_seconds=3600),
+        scheduler=scheduler,
+        push=push_client,
+        email=email_client,
+        receipt_sink=receipts.append,
+        clock=notification_clock,
+    )
+
+
+# -- Analytics harness --------------------------------------------------------
+
+
+class FakeWarehouse:
+    """Record events that reach the warehouse boundary."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self.error = error
+        self.events: list[object] = []
+
+    async def write(self, event: object) -> None:
+        if self.error is not None:
+            raise self.error
+        self.events.append(event)
+
+
+@pytest.fixture
+def warehouse() -> FakeWarehouse:
+    return FakeWarehouse()
+
+
+@pytest.fixture
+def make_analytics_jobs(
+    fake_redis: FakeRedis,
+    warehouse: FakeWarehouse,
+) -> Callable[..., AnalyticsJobs]:
+    def build(
+        *,
+        sample_decision: Callable[[object], bool] | None = None,
+        guard: EffectKeyGuard | None = None,
+        sink: FakeWarehouse | None = None,
+    ) -> AnalyticsJobs:
+        return AnalyticsJobs(
+            settings=AnalyticsJobSettings(warehouse_url="https://warehouse.invalid"),
+            guard=guard or EffectKeyGuard(fake_redis, ttl_seconds=3600),
+            warehouse=sink or warehouse,
+            sample_decision=sample_decision,
+            clock=lambda: NOW,
+        )
+
+    return build
+
+
+def telemetry_event(
+    name: str = "account_created",
+    payload: dict[str, object] | None = None,
+    **overrides: object,
+) -> dict[str, object]:
+    """Build one schema-shaped event envelope."""
+    event: dict[str, object] = {
+        "event_id": "event-1",
+        "name": name,
+        "occurred_at": "2026-12-05T12:00:00.000Z",
+        "user_id": "user-1",
+        "anonymous_id": "anon-1",
+        "session_id": "session-1",
+        "platform": "web",
+        "app_version": "1.0.0",
+        "locale": "en-US",
+        "payload": {"locale": "en-US"} if payload is None else payload,
+    }
+    event.update(overrides)
+    return event
+
+
+def analytics_envelope(
+    event: dict[str, object],
+    *,
+    consent: bool = True,
+    surface: str = "product",
+    job_id: str = "job-analytics-1",
+) -> Envelope:
+    return make_envelope(
+        ANALYTICS_INGEST_TOPIC,
+        {"consentGranted": consent, "surface": surface, "event": event},
+        job_id=job_id,
+    )

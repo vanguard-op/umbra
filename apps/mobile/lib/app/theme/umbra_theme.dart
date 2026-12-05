@@ -374,7 +374,11 @@ abstract final class UmbraTheme {
     return ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return variant.background.withValues(alpha: variant.disabledOpacity);
+          // Scale the existing alpha so a transparent ghost button stays
+          // transparent instead of becoming a translucent black pill.
+          return variant.background.withValues(
+            alpha: variant.background.a * variant.disabledOpacity,
+          );
         }
         if (states.contains(WidgetState.pressed)) {
           return variant.pressedBackground;
@@ -386,7 +390,9 @@ abstract final class UmbraTheme {
       }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return variant.foreground.withValues(alpha: variant.disabledOpacity);
+          return variant.foreground.withValues(
+            alpha: variant.foreground.a * variant.disabledOpacity,
+          );
         }
         if (states.contains(WidgetState.pressed)) {
           return variant.pressedForeground;

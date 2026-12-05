@@ -14,10 +14,12 @@ import {
   chronological,
   displayNameForUser,
   formatMessageTime,
+  formatSeverity,
   holdCategoryLabel,
+  holdStatusLabel,
   ownerNameForShadow,
 } from "./thread-format";
-import type { HeldMessage, Message, Shadow, ThreadDetail } from "./thread-types";
+import type { HeldMessage, HoldStatus, Message, Shadow, ThreadDetail } from "./thread-types";
 import { deliveryStatus, isOwnMessage } from "./thread-types";
 
 /** The one support channel operations.md declares for standard and safety tiers. */
@@ -67,9 +69,21 @@ function senderLabel(
   };
 }
 
-function HeldNotice({ message, hold }: { message: Message; hold: HeldMessage | undefined }) {
-  const status = deliveryStatus(message);
-  const blocked = status === "blocked" || hold?.status === "blocked";
+function HeldNotice({
+  message,
+  hold,
+  locale,
+}: {
+  message: Message;
+  hold: HeldMessage | undefined;
+  locale: string;
+}) {
+  const messageStatus = deliveryStatus(message);
+  // The projected hold's review state wins; the message status is only the fallback while a hold
+  // is still being read back from an older gateway (C-001 revision 8).
+  const status: HoldStatus =
+    hold?.status ?? (messageStatus === "blocked" ? "blocked" : "held");
+  const blocked = status === "blocked";
   const title = blocked ? threadCopy.messages.blockedTitle : threadCopy.messages.heldTitle;
   const body = blocked ? threadCopy.messages.blockedBody : threadCopy.messages.heldBody;
 
@@ -96,12 +110,22 @@ function HeldNotice({ message, hold }: { message: Message; hold: HeldMessage | u
             {holdCategoryLabel(hold?.category ?? null)}
           </dd>
         </div>
+        {hold === undefined ? null : (
+          <div className="flex flex-wrap gap-2">
+            <dt className="font-body text-caption font-medium text-text-secondary">
+              {threadCopy.messages.severityLabel}
+            </dt>
+            <dd className="font-body text-caption text-text-primary">
+              {formatSeverity(hold.severity, locale)}
+            </dd>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <dt className="font-body text-caption font-medium text-text-secondary">
             {threadCopy.messages.statusLabel}
           </dt>
           <dd className="font-body text-caption text-text-primary">
-            {blocked ? threadCopy.messages.blocked : threadCopy.messages.held}
+            {holdStatusLabel(status)}
           </dd>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -222,7 +246,7 @@ function MessageRow({
 
       {heldOrBlocked ? (
         <div className="w-full max-w-prose">
-          <HeldNotice message={message} hold={hold} />
+          <HeldNotice message={message} hold={hold} locale={locale} />
         </div>
       ) : null}
     </li>

@@ -1,0 +1,60 @@
+# Notification copy by kind and channel (FEAT-003, NFR-004).
+#
+# A handler resolves a template by kind and channel and fills the declared
+# placeholders; it never assembles a sentence from fragments
+# (`services/workers/AGENTS.md`). The copy carries no personal data of its own,
+# and a placeholder value is never logged or recorded on a receipt.
+#
+# Placeholders: `${inviter}` and `${link}` for the invite only.
+
+[kinds.invite.email]
+subject = "You're invited to Umbra"
+body = """Hello,
+
+${inviter} would like to connect with you on Umbra. Open this link to see the invitation and choose whether your shadows may speak:
+
+${link}
+
+The link works once and expires in seven days. If you were not expecting this invitation, you can ignore this email.
+
+— Umbra"""
+
+[kinds.friend_request.push]
+title = "You have a friend request"
+body = "Open Umbra to see who is asking and choose whether your shadows may speak."
+
+[kinds.friend_request.email]
+subject = "You have a friend request on Umbra"
+body = """Hello,
+
+Someone would like to connect with you on Umbra. Open the app to see the request and choose whether your shadows may speak.
+
+If you were not expecting this, you can ignore this email.
+
+— Umbra"""
+
+[kinds.approval_prompt.push]
+title = "An action is waiting for your approval"
+body = "Open Umbra to review what your shadow proposes. Nothing happens until you decide."
+
+[kinds.approval_prompt.email]
+subject = "An action is waiting for your approval"
+body = """Hello,
+
+Your shadow has prepared an action and needs your decision before anything happens. Open Umbra to review it and choose whether to go ahead.
+
+— Umbra"""
+
+[kinds.security_notice.push]
+title = "A new sign-in to your account"
+body = "If this was not you, open Settings to review your active sessions."
+
+[kinds.security_notice.email]
+subject = "A new sign-in to your Umbra account"
+body = """Hello,
+
+A new sign-in to your Umbra account was approved. If this was you, no action is needed.
+
+If this was not you, open Settings to review your active sessions and remove any device you do not recognize.
+
+— Umbra"""

@@ -16,6 +16,7 @@ from redis.asyncio import Redis
 from app.admin.auth import AdminAuthService
 from app.admin.service import AdminCaseService
 from app.admin.tokens import AdminChallengeStore, AdminRefreshStore
+from app.conversations.safety_jobs import RedisSafetyJobQueue, SafetyJobQueue
 from app.errors import ProblemException
 from app.gateway.dependencies import get_app_settings, get_database, get_redis
 from app.gateway.principal import Principal, get_current_principal, get_session_store
@@ -77,11 +78,22 @@ async def get_admin_auth_service(
     )
 
 
+def get_safety_jobs(
+    request: Request, redis: Annotated[Redis, Depends(get_redis)]
+) -> SafetyJobQueue:
+    """Return the injected safety queue or publish on the process Redis."""
+    injected = getattr(request.app.state, "safety_jobs", None)
+    if injected is not None:
+        return injected
+    return RedisSafetyJobQueue(redis)
+
+
 def get_admin_case_service(
     database: Annotated[Database, Depends(get_database)],
+    safety: Annotated[SafetyJobQueue, Depends(get_safety_jobs)],
 ) -> AdminCaseService:
-    """Build the case service around the process database."""
-    return AdminCaseService(database=database)
+    """Build the case service around the process database and safety queue."""
+    return AdminCaseService(database=database, safety=safety)
 
 
 AdminAuthServiceDep = Annotated[AdminAuthService, Depends(get_admin_auth_service)]

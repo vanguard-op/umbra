@@ -22,6 +22,7 @@ from app.friends.schemas import (
     CreateFriendshipRequest,
     CreateInviteRequest,
     DecideFriendshipRequest,
+    DeclineInviteResponse,
     FriendGroupMemberModel,
     FriendGroupMemberPage,
     FriendGroupModel,
@@ -255,6 +256,45 @@ async def resolve_invite(
             recipient_id=principal.userId,
             token=inviteToken,
             payload=payload,
+        )
+    except Exception:
+        await idempotency.abort(idempotency_key, fingerprint)
+        raise
+    await idempotency.complete(
+        idempotency_key,
+        fingerprint,
+        status_code=200,
+        body=result.model_dump(mode="json"),
+    )
+    return result
+
+
+@router.post(
+    "/invites/{inviteToken}/decline",
+    response_model=DeclineInviteResponse,
+    operation_id="declineInvite",
+    tags=["Invites"],
+)
+async def decline_invite(
+    inviteToken: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ServiceDep,
+    idempotency_key: IdempotencyKeyDep,
+    idempotency: IdempotencyDep,
+) -> DeclineInviteResponse | JSONResponse:
+    """Decline an invitation, consuming it and closing the friendship in one transaction."""
+    fingerprint = request_fingerprint({"inviteToken": inviteToken})
+    replay = await idempotency.begin(idempotency_key, fingerprint)
+    if replay is not None:
+        return JSONResponse(
+            content=replay.body,
+            status_code=replay.status_code,
+            headers=replay.headers,
+        )
+    try:
+        result = await service.decline_invite(
+            recipient_id=principal.userId,
+            token=inviteToken,
         )
     except Exception:
         await idempotency.abort(idempotency_key, fingerprint)

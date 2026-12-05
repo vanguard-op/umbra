@@ -9,6 +9,7 @@ import type {
   Action,
   Approval,
   HoldCategory,
+  HoldStatus,
   Message,
   ReportCategory,
   SafeFailure,
@@ -111,6 +112,38 @@ export function holdCategoryLabel(category: HoldCategory | null): string {
       return threadCopy.messages.coercion;
     case "unclassified":
       return threadCopy.messages.unclassified;
+  }
+}
+
+/**
+ * The classifier score is exposed only as a 0-to-1 severity on the hold; show it as a percentage so
+ * the sender reads a risk level rather than a raw model score.
+ */
+export function formatSeverity(
+  severity: number | null | undefined,
+  locale: string,
+): string {
+  if (severity === null || severity === undefined || !Number.isFinite(severity)) {
+    return threadCopy.messages.severityUnknown;
+  }
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "percent",
+      maximumFractionDigits: 0,
+    }).format(severity);
+  } catch {
+    return `${Math.round(severity * 100)}%`;
+  }
+}
+
+export function holdStatusLabel(status: HoldStatus): string {
+  switch (status) {
+    case "held":
+      return threadCopy.messages.held;
+    case "blocked":
+      return threadCopy.messages.blocked;
+    case "cleared":
+      return threadCopy.messages.cleared;
   }
 }
 

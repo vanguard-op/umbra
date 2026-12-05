@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from app.actions.service import ActionProposalRecorder, ActionService
 from app.conversations.runtime_client import TurnClient
+from app.conversations.safety_jobs import SafetyCheckContext, SafetyJobsUnavailable
 from app.conversations.schemas import (
     TurnActionProposal,
     TurnHandoff,
@@ -159,7 +160,36 @@ class StubFriends:
         return False
 
 
-def build_service(database: Database, turn_client: TurnClient, *, friendship=None):
+class FakeSafetyJobQueue:
+    """The safety publisher as an in-memory port the tests can inspect and fail."""
+
+    def __init__(self) -> None:
+        self.checks: list[SafetyCheckContext] = []
+        self.releases: list[str] = []
+        self.fail_checks = False
+        self.fail_releases = False
+        # When set, the check call at this zero-based index fails.
+        self.fail_check_at: int | None = None
+        self.fail_release_at: int | None = None
+
+    async def enqueue_check(self, context: SafetyCheckContext, *, occurred_at) -> None:
+        if self.fail_checks or self.fail_check_at == len(self.checks):
+            raise SafetyJobsUnavailable("the safety queue is unavailable")
+        self.checks.append(context)
+
+    async def enqueue_release(self, *, hold_id: str, occurred_at) -> None:
+        if self.fail_releases or self.fail_release_at == len(self.releases):
+            raise SafetyJobsUnavailable("the safety queue is unavailable")
+        self.releases.append(hold_id)
+
+
+def build_service(
+    database: Database,
+    turn_client: TurnClient,
+    *,
+    friendship=None,
+    safety: FakeSafetyJobQueue | None = None,
+):
     """Build the conversation service around deterministic read ports."""
     return ConversationService(
         database=database,
@@ -168,6 +198,7 @@ def build_service(database: Database, turn_client: TurnClient, *, friendship=Non
         shadows=StubShadows(),
         friends=StubFriends(friendship),
         proposals=ActionProposalRecorder(ActionService(database=database)),
+        safety=safety or FakeSafetyJobQueue(),
     )
 
 

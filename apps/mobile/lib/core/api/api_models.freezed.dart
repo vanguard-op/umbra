@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$User {
 
- String get id; String get displayName; String get email; String? get photoUrl; String get locale; String get role; DateTime? get ageAttestedAt; String get status; DateTime get createdAt;
+ String get id; String get displayName; String get email; String? get photoUrl; String get locale; String get timeZone; String get role; DateTime? get ageAttestedAt; String get status; DateTime get createdAt;
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $UserCopyWith<User> get copyWith => _$UserCopyWithImpl<User>(this as User, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as User;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is User&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.photoUrl, _this.photoUrl) || other.photoUrl == _this.photoUrl)&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.ageAttestedAt, _this.ageAttestedAt) || other.ageAttestedAt == _this.ageAttestedAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is User&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.photoUrl, _this.photoUrl) || other.photoUrl == _this.photoUrl)&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&(identical(other.timeZone, _this.timeZone) || other.timeZone == _this.timeZone)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.ageAttestedAt, _this.ageAttestedAt) || other.ageAttestedAt == _this.ageAttestedAt)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as User;
-  return Object.hash(runtimeType,_this.id,_this.displayName,_this.email,_this.photoUrl,_this.locale,_this.role,_this.ageAttestedAt,_this.status,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.displayName,_this.email,_this.photoUrl,_this.locale,_this.timeZone,_this.role,_this.ageAttestedAt,_this.status,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as User;
-  return 'User(id: ${_this.id}, displayName: ${_this.displayName}, email: ${_this.email}, photoUrl: ${_this.photoUrl}, locale: ${_this.locale}, role: ${_this.role}, ageAttestedAt: ${_this.ageAttestedAt}, status: ${_this.status}, createdAt: ${_this.createdAt})';
+  return 'User(id: ${_this.id}, displayName: ${_this.displayName}, email: ${_this.email}, photoUrl: ${_this.photoUrl}, locale: ${_this.locale}, timeZone: ${_this.timeZone}, role: ${_this.role}, ageAttestedAt: ${_this.ageAttestedAt}, status: ${_this.status}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $UserCopyWith<$Res>  {
   factory $UserCopyWith(User value, $Res Function(User) _then) = _$UserCopyWithImpl;
 @useResult
 $Res call({
- String id, String displayName, String email, String? photoUrl, String locale, String role, DateTime? ageAttestedAt, String status, DateTime createdAt
+ String id, String displayName, String email, String? photoUrl, String locale, String timeZone, String role, DateTime? ageAttestedAt, String status, DateTime createdAt
 });
 
 
@@ -71,13 +71,14 @@ class _$UserCopyWithImpl<$Res>
 
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? email = null,Object? photoUrl = freezed,Object? locale = null,Object? role = null,Object? ageAttestedAt = freezed,Object? status = null,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? displayName = null,Object? email = null,Object? photoUrl = freezed,Object? locale = null,Object? timeZone = null,Object? role = null,Object? ageAttestedAt = freezed,Object? status = null,Object? createdAt = null,}) {
   return _then(User(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
 as String?,locale: null == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+as String,timeZone: null == timeZone ? _self.timeZone : timeZone // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as String,ageAttestedAt: freezed == ageAttestedAt ? _self.ageAttestedAt : ageAttestedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
@@ -167,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  String email,  String? photoUrl,  String locale,  String role,  DateTime? ageAttestedAt,  String status,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String displayName,  String email,  String? photoUrl,  String locale,  String timeZone,  String role,  DateTime? ageAttestedAt,  String status,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _User() when $default != null:
-return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.locale,_that.role,_that.ageAttestedAt,_that.status,_that.createdAt);case _:
+return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.locale,_that.timeZone,_that.role,_that.ageAttestedAt,_that.status,_that.createdAt);case _:
   return orElse();
 
 }
@@ -188,10 +189,10 @@ return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.loca
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  String email,  String? photoUrl,  String locale,  String role,  DateTime? ageAttestedAt,  String status,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String displayName,  String email,  String? photoUrl,  String locale,  String timeZone,  String role,  DateTime? ageAttestedAt,  String status,  DateTime createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _User():
-return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.locale,_that.role,_that.ageAttestedAt,_that.status,_that.createdAt);case _:
+return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.locale,_that.timeZone,_that.role,_that.ageAttestedAt,_that.status,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -208,10 +209,10 @@ return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.loca
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  String email,  String? photoUrl,  String locale,  String role,  DateTime? ageAttestedAt,  String status,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String displayName,  String email,  String? photoUrl,  String locale,  String timeZone,  String role,  DateTime? ageAttestedAt,  String status,  DateTime createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _User() when $default != null:
-return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.locale,_that.role,_that.ageAttestedAt,_that.status,_that.createdAt);case _:
+return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.locale,_that.timeZone,_that.role,_that.ageAttestedAt,_that.status,_that.createdAt);case _:
   return null;
 
 }
@@ -223,7 +224,7 @@ return $default(_that.id,_that.displayName,_that.email,_that.photoUrl,_that.loca
 @JsonSerializable()
 
 class _User implements User {
-  const _User({required this.id, required this.displayName, required this.email, this.photoUrl, required this.locale, required this.role, this.ageAttestedAt, required this.status, required this.createdAt});
+  const _User({required this.id, required this.displayName, required this.email, this.photoUrl, required this.locale, this.timeZone = 'Etc/UTC', required this.role, this.ageAttestedAt, required this.status, required this.createdAt});
   factory _User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
 
 @override final  String id;
@@ -231,6 +232,7 @@ class _User implements User {
 @override final  String email;
 @override final  String? photoUrl;
 @override final  String locale;
+@override@JsonKey() final  String timeZone;
 @override final  String role;
 @override final  DateTime? ageAttestedAt;
 @override final  String status;
@@ -249,18 +251,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _User&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.photoUrl, photoUrl) || other.photoUrl == photoUrl)&&(identical(other.locale, locale) || other.locale == locale)&&(identical(other.role, role) || other.role == role)&&(identical(other.ageAttestedAt, ageAttestedAt) || other.ageAttestedAt == ageAttestedAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _User&&(identical(other.id, id) || other.id == id)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.photoUrl, photoUrl) || other.photoUrl == photoUrl)&&(identical(other.locale, locale) || other.locale == locale)&&(identical(other.timeZone, timeZone) || other.timeZone == timeZone)&&(identical(other.role, role) || other.role == role)&&(identical(other.ageAttestedAt, ageAttestedAt) || other.ageAttestedAt == ageAttestedAt)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,displayName,email,photoUrl,locale,role,ageAttestedAt,status,createdAt);
+    return Object.hash(runtimeType,id,displayName,email,photoUrl,locale,timeZone,role,ageAttestedAt,status,createdAt);
 }
 
 @override
 String toString() {
-    return 'User(id: $id, displayName: $displayName, email: $email, photoUrl: $photoUrl, locale: $locale, role: $role, ageAttestedAt: $ageAttestedAt, status: $status, createdAt: $createdAt)';
+    return 'User(id: $id, displayName: $displayName, email: $email, photoUrl: $photoUrl, locale: $locale, timeZone: $timeZone, role: $role, ageAttestedAt: $ageAttestedAt, status: $status, createdAt: $createdAt)';
 }
 
 
@@ -271,7 +273,7 @@ abstract mixin class _$UserCopyWith<$Res> implements $UserCopyWith<$Res> {
   factory _$UserCopyWith(_User value, $Res Function(_User) _then) = __$UserCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String displayName, String email, String? photoUrl, String locale, String role, DateTime? ageAttestedAt, String status, DateTime createdAt
+ String id, String displayName, String email, String? photoUrl, String locale, String timeZone, String role, DateTime? ageAttestedAt, String status, DateTime createdAt
 });
 
 
@@ -288,13 +290,14 @@ class __$UserCopyWithImpl<$Res>
 
 /// Create a copy of User
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? email = null,Object? photoUrl = freezed,Object? locale = null,Object? role = null,Object? ageAttestedAt = freezed,Object? status = null,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? displayName = null,Object? email = null,Object? photoUrl = freezed,Object? locale = null,Object? timeZone = null,Object? role = null,Object? ageAttestedAt = freezed,Object? status = null,Object? createdAt = null,}) {
   return _then(_User(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
 as String?,locale: null == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+as String,timeZone: null == timeZone ? _self.timeZone : timeZone // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as String,ageAttestedAt: freezed == ageAttestedAt ? _self.ageAttestedAt : ageAttestedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable

@@ -169,29 +169,58 @@ describe("resolveInviteAction", () => {
 });
 
 describe("declineInviteAction", () => {
-  it("consumes the link and declines the pending friendship without a reason", async () => {
-    gateway.call
-      .mockResolvedValueOnce({ ok: true, data: { ...PENDING_FRIENDSHIP, shadowConsent: "none" } })
-      .mockResolvedValueOnce({ ok: true, data: USER })
-      .mockResolvedValueOnce({
-        ok: true,
-        data: { ...PENDING_FRIENDSHIP, status: "declined", shadowConsent: "none" },
-      });
+  it("consumes the link and declines the friendship in one operation", async () => {
+    gateway.call.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        invite: { id: "invite-1", status: "resolved", expiresAt: "2026-12-08T10:00:00.000Z" },
+        friendship: { ...PENDING_FRIENDSHIP, status: "declined", shadowConsent: "none" },
+      },
+    });
 
     await expect(
       declineInviteAction({ token: "token-1", idempotencyKey: "key-1" }),
     ).rejects.toBeInstanceOf(navigation.RedirectSignal);
 
-    expect(gateway.call).toHaveBeenNthCalledWith(1, "resolveInvite", {
+    expect(gateway.call).toHaveBeenCalledTimes(1);
+    expect(gateway.call).toHaveBeenCalledWith("declineInvite", {
       path: { inviteToken: "token-1" },
-      body: { shadowConsent: "none" },
       idempotencyKey: "key-1",
     });
-    expect(gateway.call).toHaveBeenNthCalledWith(3, "decideFriendship", {
-      path: { friendshipId: "friendship-1" },
-      body: { status: "declined" },
-    });
     expect(navigation.redirect).toHaveBeenCalledWith("/friends/requests?invite=declined");
+  });
+
+  it("turns a used or expired invitation into a conflict for the screen", async () => {
+    gateway.call.mockResolvedValue({
+      ok: false,
+      failure: { code: "conflict", status: 409 },
+    });
+
+    await expect(
+      declineInviteAction({ token: "token-1", idempotencyKey: "key-1" }),
+    ).resolves.toEqual({ ok: false, code: "conflict" });
+    expect(navigation.redirect).not.toHaveBeenCalled();
+  });
+
+  it("turns an unknown invitation into the expired state", async () => {
+    gateway.call.mockResolvedValue({
+      ok: false,
+      failure: { code: "not_found", status: 404 },
+    });
+
+    await expect(
+      declineInviteAction({ token: "token-1", idempotencyKey: "key-1" }),
+    ).resolves.toEqual({ ok: false, code: "expired" });
+  });
+
+  it("validates the token and key before reading the session", async () => {
+    await expect(
+      declineInviteAction({ token: "", idempotencyKey: "key-1" }),
+    ).resolves.toEqual({ ok: false, code: "invalid" });
+    await expect(
+      declineInviteAction({ token: "token-1", idempotencyKey: "" }),
+    ).resolves.toEqual({ ok: false, code: "invalid" });
+    expect(session.readSession).not.toHaveBeenCalled();
   });
 });
 

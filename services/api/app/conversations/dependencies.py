@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import Depends, Request
+from redis.asyncio import Redis
 
 from app.actions.service import (
     ActionApprovalReader,
@@ -34,10 +35,11 @@ from app.conversations.runtime_client import (
     RuntimeConnection,
     TurnClient,
 )
+from app.conversations.safety_jobs import RedisSafetyJobQueue, SafetyJobQueue
 from app.conversations.service import ConversationService
 from app.friends.router import get_friend_graph_service
 from app.friends.service import FriendGraphService
-from app.gateway.dependencies import get_database
+from app.gateway.dependencies import get_database, get_redis
 from app.identity.dependencies import IdentityServiceDep
 from app.persistence.database import Database
 from app.shadows.dependencies import ShadowServiceDep
@@ -71,11 +73,22 @@ def get_action_proposal_writer(
     return ActionProposalRecorder(ActionService(database=database))
 
 
+def get_safety_jobs(
+    request: Request, redis: Annotated[Redis, Depends(get_redis)]
+) -> SafetyJobQueue:
+    """Return the injected safety queue or publish on the process Redis."""
+    injected = getattr(request.app.state, "safety_jobs", None)
+    if injected is not None:
+        return injected
+    return RedisSafetyJobQueue(redis)
+
+
 def get_conversation_service(
     database: Annotated[Database, Depends(get_database)],
     turns: Annotated[TurnClient, Depends(get_turn_client)],
     approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
     proposals: Annotated[ActionProposalWriter, Depends(get_action_proposal_writer)],
+    safety: Annotated[SafetyJobQueue, Depends(get_safety_jobs)],
     identity: IdentityServiceDep,
     shadows: ShadowServiceDep,
     friends: Annotated[FriendGraphService, Depends(get_friend_graph_service)],
@@ -86,6 +99,7 @@ def get_conversation_service(
         turns=turns,
         approvals=approvals,
         proposals=proposals,
+        safety=safety,
         counterparts=IdentityCounterparts(identity),
         shadows=ServiceShadows(shadows),
         friends=ServiceFriends(friends),
