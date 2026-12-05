@@ -1,0 +1,25 @@
+get:
+  operationId: getInviteContext
+  summary: Resume a signed-out recipient to the invite consent step. Derived from Invite, FEAT-003, Flow 2, and Screen 10.
+  description: Public read of a pending invitation by its link token. A signed-out visitor opens the link, completes account creation or sign-in, and the client uses this response to return them to consent with the invitation still valid. An unknown, revoked, resolved, or expired token is rejected without creating a friendship. The response deliberately omits tokenHash and invitedEmail.
+  tags: [Invites]
+  security: []
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/InviteToken'
+  responses:
+    '200':
+      description: The pending invitation and the inviter shown on the consent step.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/InviteContext'
+    '404':
+      description: The token is unknown, revoked, already resolved, or expired.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

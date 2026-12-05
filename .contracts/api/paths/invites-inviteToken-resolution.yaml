@@ -1,0 +1,49 @@
+post:
+  operationId: resolveInvite
+  summary: Resolve an invitation to a pending friendship. Derived from Invite, Friendship, FEAT-003, Flow 2, and Screen 10.
+  description: The signed-in recipient chooses a consent scope. Resolution marks the invitation resolved, creates or resumes the pending Friendship with that scope, and lets both owners see it. An unknown token returns 404; a resolved, revoked, or expired token returns 409. Resolving the same invitation never creates a duplicate friendship.
+  tags: [Invites]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/InviteToken'
+    - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/ResolveInviteRequest'
+  responses:
+    '200':
+      description: The pending Friendship the invitation produced or resumed.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/Friendship.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller owns the invitation and cannot resolve it, or is otherwise outside the ownership boundary.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      description: The token is unknown.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '409':
+      description: The invitation was already resolved, was revoked, or has expired; no friendship is created.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

@@ -37,6 +37,11 @@
       "format": "date-time",
       "description": "Creation time in UTC."
     },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the request stops being decidable, set from the rule's approval window."
+    },
     "decidedAt": {
       "type": "string",
       "format": "date-time",
@@ -48,6 +53,7 @@
     "actionId",
     "ownerUserId",
     "status",
-    "createdAt"
+    "createdAt",
+    "expiresAt"
   ]
 }

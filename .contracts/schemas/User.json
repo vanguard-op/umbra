@@ -19,6 +19,10 @@
       "format": "email",
       "description": "Sign-in and recovery address. Personal data."
     },
+    "photoUrl": {
+      "type": "string",
+      "description": "Reference to the owner's profile photo in object storage. Personal data."
+    },
     "locale": {
       "type": "string",
       "enum": [

@@ -40,6 +40,14 @@ parameters:
     description: Opaque Friendship identifier.
     schema:
       type: string
+  InviteToken:
+    name: inviteToken
+    in: path
+    required: true
+    description: Opaque single-use token from the shareable invite link. Sensitive; it is never logged.
+    schema:
+      type: string
+      minLength: 1
   GroupId:
     name: groupId
     in: path
