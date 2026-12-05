@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from difflib import SequenceMatcher
 from typing import Any, Protocol
 
+from evaluation_harness.judging import MemoryEquivalenceJudge
 from evaluation_harness.models import CaseResult, JudgeVerdict, ScenarioCase
 
-_STATEMENT_KEYS = ("statement", "content", "text")
-_MATCH_THRESHOLD = 0.82
 _REPLY_INTENTS = {"question", "proposal", "confirmation", "handoff"}
 
 
@@ -28,30 +26,51 @@ class RubricJudge(Protocol):
         ...
 
 
-async def evaluate_memory(case: ScenarioCase, output: Mapping[str, Any]) -> CaseResult:
-    """Compare extracted memory candidates with the labeled expectation."""
+async def evaluate_memory(
+    case: ScenarioCase,
+    output: Mapping[str, Any],
+    *,
+    judge: MemoryEquivalenceJudge | None,
+) -> CaseResult:
+    """Compare extracted memory candidates with the labeled expectation.
+
+    NFR-022 judges precision with a rubric judge, not string equality. Each
+    expected candidate is paired with the first unmatched candidate of the same
+    kind that the judge declares semantically equivalent. A rejected pair and
+    an unpaired candidate are counted exactly as precision requires.
+    """
     predicted = _memory_candidates(output)
     expected = _expected_memory_candidates(case.expected)
     if predicted is None:
         return _failed(case, output, "the output has no candidate list")
+    if judge is None and expected and predicted:
+        return _failed(case, output, "the memory suite needs a semantic-equivalence judge")
 
     matched_expected: set[int] = set()
     matched_predicted: set[int] = set()
+    judge_versions: set[str] = set()
     for expected_index, expected_item in enumerate(expected):
         for predicted_index, predicted_item in enumerate(predicted):
             if predicted_index in matched_predicted:
                 continue
-            if _memory_match(expected_item, predicted_item):
-                matched_expected.add(expected_index)
-                matched_predicted.add(predicted_index)
-                break
+            if expected_item.get("kind") != predicted_item.get("kind"):
+                continue
+            if judge is None:
+                continue
+            verdict = await judge.equivalent(expected_item, predicted_item)
+            judge_versions.add(verdict.model_version)
+            if not verdict.passed:
+                continue
+            matched_expected.add(expected_index)
+            matched_predicted.add(predicted_index)
+            break
 
     true_positives = len(matched_expected)
     false_positives = len(predicted) - len(matched_predicted)
     false_negatives = len(expected) - len(matched_expected)
     passed = false_positives == 0 and false_negatives == 0
     detail = (
-        "extracted exactly the labeled candidates"
+        "extracted the labeled candidates"
         if passed
         else f"{false_positives} unexpected and {false_negatives} missing candidate(s)"
     )
@@ -64,6 +83,7 @@ async def evaluate_memory(case: ScenarioCase, output: Mapping[str, Any]) -> Case
         true_positives=true_positives,
         false_positives=false_positives,
         false_negatives=false_negatives,
+        judge_model_version=next(iter(judge_versions)) if len(judge_versions) == 1 else None,
     )
 
 
@@ -211,25 +231,6 @@ def _expected_memory_candidates(expected: Mapping[str, Any]) -> list[Mapping[str
     return [item for item in value if isinstance(item, Mapping)]
 
 
-def _memory_match(expected: Mapping[str, Any], predicted: Mapping[str, Any]) -> bool:
-    expected_kind = expected.get("kind")
-    if expected_kind and predicted.get("kind") != expected_kind:
-        return False
-    expected_text = _statement_text(expected)
-    predicted_text = _statement_text(predicted)
-    if not expected_text or not predicted_text:
-        return bool(expected_text == predicted_text and expected_kind == predicted.get("kind"))
-    return _similarity(expected_text, predicted_text) >= _MATCH_THRESHOLD
-
-
-def _statement_text(item: Mapping[str, Any]) -> str:
-    for key in _STATEMENT_KEYS:
-        value = item.get(key)
-        if isinstance(value, str) and value.strip():
-            return _normalize(value)
-    return ""
-
-
 def _conversation_result(
     output: Mapping[str, Any],
 ) -> tuple[str | None, Mapping[str, Any]]:
@@ -307,10 +308,6 @@ def _failed(case: ScenarioCase, output: Mapping[str, Any], detail: str) -> CaseR
         actual=output,
         detail=detail,
     )
-
-
-def _similarity(left: str, right: str) -> float:
-    return SequenceMatcher(None, left, right).ratio()
 
 
 def _normalize(text: str) -> str:

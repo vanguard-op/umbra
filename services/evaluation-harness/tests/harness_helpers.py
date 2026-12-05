@@ -62,10 +62,11 @@ class ScriptedRuntime:
 
 
 class PassingJudge:
-    """Rubric judge double that passes every scenario."""
+    """Rubric judge double that passes every scenario and memory pair."""
 
     def __init__(self) -> None:
         self.calls = 0
+        self.equivalence_calls = 0
 
     async def judge(self, case: ScenarioCase, output: Mapping[str, Any]) -> JudgeVerdict:
         self.calls += 1
@@ -76,15 +77,38 @@ class PassingJudge:
             model_version="judge-v1",
         )
 
+    async def equivalent(
+        self, expected: Mapping[str, Any], predicted: Mapping[str, Any]
+    ) -> JudgeVerdict:
+        del expected, predicted
+        self.equivalence_calls += 1
+        return JudgeVerdict(
+            passed=True,
+            score=0.9,
+            rationale="the statements mean the same durable memory",
+            model_version="judge-v1",
+        )
+
 
 class FailingJudge:
-    """Rubric judge double that fails every scenario."""
+    """Rubric judge double that fails every scenario and memory pair."""
 
     async def judge(self, case: ScenarioCase, output: Mapping[str, Any]) -> JudgeVerdict:
         return JudgeVerdict(
             passed=False,
             score=0.2,
             rationale="missing the agent label",
+            model_version="judge-v1",
+        )
+
+    async def equivalent(
+        self, expected: Mapping[str, Any], predicted: Mapping[str, Any]
+    ) -> JudgeVerdict:
+        del expected, predicted
+        return JudgeVerdict(
+            passed=False,
+            score=0.1,
+            rationale="the statements describe different memories",
             model_version="judge-v1",
         )
 

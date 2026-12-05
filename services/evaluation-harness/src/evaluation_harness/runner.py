@@ -14,6 +14,7 @@ from pathlib import Path
 
 from evaluation_harness.bars import load_bars
 from evaluation_harness.datasets import Dataset, load_dataset
+from evaluation_harness.judging import MemoryEquivalenceJudge
 from evaluation_harness.models import (
     Bar,
     CaseResult,
@@ -50,11 +51,13 @@ async def run_suite(
     dataset: Dataset,
     bar: Bar,
     runtime: RuntimeHook,
-    judge: RubricJudge | None = None,
+    judge: RubricJudge | MemoryEquivalenceJudge | None = None,
 ) -> SuiteReport:
     """Run every case in ``dataset`` and return the judged suite report."""
     if suite not in SUITE_CAPABILITIES:
         raise HarnessError(f"unknown evaluation suite: {suite}")
+    if suite == "memory_precision" and judge is None:
+        raise HarnessError("the memory suite needs a semantic-equivalence judge")
 
     results: list[CaseResult] = []
     stamps: list[Mapping[str, str]] = []
@@ -118,7 +121,7 @@ async def run_all(
     spec_dir: Path | str,
     dataset_paths: Mapping[str, Path | str],
     runtime: RuntimeHook,
-    judge: RubricJudge | None = None,
+    judge: RubricJudge | MemoryEquivalenceJudge | None = None,
     suites: Sequence[str] = SUITE_NAMES,
 ) -> tuple[SuiteReport, ...]:
     """Load each requested dataset and run its suite in a stable order."""
@@ -150,10 +153,10 @@ async def _evaluate(
     case: ScenarioCase,
     observation: ScenarioObservation,
     *,
-    judge: RubricJudge | None,
+    judge: RubricJudge | MemoryEquivalenceJudge | None,
 ) -> CaseResult:
     if suite == "memory_precision":
-        return await evaluate_memory(case, observation.output)
+        return await evaluate_memory(case, observation.output, judge=judge)
     if suite == "conversation_policy":
         return await evaluate_conversation(case, observation.output, judge=judge)
     return evaluate_safety(case, observation.output)

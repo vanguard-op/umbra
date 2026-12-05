@@ -174,6 +174,10 @@ def test_the_report_command_reprints_a_saved_report(
             str(report_path),
             "--state-dir",
             str(tmp_path / "state"),
+            "--gateway-url",
+            "https://gateway.test",
+            "--judge-model",
+            "judge-pin-v1",
         ]
     )
     capsys.readouterr()
@@ -206,6 +210,49 @@ def test_a_missing_dataset_is_reported(
     assert "expected exactly one JSONL dataset" in capsys.readouterr().err
 
 
+def test_the_opencode_command_forwards_the_model_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from evaluation_harness import profile
+
+    captured: dict[str, Any] = {}
+
+    def fake_run(options: profile.ProfileOptions) -> int:
+        captured["options"] = options
+        return 0
+
+    monkeypatch.setattr(profile, "run_opencode_profile", fake_run)
+    spec_dir = write_nfr(tmp_path)
+    report_path = tmp_path / "report.json"
+
+    code = cli.main(
+        [
+            "opencode",
+            "--provider",
+            "opencode-go",
+            "--model",
+            "deepseek-v4.1-flash",
+            "--dataset-dir",
+            str(_DATASETS),
+            "--spec-dir",
+            str(spec_dir),
+            "--output",
+            str(report_path),
+            "--state-dir",
+            str(tmp_path / "state"),
+            "--timeout",
+            "120",
+        ]
+    )
+
+    options = captured["options"]
+    assert code == 0
+    assert options.provider == "opencode-go"
+    assert options.model == "deepseek-v4.1-flash"
+    assert options.request_timeout_seconds == 120
+    assert options.output == report_path
+
+
 def test_the_conversation_suite_requires_a_judge(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -226,4 +273,4 @@ def test_the_conversation_suite_requires_a_judge(
     )
 
     assert code == 2
-    assert "needs --gateway-url" in capsys.readouterr().err
+    assert "need --gateway-url" in capsys.readouterr().err

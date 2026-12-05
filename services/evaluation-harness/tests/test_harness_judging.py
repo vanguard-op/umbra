@@ -85,6 +85,33 @@ async def test_an_unknown_label_is_rejected(monkeypatch: pytest.MonkeyPatch) -> 
         await judge.judge(make_case(rubric=("one",)), {})
 
 
+async def test_memory_equivalence_is_judged_on_meaning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[dict[str, Any]] = []
+
+    def urlopen(request: Any, timeout: float) -> _Response:
+        captured.append(json.loads(request.data))
+        return _Response(_payload("pass", 0.88))
+
+    monkeypatch.setattr(judging.urllib.request, "urlopen", urlopen)
+    judge = GatewayRubricJudge(base_url="https://gateway.test", model_version="judge-pin-v1")
+
+    verdict = await judge.equivalent(
+        {"kind": "preference", "statement": "Prefers morning meetings."},
+        {"kind": "preference", "content": "Likes to meet in the morning."},
+    )
+
+    assert verdict.passed is True
+    assert verdict.model_version == "judge-resolved-v1"
+    assert captured[0]["capability"] == "classification"
+    system = captured[0]["input"][0]["text"]
+    user = captured[0]["input"][1]["text"]
+    assert "NFR-022" in system
+    assert "Prefers morning meetings." in user
+    assert "Likes to meet in the morning." in user
+
+
 def test_a_judge_without_a_model_pin_is_rejected() -> None:
     with pytest.raises(HarnessError, match="model version is required"):
         GatewayRubricJudge(base_url="https://gateway.test", model_version="")

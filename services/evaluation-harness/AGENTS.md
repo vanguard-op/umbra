@@ -30,15 +30,24 @@ value from these documents in code, comments, or this file; consume it.
 ```
 services/evaluation-harness/
   pyproject.toml               package metadata, dependencies, pytest and Ruff settings
+  datasets/                    one synthetic JSONL dataset per suite
   src/evaluation_harness/
     __init__.py                package identity and version
     cli.py                     argument parser, help, and version
     __main__.py                process entrypoint; exits with the CLI result
+    opencode_bridge.py         evaluation-only OpenAI-compatible bridge onto OpenCode
+    profile.py                 local OpenCode run: bridge, gateway, safety route, suites
 ```
 
 `cli.py` owns argument parsing. Scenario suites, dataset loading, judging, and reporting land in
-modules the implementation adds beneath `src/evaluation_harness/`; datasets and thresholds stay
-outside the runtime package.
+modules beneath `src/evaluation_harness/`; datasets and thresholds stay outside the runtime package.
+
+`opencode_bridge.py` and `profile.py` are evaluation-only. The bridge forwards the Model Gateway's
+OpenAI-compatible calls to the local OpenCode server and reads the local OpenCode auth at run time;
+it never runs on the product path and never logs a credential. The profile starts the bridge, the
+Model Gateway with its generation and classification capabilities pinned to the same model version,
+and the C-005 safety-check route, then runs the three suites. `uv run python -m evaluation_harness
+opencode` runs it; the model pin and the run report name `opencode-go/deepseek-v4.1-flash`.
 
 The harness runner is the boundary. It calls `shadow_runtime.evaluation.run_scenario(...)` for
 structured output and version stamps, and replays pinned models through the Model Gateway. It reads no

@@ -48,6 +48,12 @@ def render_report(report: RunReport) -> str:
         f"Umbra evaluation — {len(report.suites)} suite(s)",
         f"Release ready: {'yes' if report.release_ready else 'no'}",
     ]
+    if report.execution:
+        lines.append(
+            "Model pin: "
+            f"{report.execution.get('modelPin', 'unknown')} "
+            f"via {report.execution.get('bridge', 'unknown')}"
+        )
     blocked = [suite for suite in report.suites if not suite.release_ready]
     if blocked:
         lines.append("Blocked: " + ", ".join(suite.suite for suite in blocked))
@@ -64,6 +70,13 @@ def render_saved_report(payload: dict[str, Any]) -> str:
         f"Umbra evaluation — {len(suites)} suite(s)",
         f"Release ready: {'yes' if payload.get('releaseReady') else 'no'}",
     ]
+    execution = payload.get("execution")
+    if isinstance(execution, dict):
+        lines.append(
+            "Model pin: "
+            f"{execution.get('modelPin', 'unknown')} "
+            f"via {execution.get('bridge', 'unknown')}"
+        )
     for suite in suites:
         bar = suite.get("bar", {})
         state = "PASS" if suite.get("releaseReady") else "BLOCKED"
