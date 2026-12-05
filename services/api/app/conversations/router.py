@@ -22,11 +22,11 @@ from app.conversations.schemas import (
     CreateMessageRequest,
     CreateThreadRequest,
     DomainProblem,
-    MessageModel,
     MessagePage,
     ThreadContextRequest,
     ThreadContextResponse,
     ThreadDetail,
+    ThreadMessage,
     ThreadModel,
     ThreadPage,
     UpdateThreadRequest,
@@ -187,7 +187,7 @@ async def list_messages(
 
 @router.post(
     "/threads/{threadId}/messages",
-    response_model=MessageModel,
+    response_model=ThreadMessage,
     status_code=201,
     operation_id="createMessage",
     tags=["Messages"],
@@ -200,8 +200,8 @@ async def create_message(
     service: ConversationServiceDep,
     idempotency_key: IdempotencyKeyDep,
     idempotency: IdempotencyDep,
-) -> MessageModel | JSONResponse:
-    """Send a human message; an offline replay returns the first Message."""
+) -> ThreadMessage | JSONResponse:
+    """Send a human message; an offline replay returns the first ThreadMessage."""
     fingerprint = request_fingerprint(
         {"threadId": threadId, "body": payload.body}
     )
