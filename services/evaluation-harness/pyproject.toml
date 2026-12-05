@@ -1,0 +1,22 @@
+[project]
+name = "umbra-evaluation-harness"
+version = "0.0.0"
+description = "Umbra Evaluation Harness: judged regression bars for model and prompt changes."
+requires-python = "==3.14.3"
+dependencies = []
+
+[project.scripts]
+evaluation-harness = "evaluation_harness.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/evaluation_harness"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--suppress-no-test-exit-code"

@@ -120,6 +120,8 @@ packages/
   core/                       shared TypeScript config, telemetry, and generated contract re-exports
 services/
   api/                        FastAPI gateway and domain modules
+  model-gateway/              FastAPI pinned-model generation, classification, and embeddings
+  evaluation-harness/         Python judged bars and release gates for model and prompt changes
   shadow-runtime/             Python ADK runtime, prompts, tool schemas, model versioning
   connectors/                 OAuth grants, token vault, Google and Microsoft adapters
   workers/                    safety, notification, digest, analytics, and deletion jobs

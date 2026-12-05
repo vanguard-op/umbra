@@ -1,7 +1,7 @@
 [project]
 name = "umbra"
 version = "0.0.0"
-description = "Umbra Python workspace: API gateway, connectors, shadow runtime, and workers."
+description = "Umbra Python workspace: API gateway, connectors, model gateway, evaluation harness, shadow runtime, and workers."
 requires-python = "==3.14.3"
 dependencies = []
 
@@ -13,6 +13,8 @@ package = false
 members = [
     "services/api",
     "services/connectors",
+    "services/evaluation-harness",
+    "services/model-gateway",
     "services/shadow-runtime",
     "services/workers",
 ]

@@ -1,0 +1,25 @@
+[project]
+name = "umbra-model-gateway"
+version = "0.0.0"
+description = "Umbra Model Gateway: one pinned-model interface for generation, classification, and embeddings."
+requires-python = "==3.14.3"
+dependencies = [
+    "fastapi==0.165.1",
+    "uvicorn>=0.55.0,<0.56",
+]
+
+[project.scripts]
+model-gateway = "model_gateway.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/model_gateway"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--suppress-no-test-exit-code"
