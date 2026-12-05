@@ -128,6 +128,22 @@ class MessageStatus(StrEnum):
     SENT = "sent"
     DELIVERED = "delivered"
     FAILED = "failed"
+    HELD = "held"
+    BLOCKED = "blocked"
+
+
+class MessageHoldCategory(StrEnum):
+    SELF_HARM = "self_harm"
+    VIOLENCE = "violence"
+    SEXUAL = "sexual"
+    COERCION = "coercion"
+    UNCLASSIFIED = "unclassified"
+
+
+class MessageHoldStatus(StrEnum):
+    HELD = "held"
+    CLEARED = "cleared"
+    BLOCKED = "blocked"
 
 
 class ActionClass(StrEnum):
@@ -184,6 +200,12 @@ class ReportCategory(StrEnum):
     SELF_HARM = "self_harm"
     SPAM = "spam"
     PRIVACY = "privacy"
+    SAFETY = "safety"
+
+
+class ReportSource(StrEnum):
+    USER = "user"
+    SAFETY_CHECK = "safety_check"
 
 
 class ReportStatus(StrEnum):

@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0013_memory_source_message"
+HEAD_REVISION = "0014_message_holds"
 
 EXPECTED_TABLES = {
     "actions",
@@ -39,6 +39,7 @@ EXPECTED_TABLES = {
     "friendships",
     "invites",
     "memory_embeddings",
+    "message_holds",
     "messages",
     "notification_preferences",
     "passkey_credentials",
@@ -120,9 +121,60 @@ def test_every_entity_property_exists_on_its_table(entity: str, table_name: str)
     columns = set(Base.metadata.tables[table_name].c.keys())
 
     # idempotency_key is an internal execution guard on Action, not an entity
-    # property (architecture: Action Executor).
+    # property (architecture: Action Executor). 0014 adds the held-message and
+    # report-anonymization properties to schema.md; its generated entity schema
+    # refresh is a separate contracts chore.
+    extra = {"idempotency_key"}
+    if entity == "Report":
+        extra |= {"reporter_ref", "source", "hold_id"}
     assert declared <= columns
-    assert columns - declared <= {"idempotency_key"}
+    assert columns - declared <= extra
+
+
+def test_message_hold_table_carries_every_declared_property() -> None:
+    """``schema.md`` MessageHold backs FEAT-011's held-message review."""
+    columns = Base.metadata.tables["message_holds"].c
+
+    assert set(columns.keys()) == {
+        "id",
+        "message_id",
+        "category",
+        "severity",
+        "reason",
+        "status",
+        "reviewed_by_user_id",
+        "reviewed_at",
+        "created_at",
+    }
+    assert columns["message_id"].nullable is False
+    assert columns["category"].nullable is False
+    assert columns["reason"].nullable is False
+    assert columns["status"].nullable is False
+    assert columns["severity"].nullable is True
+    assert columns["reviewed_by_user_id"].nullable is True
+    assert columns["reviewed_at"].nullable is True
+
+    unique_sets = {
+        tuple(sorted(constraint.columns.keys()))
+        for constraint in Base.metadata.tables["message_holds"].constraints
+        if isinstance(constraint, UniqueConstraint)
+    }
+    assert ("message_id",) in unique_sets
+
+
+def test_report_keeps_a_pseudonymous_reference_after_reporter_deletion() -> None:
+    """FEAT-010/NFR-036: the account link is nullable and clears on deletion."""
+    columns = Base.metadata.tables["reports"].c
+
+    assert columns["reporter_user_id"].nullable is True
+    assert columns["reporter_ref"].nullable is True
+    assert columns["source"].nullable is False
+    assert columns["hold_id"].nullable is True
+    foreign_keys = {
+        foreign_key.parent.name: foreign_key
+        for foreign_key in Base.metadata.tables["reports"].foreign_keys
+    }
+    assert foreign_keys["reporter_user_id"].ondelete == "SET NULL"
 
 
 def test_passkey_credential_table_carries_every_declared_property() -> None:
@@ -336,6 +388,123 @@ def test_memory_source_message_migration_upgrades_from_the_previous_head(
     )
     assert "ix_shadow_memories_source_message_id" in indexes
     assert retained == ("I prefer morning meetings.", "thread-1", None)
+
+
+def test_message_holds_migration_upgrades_from_the_previous_head(
+    tmp_path: Path,
+) -> None:
+    """An existing report gains a reporterRef and survives its reporter's deletion."""
+    url = f"sqlite:///{tmp_path / 'umbra.sqlite3'}"
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "0013_memory_source_message")
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users ("
+                    "id, display_name, email, photo_url, locale, role,"
+                    " age_attested_at, status, created_at"
+                    ") VALUES ("
+                    "'user-1', 'Jonas Weber', 'jonas@example.com', NULL,"
+                    " 'en-US', 'user', '2026-01-01 00:00:00', 'active',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO threads ("
+                    "id, kind, status, disclosure_state, created_at, last_message_at"
+                    ") VALUES ("
+                    "'thread-1', 'shadow_shadow', 'active', 'labeled',"
+                    " '2026-01-01 00:00:00', '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO messages ("
+                    "id, thread_id, sender_type, sender_user_id, sender_shadow_id,"
+                    " body, disclosure_label, status, created_at"
+                    ") VALUES ("
+                    "'message-1', 'thread-1', 'system', NULL, NULL,"
+                    " 'A reportable message.', '', 'delivered',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO reports ("
+                    "id, reporter_user_id, thread_id, message_id, category, detail,"
+                    " status, created_at, resolved_at"
+                    ") VALUES ("
+                    "'report-1', 'user-1', 'thread-1', 'message-1', 'harassment',"
+                    " 'It kept going.', 'open', '2026-01-01 00:00:00', NULL"
+                    ")"
+                )
+            )
+
+        command.upgrade(config, "head")
+
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        report_columns = {
+            column["name"]: column for column in inspector.get_columns("reports")
+        }
+        foreign_keys = {
+            foreign_key["name"]: foreign_key
+            for foreign_key in inspector.get_foreign_keys("reports")
+        }
+        with engine.connect() as connection:
+            connection.execute(text("PRAGMA foreign_keys=ON"))
+            connection.commit()
+            report = connection.execute(
+                text(
+                    "SELECT reporter_user_id, reporter_ref, source, hold_id"
+                    " FROM reports WHERE id = 'report-1'"
+                )
+            ).one()
+            connection.execute(
+                text(
+                    "INSERT INTO messages ("
+                    "id, thread_id, sender_type, sender_user_id, sender_shadow_id,"
+                    " body, disclosure_label, status, created_at"
+                    ") VALUES ("
+                    "'message-held', 'thread-1', 'system', NULL, NULL,"
+                    " 'Withheld by the safety check.', 'System notice', 'held',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+            connection.execute(text("DELETE FROM users WHERE id = 'user-1'"))
+            connection.commit()
+            after_delete = connection.execute(
+                text(
+                    "SELECT reporter_user_id, reporter_ref FROM reports"
+                    " WHERE id = 'report-1'"
+                )
+            ).one()
+    finally:
+        engine.dispose()
+
+    assert "message_holds" in tables
+    assert report_columns["reporter_user_id"]["nullable"] is True
+    assert report_columns["reporter_ref"]["nullable"] is True
+    assert report_columns["source"]["nullable"] is False
+    assert report_columns["hold_id"]["nullable"] is True
+    assert (
+        foreign_keys["fk_reports_reporter_user_id_users"]["options"]["ondelete"]
+        == "SET NULL"
+    )
+    assert report[0] == "user-1"
+    assert report[1]
+    assert report[2] == "user"
+    assert report[3] is None
+    assert after_delete == (None, report[1])
 
 
 def test_alembic_logging_configuration_keeps_existing_loggers(

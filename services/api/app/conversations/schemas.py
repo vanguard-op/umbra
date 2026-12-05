@@ -25,6 +25,8 @@ from pydantic import (
 from app.persistence.models.enums import (
     ActionClass,
     DisclosureState,
+    MessageHoldCategory,
+    MessageHoldStatus,
     MessageStatus,
     ParticipantRole,
     RiskLevel,
@@ -103,8 +105,22 @@ class ThreadParticipantModel(_ResponseModel):
     joinedAt: datetime
 
 
+class MessageHoldModel(_ResponseModel):
+    """The safety hold a withheld message carries (FEAT-011; MessageHold)."""
+
+    id: str
+    messageId: str
+    category: MessageHoldCategory
+    severity: float | None = Field(default=None, ge=0, le=1)
+    reason: str = Field(max_length=300)
+    status: MessageHoldStatus
+    reviewedByUserId: str | None = None
+    reviewedAt: datetime | None = None
+    createdAt: datetime
+
+
 class MessageModel(_ResponseModel):
-    """One message in a thread."""
+    """One message in a thread, with the hold that withholds it when present."""
 
     id: str
     threadId: str
@@ -115,6 +131,7 @@ class MessageModel(_ResponseModel):
     disclosureLabel: str
     status: MessageStatus
     createdAt: datetime
+    hold: MessageHoldModel | None = None
 
 
 class ThreadListItem(_ResponseModel):
@@ -363,6 +380,7 @@ __all__ = [
     "CreateMessageRequest",
     "CreateThreadRequest",
     "DomainProblem",
+    "MessageHoldModel",
     "MessageModel",
     "MessagePage",
     "ProblemCode",
