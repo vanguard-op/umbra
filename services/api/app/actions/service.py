@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.actions import repository
 from app.actions.events import ActionAnalytics
 from app.actions.models import Action, Approval
@@ -29,11 +31,14 @@ from app.actions.pagination import decode_cursor, encode_cursor
 from app.actions.schemas import (
     ActionModel,
     ActionPage,
+    ApprovalDecision,
     ApprovalListItem,
     ApprovalModel,
     ApprovalPage,
     DecideApprovalRequest,
 )
+from app.audit import service as audit_service
+from app.audit.schemas import AuditEntry
 from app.errors import ProblemException
 from app.persistence.database import Database
 from app.persistence.models._common import new_identifier, utcnow
@@ -41,7 +46,9 @@ from app.persistence.models.enums import (
     ActionCategory,
     ActionClass,
     ActionStatus,
+    ActorRole,
     ApprovalStatus,
+    AuditTargetType,
     PolicyDecision,
     RiskLevel,
     TargetService,
@@ -70,6 +77,10 @@ _EXPIRED_DETAIL = (
 _WITHDRAWN_DETAIL = (
     "Policy changed after this action was proposed, so the approval was withdrawn."
 )
+_UNCHANGED_EDITS_DETAIL = (
+    "An edit must change the plan text or the amount before it can be approved."
+)
+_AUDIT_REASON_MAX_LENGTH = 500
 
 
 class PolicyEvaluator(Protocol):
@@ -122,8 +133,10 @@ class ProposalResult:
 class _Decided:
     """The local result of a decision, emitted after the transaction commits."""
 
+    approval: Approval
     action: Action
     approved: bool
+    previous_action: ActionModel | None
 
 
 def proposal_idempotency_key(proposal: ActionProposalInput) -> str:
@@ -341,14 +354,18 @@ class ActionService:
         owner_user_id: str,
         approval_id: str,
         payload: DecideApprovalRequest,
-    ) -> ApprovalModel:
+    ) -> ApprovalDecision:
         """Record the owner's decision against the approval's expiry.
 
         The first decision wins: a decided approval returns its current result and
         is never changed. A decision at or after ``expiresAt`` is refused with 409
         and the approval is reported as expired. A pending approval is
         re-evaluated against the current rules first, so a rule change to ``block``
-        withdraws it instead of letting a stale approval through.
+        withdraws it instead of letting a stale approval through. An approved
+        decision may carry edits to the action's plan text or amount; the edited
+        values replace the proposed ones, the decision response carries the
+        proposed action, and both versions reach the append-only audit log
+        (FEAT-007 AC3, C-001 revision 5).
         """
         now = self._clock()
         decided: _Decided | None = None
@@ -362,18 +379,26 @@ class ActionService:
             approval, action = row
 
             if approval.status in (ApprovalStatus.APPROVED, ApprovalStatus.DENIED):
-                return _approval_model(approval)
+                return ApprovalDecision(
+                    approval=_approval_model(approval),
+                    action=_action_model(action),
+                )
             if approval.status is ApprovalStatus.EXPIRED:
                 refusal = _EXPIRED_DETAIL
             elif _as_utc(approval.expires_at) <= now:
                 approval.status = ApprovalStatus.EXPIRED
                 refusal = _EXPIRED_DETAIL
             else:
+                (
+                    previous_action,
+                    edited_description,
+                    edited_cost,
+                ) = _edited_values(action, payload)
                 policy = self._policy or PolicyService.for_session(uow.session)
                 resolution = await policy.resolve_for_user(
                     owner_user_id,
                     action_category=_POLICY_CATEGORY[action.category],
-                    spend_cents=action.cost_cents,
+                    spend_cents=edited_cost,
                     now=now,
                 )
                 if resolution.decision is PolicyDecision.BLOCK:
@@ -381,6 +406,9 @@ class ActionService:
                     action.status = ActionStatus.DENIED
                     refusal = _WITHDRAWN_DETAIL
                 else:
+                    if previous_action is not None:
+                        action.description = edited_description
+                        action.cost_cents = edited_cost
                     new_status = _DECISION_TO_ACTION[payload.status]
                     approval.status = (
                         ApprovalStatus.APPROVED
@@ -390,9 +418,19 @@ class ActionService:
                     approval.note = payload.note
                     approval.decided_at = now
                     action.status = new_status
+                    await self._record_decision(
+                        uow.session,
+                        owner_user_id=owner_user_id,
+                        approval=approval,
+                        action=action,
+                        previous_action=previous_action,
+                        note=payload.note,
+                    )
                     decided = _Decided(
+                        approval=approval,
                         action=action,
                         approved=new_status is ActionStatus.APPROVED,
+                        previous_action=previous_action,
                     )
 
         if refusal is not None:
@@ -402,7 +440,53 @@ class ActionService:
             self._analytics.action_approved(decided.action)
         else:
             self._analytics.action_denied(decided.action)
-        return _approval_model(approval)
+        return ApprovalDecision(
+            approval=_approval_model(decided.approval),
+            action=_action_model(decided.action),
+            previousAction=decided.previous_action,
+        )
+
+    async def _record_decision(
+        self,
+        session: AsyncSession,
+        *,
+        owner_user_id: str,
+        approval: Approval,
+        action: Action,
+        previous_action: ActionModel | None,
+        note: str | None,
+    ) -> None:
+        """Append the decision and, when edited, the proposed version to audit.
+
+        The audit store is the append-only record of a delegated action
+        (NFR-021). An edit writes a second entry that keeps the proposed plan
+        text and amount beside the approved action (FEAT-007 AC3).
+        """
+        entry = AuditEntry(
+            actor_id=owner_user_id,
+            actor_role=ActorRole.USER,
+            action=(
+                "approve_action"
+                if approval.status is ApprovalStatus.APPROVED
+                else "deny_action"
+            ),
+            target_type=AuditTargetType.ACTION,
+            target_id=action.id,
+            reason=_decision_reason(note, approval.status),
+        )
+        await audit_service.record(session, entry)
+        if previous_action is not None:
+            await audit_service.record(
+                session,
+                AuditEntry(
+                    actor_id=owner_user_id,
+                    actor_role=ActorRole.USER,
+                    action="edit_action",
+                    target_type=AuditTargetType.ACTION,
+                    target_id=action.id,
+                    reason=_edit_reason(previous_action, action),
+                ),
+            )
 
     async def expire_due(self) -> int:
         """Expire every pending approval whose window has passed."""
@@ -495,6 +579,51 @@ def _approval_requirement(
         window = resolution.approval_window_minutes or DEFAULT_APPROVAL_WINDOW_MINUTES
         return True, window
     return False, None
+
+
+def _edited_values(
+    action: Action, payload: DecideApprovalRequest
+) -> tuple[ActionModel | None, str, int]:
+    """Return the proposed action and the values an approved edit would set.
+
+    An edit that supplies no field, or repeats every proposed value, is refused
+    with 422 and leaves the approval pending (C-001 revision 5). The returned
+    description and cost are the values policy is re-evaluated with; the action
+    row changes only after that decision allows it.
+    """
+    edits = payload.edits
+    if edits is None:
+        return None, action.description, action.cost_cents
+    description = action.description if edits.description is None else edits.description
+    cost_cents = action.cost_cents if edits.costCents is None else edits.costCents
+    if description == action.description and cost_cents == action.cost_cents:
+        raise ProblemException(status=422, detail=_UNCHANGED_EDITS_DETAIL)
+    return _action_model(action), description, cost_cents
+
+
+def _decision_reason(note: str | None, status: ApprovalStatus) -> str:
+    """The audit reason for one owner decision; the note wins when supplied.
+
+    The audit schema rejects a blank reason, so a note that is only whitespace
+    falls back to the decision's default text instead of blocking the decision.
+    """
+    if note is not None and note.strip():
+        return note.strip()
+    if status is ApprovalStatus.APPROVED:
+        return "The owner approved the action."
+    return "The owner denied the action."
+
+
+def _edit_reason(previous: ActionModel, action: Action) -> str:
+    """Describe the proposed and approved versions for the append-only audit."""
+    reason = (
+        "Plan edited before approval. "
+        f"Proposed: {previous.description} at {previous.costCents} cents. "
+        f"Approved: {action.description} at {action.cost_cents} cents."
+    )
+    if len(reason) <= _AUDIT_REASON_MAX_LENGTH:
+        return reason
+    return reason[: _AUDIT_REASON_MAX_LENGTH - 3] + "..."
 
 
 def _action_model(action: Action) -> ActionModel:
