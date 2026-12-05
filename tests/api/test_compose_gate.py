@@ -2,7 +2,7 @@
 
 These checks exercise the delivered gateway over HTTP with the PostgreSQL and
 Redis instances ``docker compose up -d`` starts — not an in-memory substitute —
-and round-trip the Alembic baseline against that database. They are gated on
+and round-trip the Alembic chain against that database. They are gated on
 ``UMBRA_GATE_INTEGRATION=1`` because the ordinary workspace test run collects
 this directory without the stack; the phase gate sets the variable and the
 Compose URLs for the run.
@@ -24,6 +24,7 @@ if os.environ.get("UMBRA_GATE_INTEGRATION") != "1":
     )
 
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -132,8 +133,8 @@ def test_access_log_redacts_the_query_string(
     caplog.set_level(logging.INFO, logger="app.request")
     app = create_app(settings)
 
-    # No lifespan here: the request never reaches the database, and the context
-    # manager would install the JSON root handler over pytest's capture handler.
+    # No lifespan here: the route never reaches the database, so this check needs
+    # neither the engine nor the session store the lifespan opens.
     client = TestClient(app)
     try:
         client.get(
@@ -152,17 +153,21 @@ def test_access_log_redacts_the_query_string(
     assert "access-token-value" not in serialized
 
 
-def test_alembic_baseline_round_trips_up_and_down(settings: Settings) -> None:
+def test_alembic_chain_round_trips_up_and_down(settings: Settings) -> None:
     config = Config(os.path.join(API_ROOT, "alembic.ini"))
     url = settings.database_url.get_secret_value()
+    # Read the head from the migration chain so the assertion tracks the phase's
+    # latest revision instead of breaking whenever a new one lands.
+    head = ScriptDirectory.from_config(config).get_current_head()
+    assert head is not None
 
     command.upgrade(config, "head")
     revisions = asyncio.run(_scalar(url, "SELECT version_num FROM alembic_version"))
-    assert revisions == ["0001_baseline"]
+    assert revisions == [head]
 
     command.downgrade(config, "base")
     revisions = asyncio.run(_scalar(url, "SELECT version_num FROM alembic_version"))
     assert revisions == []
 
-    # The foundation declares no entity tables; the database is back to the baseline.
+    # Every migration reverses cleanly; only Alembic's own bookkeeping table remains.
     assert _metadata_tables(url) == ["alembic_version"]
