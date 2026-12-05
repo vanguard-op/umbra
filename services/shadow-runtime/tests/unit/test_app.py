@@ -29,6 +29,7 @@ def test_health_is_degraded_when_redis_is_unreachable(settings, services, fake_r
 
 def test_turn_route_returns_the_typed_result(settings, services):
     payload = {
+        "capability": "conversation",
         "threadId": "thread_1",
         "triggeringMessageId": "msg_1",
         "senderType": "human",
@@ -47,11 +48,31 @@ def test_turn_route_returns_the_typed_result(settings, services):
     assert response.headers["x-correlation-id"]
 
 
+def test_turn_response_omits_unpopulated_result_fields(settings, services):
+    payload = {
+        "capability": "conversation",
+        "threadId": "thread_1",
+        "triggeringMessageId": "msg_1",
+        "senderType": "human",
+        "context": {"memoryIds": []},
+        "idempotencyKey": "idem_http_omit",
+    }
+
+    with TestClient(create_app(settings, services=services)) as client:
+        response = client.post("/internal/v1/turns", json=payload)
+
+    body = response.json()
+    assert "handoff" not in body
+    assert "memoryCandidates" not in body
+    assert "policyDecisionId" not in body["versionStamps"]
+
+
 def test_turn_route_returns_a_problem_for_an_inactive_thread(settings, services, conversation):
-    conversation.thread = conversation.thread.model_copy(
-        update={"thread": conversation.thread.thread.model_copy(update={"status": "paused"})}
+    conversation.context = conversation.context.model_copy(
+        update={"thread": conversation.context.thread.model_copy(update={"status": "paused"})}
     )
     payload = {
+        "capability": "conversation",
         "threadId": "thread_1",
         "triggeringMessageId": "msg_1",
         "senderType": "human",
@@ -62,10 +83,10 @@ def test_turn_route_returns_a_problem_for_an_inactive_thread(settings, services,
     with TestClient(create_app(settings, services=services)) as client:
         response = client.post("/internal/v1/turns", json=payload)
 
-    assert response.status_code == 403
+    assert response.status_code == 422
     assert response.headers["content-type"] == "application/problem+json"
     body = response.json()
-    assert body["code"] == "consent_withdrawn"
+    assert body["code"] == "inactive_thread"
     assert body["correlationId"] == response.headers["x-correlation-id"]
 
 
@@ -73,13 +94,14 @@ def test_malformed_request_returns_a_typed_problem(settings, services):
     with TestClient(create_app(settings, services=services)) as client:
         response = client.post("/internal/v1/turns", json={"threadId": "thread_1"})
 
-    assert response.status_code == 422
+    assert response.status_code == 400
     assert response.headers["content-type"] == "application/problem+json"
-    assert response.json()["code"] == "configuration_error"
+    assert response.json()["code"] == "malformed_request"
 
 
 def test_extra_fields_are_rejected(settings, services):
     payload = {
+        "capability": "conversation",
         "threadId": "thread_1",
         "triggeringMessageId": "msg_1",
         "senderType": "human",
@@ -91,4 +113,51 @@ def test_extra_fields_are_rejected(settings, services):
     with TestClient(create_app(settings, services=services)) as client:
         response = client.post("/internal/v1/turns", json=payload)
 
-    assert response.status_code == 422
+    assert response.status_code == 400
+    assert response.json()["code"] == "malformed_request"
+
+
+def test_domain_dependency_failure_is_a_typed_problem(settings, services, conversation):
+    from shadow_runtime.clients import ServiceUnavailable
+
+    async def unavailable(request):
+        raise ServiceUnavailable()
+
+    conversation.fetch_thread_context = unavailable
+    payload = {
+        "capability": "conversation",
+        "threadId": "thread_1",
+        "triggeringMessageId": "msg_1",
+        "senderType": "human",
+        "context": {"memoryIds": []},
+        "idempotencyKey": "idem_http_4",
+    }
+
+    with TestClient(create_app(settings, services=services)) as client:
+        response = client.post("/internal/v1/turns", json=payload)
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "dependency_unavailable"
+
+
+def test_model_rate_limit_is_a_typed_problem_with_retry_after(
+    settings, services, model_gateway
+):
+    from shadow_runtime.clients import UpstreamRejected
+
+    model_gateway.error = UpstreamRejected(429, "rate_limited", retry_after=9)
+    payload = {
+        "capability": "conversation",
+        "threadId": "thread_1",
+        "triggeringMessageId": "msg_1",
+        "senderType": "human",
+        "context": {"memoryIds": []},
+        "idempotencyKey": "idem_http_5",
+    }
+
+    with TestClient(create_app(settings, services=services)) as client:
+        response = client.post("/internal/v1/turns", json=payload)
+
+    assert response.status_code == 429
+    assert response.json()["code"] == "rate_limited"
+    assert response.headers["retry-after"] == "9"

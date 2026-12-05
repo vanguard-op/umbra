@@ -33,11 +33,21 @@ class ModelCapability(StrEnum):
     EMBEDDING = "embedding"
 
 
-class InputReference(_WireModel):
-    """One opaque reference the Model Gateway resolves before the provider call."""
+class ContentRole(StrEnum):
+    """Conversation role the caller assigns to one composed input item (C-004)."""
 
-    kind: Literal["message", "memory", "prompt", "template"]
-    id: str = Field(min_length=1)
+    SYSTEM = "system"
+    DEVELOPER = "developer"
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+class ContentItem(_WireModel):
+    """One typed input item the caller composed; never logged or telemetered."""
+
+    role: ContentRole
+    kind: Literal["text"]
+    text: str = Field(max_length=32000)
 
 
 class GenerationParameters(_WireModel):
@@ -54,7 +64,7 @@ class CapabilityRequest(_WireModel):
 
     capability: ModelCapability
     modelVersion: str = Field(min_length=1)
-    inputReferences: list[InputReference] = Field(min_length=1, max_length=64)
+    input: list[ContentItem] = Field(min_length=1, max_length=64)
     parameters: GenerationParameters | None = None
 
 
@@ -124,6 +134,7 @@ class ModelProblem(_WireModel):
     instance: str | None = None
     correlationId: str
     code: Literal[
+        "malformed_request",
         "model_unavailable",
         "timeout",
         "rate_limited",

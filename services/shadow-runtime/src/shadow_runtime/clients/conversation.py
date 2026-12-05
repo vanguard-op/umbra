@@ -1,32 +1,27 @@
-"""Typed Conversation Service client.
+"""Typed Conversation Service client over the C-005 thread-context boundary.
 
 The Conversation Service owns threads, participants, and messages. The runtime
-reads them for intake and context assembly and never writes a message record.
+reads them for intake and context assembly and never writes a domain record.
 """
 
 from __future__ import annotations
 
-from urllib.parse import quote
-
 import httpx
 
 from shadow_runtime.clients.base import HttpServiceClient
-from shadow_runtime.models.entities import Message, MessageList, ThreadView
+from shadow_runtime.models.domain import ThreadContextEnvelope, ThreadContextRequest
+
+THREAD_CONTEXT_PATH = "/internal/v1/thread-context"
 
 
 class ConversationClient:
-    """Load the thread view and message history one turn needs."""
+    """Fetch the thread context one turn needs (C-005)."""
 
     def __init__(self, base_url: str, http: httpx.AsyncClient, timeout: float) -> None:
         self._http = HttpServiceClient(base_url, http, timeout)
 
-    async def load_thread(self, thread_id: str) -> ThreadView:
-        """Return the thread, consent state, display names, and first-message flag."""
-        path = f"/internal/v1/threads/{quote(thread_id, safe='')}"
-        return await self._http.get_model(path, ThreadView)
-
-    async def load_messages(self, thread_id: str) -> list[Message]:
-        """Return the thread history in ascending creation order."""
-        path = f"/internal/v1/threads/{quote(thread_id, safe='')}/messages"
-        response = await self._http.get_model(path, MessageList)
-        return response.messages
+    async def fetch_thread_context(
+        self, request: ThreadContextRequest
+    ) -> ThreadContextEnvelope:
+        """Return the thread, its participants, and recent messages."""
+        return await self._http.post_model(THREAD_CONTEXT_PATH, request, ThreadContextEnvelope)

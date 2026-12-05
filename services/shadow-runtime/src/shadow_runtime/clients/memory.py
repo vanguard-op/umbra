@@ -1,45 +1,25 @@
-"""Typed Memory Service client.
+"""Typed Memory Service client over the C-005 memory-retrieval boundary.
 
-The Memory Service owns memory records and retrieval. The runtime resolves the
-identifiers its turn context names; it never writes a memory record.
+The Memory Service owns memory records, the pgvector index, and retrieval. The
+runtime asks for the active memories a turn may use and never writes a record.
 """
 
 from __future__ import annotations
 
 import httpx
-from pydantic import BaseModel, ConfigDict
 
 from shadow_runtime.clients.base import HttpServiceClient
-from shadow_runtime.models.entities import ShadowMemory
+from shadow_runtime.models.domain import MemoryRetrievalRequest, MemoryRetrievalResponse
 
-RESOLVE_PATH = "/internal/v1/memories/resolve"
-
-
-class MemoryResolveRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    ids: list[str]
-
-
-class MemoryResolveResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    memories: list[ShadowMemory]
+RETRIEVE_PATH = "/internal/v1/memories/retrieve"
 
 
 class MemoryClient:
-    """Resolve the memory identifiers one turn may use."""
+    """Retrieve the active memories one turn may use (C-005)."""
 
     def __init__(self, base_url: str, http: httpx.AsyncClient, timeout: float) -> None:
         self._http = HttpServiceClient(base_url, http, timeout)
 
-    async def resolve(self, ids: list[str]) -> list[ShadowMemory]:
-        """Return the memories the Memory Service resolves for ``ids``."""
-        if not ids:
-            return []
-        response = await self._http.post_model(
-            RESOLVE_PATH,
-            MemoryResolveRequest(ids=ids),
-            MemoryResolveResponse,
-        )
-        return response.memories
+    async def retrieve(self, request: MemoryRetrievalRequest) -> MemoryRetrievalResponse:
+        """Return active memories ranked for the retrieval text."""
+        return await self._http.post_model(RETRIEVE_PATH, request, MemoryRetrievalResponse)

@@ -26,9 +26,15 @@ class ServiceUnavailable(ClientFailure):
 class UpstreamRejected(ClientFailure):
     """The dependency rejected the call with a typed client error."""
 
-    def __init__(self, status: int, code: str | None = None) -> None:
+    def __init__(
+        self,
+        status: int,
+        code: str | None = None,
+        retry_after: int | None = None,
+    ) -> None:
         self.status = status
         self.code = code
+        self.retry_after = retry_after
         super().__init__(f"upstream rejected the call with status {status}")
 
 
@@ -55,7 +61,7 @@ class HttpServiceClient:
             "POST",
             path,
             response_model=response_model,
-            json=payload.model_dump(mode="json"),
+            json=payload.model_dump(mode="json", exclude_none=True),
         )
 
     async def get_model(self, path: str, response_model: type[WireModel]) -> WireModel:
@@ -84,7 +90,11 @@ class HttpServiceClient:
         if response.status_code >= 500:
             raise ServiceUnavailable()
         if response.status_code >= 400:
-            raise UpstreamRejected(response.status_code, _problem_code(response))
+            raise UpstreamRejected(
+                response.status_code,
+                _problem_code(response),
+                _retry_after(response),
+            )
         try:
             return response_model.model_validate(response.json())
         except (ValueError, ValidationError) as exc:
@@ -99,3 +109,11 @@ def _problem_code(response: httpx.Response) -> str | None:
         return None
     code = body.get("code") if isinstance(body, dict) else None
     return code if isinstance(code, str) else None
+
+
+def _retry_after(response: httpx.Response) -> int | None:
+    """Read the Retry-After header when it carries whole seconds."""
+    value = response.headers.get("retry-after")
+    if value is None or not value.isdigit():
+        return None
+    return int(value)

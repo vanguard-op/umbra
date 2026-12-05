@@ -1,4 +1,4 @@
-"""Output gates for a validated conversation draft (FEAT-009, FEAT-011, FEAT-013).
+"""Output gates for a validated message draft (FEAT-009, FEAT-011, FEAT-013).
 
 Order matters: the disclosure label and first-message line are applied first, the
 reply is shortened to the configured limit, and only then does the Safety Service
@@ -11,10 +11,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from shadow_runtime.clients import ClientFailure, SafetyClient
-from shadow_runtime.clients.safety import SafetyCheckRequest
 from shadow_runtime.config import Settings
 from shadow_runtime.errors import SafetyHold
 from shadow_runtime.models.capabilities import ConversationDraft
+from shadow_runtime.models.domain import SafetyCheckRequest
 from shadow_runtime.models.entities import ThreadView
 from shadow_runtime.turns.artifacts import TemplateStore
 
@@ -47,14 +47,20 @@ async def apply_output_gates(
     body = _shorten(body, settings.reply_max_length)
 
     try:
-        classification = await safety.classify(
-            SafetyCheckRequest(text=body, threadId=thread.thread.id, senderType="shadow")
+        classification = await safety.check(
+            SafetyCheckRequest(
+                threadId=thread.thread.id,
+                senderType="shadow",
+                direction="outgoing",
+                body=body,
+                participantAgeStatus="unknown",
+            )
         )
     except ClientFailure as exc:
         # FEAT-011: an unavailable classifier holds the message; it never sends.
         raise SafetyHold("The safety check did not complete.") from exc
 
-    if classification.severity >= settings.safety_threshold:
+    if classification.decision != "allow":
         raise SafetyHold("The reply was held for a safety review.")
 
     return GatedReply(body=body, disclosureLabel=label)

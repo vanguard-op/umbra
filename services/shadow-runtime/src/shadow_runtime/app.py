@@ -75,15 +75,16 @@ async def read_health(
 @turn_router.post(
     "/internal/v1/turns",
     response_model=TurnResult,
+    response_model_exclude_none=True,
     tags=["Turn"],
     responses={
         400: {"description": "The request is malformed."},
         403: {"description": "The thread or consent does not permit the turn."},
         409: {"description": "The turn is held for a safety review."},
-        422: {"description": "A field value is rejected."},
-        429: {"description": "The caller exceeded a rate limit."},
+        422: {"description": "A field value is rejected or the thread is not active."},
+        429: {"description": "The caller or a dependency exceeded a rate limit."},
         500: {"description": "A configuration error prevented the turn."},
-        503: {"description": "The pinned model is unavailable."},
+        503: {"description": "The pinned model or a domain dependency is unavailable."},
     },
 )
 async def submit_turn(
