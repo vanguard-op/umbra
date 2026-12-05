@@ -43,14 +43,15 @@ The build rules live in [AGENTS.md](AGENTS.md). Any coding agent working here mu
 `AGENTS.md` first; the root file carries the specification map, phase order, task contract, and
 verification gate.
 
-Phase 0 (Foundation & Tooling) creates the manifests, pinned toolchains, CI, design tokens, telemetry
-client, health check, and database/migration harness. Until Phase 0 is verified, treat the command
-table in `AGENTS.md` as the target, not as scripts that already exist.
+Phase 0 (Foundation & Tooling) delivered the manifests, pinned toolchains, CI, design tokens,
+telemetry client, health check, and database/migration harness. The command table in `AGENTS.md` is
+live: every row runs the script that ships.
 
 Prerequisites for the confirmed stack: Flutter 3.47.9, Node 24, pnpm 10, Python 3.14, uv 0.12, Docker,
 and GitHub CLI 2.94 or newer.
 
 ## Status
 
-The coordination scaffold is in place. No application code or roadmap issues exist yet. The next step
-is **Phase 0: Foundation & Tooling**; every roadmap phase is blocked by it.
+Phase 0 (Foundation & Tooling) is delivered. Phase 1 (Private Beta) is next, delivering account
+creation, owner memory, delegation policy, the friend graph, shadow conversation, agent disclosure, and
+safety review.
