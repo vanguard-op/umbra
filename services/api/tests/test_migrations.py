@@ -21,12 +21,13 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import UniqueConstraint, create_engine, inspect, text
 
 from alembic import command
+from app.memory.index import memory_embeddings
 from app.persistence import Base
 from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0011_passkey_credentials"
+HEAD_REVISION = "0012_memory_vector_index"
 
 EXPECTED_TABLES = {
     "actions",
@@ -37,6 +38,7 @@ EXPECTED_TABLES = {
     "friend_groups",
     "friendships",
     "invites",
+    "memory_embeddings",
     "messages",
     "notification_preferences",
     "passkey_credentials",
@@ -219,6 +221,32 @@ def test_passkey_migration_upgrades_from_the_previous_head(tmp_path: Path) -> No
         assert retained == "dana@example.com"
     finally:
         engine.dispose()
+
+
+def test_a_fresh_database_is_migrated_with_the_memory_vector_index(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "umbra.sqlite3"
+    url = f"sqlite:///{database_path}"
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", url)
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(url)
+    try:
+        inspector = inspect(engine)
+        columns = {
+            column["name"]: column
+            for column in inspector.get_columns("memory_embeddings")
+        }
+        indexes = {index["name"] for index in inspector.get_indexes("memory_embeddings")}
+    finally:
+        engine.dispose()
+
+    assert set(columns) == set(memory_embeddings.c.keys())
+    assert columns["memory_id"]["primary_key"]
+    assert "ix_memory_embeddings_shadow" in indexes
 
 
 def test_alembic_logging_configuration_keeps_existing_loggers(
