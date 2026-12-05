@@ -58,6 +58,7 @@ class _FriendsContent extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final tokens = context.umbra;
     final space = tokens.spacing;
+    final gap = space.space4;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -77,7 +78,7 @@ class _FriendsContent extends ConsumerWidget {
         SizedBox(height: space.space5),
         if (data.friendsError)
           Padding(
-            padding: EdgeInsets.only(bottom: space.space4),
+            padding: EdgeInsets.only(bottom: gap),
             child: UmbraInlineError(
               message: l10n.friendsListError,
               retryLabel: l10n.retryLabel,
@@ -324,9 +325,10 @@ class _FriendRow extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Container(
-      padding: EdgeInsets.all(space.space4),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -440,6 +442,7 @@ class _FriendsSkeleton extends StatelessWidget {
     final tokens = context.umbra;
     final space = tokens.spacing;
     final inset = space.space4;
+    final gap = space.space3;
 
     return Semantics(
       label: l10n.friendsLoading,
@@ -462,7 +465,7 @@ class _FriendsSkeleton extends StatelessWidget {
           SizedBox(height: space.space5),
           ...List.generate(3, (_) {
             return Padding(
-              padding: EdgeInsets.only(bottom: space.space3),
+              padding: EdgeInsets.only(bottom: gap),
               child: Container(
                 padding: EdgeInsets.all(inset),
                 decoration: BoxDecoration(

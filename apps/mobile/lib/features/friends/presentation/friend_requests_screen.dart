@@ -197,13 +197,14 @@ class _FriendRequestCardState extends ConsumerState<FriendRequestCard> {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
     final disabled = widget.offline || widget.blocked || _deciding;
     final name = widget.item.counterpart.displayName;
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
-        boxShadow: tokens.shadows.shadow1,
+        boxShadow: [...tokens.shadows.shadow1],
       ),
       child: Material(
         color: colors.surface,
@@ -213,7 +214,7 @@ class _FriendRequestCardState extends ConsumerState<FriendRequestCard> {
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: EdgeInsets.all(space.space4),
+          padding: EdgeInsets.all(inset),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -350,9 +351,10 @@ class _OutgoingRequest extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Container(
-      padding: EdgeInsets.all(space.space4),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -399,9 +401,10 @@ class _ClosedNotice extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Container(
-      padding: EdgeInsets.all(space.space4),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.sage100,
         borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -455,9 +458,10 @@ class _RequestsEmpty extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space5;
 
     return Container(
-      padding: EdgeInsets.all(space.space5),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.md),

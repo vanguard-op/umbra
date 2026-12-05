@@ -249,13 +249,14 @@ class _InviteLinkCard extends ConsumerWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space5;
 
     return Container(
-      padding: EdgeInsets.all(space.space5),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
-        boxShadow: tokens.shadows.shadow1,
+        boxShadow: [...tokens.shadows.shadow1],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,10 +411,11 @@ class _EmailInviteCard extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
     final disabled = data.offline || data.sendingEmail;
 
     return Container(
-      padding: EdgeInsets.all(space.space4),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(UmbraRadii.md),

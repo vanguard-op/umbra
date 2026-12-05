@@ -28,6 +28,7 @@ class _ConsentDetailsSheet extends StatelessWidget {
     final colors = tokens.colors;
     final space = tokens.spacing;
     final type = tokens.typography;
+    final bulletGap = space.space2;
 
     return Center(
       child: ConstrainedBox(
@@ -64,12 +65,12 @@ class _ConsentDetailsSheet extends StatelessWidget {
                 l10n.consentDetailsAllowedUpdates,
               ])
                 Padding(
-                  padding: EdgeInsets.only(bottom: space.space2),
+                  padding: EdgeInsets.only(bottom: bulletGap),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
-                        padding: EdgeInsets.only(top: space.space2),
+                        padding: EdgeInsets.only(top: bulletGap),
                         child: Icon(
                           Icons.circle,
                           size: space.space1,
