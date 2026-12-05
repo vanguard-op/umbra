@@ -37,6 +37,14 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
 
+    # Bearer session lifetimes are fixed by NFR-019 and C-001: 30 minutes for
+    # access, 30 days for refresh. The idempotency replay window is an
+    # implementation choice; the contract requires the first result to replay but
+    # does not name a duration.
+    access_token_ttl_seconds: int = Field(default=1800, ge=60, le=1800)
+    refresh_token_ttl_days: int = Field(default=30, ge=1, le=30)
+    idempotency_ttl_seconds: int = Field(default=86_400, ge=60)
+
     @field_validator("database_url")
     @classmethod
     def _validate_database_url(cls, value: SecretStr) -> SecretStr:

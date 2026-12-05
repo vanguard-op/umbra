@@ -1,8 +1,9 @@
 """FastAPI application factory and process lifecycle (C-001, C-002).
 
-The application owns one async database engine and one structured logging
-configuration for the process. Domain routers attach to the ``/v1`` and
-``/v1/admin`` parents that the frozen contracts define.
+The application owns one async database engine, one Redis client, and one
+structured logging configuration for the process. Domain routers attach to the
+``/v1`` and ``/v1/admin`` parents that the frozen contracts define; the gateway
+mounts them and holds no domain rules.
 """
 
 from __future__ import annotations
@@ -15,7 +16,10 @@ from fastapi import FastAPI
 
 from app.errors import register_exception_handlers
 from app.gateway.health import router as health_router
+from app.gateway.idempotency import IdempotencyStore
 from app.gateway.middleware import RequestContextMiddleware
+from app.gateway.principal import SessionStore
+from app.gateway.redis import create_redis_client
 from app.gateway.routes import admin_router, owner_router
 from app.persistence.database import Database
 from app.settings import Settings, get_settings
@@ -31,7 +35,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.log_level)
 
     database = Database(settings.database_url.get_secret_value())
+    redis = create_redis_client(settings)
     app.state.database = database
+    app.state.redis = redis
+    app.state.sessions = SessionStore(redis, settings.access_token_ttl_seconds)
+    app.state.idempotency = IdempotencyStore(redis, settings.idempotency_ttl_seconds)
     logger.info(
         "service started",
         extra={"environment": settings.environment, "buildVersion": settings.build_version},
@@ -39,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        await redis.aclose()
         await database.dispose()
         logger.info("service stopped")
 
