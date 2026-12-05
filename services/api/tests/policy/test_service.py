@@ -192,6 +192,27 @@ async def test_update_can_clear_quiet_hours(store: InMemoryPolicyStore) -> None:
     assert updated.quiet_end is None
 
 
+async def test_update_accepts_an_overnight_window_and_equal_bounds(
+    store: InMemoryPolicyStore,
+) -> None:
+    service = _service(store)
+    created = await _create(service)
+
+    overnight = await service.update_rule(
+        "user-1",
+        created.id,
+        UpdatePolicyRuleRequest(quiet_start="22:00", quiet_end="07:00"),
+    )
+    equal = await service.update_rule(
+        "user-1",
+        created.id,
+        UpdatePolicyRuleRequest(quiet_start="07:00", quiet_end="07:00"),
+    )
+
+    assert (overnight.quiet_start, overnight.quiet_end) == ("22:00", "07:00")
+    assert (equal.quiet_start, equal.quiet_end) == ("07:00", "07:00")
+
+
 async def test_list_filters_and_cursor_pagination(store: InMemoryPolicyStore) -> None:
     service = _service(store)
     for category in ActionCategory:
