@@ -181,6 +181,18 @@ class FakePhotoStore:
             raise PhotoStoreError("object store down")
         self.objects[key] = (data, content_type)
 
+    async def get(self, key: str) -> bytes:
+        if self.fail:
+            from app.identity.storage import PhotoStoreError
+
+            raise PhotoStoreError("object store down")
+        stored = self.objects.get(key)
+        if stored is None:
+            from app.identity.storage import PhotoStoreError
+
+            raise PhotoStoreError("object missing")
+        return stored[0]
+
     async def delete(self, key: str) -> None:
         if self.fail:
             from app.identity.storage import PhotoStoreError

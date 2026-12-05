@@ -15,12 +15,17 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_serializer,
     field_validator,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
 
 from app.persistence.models.enums import UserLocale, UserRole, UserStatus
+
+# C-001 revision 2: User.photoUrl is the authenticated read path, never the
+# object key, so the key the account stores stays server-side (NFR-038).
+PHOTO_READ_PATH = "/v1/users/me/photo"
 
 EmailAddress = Annotated[
     str,
@@ -71,6 +76,11 @@ class UserRead(ReadModel):
     age_attested_at: datetime
     status: UserStatus
     created_at: datetime
+
+    @field_serializer("photo_url")
+    def _serialize_photo_url(self, value: str | None) -> str | None:
+        """Project the stored object key to the authenticated read path."""
+        return PHOTO_READ_PATH if value is not None else None
 
 
 class AgeAttestationRequest(WireModel):

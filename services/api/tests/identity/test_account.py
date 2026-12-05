@@ -22,7 +22,7 @@ def test_get_me_returns_the_contract_projection(client, harness):
         "id": user.id,
         "displayName": "Dana Whitfield",
         "email": "dana@example.com",
-        "photoUrl": "users/dana/photo/one.png",
+        "photoUrl": "/v1/users/me/photo",
         "locale": "en-US",
         "role": "user",
         "ageAttestedAt": payload["ageAttestedAt"],

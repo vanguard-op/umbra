@@ -99,6 +99,34 @@ def test_delete_works_without_a_body():
     assert methods == ["DELETE"]
 
 
+def test_get_returns_the_stored_bytes_with_a_signed_request():
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["method"] = request.method
+        seen["url"] = str(request.url)
+        seen["authorization"] = request.headers["authorization"]
+        return httpx.Response(200, content=b"pixels", headers={"content-type": "image/png"})
+
+    store = _store(transport=httpx.MockTransport(handler))
+
+    data = asyncio.run(store.get("users/dana/photo/one.png"))
+
+    assert data == b"pixels"
+    assert seen["method"] == "GET"
+    assert str(seen["url"]).endswith("/umbra-dev/users/dana/photo/one.png")
+    assert str(seen["authorization"]).startswith("AWS4-HMAC-SHA256 ")
+
+
+def test_a_rejected_read_is_reported():
+    store = _store(
+        transport=httpx.MockTransport(lambda request: httpx.Response(404))
+    )
+
+    with pytest.raises(PhotoStoreError):
+        asyncio.run(store.get("users/dana/photo/one.png"))
+
+
 def test_a_rejected_write_is_reported():
     store = _store(
         transport=httpx.MockTransport(lambda request: httpx.Response(403))

@@ -322,6 +322,30 @@ class IdentityService:
         await self._commit()
         await self._delete_quietly(previous)
 
+    async def read_photo(self, *, user_id: str) -> tuple[bytes, str]:
+        """Return the owner's photo bytes and stored image type (NFR-038)."""
+        user = await self._load_owner(user_id)
+        key = user.photo_url
+        if key is None:
+            raise ProblemException(status=404, detail="There is no profile photo to read.")
+        extension = key.rsplit(".", 1)[-1].lower()
+        media_type = _IMAGE_TYPES.get(extension)
+        if media_type is None:
+            raise _unreadable_photo()
+        store = self._require_photo_store()
+        try:
+            data = await store.get(key)
+        except PhotoStoreError as exc:
+            raise ProblemException(
+                status=500, detail="The photo could not be read. Try again."
+            ) from exc
+        # The object was validated on upload; re-checking the signature and size
+        # keeps the read within NFR-038 even if the bucket was changed out of band.
+        image = detect_image(data)
+        if image is None or image[1] != media_type or len(data) > MAX_PHOTO_BYTES:
+            raise _unreadable_photo()
+        return data, media_type
+
     async def _delete_quietly(self, key: str) -> None:
         store = self._photos
         if store is None:
@@ -433,3 +457,7 @@ def _duplicate_account() -> ProblemException:
         status=409,
         detail="This email already has an account. Sign in instead.",
     )
+
+
+def _unreadable_photo() -> ProblemException:
+    return ProblemException(status=500, detail="The stored photo could not be read.")
