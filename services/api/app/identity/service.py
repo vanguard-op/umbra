@@ -1,0 +1,429 @@
+"""Account lifecycle and session rules (FEAT-001, NFR-013, NFR-019, NFR-038).
+
+The service owns one transaction per operation: it opens no second unit of work,
+commits once after the writes it made, and leaves rollback to the request session.
+Authentication decisions are made here, never in a router: the age floor, the
+duplicate-address resume, the passkey or one-time-code proof, the owner-scoped
+profile edits, and the photo rules all live in this module.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy.exc import IntegrityError
+
+from app.errors import ProblemException
+from app.gateway.principal import Principal, SessionStore
+from app.identity.email import EmailSender
+from app.identity.events import (
+    EVENT_ACCOUNT_CREATED,
+    EVENT_AGE_ATTESTED,
+    EVENT_PROFILE_COMPLETED,
+    EVENT_SHADOW_CREATED,
+    AnalyticsEmitter,
+)
+from app.identity.models import User
+from app.identity.passkeys import (
+    AssertionResult,
+    Challenge,
+    PasskeyError,
+    PasskeyService,
+    VerifiedCredential,
+)
+from app.identity.repository import IdentityStores, new_user
+from app.identity.schemas import AgeAttestation, Session, UserRead
+from app.identity.storage import PhotoStore, PhotoStoreError
+from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore
+from app.persistence.models.enums import ShadowTone, UserLocale, UserStatus
+from app.shadows.service import ShadowService
+
+logger = logging.getLogger("app.identity")
+
+DEFAULT_DISPLAY_NAME = "New owner"
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+_IMAGE_TYPES = {
+    "jpg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+}
+_UNSUPPORTED_PHOTO = "Choose a JPEG, PNG, or WebP image up to 5 MB."
+
+
+def detect_image(data: bytes) -> tuple[str, str] | None:
+    """Return the canonical extension and media type from the file signature."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg", "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png", "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    return None
+
+
+class IdentityService:
+    """Account creation, authentication, profile, and photo operations."""
+
+    def __init__(
+        self,
+        *,
+        stores: IdentityStores,
+        shadows: ShadowService,
+        passkeys: PasskeyService,
+        attestations: AttestationStore,
+        email_codes: EmailCodeStore,
+        refresh_tokens: RefreshTokenStore,
+        sessions: SessionStore,
+        analytics: AnalyticsEmitter,
+        email_sender: EmailSender | None,
+        photos: PhotoStore | None,
+        commit: Callable[[], Awaitable[None]],
+        access_token_ttl_seconds: int,
+        email_code_ttl_seconds: int,
+        clock: Callable[[], datetime] | None = None,
+    ) -> None:
+        self._stores = stores
+        self._shadows = shadows
+        self._passkeys = passkeys
+        self._attestations = attestations
+        self._email_codes = email_codes
+        self._refresh_tokens = refresh_tokens
+        self._sessions = sessions
+        self._analytics = analytics
+        self._email_sender = email_sender
+        self._photos = photos
+        self._commit = commit
+        self._access_ttl = access_token_ttl_seconds
+        self._email_code_ttl = email_code_ttl_seconds
+        self._clock = clock or (lambda: datetime.now(UTC))
+
+    # -- Age attestation ---------------------------------------------------
+
+    async def create_age_attestation(self, *, is_adult: bool) -> AgeAttestation:
+        if not is_adult:
+            raise ProblemException(
+                status=403,
+                detail="Umbra is for adults 18 and older, so we cannot create an account.",
+            )
+        token, expires_at = await self._attestations.issue()
+        return AgeAttestation(attestation_token=token, expires_at=expires_at)
+
+    # -- Passkey registration and sign-in ----------------------------------
+
+    async def registration_options(self, *, email: str) -> Challenge:
+        return await self._passkeys.registration_options(email)
+
+    async def register(
+        self,
+        *,
+        email: str,
+        attestation_token: str,
+        challenge_id: str,
+        credential: dict,
+    ) -> Session:
+        if await self._stores.users.get_by_email(email) is not None:
+            raise _duplicate_account()
+        if not await self._attestations.consume(attestation_token):
+            raise ProblemException(
+                status=400,
+                detail="The age attestation is missing or has expired. Confirm your age again.",
+            )
+        try:
+            verified = await self._passkeys.verify_registration(
+                email=email, challenge_id=challenge_id, credential=credential
+            )
+        except PasskeyError as exc:
+            raise ProblemException(status=400, detail=str(exc)) from exc
+        return await self._create_account(
+            email=email,
+            tone=ShadowTone.PLAIN,
+            credential=verified,
+        )
+
+    async def sign_in_options(self, *, email: str) -> Challenge:
+        return await self._passkeys.sign_in_options(email)
+
+    async def create_session(self, *, challenge_id: str, credential: dict) -> Session:
+        try:
+            assertion: AssertionResult = await self._passkeys.verify_assertion(
+                challenge_id=challenge_id, credential=credential
+            )
+        except PasskeyError as exc:
+            raise ProblemException(status=401, detail=str(exc)) from exc
+        user = await self._stores.users.get_by_id(assertion.user_id)
+        if user is None or user.status in {UserStatus.SUSPENDED, UserStatus.DELETED}:
+            raise ProblemException(status=401, detail="The passkey sign-in was rejected.")
+        issued = await self._issue_session(user)
+        return issued.session
+
+    # -- One-time email codes ----------------------------------------------
+
+    async def send_email_code(self, *, email: str, purpose: str) -> None:
+        code = await self._email_codes.issue(email, purpose)
+        sender = self._email_sender
+        if sender is None:
+            raise ProblemException(status=503, detail="Email delivery is unavailable right now.")
+        minutes = max(self._email_code_ttl // 60, 1)
+        try:
+            if purpose == "registration":
+                await sender.send_registration_code(email, code, minutes=minutes)
+            else:
+                await sender.send_login_code(email, code, minutes=minutes)
+        except OSError as exc:
+            logger.warning("one-time code delivery failed", extra={"errorType": type(exc).__name__})
+            raise ProblemException(
+                status=503, detail="Email delivery is unavailable right now."
+            ) from exc
+
+    async def create_email_code_session(
+        self, *, email: str, code: str, attestation_token: str | None
+    ) -> Session:
+        existing = await self._stores.users.get_by_email(email)
+        purpose = await self._email_codes.consume(email, code)
+
+        if purpose is None:
+            raise ProblemException(status=401, detail="The code is incorrect or has expired.")
+        if purpose == "registration":
+            if existing is not None:
+                raise _duplicate_account()
+            if attestation_token is None:
+                raise ProblemException(
+                    status=400,
+                    detail="Confirm your age before creating the account.",
+                )
+            if not await self._attestations.consume(attestation_token):
+                raise ProblemException(
+                    status=400,
+                    detail="The age attestation is missing or has expired. Confirm your age again.",
+                )
+            return await self._create_account(email=email, tone=ShadowTone.PLAIN, credential=None)
+
+        if existing is None:
+            raise ProblemException(status=401, detail="The code is incorrect or has expired.")
+        if existing.status in {UserStatus.SUSPENDED, UserStatus.DELETED}:
+            raise ProblemException(status=401, detail="The code is incorrect or has expired.")
+        issued = await self._issue_session(existing)
+        return issued.session
+
+    # -- Session refresh and sign-out --------------------------------------
+
+    async def refresh(self, *, refresh_token: str) -> Session:
+        record = await self._refresh_tokens.rotate(refresh_token)
+        if record is None:
+            raise ProblemException(status=401, detail="The refresh token is no longer valid.")
+        user = await self._stores.users.get_by_id(record.user_id)
+        if user is None or user.status in {UserStatus.SUSPENDED, UserStatus.DELETED}:
+            raise ProblemException(status=401, detail="The refresh token is no longer valid.")
+        issued = await self._issue_session(user)
+        return issued.session
+
+    async def sign_out(self, *, access_token: str, principal: Principal) -> None:
+        await self._refresh_tokens.revoke_for_session(principal.sessionId)
+        await self._sessions.revoke(access_token)
+
+    # -- Owner profile ------------------------------------------------------
+
+    async def get_me(self, *, user_id: str) -> User:
+        return await self._load_owner(user_id)
+
+    async def update_me(
+        self,
+        *,
+        user_id: str,
+        session_id: str,
+        display_name: str | None,
+        locale: UserLocale | None,
+    ) -> User:
+        user = await self._load_owner(user_id)
+        if display_name is not None:
+            user.display_name = display_name
+        if locale is not None:
+            user.locale = locale
+        await self._commit()
+        if display_name is not None:
+            self._analytics.emit(
+                EVENT_PROFILE_COMPLETED,
+                user_id=user.id,
+                session_id=session_id,
+                locale=user.locale.value,
+                properties={"locale": user.locale.value},
+            )
+        return user
+
+    async def delete_me(self, *, user_id: str) -> None:
+        user = await self._stores.users.get_by_id(user_id)
+        if user is None:
+            raise ProblemException(status=401, detail="The session is no longer valid.")
+        if user.status is UserStatus.DELETED:
+            raise ProblemException(
+                status=409, detail="This account is already scheduled for deletion."
+            )
+        user.status = UserStatus.DELETED
+        await self._commit()
+        await self._refresh_tokens.revoke_all_for_user(user_id)
+
+    # -- Profile photo ------------------------------------------------------
+
+    async def upload_photo(
+        self,
+        *,
+        user_id: str,
+        data: bytes,
+        content_type: str | None,
+        replace: bool,
+    ) -> User:
+        user = await self._load_owner(user_id)
+        image = detect_image(data)
+        declared = content_type.split(";")[0].strip().lower() if content_type else None
+        if (
+            len(data) > MAX_PHOTO_BYTES
+            or image is None
+            or (declared is not None and declared not in _IMAGE_TYPES.values())
+        ):
+            raise ProblemException(status=422, detail=_UNSUPPORTED_PHOTO)
+        if user.photo_url is not None and not replace:
+            raise ProblemException(
+                status=409, detail="A profile photo already exists. Replace or remove it first."
+            )
+        if user.photo_url is None and replace:
+            raise ProblemException(
+                status=404, detail="There is no profile photo to replace."
+            )
+        store = self._require_photo_store()
+        extension, media_type = image
+        key = f"users/{user.id}/photo/{uuid4().hex}.{extension}"
+        try:
+            await store.put(key, data, media_type)
+        except PhotoStoreError as exc:
+            raise ProblemException(
+                status=500, detail="The photo could not be stored. Try again."
+            ) from exc
+
+        previous = user.photo_url
+        user.photo_url = key
+        await self._commit()
+        if previous is not None:
+            await self._delete_quietly(previous)
+        return user
+
+    async def remove_photo(self, *, user_id: str) -> None:
+        user = await self._load_owner(user_id)
+        if user.photo_url is None:
+            return
+        previous = user.photo_url
+        user.photo_url = None
+        await self._commit()
+        await self._delete_quietly(previous)
+
+    async def _delete_quietly(self, key: str) -> None:
+        store = self._photos
+        if store is None:
+            return
+        try:
+            await store.delete(key)
+        except PhotoStoreError:
+            # The account no longer references the object; retention removal is
+            # retried by the deletion worker (NFR-038, NFR-031).
+            logger.warning("profile photo object was not removed")
+
+    # -- Internals ----------------------------------------------------------
+
+    async def _create_account(
+        self,
+        *,
+        email: str,
+        tone: ShadowTone,
+        credential: VerifiedCredential | None,
+    ) -> Session:
+        user = new_user(
+            email=email,
+            display_name=DEFAULT_DISPLAY_NAME,
+            locale=UserLocale.EN_US,
+            age_attested_at=self._clock(),
+            status=UserStatus.ACTIVE,
+        )
+        try:
+            await self._stores.users.add(user)
+            await self._shadows.create_default(user.id)
+            await self._stores.policy.seed_defaults(user.id)
+            await self._commit()
+        except IntegrityError as exc:
+            raise _duplicate_account() from exc
+        if credential is not None:
+            await self._passkeys.register_credential(user_id=user.id, verified=credential)
+        session = await self._issue_session(user)
+        self._emit_account_events(user, tone=tone, session_id=session.session_id)
+        return session.session
+
+    async def _issue_session(self, user: User) -> _IssuedSession:
+        access_token, principal = await self._sessions.create(
+            user_id=user.id, role=user.role
+        )
+        refresh_token, _ = await self._refresh_tokens.issue(
+            user_id=user.id, session_id=principal.sessionId
+        )
+        session = Session(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_type="Bearer",
+            expires_in=self._access_ttl,
+            user=UserRead.model_validate(user),
+        )
+        return _IssuedSession(session=session, session_id=principal.sessionId)
+
+    def _emit_account_events(self, user: User, *, tone: ShadowTone, session_id: str | None) -> None:
+        self._analytics.emit(
+            EVENT_ACCOUNT_CREATED,
+            user_id=user.id,
+            session_id=session_id,
+            locale=user.locale.value,
+            properties={"locale": user.locale.value},
+        )
+        self._analytics.emit(
+            EVENT_AGE_ATTESTED,
+            user_id=user.id,
+            session_id=session_id,
+            locale=user.locale.value,
+            properties={"status": user.status.value},
+        )
+        self._analytics.emit(
+            EVENT_SHADOW_CREATED,
+            user_id=user.id,
+            session_id=session_id,
+            locale=user.locale.value,
+            properties={"tone": tone.value},
+        )
+
+    async def _load_owner(self, user_id: str) -> User:
+        user = await self._stores.users.get_by_id(user_id)
+        if user is None:
+            raise ProblemException(status=401, detail="The session is no longer valid.")
+        if user.status in {UserStatus.SUSPENDED, UserStatus.DELETED}:
+            raise ProblemException(status=403, detail="This account is not available.")
+        return user
+
+    def _require_photo_store(self) -> PhotoStore:
+        if self._photos is None:
+            raise ProblemException(status=500, detail="Photo storage is unavailable.")
+        return self._photos
+
+
+class _IssuedSession:
+    """A session response and the access session id it was issued under."""
+
+    __slots__ = ("session", "session_id")
+
+    def __init__(self, *, session: Session, session_id: str) -> None:
+        self.session = session
+        self.session_id = session_id
+
+
+def _duplicate_account() -> ProblemException:
+    return ProblemException(
+        status=409,
+        detail="This email already has an account. Sign in instead.",
+    )

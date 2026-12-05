@@ -1,0 +1,295 @@
+"""HTTP surface for accounts, passkeys, sessions, and the owner profile (C-001).
+
+Routes validate their payload at the boundary, delegate every decision to
+``IdentityService``, and return the response model the contract declares. Public
+routes are throttled per address before any lookup; owner routes require the
+``user`` role from a resolved bearer session.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi.responses import Response
+from fastapi.security import HTTPAuthorizationCredentials
+
+from app.gateway.principal import Principal, bearer_scheme, require_roles
+from app.identity.dependencies import IdentityServiceDep
+from app.identity.rate_limit import public_rate_limit
+from app.identity.schemas import (
+    AgeAttestation,
+    AgeAttestationRequest,
+    AuthChallenge,
+    EmailCodeRequest,
+    EmailCodeSessionRequest,
+    RefreshRequest,
+    RegistrationOptionsRequest,
+    RegistrationRequest,
+    Session,
+    SessionRequest,
+    SignInOptionsRequest,
+    UpdateCurrentUserRequest,
+    UserRead,
+)
+from app.identity.service import MAX_PHOTO_BYTES
+from app.persistence.models.enums import UserRole
+
+router = APIRouter(tags=["Auth"])
+
+_owner = require_roles(UserRole.USER)
+
+# The limits are operational; the specification names no universal budget, so each
+# public route is counted separately and generously enough for a retrying client.
+_age_limit = public_rate_limit("age-attestations", limit=10, window_seconds=60)
+_options_limit = public_rate_limit("auth-options", limit=20, window_seconds=60)
+_registration_limit = public_rate_limit("registrations", limit=10, window_seconds=60)
+_session_limit = public_rate_limit("sessions", limit=10, window_seconds=60)
+_email_code_limit = public_rate_limit("email-codes", limit=5, window_seconds=60)
+_email_session_limit = public_rate_limit("email-code-sessions", limit=10, window_seconds=60)
+_refresh_limit = public_rate_limit("refresh", limit=20, window_seconds=60)
+
+
+@router.post(
+    "/auth/age-attestations",
+    response_model=AgeAttestation,
+    status_code=201,
+    dependencies=[Depends(_age_limit)],
+)
+async def create_age_attestation(
+    payload: AgeAttestationRequest,
+    service: IdentityServiceDep,
+) -> AgeAttestation:
+    """Record an adult statement and return the single-use registration token."""
+    return await service.create_age_attestation(is_adult=payload.is_adult)
+
+
+@router.post(
+    "/auth/registration-options",
+    response_model=AuthChallenge,
+    dependencies=[Depends(_options_limit)],
+)
+async def create_registration_options(
+    payload: RegistrationOptionsRequest,
+    service: IdentityServiceDep,
+) -> AuthChallenge:
+    """Return a WebAuthn creation challenge for the address."""
+    challenge = await service.registration_options(email=payload.email)
+    return AuthChallenge(
+        challenge_id=challenge.challenge_id,
+        public_key=challenge.public_key,
+        expires_at=challenge.expires_at,
+    )
+
+
+@router.post(
+    "/auth/registrations",
+    response_model=Session,
+    response_model_exclude_none=True,
+    status_code=201,
+    dependencies=[Depends(_registration_limit)],
+)
+async def register_account(
+    payload: RegistrationRequest,
+    service: IdentityServiceDep,
+) -> Session:
+    """Create the account, its shadow, and its default policy, then sign in."""
+    return await service.register(
+        email=payload.email,
+        attestation_token=payload.attestation_token,
+        challenge_id=payload.challenge_id,
+        credential=payload.credential,
+    )
+
+
+@router.post(
+    "/auth/sign-in-options",
+    response_model=AuthChallenge,
+    dependencies=[Depends(_options_limit)],
+)
+async def create_sign_in_options(
+    payload: SignInOptionsRequest,
+    service: IdentityServiceDep,
+) -> AuthChallenge:
+    """Return a WebAuthn assertion challenge without revealing account existence."""
+    challenge = await service.sign_in_options(email=payload.email)
+    return AuthChallenge(
+        challenge_id=challenge.challenge_id,
+        public_key=challenge.public_key,
+        expires_at=challenge.expires_at,
+    )
+
+
+@router.post(
+    "/auth/sessions",
+    response_model=Session,
+    response_model_exclude_none=True,
+    status_code=201,
+    dependencies=[Depends(_session_limit)],
+)
+async def create_session(
+    payload: SessionRequest,
+    service: IdentityServiceDep,
+) -> Session:
+    """Exchange a passkey assertion for a bearer session."""
+    return await service.create_session(
+        challenge_id=payload.challenge_id, credential=payload.credential
+    )
+
+
+@router.post(
+    "/auth/email-codes",
+    status_code=202,
+    dependencies=[Depends(_email_code_limit)],
+)
+async def send_email_code(
+    payload: EmailCodeRequest,
+    service: IdentityServiceDep,
+) -> Response:
+    """Send a one-time code without revealing whether the address has an account."""
+    await service.send_email_code(email=payload.email, purpose=payload.purpose)
+    return Response(status_code=202)
+
+
+@router.post(
+    "/auth/email-code-sessions",
+    response_model=Session,
+    response_model_exclude_none=True,
+    status_code=201,
+    dependencies=[Depends(_email_session_limit)],
+)
+async def create_email_code_session(
+    payload: EmailCodeSessionRequest,
+    service: IdentityServiceDep,
+) -> Session:
+    """Finish sign-in or registration with a one-time code."""
+    return await service.create_email_code_session(
+        email=payload.email,
+        code=payload.code,
+        attestation_token=payload.attestation_token,
+    )
+
+
+@router.post(
+    "/auth/refresh",
+    response_model=Session,
+    response_model_exclude_none=True,
+    dependencies=[Depends(_refresh_limit)],
+)
+async def refresh_session(
+    payload: RefreshRequest,
+    service: IdentityServiceDep,
+) -> Session:
+    """Rotate the refresh credential and return a new bearer session."""
+    return await service.refresh(refresh_token=payload.refresh_token)
+
+
+@router.post("/auth/sign-out", status_code=204)
+async def sign_out(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> Response:
+    """Revoke the current access session and its refresh credential."""
+    if credentials is None:  # pragma: no cover - the principal dependency rejects this
+        return Response(status_code=401)
+    await service.sign_out(access_token=credentials.credentials, principal=principal)
+    return Response(status_code=204)
+
+
+# -- Owner profile ---------------------------------------------------------
+
+
+@router.get("/users/me", response_model=UserRead, response_model_exclude_none=True)
+async def get_current_user(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+) -> UserRead:
+    """Return the signed-in owner's profile."""
+    user = await service.get_me(user_id=principal.userId)
+    return UserRead.model_validate(user)
+
+
+@router.patch(
+    "/users/me",
+    response_model=UserRead,
+    response_model_exclude_none=True,
+)
+async def update_current_user(
+    payload: UpdateCurrentUserRequest,
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+) -> UserRead:
+    """Update the display name or locale; email, role, and status stay server-owned."""
+    user = await service.update_me(
+        user_id=principal.userId,
+        session_id=principal.sessionId,
+        display_name=payload.display_name,
+        locale=payload.locale,
+    )
+    return UserRead.model_validate(user)
+
+
+@router.delete("/users/me", status_code=202)
+async def delete_current_user(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+) -> Response:
+    """Accept the owner's account-deletion request."""
+    await service.delete_me(user_id=principal.userId)
+    return Response(status_code=202)
+
+
+@router.post(
+    "/users/me/photo",
+    response_model=UserRead,
+    response_model_exclude_none=True,
+    status_code=201,
+)
+async def upload_current_user_photo(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+    photo: Annotated[UploadFile, File()],
+) -> UserRead:
+    """Store the owner's first profile photo."""
+    data = await photo.read(MAX_PHOTO_BYTES + 1)
+    await photo.close()
+    user = await service.upload_photo(
+        user_id=principal.userId,
+        data=data,
+        content_type=photo.content_type,
+        replace=False,
+    )
+    return UserRead.model_validate(user)
+
+
+@router.put(
+    "/users/me/photo",
+    response_model=UserRead,
+    response_model_exclude_none=True,
+)
+async def replace_current_user_photo(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+    photo: Annotated[UploadFile, File()],
+) -> UserRead:
+    """Replace an existing profile photo and remove the previous object."""
+    data = await photo.read(MAX_PHOTO_BYTES + 1)
+    await photo.close()
+    user = await service.upload_photo(
+        user_id=principal.userId,
+        data=data,
+        content_type=photo.content_type,
+        replace=True,
+    )
+    return UserRead.model_validate(user)
+
+
+@router.delete("/users/me/photo", status_code=204)
+async def remove_current_user_photo(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+) -> Response:
+    """Remove the profile photo; removing one that is absent is a no-op."""
+    await service.remove_photo(user_id=principal.userId)
+    return Response(status_code=204)

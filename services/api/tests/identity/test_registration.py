@@ -1,0 +1,140 @@
+"""FEAT-001 account creation with a passkey (Screen 3) and the account defaults."""
+
+from __future__ import annotations
+
+from app.identity.repository import DEFAULT_POLICY_RULES
+from app.persistence.models.enums import ShadowStatus, ShadowTone
+
+
+def _attest(client) -> str:
+    response = client.post("/v1/auth/age-attestations", json={"isAdult": True})
+    assert response.status_code == 201
+    return response.json()["attestationToken"]
+
+
+def _register(client, *, email: str = "dana@example.com", token: str | None = None):
+    return client.post(
+        "/v1/auth/registrations",
+        json={
+            "email": email,
+            "attestationToken": token or _attest(client),
+            "challengeId": "registration-challenge",
+            "credential": {"id": "credential-1", "type": "public-key", "response": {}},
+        },
+    )
+
+
+def test_registration_options_return_a_creation_challenge(client):
+    response = client.post(
+        "/v1/auth/registration-options", json={"email": "dana@example.com"}
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["challengeId"] == "registration-challenge"
+    assert payload["publicKey"]["rp"]["id"] == "localhost"
+    assert payload["expiresAt"]
+
+
+def test_registration_creates_account_shadow_policy_and_session(client, harness):
+    response = _register(client)
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["tokenType"] == "Bearer"
+    assert payload["expiresIn"] == 1800
+    assert payload["accessToken"] and payload["refreshToken"]
+
+    user = payload["user"]
+    assert user["email"] == "dana@example.com"
+    assert user["role"] == "user"
+    assert user["status"] == "active"
+    assert user["locale"] == "en-US"
+    assert user["ageAttestedAt"]
+    assert "photoUrl" not in user
+
+    assert [row.email for row in harness.users.rows.values()] == ["dana@example.com"]
+    shadow = next(iter(harness.shadows.rows.values()))
+    assert shadow.status is ShadowStatus.ACTIVE
+    assert shadow.tone is ShadowTone.PLAIN
+    assert shadow.name == "Your shadow"
+
+    seeded = next(iter(harness.policies.seeded.values()))
+    assert seeded == [dict(rule) for rule in DEFAULT_POLICY_RULES]
+    decisions = {rule["action_category"].value: rule["decision"].value for rule in seeded}
+    assert decisions == {
+        "messaging": "allow",
+        "scheduling": "allow",
+        "purchases": "ask",
+        "data_sharing": "block",
+    }
+    purchases = next(rule for rule in seeded if rule["action_category"].value == "purchases")
+    assert purchases["approval_window_minutes"] == 1440
+
+    assert harness.passkeys.registered
+    assert harness.analytics.events[0][0] == "EVT-001"
+    assert harness.analytics.events[1][0] == "EVT-002"
+    assert harness.analytics.events[2][0] == "EVT-003"
+    assert harness.analytics.events[2][1]["tone"] == "plain"
+
+
+def test_registered_session_reads_the_owner(client, harness):
+    payload = _register(client).json()
+    headers = {"Authorization": f"Bearer {payload['accessToken']}"}
+
+    me = client.get("/v1/users/me", headers=headers)
+
+    assert me.status_code == 200
+    assert me.json()["id"] == payload["user"]["id"]
+
+
+def test_duplicate_email_resumes_sign_in_instead_of_creating(client, harness, problem):
+    _register(client)
+
+    response = _register(client)
+
+    problem(response, 409, contains="sign in")
+    assert len(harness.users.rows) == 1
+
+
+def test_missing_or_expired_attestation_is_rejected(client, problem):
+    response = client.post(
+        "/v1/auth/registrations",
+        json={
+            "email": "dana@example.com",
+            "attestationToken": "not-a-real-token",
+            "challengeId": "registration-challenge",
+            "credential": {"id": "credential-1"},
+        },
+    )
+
+    problem(response, 400, contains="attestation")
+
+
+def test_rejected_passkey_does_not_create_an_account(client, harness, problem):
+    harness.passkeys.registration_error = "The credential signature is not valid."
+
+    response = _register(client)
+
+    problem(response, 400, contains="signature")
+    assert harness.users.rows == {}
+
+
+def test_duplicate_email_race_maps_to_conflict(client, harness, problem):
+    harness.users.conflict_on_add = True
+
+    response = _register(client)
+
+    problem(response, 409)
+
+
+def test_registration_requires_every_declared_field(client, problem):
+    response = client.post("/v1/auth/registrations", json={"email": "dana@example.com"})
+
+    problem(response, 422)
+
+
+def test_underage_refusal_is_not_bypassed_by_registration(client, problem):
+    response = client.post("/v1/auth/age-attestations", json={"isAdult": False})
+    problem(response, 403)
+    assert client.get("/v1/users/me").status_code == 401

@@ -1,0 +1,149 @@
+"""Request and response models for the identity surface (C-001).
+
+Every request model rejects unknown fields and binds its camelCase wire names to
+snake_case Python attributes. Response models are built from the ORM rows and the
+projections the contract declares for ``User``.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+from pydantic.alias_generators import to_camel
+
+from app.persistence.models.enums import UserLocale, UserRole, UserStatus
+
+EmailAddress = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        min_length=3,
+        max_length=320,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+    ),
+]
+
+DisplayName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+]
+
+
+class WireModel(BaseModel):
+    """Base for wire models: camelCase aliases, strict unknown-field rejection."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+
+class ReadModel(BaseModel):
+    """Base for response models projected from ORM rows."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        from_attributes=True,
+    )
+
+
+class UserRead(ReadModel):
+    """The full ``User`` projection C-001 returns for the signed-in owner."""
+
+    id: str
+    display_name: str
+    email: str
+    photo_url: str | None = None
+    locale: UserLocale
+    role: UserRole
+    age_attested_at: datetime
+    status: UserStatus
+    created_at: datetime
+
+
+class AgeAttestationRequest(WireModel):
+    is_adult: bool
+
+
+class AgeAttestation(ReadModel):
+    attestation_token: str
+    expires_at: datetime
+
+
+class RegistrationOptionsRequest(WireModel):
+    email: EmailAddress
+
+
+class SignInOptionsRequest(WireModel):
+    email: EmailAddress
+
+
+class AuthChallenge(ReadModel):
+    challenge_id: str
+    public_key: dict
+    expires_at: datetime
+
+
+class RegistrationRequest(WireModel):
+    email: EmailAddress
+    attestation_token: str = Field(min_length=1, max_length=512)
+    challenge_id: str = Field(min_length=1, max_length=512)
+    credential: dict
+
+
+class SessionRequest(WireModel):
+    challenge_id: str = Field(min_length=1, max_length=512)
+    credential: dict
+
+
+class EmailCodeRequest(WireModel):
+    email: EmailAddress
+    purpose: Literal["sign_in", "registration"]
+
+
+class EmailCodeSessionRequest(WireModel):
+    email: EmailAddress
+    code: str = Field(min_length=1, max_length=32)
+    attestation_token: str | None = Field(default=None, max_length=512)
+
+
+class RefreshRequest(WireModel):
+    refresh_token: str = Field(min_length=1, max_length=512)
+
+
+class Session(ReadModel):
+    access_token: str
+    refresh_token: str
+    token_type: Literal["Bearer"] = "Bearer"
+    expires_in: int = Field(ge=1)
+    user: UserRead
+
+
+class UpdateCurrentUserRequest(WireModel):
+    display_name: DisplayName | None = None
+    locale: UserLocale | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def _reject_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("displayName must not be blank")
+        return value
+
+    @model_validator(mode="after")
+    def _require_a_field(self) -> UpdateCurrentUserRequest:
+        if self.display_name is None and self.locale is None:
+            raise ValueError("At least one of displayName or locale is required.")
+        return self
