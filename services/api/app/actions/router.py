@@ -30,6 +30,7 @@ from app.gateway.dependencies import (
     require_idempotency_key,
 )
 from app.gateway.idempotency import IdempotencyStore, request_fingerprint
+from app.identity.dependencies import require_active_account
 from app.persistence.models.enums import ActionClass, ActionStatus, ApprovalStatus
 
 router = APIRouter()
@@ -119,7 +120,7 @@ async def list_approvals(
     response_model=ApprovalDecision,
     operation_id="decideApproval",
     tags=["Approvals"],
-    dependencies=[Depends(_write_limit)],
+    dependencies=[Depends(_write_limit), Depends(require_active_account)],
 )
 async def decide_approval(
     approvalId: Annotated[str, Path(min_length=1)],

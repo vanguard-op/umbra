@@ -48,6 +48,7 @@ async def create_user(
     database: Database,
     *,
     display_name: str = "Dana Whitfield",
+    status: UserStatus = UserStatus.ACTIVE,
 ) -> User:
     user_id = str(uuid4())
     user = User(
@@ -56,8 +57,8 @@ async def create_user(
         email=f"{user_id}@example.test",
         locale=UserLocale.EN_US,
         role=UserRole.USER,
-        age_attested_at=NOW,
-        status=UserStatus.ACTIVE,
+        age_attested_at=None if status is UserStatus.PENDING else NOW,
+        status=status,
         created_at=NOW,
     )
     shadow = Shadow(
