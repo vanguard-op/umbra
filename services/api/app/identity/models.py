@@ -8,6 +8,6 @@ model file.
 
 from __future__ import annotations
 
-from app.persistence.models import User
+from app.persistence.models import PasskeyCredential, User
 
-__all__ = ["User"]
+__all__ = ["PasskeyCredential", "User"]

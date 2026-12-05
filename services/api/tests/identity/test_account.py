@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+from app.identity.passkeys import StoredCredential
 from app.persistence.models.enums import UserRole, UserStatus
 
 
@@ -131,6 +132,27 @@ def test_deletion_revokes_every_refresh_credential(client, harness, problem):
     assert accepted.status_code == 202
 
     problem(client.post("/v1/auth/refresh", json={"refreshToken": refresh}), 401)
+
+
+def test_deletion_removes_every_registered_passkey(client, harness):
+    user = harness.add_user()
+    asyncio.run(
+        harness.passkey_store.save(
+            StoredCredential(
+                credential_id="credential-1",
+                user_id=user.id,
+                public_key=b"cose-key",
+                sign_count=2,
+                transports=("internal",),
+            )
+        )
+    )
+
+    accepted = client.delete("/v1/users/me", headers=_auth(harness, user))
+
+    assert accepted.status_code == 202
+    assert harness.passkey_store.rows == {}
+    assert harness.passkey_store.deleted_for_user == [user.id]
 
 
 def test_suspended_account_is_blocked(client, harness, problem):

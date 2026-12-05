@@ -151,6 +151,41 @@ class FakePasskeyService:
         self.registered.append((user_id, verified))
 
 
+class FakePasskeyStore:
+    """In-memory ``PasskeyCredential`` rows for the route harness."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, Any] = {}
+        self.deleted_for_user: list[str] = []
+
+    async def save(self, credential: Any) -> None:
+        self.rows[credential.credential_id] = credential
+
+    async def get(self, credential_id: str) -> Any | None:
+        return self.rows.get(credential_id)
+
+    async def record_assertion(
+        self, credential_id: str, *, sign_count: int, used_at: Any
+    ) -> None:
+        credential = self.rows.get(credential_id)
+        if credential is not None:
+            self.rows[credential_id] = type(credential)(
+                credential_id=credential.credential_id,
+                user_id=credential.user_id,
+                public_key=credential.public_key,
+                sign_count=sign_count,
+                transports=credential.transports,
+                created_at=credential.created_at,
+                last_used_at=used_at,
+            )
+
+    async def delete_for_user(self, user_id: str) -> None:
+        self.deleted_for_user.append(user_id)
+        for credential_id, credential in list(self.rows.items()):
+            if credential.user_id == user_id:
+                del self.rows[credential_id]
+
+
 class FakeEmailSender:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, str, int]] = []
@@ -224,6 +259,7 @@ class Harness:
     policies: InMemoryPolicyStore
     shadows: FakeShadowStore
     passkeys: FakePasskeyService
+    passkey_store: FakePasskeyStore
     emails: FakeEmailSender
     photos: FakePhotoStore
     analytics: RecordingAnalytics
@@ -241,6 +277,7 @@ class Harness:
         role: UserRole = UserRole.USER,
         status: UserStatus = UserStatus.ACTIVE,
         photo_url: str | None = None,
+        pending: bool = False,
     ) -> Any:
         from app.identity.repository import new_user
 
@@ -248,8 +285,8 @@ class Harness:
             email=email,
             display_name=display_name,
             locale=UserLocale.EN_US,
-            age_attested_at=utcnow(),
-            status=status,
+            age_attested_at=None if pending else utcnow(),
+            status=UserStatus.PENDING if pending else status,
             role=role,
         )
         user.id = new_identifier()
@@ -282,6 +319,7 @@ def harness(settings: Settings, fake_redis: Any) -> Harness:
     policies = InMemoryPolicyStore()
     shadows = FakeShadowStore()
     passkeys = FakePasskeyService()
+    passkey_store = FakePasskeyStore()
     emails = FakeEmailSender()
     photos = FakePhotoStore()
     analytics = RecordingAnalytics()
@@ -293,7 +331,7 @@ def harness(settings: Settings, fake_redis: Any) -> Harness:
         shadows=shadows, model_version="test-model", commit=transaction.commit
     )
     service = IdentityService(
-        stores=IdentityStores(users=users),
+        stores=IdentityStores(users=users, passkeys=passkey_store),
         shadows=shadow_service,
         policy=PolicyService(policies),
         passkeys=passkeys,
@@ -315,6 +353,7 @@ def harness(settings: Settings, fake_redis: Any) -> Harness:
         policies=policies,
         shadows=shadows,
         passkeys=passkeys,
+        passkey_store=passkey_store,
         emails=emails,
         photos=photos,
         analytics=analytics,

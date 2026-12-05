@@ -106,12 +106,19 @@ class IdentityService:
 
     # -- Age attestation ---------------------------------------------------
 
-    async def create_age_attestation(self, *, is_adult: bool) -> AgeAttestation:
+    async def create_age_attestation(
+        self, *, is_adult: bool, principal: Principal | None = None
+    ) -> AgeAttestation:
         if not is_adult:
             raise ProblemException(
                 status=403,
                 detail="Umbra is for adults 18 and older, so we cannot create an account.",
             )
+        if principal is not None:
+            # A pending account completes its attestation from Age Attestation
+            # and becomes active in the same session (FEAT-001, Screen 2).
+            user = await self._load_owner(principal.userId)
+            await self._record_attestation(user, session_id=principal.sessionId)
         token, expires_at = await self._attestations.issue()
         return AgeAttestation(attestation_token=token, expires_at=expires_at)
 
@@ -160,6 +167,8 @@ class IdentityService:
         user = await self._stores.users.get_by_id(assertion.user_id)
         if user is None or user.status in {UserStatus.SUSPENDED, UserStatus.DELETED}:
             raise ProblemException(status=401, detail="The passkey sign-in was rejected.")
+        # Persist the advanced counter and last-used time with the accepted sign-in.
+        await self._commit()
         issued = await self._issue_session(user)
         return issued.session
 
@@ -265,6 +274,9 @@ class IdentityService:
             raise ProblemException(
                 status=409, detail="This account is already scheduled for deletion."
             )
+        # FEAT-001, NFR-013: the credentials go with the account in the same unit
+        # of work, so no registered passkey can sign in after deletion.
+        await self._stores.passkeys.delete_for_user(user_id)
         user.status = UserStatus.DELETED
         await self._commit()
         await self._refresh_tokens.revoke_all_for_user(user_id)
@@ -351,16 +363,16 @@ class IdentityService:
         )
         try:
             await self._stores.users.add(user)
-            await self._shadows.create_default(user.id)
-            # FEAT-005: the policy module owns the first-run rules. The seed
-            # joins this account's unit of work so the defaults and the account
-            # commit together, never in a second transaction.
-            await self._policy.seed_defaults(user.id, commit=False)
-            await self._commit()
         except IntegrityError as exc:
             raise _duplicate_account() from exc
+        await self._shadows.create_default(user.id)
+        # FEAT-005: the policy module owns the first-run rules. The seed and the
+        # credential join this account's unit of work so the defaults, the
+        # passkey, and the account commit together, never in a second transaction.
+        await self._policy.seed_defaults(user.id, commit=False)
         if credential is not None:
             await self._passkeys.register_credential(user_id=user.id, verified=credential)
+        await self._commit()
         session = await self._issue_session(user)
         self._emit_account_events(user, tone=tone, session_id=session.session_id)
         return session.session
@@ -389,13 +401,14 @@ class IdentityService:
             locale=user.locale.value,
             properties={"locale": user.locale.value},
         )
-        self._analytics.emit(
-            EVENT_AGE_ATTESTED,
-            user_id=user.id,
-            session_id=session_id,
-            locale=user.locale.value,
-            properties={"status": user.status.value},
-        )
+        if user.age_attested_at is not None:
+            self._analytics.emit(
+                EVENT_AGE_ATTESTED,
+                user_id=user.id,
+                session_id=session_id,
+                locale=user.locale.value,
+                properties={"status": user.status.value},
+            )
         self._analytics.emit(
             EVENT_SHADOW_CREATED,
             user_id=user.id,
@@ -403,6 +416,31 @@ class IdentityService:
             locale=user.locale.value,
             properties={"tone": tone.value},
         )
+
+    async def _record_attestation(self, user: User, *, session_id: str) -> None:
+        """Move a pending account to active and record the attestation time."""
+        if user.status is not UserStatus.PENDING:
+            return
+        user.age_attested_at = self._clock()
+        user.status = UserStatus.ACTIVE
+        await self._commit()
+        self._analytics.emit(
+            EVENT_AGE_ATTESTED,
+            user_id=user.id,
+            session_id=session_id,
+            locale=user.locale.value,
+            properties={"status": user.status.value},
+        )
+
+    async def ensure_active(self, *, user_id: str) -> User:
+        """Refuse a pending account for contact, messaging, or delegated action."""
+        user = await self._load_owner(user_id)
+        if user.status is UserStatus.PENDING:
+            raise ProblemException(
+                status=403,
+                detail="Confirm you are 18 or older before using this feature.",
+            )
+        return user
 
     async def _load_owner(self, user_id: str) -> User:
         user = await self._stores.users.get_by_id(user_id)

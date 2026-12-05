@@ -11,10 +11,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.identity.models import User
+from app.identity.models import PasskeyCredential, User
+from app.identity.passkeys import StoredCredential, b64url_decode, b64url_encode
+from app.persistence.models._common import utcnow
 from app.persistence.models.enums import UserLocale, UserRole, UserStatus
 
 
@@ -26,6 +28,20 @@ class UserStore(Protocol):
     async def get_by_email(self, email: str) -> User | None: ...
 
     async def add(self, user: User) -> None: ...
+
+
+class PasskeyStore(Protocol):
+    """The stored passkeys the WebAuthn verifier and the account service use."""
+
+    async def save(self, credential: StoredCredential) -> None: ...
+
+    async def get(self, credential_id: str) -> StoredCredential | None: ...
+
+    async def record_assertion(
+        self, credential_id: str, *, sign_count: int, used_at: datetime
+    ) -> None: ...
+
+    async def delete_for_user(self, user_id: str) -> None: ...
 
 
 class SqlUserStore:
@@ -49,11 +65,66 @@ class SqlUserStore:
         await self._session.flush()
 
 
+class SqlPasskeyStore:
+    """``PasskeyCredential`` reads and writes bound to one request session."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def save(self, credential: StoredCredential) -> None:
+        created_at = credential.created_at or utcnow()
+        self._session.add(
+            PasskeyCredential(
+                user_id=credential.user_id,
+                credential_id=credential.credential_id,
+                public_key=b64url_encode(credential.public_key),
+                signature_counter=credential.sign_count,
+                transports=" ".join(credential.transports)[:120],
+                created_at=created_at,
+                last_used_at=credential.last_used_at or created_at,
+            )
+        )
+        await self._session.flush()
+
+    async def get(self, credential_id: str) -> StoredCredential | None:
+        row = await self._session.scalar(
+            select(PasskeyCredential)
+            .where(PasskeyCredential.credential_id == credential_id)
+            .limit(1)
+        )
+        if row is None:
+            return None
+        return StoredCredential(
+            credential_id=row.credential_id,
+            user_id=row.user_id,
+            public_key=b64url_decode(row.public_key),
+            sign_count=row.signature_counter,
+            transports=tuple(row.transports.split()) if row.transports else (),
+            created_at=row.created_at,
+            last_used_at=row.last_used_at,
+        )
+
+    async def record_assertion(
+        self, credential_id: str, *, sign_count: int, used_at: datetime
+    ) -> None:
+        await self._session.execute(
+            update(PasskeyCredential)
+            .where(PasskeyCredential.credential_id == credential_id)
+            .values(signature_counter=sign_count, last_used_at=used_at)
+        )
+
+    async def delete_for_user(self, user_id: str) -> None:
+        await self._session.execute(
+            delete(PasskeyCredential).where(PasskeyCredential.user_id == user_id)
+        )
+
+
 @dataclass
 class IdentityStores:
     """The stores one request's identity service composes."""
 
     users: UserStore
+    passkeys: PasskeyStore
 
 
 def new_user(
@@ -61,11 +132,18 @@ def new_user(
     email: str,
     display_name: str,
     locale: UserLocale,
-    age_attested_at: datetime,
-    status: UserStatus = UserStatus.ACTIVE,
+    age_attested_at: datetime | None = None,
+    status: UserStatus | None = None,
     role: UserRole = UserRole.USER,
 ) -> User:
-    """Build a ``User`` row with the server-owned defaults C-001 declares."""
+    """Build a ``User`` row with the server-owned defaults C-001 declares.
+
+    An account without a recorded attestation is pending (FEAT-001).
+    """
+    if status is None:
+        status = (
+            UserStatus.PENDING if age_attested_at is None else UserStatus.ACTIVE
+        )
     return User(
         email=email.strip().lower(),
         display_name=display_name,

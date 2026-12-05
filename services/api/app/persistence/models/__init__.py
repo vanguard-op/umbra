@@ -10,7 +10,7 @@ from __future__ import annotations
 from app.persistence.models.actions import Action, Approval
 from app.persistence.models.audit import AuditEvent
 from app.persistence.models.conversations import Message, Thread, ThreadParticipant
-from app.persistence.models.identity import Shadow, User
+from app.persistence.models.identity import PasskeyCredential, Shadow, User
 from app.persistence.models.memory import ShadowMemory
 from app.persistence.models.notifications import NotificationPreference
 from app.persistence.models.policy import PolicyRule
@@ -28,6 +28,7 @@ __all__ = [
     "Invite",
     "Message",
     "NotificationPreference",
+    "PasskeyCredential",
     "PolicyRule",
     "Report",
     "Shadow",

@@ -68,7 +68,7 @@ class UserRead(ReadModel):
     photo_url: str | None = None
     locale: UserLocale
     role: UserRole
-    age_attested_at: datetime
+    age_attested_at: datetime | None = None
     status: UserStatus
     created_at: datetime
 

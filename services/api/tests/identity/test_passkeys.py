@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -18,11 +19,39 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from app.identity.passkeys import (
     PasskeyError,
-    RedisPasskeyDirectory,
     StoredCredential,
     WebAuthnPasskeyService,
     b64url_encode,
 )
+
+
+class MemoryPasskeyDirectory:
+    """The stored-credential boundary, in memory for the verifier tests."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, StoredCredential] = {}
+
+    async def save(self, credential: StoredCredential) -> None:
+        self.rows[credential.credential_id] = credential
+
+    async def get(self, credential_id: str) -> StoredCredential | None:
+        return self.rows.get(credential_id)
+
+    async def record_assertion(
+        self, credential_id: str, *, sign_count: int, used_at: datetime
+    ) -> None:
+        credential = self.rows.get(credential_id)
+        if credential is not None:
+            self.rows[credential_id] = replace(
+                credential, sign_count=sign_count, last_used_at=used_at
+            )
+
+    async def delete_for_user(self, user_id: str) -> None:
+        self.rows = {
+            key: value
+            for key, value in self.rows.items()
+            if value.user_id != user_id
+        }
 
 RP_ID = "localhost"
 ORIGIN = "https://app.example"
@@ -96,19 +125,20 @@ def _auth_data(
 
 
 @pytest.fixture
-def service(fake_redis):
+def directory():
+    return MemoryPasskeyDirectory()
+
+
+@pytest.fixture
+def service(fake_redis, directory):
     return WebAuthnPasskeyService(
         fake_redis,
         rp_id=RP_ID,
         rp_name="Umbra",
         allowed_origins=(ORIGIN,),
         challenge_ttl_seconds=300,
+        directory=directory,
     )
-
-
-@pytest.fixture
-def directory(fake_redis):
-    return RedisPasskeyDirectory(fake_redis)
 
 
 def _register(service, email: str = "dana@example.com"):
@@ -253,7 +283,7 @@ def test_wrong_challenge_is_refused(service):
         _verify_registration(service, challenge, credential)
 
 
-def test_expired_challenge_is_refused(fake_redis):
+def test_expired_challenge_is_refused(fake_redis, directory):
     now = [datetime(2026, 1, 1, tzinfo=UTC)]
     service = WebAuthnPasskeyService(
         fake_redis,
@@ -261,6 +291,7 @@ def test_expired_challenge_is_refused(fake_redis):
         rp_name="Umbra",
         allowed_origins=(ORIGIN,),
         challenge_ttl_seconds=60,
+        directory=directory,
         clock=lambda: now[0],
     )
     _key, _credential_id, challenge, credential = _register(service)
@@ -327,25 +358,53 @@ def test_counter_regression_is_refused(service, directory):
     key, credential_id, challenge, credential = _register(service)
     verified = _verify_registration(service, challenge, credential)
     asyncio.run(service.register_credential(user_id="user-1", verified=verified))
-    asyncio.run(directory.update_counter(b64url_encode(credential_id), 5))
+    asyncio.run(
+        directory.record_assertion(
+            b64url_encode(credential_id),
+            sign_count=5,
+            used_at=datetime.now(UTC),
+        )
+    )
 
     with pytest.raises(PasskeyError):
         _assertion(service, key, credential_id, sign_count=2)
 
 
+def test_sign_in_advances_the_counter_and_last_used_time(service, directory):
+    key, credential_id, challenge, credential = _register(service)
+    verified = _verify_registration(service, challenge, credential)
+    asyncio.run(service.register_credential(user_id="user-1", verified=verified))
+    stored_id = b64url_encode(credential_id)
+    registered_at = asyncio.run(directory.get(stored_id)).last_used_at
+
+    _assertion(service, key, credential_id, sign_count=7)
+
+    stored = asyncio.run(directory.get(stored_id))
+    assert stored is not None
+    assert stored.sign_count == 7
+    assert stored.last_used_at >= registered_at
+
+
 def test_directory_round_trips_a_credential(directory):
+    created_at = datetime(2026, 1, 1, tzinfo=UTC)
     stored = StoredCredential(
         credential_id="credential-1",
         user_id="user-1",
         public_key=b"\x01\x02",
         sign_count=0,
         transports=("internal",),
+        created_at=created_at,
+        last_used_at=created_at,
     )
     asyncio.run(directory.save(stored))
 
     assert asyncio.run(directory.get("credential-1")) == stored
-    asyncio.run(directory.update_counter("credential-1", 4))
+    used_at = created_at + timedelta(minutes=5)
+    asyncio.run(
+        directory.record_assertion("credential-1", sign_count=4, used_at=used_at)
+    )
     updated = asyncio.run(directory.get("credential-1"))
     assert updated is not None
     assert updated.sign_count == 4
+    assert updated.last_used_at == used_at
     assert updated.user_id == "user-1"

@@ -8,24 +8,27 @@ same ORM metadata the migrations produce.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import UTC, timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.identity.repository import SqlUserStore, new_user
+from app.identity.passkeys import StoredCredential
+from app.identity.repository import SqlPasskeyStore, SqlUserStore, new_user
 from app.persistence import Base
-from app.persistence.models import Shadow, User
+from app.persistence.models import PasskeyCredential, Shadow, User
 from app.persistence.models._common import new_identifier, utcnow
 from app.persistence.models.enums import (
     ShadowStatus,
     ShadowTone,
     UserLocale,
     UserRole,
+    UserStatus,
 )
 from app.shadows.repository import SqlShadowStore
 
-_TABLES = [User.__table__, Shadow.__table__]
+_TABLES = [User.__table__, PasskeyCredential.__table__, Shadow.__table__]
 
 
 @pytest.fixture
@@ -93,3 +96,78 @@ async def test_shadow_lookup_is_scoped_to_its_owner(session: AsyncSession):
     assert found is not None
     assert found.id == shadow.id
     assert await store.get_for_user(new_identifier()) is None
+
+
+async def test_passkey_round_trip_updates_counter_and_last_used(session: AsyncSession):
+    user = await _add_user(session)
+    store = SqlPasskeyStore(session)
+    created_at = utcnow()
+    await store.save(
+        StoredCredential(
+            credential_id="credential-1",
+            user_id=user.id,
+            public_key=b"\x01\x02\x03",
+            sign_count=0,
+            transports=("internal", "hybrid"),
+            created_at=created_at,
+            last_used_at=created_at,
+        )
+    )
+    await session.commit()
+
+    stored = await store.get("credential-1")
+    assert stored is not None
+    assert stored.user_id == user.id
+    assert stored.public_key == b"\x01\x02\x03"
+    assert stored.transports == ("internal", "hybrid")
+    # SQLite returns a naive timestamp; the value is still the same UTC instant.
+    assert stored.last_used_at.replace(tzinfo=UTC) == created_at
+
+    used_at = created_at + timedelta(seconds=60)
+    await store.record_assertion("credential-1", sign_count=9, used_at=used_at)
+    await session.commit()
+
+    advanced = await store.get("credential-1")
+    assert advanced is not None
+    assert advanced.sign_count == 9
+    assert advanced.last_used_at.replace(tzinfo=UTC) == used_at
+
+
+async def test_deleting_an_account_removes_only_its_passkeys(session: AsyncSession):
+    owner = await _add_user(session, email="owner@example.com")
+    other = await _add_user(session, email="other@example.com")
+    store = SqlPasskeyStore(session)
+    for credential_id, user_id in (("owner-key", owner.id), ("other-key", other.id)):
+        await store.save(
+            StoredCredential(
+                credential_id=credential_id,
+                user_id=user_id,
+                public_key=b"\x01",
+                sign_count=0,
+                transports=(),
+            )
+        )
+    await session.commit()
+
+    await store.delete_for_user(owner.id)
+    await session.commit()
+
+    assert await store.get("owner-key") is None
+    assert await store.get("other-key") is not None
+
+
+async def test_pending_account_has_no_attestation_time(session: AsyncSession) -> None:
+    user = new_user(
+        email="pending@example.com",
+        display_name="Pending Owner",
+        locale=UserLocale.EN_US,
+    )
+    assert user.status is UserStatus.PENDING
+    assert user.age_attested_at is None
+
+    await SqlUserStore(session).add(user)
+    await session.commit()
+
+    loaded = await SqlUserStore(session).get_by_id(user.id)
+    assert loaded is not None
+    assert loaded.age_attested_at is None
