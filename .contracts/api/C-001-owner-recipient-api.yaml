@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-8
+x-contract-status: frozen-revision-9
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -26,6 +26,9 @@ x-contract-revisions:
   - revision: 8
     settledBy: '#212'
     summary: Project MessageHold on message and thread-history reads so a held or blocked message carries its hold identifier, category, severity, reason, status, and timestamps in the same projection; reviewer identity stays server-side and severity is the only classifier score exposed (FEAT-011, Screen 8, EVT-024, EVT-025).
+  - revision: 9
+    settledBy: '#233'
+    summary: Let UpdatePolicyRuleRequest clear PolicyRule.spendLimitCents with null while an omitted field still means unchanged; a cleared limit leaves no spend ceiling so the resolver applies no limit under the rule, and it differs from zero, which blocks spending (FEAT-005, Screen 13).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

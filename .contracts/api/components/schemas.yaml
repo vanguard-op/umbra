@@ -511,7 +511,15 @@ UpdatePolicyRuleRequest:
     decision:
       $ref: '../../schemas/PolicyRule.json#/properties/decision'
     spendLimitCents:
-      $ref: '../../schemas/PolicyRule.json#/properties/spendLimitCents'
+      description: |
+        The rule's saved spend ceiling: an integer replaces it, null clears it, and omitting the field
+        leaves it unchanged. A cleared limit leaves PolicyRule.spendLimitCents absent on the next read, so
+        the resolver applies no spend-limit constraint under the rule and PolicyRule.decision alone governs
+        purchase actions. A cleared limit is not zero: zero still blocks spending while the rule allows
+        other actions. The server re-evaluates open approvals the change affects.
+      anyOf:
+        - $ref: '../../schemas/PolicyRule.json#/properties/spendLimitCents'
+        - type: 'null'
     quietStart:
       $ref: '../../schemas/PolicyRule.json#/properties/quietStart'
     quietEnd:
