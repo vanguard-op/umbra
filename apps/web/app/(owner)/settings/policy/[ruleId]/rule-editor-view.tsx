@@ -159,7 +159,6 @@ export function RuleEditorView({
   const canSave =
     !categoryMissing &&
     !spendInvalid &&
-    !spendClearing &&
     !quietInvalid &&
     !scopeMissing &&
     !pending;
@@ -241,6 +240,7 @@ export function RuleEditorView({
         quietStart: quiet.state === "invalid" || quiet.state === "not-set" ? null : quietStart,
         quietEnd: quiet.state === "invalid" || quiet.state === "not-set" ? null : quietEnd,
         clearQuietWindow: clearingQuiet,
+        clearSpendLimit: spendClearing,
       });
 
       if (result.ok) {
@@ -453,14 +453,8 @@ export function RuleEditorView({
             step={1}
             value={spend}
             disabled={pending}
-            hint={ruleEditorCopy.spend.hint}
-            error={
-              spendClearing
-                ? ruleEditorCopy.spend.removeHint
-                : spendInvalid
-                  ? ruleEditorCopy.spend.error
-                  : undefined
-            }
+            hint={spendClearing ? ruleEditorCopy.spend.removeHint : ruleEditorCopy.spend.hint}
+            error={spendInvalid ? ruleEditorCopy.spend.error : undefined}
             onChange={(event) => setSpend(event.target.value)}
           />
 

@@ -192,6 +192,32 @@ async def test_update_can_clear_quiet_hours(store: InMemoryPolicyStore) -> None:
     assert updated.quiet_end is None
 
 
+async def test_update_can_clear_the_spend_limit_and_omitting_preserves_it(
+    store: InMemoryPolicyStore,
+) -> None:
+    """C-001 revision 9: null clears `spendLimitCents`; an omitted field keeps it."""
+    service = _service(store)
+    created = await _create(
+        service,
+        category=ActionCategory.PURCHASES,
+        spend_limit_cents=5000,
+    )
+
+    preserved = await service.update_rule(
+        "user-1",
+        created.id,
+        UpdatePolicyRuleRequest(decision=PolicyDecision.ASK),
+    )
+    cleared = await service.update_rule(
+        "user-1",
+        created.id,
+        UpdatePolicyRuleRequest(spend_limit_cents=None),
+    )
+
+    assert preserved.spend_limit_cents == 5000
+    assert cleared.spend_limit_cents is None
+
+
 async def test_update_accepts_an_overnight_window_and_equal_bounds(
     store: InMemoryPolicyStore,
 ) -> None:

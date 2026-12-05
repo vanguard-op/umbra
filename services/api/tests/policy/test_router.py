@@ -163,6 +163,37 @@ def test_patch_updates_the_rule(policy_client: TestClient) -> None:
     assert updated.json()["spendLimitCents"] == 5000
 
 
+def test_patch_can_clear_the_spend_limit_and_omitting_preserves_it(
+    policy_client: TestClient,
+) -> None:
+    """C-001 revision 9: null clears the ceiling and a cleared rule omits the property."""
+    rule_id = policy_client.post(
+        "/v1/policy-rules",
+        json={
+            "scopeType": "category",
+            "actionCategory": "purchases",
+            "decision": "allow",
+            "spendLimitCents": 5000,
+        },
+    ).json()["id"]
+
+    preserved = policy_client.patch(
+        f"/v1/policy-rules/{rule_id}",
+        json={"decision": "ask"},
+    )
+    cleared = policy_client.patch(
+        f"/v1/policy-rules/{rule_id}",
+        json={"spendLimitCents": None},
+    )
+    read = policy_client.get(f"/v1/policy-rules/{rule_id}")
+
+    assert preserved.status_code == 200
+    assert preserved.json()["spendLimitCents"] == 5000
+    assert cleared.status_code == 200
+    assert "spendLimitCents" not in cleared.json()
+    assert "spendLimitCents" not in read.json()
+
+
 def test_duplicate_scope_and_category_is_a_conflict(policy_client: TestClient) -> None:
     payload = {
         "scopeType": "global",

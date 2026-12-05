@@ -25,6 +25,8 @@ export interface RuleInput {
   quietEnd: string | null;
   /** True when an existing window was emptied; a new rule never clears one. */
   clearQuietWindow: boolean;
+  /** True when an existing spend limit was emptied; a new rule never clears one. */
+  clearSpendLimit: boolean;
 }
 
 const SCOPES: readonly PolicyScopeType[] = [
@@ -117,9 +119,14 @@ export async function saveRuleAction(input: RuleInput): Promise<ActionResult> {
     actionCategory: input.actionCategory,
     decision: input.decision,
     ...(scoped && input.scopeId !== null ? { scopeId: input.scopeId } : {}),
-    // Omitted when blank: C-001 has no null for a spend limit, so a saved limit stays until the
-    // rule is deleted. The editor explains that on the field.
-    ...(input.spendLimitCents === null ? {} : { spendLimitCents: input.spendLimitCents }),
+    // C-001 revision 9: a blank field clears a saved ceiling, and an untouched saved limit stays
+    // until the owner changes it. An already-empty ceiling omits the property, which also leaves it
+    // unchanged.
+    ...(input.spendLimitCents === null
+      ? input.clearSpendLimit
+        ? { spendLimitCents: null }
+        : {}
+      : { spendLimitCents: input.spendLimitCents }),
     ...quiet,
   };
   const result = await owner.client.call("updatePolicyRule", {

@@ -187,6 +187,21 @@ def test_unknown_spend_on_an_allowed_purchase_requires_approval() -> None:
     assert result.decision is PolicyDecision.ASK
 
 
+def test_a_cleared_limit_imposes_no_spend_cap() -> None:
+    """C-001 revision 9: a cleared `PolicyRule.spendLimitCents` leaves no ceiling."""
+    rule = make_rule(
+        rule_id="purchase-cleared",
+        action_category=ActionCategory.PURCHASES,
+        decision=PolicyDecision.ALLOW,
+        spend_limit_cents=None,
+    )
+
+    result = _resolve([rule], ActionCategory.PURCHASES, spend_cents=10_000_000)
+
+    assert result.decision is PolicyDecision.ALLOW
+    assert result.reason is PolicyReason.GLOBAL_RULE
+
+
 def test_zero_limit_blocks_spending_but_not_messaging() -> None:
     purchase = make_rule(
         rule_id="purchase-zero",

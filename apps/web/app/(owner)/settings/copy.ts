@@ -158,7 +158,7 @@ export const ruleEditorCopy = {
     label: "Spend limit (cents)",
     hint: "Applies to purchases. Leave blank for no limit.",
     error: "Enter a whole number of cents, or leave it blank.",
-    removeHint: "This rule has a limit. Enter a new limit, or delete the rule to remove it.",
+    removeHint: "Saving with this blank removes the spend limit.",
   },
   quiet: {
     heading: "Quiet hours",
