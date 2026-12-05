@@ -1,0 +1,232 @@
+"use server";
+
+/**
+ * Server actions for Screen 8 (FEAT-004, FEAT-007, FEAT-009, FEAT-010, FEAT-011; C-001).
+ *
+ * Every mutation validates the session and the payload on the server, calls the generated C-001
+ * client, and returns a typed result the screen maps to a state. Product failures keep their typed
+ * code and correlation identifier; provider text never crosses this boundary.
+ */
+import { revalidatePath } from "next/cache";
+
+import {
+  createC001Client,
+  resolveApiBaseUrl,
+  type ApiFailure,
+  type ApiResult,
+  type C001Client,
+} from "../../../../lib/api";
+import { getSessionApi } from "../../../../lib/api/server";
+import { refreshSessionTokens } from "../../../../lib/auth/refresh";
+import { writeSession } from "../../../../lib/auth/session";
+import { isAccessTokenExpired } from "../../../../lib/auth/session-cookie";
+
+import type {
+  ActionResult,
+  Approval,
+  Friendship,
+  Message,
+  Report,
+  ReportCategory,
+  Thread,
+  ThreadDetail,
+  ThreadStatus,
+} from "./thread-types";
+
+const REPORT_CATEGORIES: readonly ReportCategory[] = [
+  "harassment",
+  "impersonation",
+  "sexual",
+  "self_harm",
+  "spam",
+  "privacy",
+];
+
+function safeFailure(failure: ApiFailure): ActionResult<never> {
+  return {
+    ok: false,
+    failure: {
+      code: failure.code,
+      status: failure.status,
+      ...(failure.correlationId === undefined ? {} : { correlationId: failure.correlationId }),
+    },
+  };
+}
+
+function invalid(): ActionResult<never> {
+  return { ok: false, failure: { code: "validation", status: 422 } };
+}
+
+function signedOut(): ActionResult<never> {
+  return { ok: false, failure: { code: "unauthenticated", status: 401 } };
+}
+
+function revalidateThread(threadId: string): void {
+  revalidatePath(`/threads/${threadId}`);
+  revalidatePath("/threads");
+  revalidatePath("/home");
+}
+
+/**
+ * Runs one C-001 operation with the session bearer. A request rejected because the access token
+ * expired is rotated once and replayed, because a server action cannot be redirected by middleware
+ * without dropping its body (NFR-019).
+ */
+async function callWithSession<T>(
+  run: (client: C001Client) => Promise<ApiResult<T>>,
+): Promise<ActionResult<T>> {
+  const api = await getSessionApi();
+  if (api === null) return signedOut();
+
+  let result: ApiResult<T>;
+  try {
+    result = await run(api.client);
+  } catch {
+    return { ok: false, failure: { code: "network", status: 0 } };
+  }
+
+  if (!result.ok && result.failure.code === "unauthenticated" && isAccessTokenExpired(api.session)) {
+    const outcome = await refreshSessionTokens(api.session);
+    if (outcome.status === "refreshed") {
+      await writeSession(outcome.session);
+      const refreshed = createC001Client({
+        baseUrl: resolveApiBaseUrl(),
+        accessToken: outcome.session.accessToken,
+      });
+      try {
+        result = await run(refreshed);
+      } catch {
+        return { ok: false, failure: { code: "network", status: 0 } };
+      }
+    } else if (outcome.status === "rejected") {
+      return signedOut();
+    }
+  }
+
+  if (result.ok) return { ok: true, data: result.data };
+  return safeFailure(result.failure);
+}
+
+function validThreadId(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+export interface SendThreadMessageInput {
+  threadId: string;
+  body: string;
+  idempotencyKey: string;
+}
+
+/** Sends the owner's message; the idempotency key makes an offline replay safe (C-001). */
+export async function sendThreadMessage(
+  input: SendThreadMessageInput,
+): Promise<ActionResult<Message>> {
+  const body = typeof input.body === "string" ? input.body.trim() : "";
+  if (!validThreadId(input.threadId) || body.length === 0 || body.length > 4000) return invalid();
+  if (typeof input.idempotencyKey !== "string" || input.idempotencyKey.length === 0) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("createMessage", {
+      path: { threadId: input.threadId },
+      body: { body },
+      idempotencyKey: input.idempotencyKey,
+    }),
+  );
+  if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
+
+/** Pauses or resumes delivery for a thread (FEAT-004, C-001 PATCH /v1/threads/{threadId}). */
+export async function setThreadPaused(input: {
+  threadId: string;
+  paused: boolean;
+}): Promise<ActionResult<Thread>> {
+  if (!validThreadId(input.threadId)) return invalid();
+  const status: ThreadStatus = input.paused ? "paused" : "active";
+
+  const result = await callWithSession((client) =>
+    client.call("updateThread", {
+      path: { threadId: input.threadId },
+      body: { status },
+    }),
+  );
+  if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
+
+/** Records the owner's takeover; the shadow stops sending (FEAT-004). */
+export async function takeOverThread(input: {
+  threadId: string;
+}): Promise<ActionResult<ThreadDetail>> {
+  if (!validThreadId(input.threadId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("takeOverThread", { path: { threadId: input.threadId } }),
+  );
+  if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
+
+/** Approves or denies a pending action approval (FEAT-007). */
+export async function decideThreadApproval(input: {
+  threadId: string;
+  approvalId: string;
+  status: "approved" | "denied";
+  idempotencyKey: string;
+}): Promise<ActionResult<Approval>> {
+  if (!validThreadId(input.threadId) || input.approvalId.length === 0) return invalid();
+  if (input.status !== "approved" && input.status !== "denied") return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("decideApproval", {
+      path: { approvalId: input.approvalId },
+      body: { status: input.status },
+      idempotencyKey: input.idempotencyKey,
+    }),
+  );
+  if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
+
+/** Files an abuse report against a thread, optionally naming one message (FEAT-010). */
+export async function submitThreadReport(input: {
+  threadId: string;
+  messageId?: string;
+  category: ReportCategory;
+  detail: string;
+}): Promise<ActionResult<Report>> {
+  const detail = typeof input.detail === "string" ? input.detail.trim() : "";
+  if (!validThreadId(input.threadId)) return invalid();
+  if (!REPORT_CATEGORIES.includes(input.category)) return invalid();
+  if (detail.length === 0 || detail.length > 2000) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("createReport", {
+      body: {
+        threadId: input.threadId,
+        category: input.category,
+        detail,
+        ...(input.messageId === undefined ? {} : { messageId: input.messageId }),
+      },
+    }),
+  );
+  if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
+
+/** Withdraws shadow consent for the friendship behind this thread (FEAT-010). */
+export async function withdrawThreadConsent(input: {
+  threadId: string;
+  friendshipId: string;
+}): Promise<ActionResult<Friendship>> {
+  if (!validThreadId(input.threadId) || input.friendshipId.length === 0) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("updateFriendship", {
+      path: { friendshipId: input.friendshipId },
+      body: { shadowConsent: "none" },
+    }),
+  );
+  if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
