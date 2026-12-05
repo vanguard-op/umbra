@@ -18,6 +18,7 @@ from app.persistence.models.enums import (
     MessageStatus,
     ParticipantRole,
     ReportCategory,
+    ReportSource,
     ReportStatus,
     RiskLevel,
     SenderType,
@@ -209,6 +210,8 @@ async def create_report(
     report = Report(
         id=str(uuid4()),
         reporter_user_id=reporter_user_id,
+        # #171 made the case origin required; these fixtures model a user case.
+        source=ReportSource.USER,
         thread_id=thread_id,
         message_id=message_id,
         category=category,

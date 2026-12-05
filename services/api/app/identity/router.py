@@ -106,6 +106,7 @@ async def register_account(
         attestation_token=payload.attestation_token,
         challenge_id=payload.challenge_id,
         credential=payload.credential,
+        time_zone=payload.time_zone,
     )
 
 
@@ -227,12 +228,13 @@ async def update_current_user(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
 ) -> UserRead:
-    """Update the display name or locale; email, role, and status stay server-owned."""
+    """Update the display name, locale, or time zone; email, role, and status stay server-owned."""
     user = await service.update_me(
         user_id=principal.userId,
         session_id=principal.sessionId,
         display_name=payload.display_name,
         locale=payload.locale,
+        time_zone=payload.time_zone,
     )
     return UserRead.model_validate(user)
 
