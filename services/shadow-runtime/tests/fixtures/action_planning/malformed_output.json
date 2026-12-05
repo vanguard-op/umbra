@@ -1,0 +1,8 @@
+{
+  "type": "https://umbra.app/problems/malformed-output",
+  "title": "Bad Gateway",
+  "status": 502,
+  "detail": "The provider returned output outside the response model.",
+  "correlationId": "fixture-correlation",
+  "code": "malformed_output"
+}
