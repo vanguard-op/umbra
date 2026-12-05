@@ -1,8 +1,9 @@
-"""Deterministic delegation policy for owner rules (FEAT-005, C-001).
+"""Deterministic delegation policy for owner rules (FEAT-005, C-001, C-005).
 
-The package exposes one HTTP router for rule CRUD, a side-effect-free resolver
-that maps a rule set and an action to allow, ask, or block, and the first-run
-defaults the identity module seeds on account creation.
+The package exposes the owner rule-CRUD router, the private decision router the
+Shadow Runtime calls, a side-effect-free resolver that maps a rule set and an
+action to allow, ask, or block, and the first-run defaults the identity module
+seeds on account creation.
 
 Import direction follows ``services/api/AGENTS.md``: ``router`` -> ``service`` ->
 ``repository`` -> the shared ``PolicyRule`` ORM mapping. Other domain modules call
@@ -22,7 +23,7 @@ from app.policy.resolver import (
     ResolutionScope,
     resolve_policy,
 )
-from app.policy.router import router
+from app.policy.router import internal_router, router
 from app.policy.service import PolicyService
 
 __all__ = [
@@ -33,6 +34,7 @@ __all__ = [
     "PolicyService",
     "ResolutionScope",
     "build_default_rules",
+    "internal_router",
     "resolve_policy",
     "router",
 ]

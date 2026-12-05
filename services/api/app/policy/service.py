@@ -1,4 +1,4 @@
-"""Policy rule CRUD and resolution (FEAT-005, C-001).
+"""Policy rule CRUD and resolution (FEAT-005, C-001, C-005).
 
 The service owns the transaction boundary: every mutation commits before it
 returns, and the unit-of-work dependency rolls back on any exception. Analytics
@@ -8,6 +8,10 @@ Rule changes do not reach into the actions module. An open approval is
 re-evaluated by its owner calling :meth:`resolve_for_user` again (or the pure
 resolver) against the current rules; the resolver's deterministic result decides
 whether the approval still stands.
+
+:meth:`PolicyService.decide` serves the C-005 internal boundary. It only reads
+the rule set: the decision is side-effect free and creates no Approval or other
+domain record.
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ from app.errors import ProblemException
 from app.persistence.models._common import new_identifier, utcnow
 from app.persistence.models.enums import (
     ActionCategory,
+    ActionClass,
     PolicyScopeType,
 )
 from app.persistence.models.policy import PolicyRule
@@ -35,6 +40,7 @@ from app.policy.repository import (
     encode_cursor,
 )
 from app.policy.resolver import (
+    PolicyReason,
     PolicyResolution,
     ResolutionScope,
     degraded_resolution,
@@ -42,6 +48,8 @@ from app.policy.resolver import (
 )
 from app.policy.schemas import (
     CreatePolicyRuleRequest,
+    PolicyDecisionRequest,
+    PolicyDecisionResponse,
     PolicyRulePage,
     PolicyRuleRead,
     UpdatePolicyRuleRequest,
@@ -55,6 +63,35 @@ logger = logging.getLogger("app.policy")
 # Store failures that mean "the rule store cannot answer" rather than a bug in
 # the resolver. FEAT-005 requires the degraded answer to be ask, never allow.
 _STORE_FAILURES = (SQLAlchemyError, OSError, TimeoutError, ConnectionError)
+
+# The C-005 proposal uses the Action entity's category vocabulary; a rule is
+# keyed by the PolicyRule vocabulary (schema.md).
+_POLICY_CATEGORY: dict[ActionClass, ActionCategory] = {
+    ActionClass.MESSAGING: ActionCategory.MESSAGING,
+    ActionClass.SCHEDULING: ActionCategory.SCHEDULING,
+    ActionClass.PURCHASE: ActionCategory.PURCHASES,
+    ActionClass.DATA_SHARE: ActionCategory.DATA_SHARING,
+}
+
+# C-005 reason copy. It names the class of rule that applied, never rule text or
+# owner content, so a blocked decision can be explained without exposing the rule.
+_REASON_TEXT: dict[PolicyReason, str] = {
+    PolicyReason.DEFAULT: "No policy rule matched, so the default policy applies.",
+    PolicyReason.GLOBAL_RULE: "An account-wide policy rule applies.",
+    PolicyReason.CATEGORY_RULE: "A policy rule for this action category applies.",
+    PolicyReason.GROUP_RULE: "A policy rule for this friend group applies.",
+    PolicyReason.RELATIONSHIP_RULE: "A policy rule for this relationship applies.",
+    PolicyReason.SPEND_LIMIT: "The cost is above the spend limit, so approval is required.",
+    PolicyReason.DEGRADED: "Policy is unavailable, so approval is required.",
+}
+
+
+class PolicyStoreUnavailable(Exception):
+    """The rule store could not answer a C-005 decision request.
+
+    The internal route maps this to ``dependency_unavailable`` and never to an
+    allow decision.
+    """
 
 
 class PolicyService:
@@ -283,6 +320,47 @@ class PolicyService:
             now=now or self._clock(),
             scope=scope,
             spend_cents=spend_cents,
+        )
+
+    async def decide(self, request: PolicyDecisionRequest) -> PolicyDecisionResponse:
+        """Answer one C-005 decision without writing a domain record.
+
+        The request names the thread the action belongs to, not a Friendship or
+        group identifier, so only account-wide and category rules apply here.
+        A caller that owns the relationship resolves the scoped decision through
+        :meth:`resolve_for_user`. A store failure raises instead of falling back
+        to the degraded ``ask``, because C-005 declares ``dependency_unavailable``
+        for this boundary and the runtime maps it to its own fallback.
+        """
+        action_category = _POLICY_CATEGORY[request.proposed_action.category]
+        evaluated_at = self._clock()
+        try:
+            rules = await self._store.rules_for_decision(
+                request.owner_user_id,
+                action_category,
+            )
+        except _STORE_FAILURES as exc:
+            # The failure class is enough to alert on; the exception text can
+            # carry a connection string or SQL fragment.
+            logger.warning(
+                "policy rule store unavailable; refusing to answer",
+                extra={"errorType": type(exc).__name__},
+            )
+            raise PolicyStoreUnavailable() from exc
+
+        resolution = resolve_policy(
+            rules,
+            action_category=action_category,
+            now=evaluated_at,
+            spend_cents=request.proposed_action.cost_cents,
+        )
+        return PolicyDecisionResponse(
+            decisionId=new_identifier(),
+            decision=resolution.decision,
+            matchedRuleId=resolution.matched_rule_id,
+            approvalWindowMinutes=resolution.approval_window_minutes,
+            reason=_REASON_TEXT[resolution.reason],
+            evaluatedAt=evaluated_at,
         )
 
     @staticmethod

@@ -1,14 +1,16 @@
-"""Request and response models for the policy routes (C-001, FEAT-005).
+"""Request and response models for the policy routes (C-001, C-005, FEAT-005).
 
-Field aliases are the camel-case names in ``.contracts/schemas/PolicyRule.json``;
-Python uses snake_case internally. Unknown fields are rejected at the boundary so
-a client cannot smuggle an undeclared property into the service layer.
+Field aliases are the camel-case names in ``.contracts/schemas/PolicyRule.json``
+and the C-005 boundary; Python uses snake_case internally. Unknown fields are
+rejected at the boundary so a client cannot smuggle an undeclared property into
+the service layer.
 """
 
 from __future__ import annotations
 
 import re
 from datetime import datetime
+from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -16,8 +18,11 @@ from pydantic.alias_generators import to_camel
 
 from app.persistence.models.enums import (
     ActionCategory,
+    ActionClass,
     PolicyDecision,
     PolicyScopeType,
+    RiskLevel,
+    TargetService,
 )
 
 _TIME_PATTERN = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$")
@@ -133,3 +138,86 @@ class UpdatePolicyRuleRequest(BaseModel):
         if self.quiet_start is not None and self.quiet_end is not None:
             validate_quiet_window(self.quiet_start, self.quiet_end)
         return self
+
+
+class ProposedAction(BaseModel):
+    """The Action-shaped proposal C-005 evaluates; it is never executed.
+
+    ``category`` uses the ``Action`` entity's vocabulary (``purchase``,
+    ``data_share``), which the service maps to the ``PolicyRule`` categories.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    category: ActionClass
+    target_service: TargetService
+    description: str = Field(max_length=500)
+    risk_level: RiskLevel
+    cost_cents: int = Field(ge=0)
+
+
+class PolicyDecisionRequest(BaseModel):
+    """Body of ``requestPolicyDecision`` (C-005)."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    owner_user_id: str = Field(min_length=1)
+    actor_shadow_id: str = Field(min_length=1)
+    thread_id: str = Field(min_length=1)
+    proposed_action: ProposedAction
+
+
+class PolicyDecisionResponse(BaseModel):
+    """One deterministic decision with the rule that produced it (C-005).
+
+    Optional properties are omitted rather than sent as ``null`` so the payload
+    matches the schema's declared string and integer types.
+    """
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    decision_id: str
+    decision: PolicyDecision
+    matched_rule_id: str | None = None
+    approval_window_minutes: int | None = Field(default=None, ge=1)
+    reason: str = Field(max_length=300)
+    evaluated_at: datetime
+
+
+class ProblemCode(StrEnum):
+    """The typed failure classes C-005 declares."""
+
+    MALFORMED_REQUEST = "malformed_request"
+    NOT_FOUND = "not_found"
+    DEPENDENCY_UNAVAILABLE = "dependency_unavailable"
+    RATE_LIMITED = "rate_limited"
+
+
+class DomainProblem(BaseModel):
+    """RFC 9457 problem details with C-005's failure code."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    type: str
+    title: str
+    status: int = Field(ge=100, le=599)
+    detail: str
+    instance: str | None = None
+    correlation_id: str
+    code: ProblemCode
