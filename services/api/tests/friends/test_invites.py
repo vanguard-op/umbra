@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -53,8 +54,8 @@ async def test_create_invite_issues_one_link_and_lists_it_pending(
     assert "token" not in items[0]
 
 
-async def test_create_invite_emails_the_single_use_link(
-    database, client: httpx.AsyncClient, auth, outbox
+async def test_create_invite_enqueues_the_single_use_link_job(
+    database, client: httpx.AsyncClient, auth, outbox, fake_redis
 ) -> None:
     dana = await create_user(database, display_name="Dana")
 
@@ -66,23 +67,33 @@ async def test_create_invite_emails_the_single_use_link(
 
     assert created.status_code == 201
     token = created.json()["token"]
-    assert len(outbox.messages) == 1
-    message = outbox.messages[0]
-    assert message.to == "jonas@example.test"
-    assert message.subject == "You're invited to Umbra"
-    assert "Dana" in message.text
-    assert token in message.text
-    assert "seven days" in message.text
-    assert "works once" in message.text
+    # The API hands the invite to the notification worker, not the direct transport.
+    assert outbox.messages == []
+    queued = fake_redis.sorted["worker:queue:notifications.deliver"]
+    assert len(queued) == 1
+    envelope = json.loads(next(iter(queued)))
+    assert envelope["topic"] == "notifications.deliver"
+    assert envelope["attempt"] == 1
+    assert envelope["job_id"] == envelope["payload"]["notificationId"]
+    assert envelope["job_id"].startswith("invite:")
+    payload = envelope["payload"]
+    assert payload["kind"] == "invite"
+    assert payload["userId"] == dana.id
+    assert payload["emailTo"] == "jonas@example.test"
+    assert payload["variables"]["inviter"] == "Dana"
+    assert token in payload["variables"]["link"]
+    assert "seven days" not in json.dumps(payload)
 
 
-async def test_invite_survives_a_provider_failure_and_records_it(
-    database, client: httpx.AsyncClient, auth, outbox, caplog
+async def test_invite_survives_a_queue_and_provider_failure_and_records_it(
+    database, client: httpx.AsyncClient, auth, outbox, fake_redis, caplog
 ) -> None:
     dana = await create_user(database, display_name="Dana")
+    # The queue is down and the direct fallback transport refuses the message.
+    fake_redis.fail_zadd = True
     outbox.error = RuntimeError("smtp refused")
 
-    with caplog.at_level(logging.WARNING, logger="app.friends.invites"):
+    with caplog.at_level(logging.WARNING):
         created = await client.post(
             "/v1/invites",
             json={"invitedEmail": "jonas@example.test"},

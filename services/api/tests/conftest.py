@@ -30,6 +30,7 @@ os.environ.setdefault("ENVIRONMENT", "test")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from redis.exceptions import RedisError  # noqa: E402
 
 from app.gateway.dependencies import get_database  # noqa: E402
 from app.gateway.idempotency import IdempotencyStore  # noqa: E402
@@ -50,11 +51,13 @@ class FakeDatabase:
 
 
 class FakeRedis:
-    """In-memory Redis double for sessions, rate limits, and idempotency."""
+    """In-memory Redis double for sessions, rate limits, idempotency, and queues."""
 
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
         self.expiries: dict[str, float] = {}
+        self.sorted: dict[str, dict[str, float]] = {}
+        self.fail_zadd = False
 
     def _purge(self, key: str) -> None:
         deadline = self.expiries.get(key)
@@ -115,6 +118,20 @@ class FakeRedis:
         value = int(self.values.get(key, "0")) + 1
         self.values[key] = str(value)
         return value
+
+    async def zadd(self, key: str, mapping: dict[str, float]) -> int:
+        if self.fail_zadd:
+            raise RedisError("queue unavailable")
+        bucket = self.sorted.setdefault(key, {})
+        added = 0
+        for member, score in mapping.items():
+            if member not in bucket:
+                added += 1
+            bucket[member] = float(score)
+        return added
+
+    async def zcard(self, key: str) -> int:
+        return len(self.sorted.get(key, {}))
 
     def pipeline(self) -> FakePipeline:
         return FakePipeline(self)
