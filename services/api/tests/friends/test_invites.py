@@ -53,6 +53,63 @@ async def test_create_invite_issues_one_link_and_lists_it_pending(
     assert "token" not in items[0]
 
 
+async def test_create_invite_emails_the_single_use_link(
+    database, client: httpx.AsyncClient, auth, outbox
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+
+    created = await client.post(
+        "/v1/invites",
+        json={"invitedEmail": "jonas@example.test"},
+        headers=await auth(dana.id),
+    )
+
+    assert created.status_code == 201
+    token = created.json()["token"]
+    assert len(outbox.messages) == 1
+    message = outbox.messages[0]
+    assert message.to == "jonas@example.test"
+    assert message.subject == "You're invited to Umbra"
+    assert "Dana" in message.text
+    assert token in message.text
+    assert "seven days" in message.text
+    assert "works once" in message.text
+
+
+async def test_invite_survives_a_provider_failure_and_records_it(
+    database, client: httpx.AsyncClient, auth, outbox, caplog
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    outbox.error = RuntimeError("smtp refused")
+
+    with caplog.at_level(logging.WARNING, logger="app.friends.invites"):
+        created = await client.post(
+            "/v1/invites",
+            json={"invitedEmail": "jonas@example.test"},
+            headers=await auth(dana.id),
+        )
+
+    assert created.status_code == 201
+    token = created.json()["token"]
+    assert outbox.messages == []
+
+    listing = await client.get("/v1/invites", headers=await auth(dana.id))
+    assert listing.status_code == 200
+    assert [item["status"] for item in listing.json()["items"]] == ["pending"]
+
+    context = await client.get(f"/v1/invites/{token}")
+    assert context.status_code == 200
+
+    failures = [
+        record
+        for record in caplog.records
+        if getattr(record, "reason", None) == "delivery_failed"
+    ]
+    assert len(failures) == 1
+    assert failures[0].deliveryStatus == "failed"
+    assert "jonas@example.test" not in failures[0].getMessage()
+
+
 async def test_public_invite_context_resumes_a_signed_out_recipient(
     database, client: httpx.AsyncClient, auth
 ) -> None:
