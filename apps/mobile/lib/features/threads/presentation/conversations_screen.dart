@@ -27,9 +27,17 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 }
 
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
-  late final TextEditingController _search = TextEditingController(
-    text: ref.read(conversationsFilterProvider).query,
-  );
+  late final TextEditingController _search;
+
+  @override
+  void initState() {
+    super.initState();
+    // Read the filter before the first build so dispose never has to touch
+    // `ref`; a lazy field initializer would run during unmount.
+    _search = TextEditingController(
+      text: ref.read(conversationsFilterProvider).query,
+    );
+  }
 
   @override
   void dispose() {

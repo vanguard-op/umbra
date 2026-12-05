@@ -674,4 +674,555 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get threadBack => 'All conversations';
+
+  @override
+  String get threadOptions => 'Thread options';
+
+  @override
+  String get threadPause => 'Pause thread';
+
+  @override
+  String get threadResume => 'Resume thread';
+
+  @override
+  String get threadReport => 'Report';
+
+  @override
+  String get threadWithdraw => 'Withdraw consent';
+
+  @override
+  String get threadTakeOver => 'Take over';
+
+  @override
+  String get threadActionLog => 'Action log';
+
+  @override
+  String get threadActionLogUnavailable =>
+      'The action log arrives with the activity screen.';
+
+  @override
+  String get threadAgentBadge => 'Agent';
+
+  @override
+  String get threadYourShadow => 'Your shadow';
+
+  @override
+  String get threadFallbackFriend => 'This conversation';
+
+  @override
+  String get threadFallbackOwner => 'This person';
+
+  @override
+  String get threadDisclosureShadowTitle => 'Two shadows are speaking';
+
+  @override
+  String threadDisclosureShadowBody(String owner, String friend) {
+    return 'This conversation is between $owner\'s shadow and $friend\'s shadow. Each one speaks only for the person it represents.';
+  }
+
+  @override
+  String get threadDisclosureOwnerTitle => 'Your shadow is speaking';
+
+  @override
+  String threadDisclosureOwnerBody(String shadow) {
+    return '$shadow speaks for you in this conversation. It is an automated agent, and it says so on every message.';
+  }
+
+  @override
+  String get threadPausedTitle => 'This thread is paused';
+
+  @override
+  String get threadPausedBody =>
+      'New messages are held until the thread resumes.';
+
+  @override
+  String get threadPausedSafety =>
+      'A safety review is checking a message before this thread can continue.';
+
+  @override
+  String get threadConsentEndedTitle => 'Shadow contact has ended';
+
+  @override
+  String get threadConsentEndedBody =>
+      'Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.';
+
+  @override
+  String get threadTakenOverTitle => 'You are speaking for yourself';
+
+  @override
+  String get threadTakenOverBody =>
+      'Your shadow has stopped sending in this conversation.';
+
+  @override
+  String get threadOfflineTitle => 'You are offline';
+
+  @override
+  String get threadOfflineBody =>
+      'These are the messages already on this screen. Anything you write is queued and sent when the connection returns.';
+
+  @override
+  String get threadQueuedTitle => 'Queued to send when you are back online.';
+
+  @override
+  String get threadQueuedBody =>
+      'This write is saved on your device and sends in order when the connection returns.';
+
+  @override
+  String get threadQueuedDiscard => 'Discard queued message';
+
+  @override
+  String get threadCrisisTitle => 'If you or someone else is in danger';
+
+  @override
+  String get threadCrisisBody =>
+      'If you are in immediate danger, call your local emergency number now.';
+
+  @override
+  String get threadCrisisHotline =>
+      'In the US and Canada, call or text 988 for the Suicide & Crisis Lifeline.';
+
+  @override
+  String get threadCrisisFallback =>
+      'If the link does not open, call or text 988.';
+
+  @override
+  String get threadCrisisLink => 'Open 988lifeline.org';
+
+  @override
+  String get threadCrisisLinkFailed =>
+      'The link did not open. Use the number above.';
+
+  @override
+  String get threadMessagesRegion => 'Messages';
+
+  @override
+  String get threadSystemSender => 'Umbra';
+
+  @override
+  String get threadYouSender => 'You';
+
+  @override
+  String threadForOwner(String owner) {
+    return 'For $owner';
+  }
+
+  @override
+  String get threadHeld => 'Held';
+
+  @override
+  String get threadBlocked => 'Blocked';
+
+  @override
+  String get threadCleared => 'Cleared';
+
+  @override
+  String get threadNotSent => 'Not sent';
+
+  @override
+  String get threadSending => 'Sending';
+
+  @override
+  String get threadQueuedBadge => 'Queued';
+
+  @override
+  String get threadEmptyTitle => 'No messages yet';
+
+  @override
+  String get threadEmptyBody =>
+      'Your shadow will open with the request. You can also write the first message yourself.';
+
+  @override
+  String get threadHeldTitle => 'This message is held for review';
+
+  @override
+  String get threadHeldBody =>
+      'A safety reviewer is checking it before it can send.';
+
+  @override
+  String get threadBlockedTitle => 'This message was blocked';
+
+  @override
+  String get threadBlockedBody =>
+      'A safety reviewer kept this message from sending.';
+
+  @override
+  String get threadCategoryLabel => 'Category';
+
+  @override
+  String get threadSeverityLabel => 'Severity';
+
+  @override
+  String get threadStatusLabel => 'Status';
+
+  @override
+  String get threadReasonLabel => 'Reason';
+
+  @override
+  String get threadSeverityUnknown => 'Not scored';
+
+  @override
+  String get threadGenericCategory => 'Safety review';
+
+  @override
+  String get threadGenericHeldReason =>
+      'A reviewer is checking this message before it can send.';
+
+  @override
+  String get threadGenericBlockedReason =>
+      'A reviewer kept this message from sending.';
+
+  @override
+  String get threadContactSupport => 'Contact support';
+
+  @override
+  String get threadSupportEmail => 'Contact support at support@umbra.app.';
+
+  @override
+  String get threadHoldSelfHarm => 'Self-harm risk';
+
+  @override
+  String get threadHoldViolence => 'Violence risk';
+
+  @override
+  String get threadHoldSexual => 'Sexual content';
+
+  @override
+  String get threadHoldCoercion => 'Coercion';
+
+  @override
+  String get threadHoldUnclassified => 'Not classified';
+
+  @override
+  String get threadApprovalRegion => 'Approval request';
+
+  @override
+  String get threadApprovalTitle => 'A decision needs you';
+
+  @override
+  String get threadApprovalBody =>
+      'Your shadow paused here because this action is above your policy.';
+
+  @override
+  String get threadApprovalRisk => 'Risk';
+
+  @override
+  String get threadApprovalAction => 'Action';
+
+  @override
+  String get threadApprovalCost => 'Cost';
+
+  @override
+  String get threadApprovalNoCost => 'No cost';
+
+  @override
+  String get threadApprovalExpires => 'Expires';
+
+  @override
+  String get threadApprovalApprove => 'Approve';
+
+  @override
+  String get threadApprovalEdit => 'Edit';
+
+  @override
+  String get threadApprovalDeny => 'Deny';
+
+  @override
+  String get threadApprovalApproved => 'Approved. Your shadow can continue.';
+
+  @override
+  String get threadApprovalEdited => 'Approved with your changes.';
+
+  @override
+  String get threadApprovalDenied =>
+      'Denied. Your shadow will tell the other side that the plan changed.';
+
+  @override
+  String get threadApprovalQueued =>
+      'Your decision is queued and sends when the connection returns.';
+
+  @override
+  String get threadApprovalEditTitle => 'Edit this action';
+
+  @override
+  String get threadApprovalEditIntro =>
+      'Change the plan text to adjust the time, place, or recipient, or change the amount. Everything else stays as proposed.';
+
+  @override
+  String get threadApprovalEditPlan => 'Plan and time';
+
+  @override
+  String get threadApprovalEditAmount => 'Amount';
+
+  @override
+  String get threadApprovalEditAmountHint => 'In the currency shown above.';
+
+  @override
+  String get threadApprovalEditApprove => 'Approve edited action';
+
+  @override
+  String get threadApprovalEditCancel => 'Keep as proposed';
+
+  @override
+  String get threadApprovalEditNoChange =>
+      'Change the plan or amount before approving.';
+
+  @override
+  String get threadApprovalEditPlanEmpty => 'Write the plan before approving.';
+
+  @override
+  String get threadApprovalEditPlanTooLong =>
+      'Keep the plan under 500 characters.';
+
+  @override
+  String get threadApprovalEditAmountInvalid =>
+      'Enter an amount of zero or more.';
+
+  @override
+  String get threadApprovalUpdatedPlan => 'Approved plan';
+
+  @override
+  String get threadApprovalPreviousPlan => 'Proposed plan';
+
+  @override
+  String get threadApprovalUpdatedAmount => 'Approved amount';
+
+  @override
+  String get threadApprovalPreviousAmount => 'Proposed amount';
+
+  @override
+  String get threadApprovalExpiredTitle => 'This request expired';
+
+  @override
+  String get threadApprovalExpiredBody =>
+      'The action did not run. Ask your shadow for a new plan if you still want it.';
+
+  @override
+  String get threadApprovalRequestFresh => 'Ask for a new plan';
+
+  @override
+  String get threadApprovalFreshMessage => 'Could you propose a new plan?';
+
+  @override
+  String get threadApprovalViewDetail => 'View action detail';
+
+  @override
+  String get threadApprovalViewLog => 'View action log';
+
+  @override
+  String get threadApprovalUnavailable => 'Available with the action log.';
+
+  @override
+  String get threadApprovalRiskLow => 'Low risk';
+
+  @override
+  String get threadApprovalRiskMedium => 'Needs your check';
+
+  @override
+  String get threadApprovalRiskHigh => 'High risk';
+
+  @override
+  String get threadActionMessaging => 'Messaging';
+
+  @override
+  String get threadActionScheduling => 'Scheduling';
+
+  @override
+  String get threadActionPurchase => 'Purchase';
+
+  @override
+  String get threadActionDataShare => 'Data sharing';
+
+  @override
+  String get threadComposerLabel => 'Write as yourself';
+
+  @override
+  String get threadComposerHint => 'Write a message';
+
+  @override
+  String get threadComposerSend => 'Send';
+
+  @override
+  String get threadComposerQueue => 'Queue message';
+
+  @override
+  String get threadComposerSending => 'Sending';
+
+  @override
+  String get threadComposerEmpty => 'Write a message before sending.';
+
+  @override
+  String get threadComposerTooLong =>
+      'Keep the message under 4,000 characters.';
+
+  @override
+  String get threadComposerReadOnly => 'This thread is read-only.';
+
+  @override
+  String get threadComposerPaused =>
+      'Messages are on hold while this thread is paused.';
+
+  @override
+  String get threadComposerOfflineNote =>
+      'Your message will send when the connection returns.';
+
+  @override
+  String get threadReportTitle => 'Report this thread';
+
+  @override
+  String get threadReportIntro =>
+      'Tell us what happened. Trust and Safety reads every report.';
+
+  @override
+  String get threadReportCategoryLabel => 'What is the problem?';
+
+  @override
+  String get threadReportDetailLabel => 'What happened?';
+
+  @override
+  String get threadReportDetailHint =>
+      'Add the detail that helps a reviewer understand.';
+
+  @override
+  String get threadReportDetailPlaceholder => 'Describe what happened';
+
+  @override
+  String get threadReportSubmit => 'Send report';
+
+  @override
+  String get threadReportCancel => 'Cancel';
+
+  @override
+  String get threadReportClose => 'Close';
+
+  @override
+  String get threadReportReceived =>
+      'Report received. Trust and Safety will review it.';
+
+  @override
+  String get threadReportReceivedBody =>
+      'A reviewer will check the case and take action if needed.';
+
+  @override
+  String get threadReportQueued =>
+      'Your report is queued and sends when the connection returns.';
+
+  @override
+  String get threadReportValidation =>
+      'Choose a problem and describe what happened.';
+
+  @override
+  String get threadReportHarassment => 'Harassment';
+
+  @override
+  String get threadReportImpersonation => 'Impersonation';
+
+  @override
+  String get threadReportSexual => 'Sexual content';
+
+  @override
+  String get threadReportSelfHarm => 'Self-harm';
+
+  @override
+  String get threadReportSpam => 'Spam';
+
+  @override
+  String get threadReportPrivacy => 'Privacy';
+
+  @override
+  String get threadWithdrawTitle => 'Withdraw shadow consent';
+
+  @override
+  String get threadWithdrawBody =>
+      'New messages from either shadow will stop and this thread becomes read-only. You can grant consent again from Friends.';
+
+  @override
+  String get threadWithdrawConfirm => 'Withdraw consent';
+
+  @override
+  String get threadWithdrawCancel => 'Keep consent';
+
+  @override
+  String get threadWithdrawQueued =>
+      'Consent withdrawal is queued and sends when the connection returns.';
+
+  @override
+  String get threadTakeoverTitle => 'Take over this conversation';
+
+  @override
+  String get threadTakeoverBody =>
+      'Your shadow will stop sending. You continue the conversation as yourself.';
+
+  @override
+  String get threadTakeoverConfirm => 'Take over';
+
+  @override
+  String get threadTakeoverCancel => 'Cancel';
+
+  @override
+  String get threadLoading => 'Loading this conversation';
+
+  @override
+  String get threadErrorTitle => 'This conversation did not load';
+
+  @override
+  String get threadErrorBody =>
+      'Nothing was lost. Try again, or return to your conversations.';
+
+  @override
+  String get threadNotFoundTitle => 'This conversation is not available';
+
+  @override
+  String get threadNotFoundBody =>
+      'It may have been removed, or you may not be a participant.';
+
+  @override
+  String get threadErrorRetry => 'Try again';
+
+  @override
+  String get threadErrorBack => 'Back to conversations';
+
+  @override
+  String get threadErrorOfflineTitle =>
+      'This conversation is not saved on this device';
+
+  @override
+  String get threadErrorOfflineBody => 'Reconnect to load the conversation.';
+
+  @override
+  String get threadActionSignedOut =>
+      'Your session ended. Sign in again to keep reading this conversation.';
+
+  @override
+  String get threadActionForbidden =>
+      'This thread no longer accepts that action.';
+
+  @override
+  String get threadActionConflict =>
+      'The thread changed before your action arrived. Reload to see the latest state.';
+
+  @override
+  String get threadActionNotFound => 'This thread is no longer available.';
+
+  @override
+  String get threadActionOffline =>
+      'The connection dropped. Your action was not sent.';
+
+  @override
+  String get threadActionValidation => 'Check the entry and try again.';
+
+  @override
+  String get threadActionRateLimited =>
+      'That was too fast. Wait a moment and try again.';
+
+  @override
+  String get threadActionGeneric => 'Something went wrong. Try again.';
+
+  @override
+  String get threadActionDismiss => 'Dismiss';
+
+  @override
+  String get threadActionRetry => 'Try again';
 }

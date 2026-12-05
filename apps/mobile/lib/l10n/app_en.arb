@@ -804,5 +804,692 @@
         "type": "int"
       }
     }
+  },
+
+  "threadBack": "All conversations",
+  "@threadBack": {
+    "description": "App bar back action for Screen 8, returning to Conversations."
+  },
+  "threadOptions": "Thread options",
+  "@threadOptions": {
+    "description": "App bar action that opens the thread menu (Screen 8)."
+  },
+  "threadPause": "Pause thread",
+  "@threadPause": {
+    "description": "App bar action that pauses delivery on the thread (FEAT-004)."
+  },
+  "threadResume": "Resume thread",
+  "@threadResume": {
+    "description": "App bar action that resumes a paused thread (FEAT-004)."
+  },
+  "threadReport": "Report",
+  "@threadReport": {
+    "description": "Thread menu action that opens the report dialog (FEAT-010)."
+  },
+  "threadWithdraw": "Withdraw consent",
+  "@threadWithdraw": {
+    "description": "Thread menu action that opens the withdraw-consent dialog (FEAT-010)."
+  },
+  "threadTakeOver": "Take over",
+  "@threadTakeOver": {
+    "description": "Thread menu action that opens the takeover dialog (FEAT-004)."
+  },
+  "threadActionLog": "Action log",
+  "@threadActionLog": {
+    "description": "Thread menu exit to the action log, disabled until FEAT-008."
+  },
+  "threadActionLogUnavailable": "The action log arrives with the activity screen.",
+  "@threadActionLogUnavailable": {
+    "description": "Reason shown for the disabled action log exit (Screen 8)."
+  },
+  "threadAgentBadge": "Agent",
+  "@threadAgentBadge": {
+    "description": "Badge that marks a shadow message as an automated agent (FEAT-009)."
+  },
+  "threadYourShadow": "Your shadow",
+  "@threadYourShadow": {
+    "description": "Fallback title for an owner-shadow thread when the shadow has no name."
+  },
+  "threadFallbackFriend": "This conversation",
+  "@threadFallbackFriend": {
+    "description": "Fallback title when the other participant cannot be resolved."
+  },
+  "threadFallbackOwner": "This person",
+  "@threadFallbackOwner": {
+    "description": "Fallback name for a participant whose display name is unavailable."
+  },
+  "threadDisclosureShadowTitle": "Two shadows are speaking",
+  "@threadDisclosureShadowTitle": {
+    "description": "Disclosure banner title for a shadow-to-shadow thread (FEAT-009)."
+  },
+  "threadDisclosureShadowBody": "This conversation is between {owner}'s shadow and {friend}'s shadow. Each one speaks only for the person it represents.",
+  "@threadDisclosureShadowBody": {
+    "description": "Disclosure banner body naming both owners (FEAT-009).",
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      },
+      "friend": {
+        "type": "String"
+      }
+    }
+  },
+  "threadDisclosureOwnerTitle": "Your shadow is speaking",
+  "@threadDisclosureOwnerTitle": {
+    "description": "Disclosure banner title for an owner-shadow thread (FEAT-009)."
+  },
+  "threadDisclosureOwnerBody": "{shadow} speaks for you in this conversation. It is an automated agent, and it says so on every message.",
+  "@threadDisclosureOwnerBody": {
+    "description": "Disclosure banner body for an owner-shadow thread (FEAT-009).",
+    "placeholders": {
+      "shadow": {
+        "type": "String"
+      }
+    }
+  },
+  "threadPausedTitle": "This thread is paused",
+  "@threadPausedTitle": {
+    "description": "Paused notice title (Screen 8 Paused)."
+  },
+  "threadPausedBody": "New messages are held until the thread resumes.",
+  "@threadPausedBody": {
+    "description": "Paused notice body (Screen 8 Paused)."
+  },
+  "threadPausedSafety": "A safety review is checking a message before this thread can continue.",
+  "@threadPausedSafety": {
+    "description": "Extra paused-notice line when a safety hold is open (FEAT-011)."
+  },
+  "threadConsentEndedTitle": "Shadow contact has ended",
+  "@threadConsentEndedTitle": {
+    "description": "Consent-ended notice title (Screen 8 Withdraw consent confirmed)."
+  },
+  "threadConsentEndedBody": "Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.",
+  "@threadConsentEndedBody": {
+    "description": "Consent-ended notice body (FEAT-010)."
+  },
+  "threadTakenOverTitle": "You are speaking for yourself",
+  "@threadTakenOverTitle": {
+    "description": "Takeover notice title (Screen 8 Takeover dialog Open)."
+  },
+  "threadTakenOverBody": "Your shadow has stopped sending in this conversation.",
+  "@threadTakenOverBody": {
+    "description": "Takeover notice body (FEAT-004)."
+  },
+  "threadOfflineTitle": "You are offline",
+  "@threadOfflineTitle": {
+    "description": "Offline notice title (Screen 8 Offline)."
+  },
+  "threadOfflineBody": "These are the messages already on this screen. Anything you write is queued and sent when the connection returns.",
+  "@threadOfflineBody": {
+    "description": "Offline notice body (Screen 8 Offline)."
+  },
+  "threadQueuedTitle": "Queued to send when you are back online.",
+  "@threadQueuedTitle": {
+    "description": "Banner title for a write waiting in the outbox (Screen 8 Offline)."
+  },
+  "threadQueuedBody": "This write is saved on your device and sends in order when the connection returns.",
+  "@threadQueuedBody": {
+    "description": "Banner body for a queued write (Screen 8 Offline)."
+  },
+  "threadQueuedDiscard": "Discard queued message",
+  "@threadQueuedDiscard": {
+    "description": "Action that discards a queued owner message before it sends."
+  },
+  "threadCrisisTitle": "If you or someone else is in danger",
+  "@threadCrisisTitle": {
+    "description": "Crisis resources title (Screen 8 Crisis resources Self-harm)."
+  },
+  "threadCrisisBody": "If you are in immediate danger, call your local emergency number now.",
+  "@threadCrisisBody": {
+    "description": "Crisis resources local emergency instruction (FEAT-011)."
+  },
+  "threadCrisisHotline": "In the US and Canada, call or text 988 for the Suicide & Crisis Lifeline.",
+  "@threadCrisisHotline": {
+    "description": "Published hotline copy shown with crisis resources (FEAT-011)."
+  },
+  "threadCrisisFallback": "If the link does not open, call or text 988.",
+  "@threadCrisisFallback": {
+    "description": "Fallback when the crisis resource link fails (Screen 8 Crisis resources Unavailable)."
+  },
+  "threadCrisisLink": "Open 988lifeline.org",
+  "@threadCrisisLink": {
+    "description": "Action that opens the published crisis resource link."
+  },
+  "threadCrisisLinkFailed": "The link did not open. Use the number above.",
+  "@threadCrisisLinkFailed": {
+    "description": "Inline message when the crisis link cannot be opened."
+  },
+  "threadMessagesRegion": "Messages",
+  "@threadMessagesRegion": {
+    "description": "Accessible label for the message list (Screen 8)."
+  },
+  "threadSystemSender": "Umbra",
+  "@threadSystemSender": {
+    "description": "Sender label for a system message."
+  },
+  "threadYouSender": "You",
+  "@threadYouSender": {
+    "description": "Sender label for the signed-in owner's own message."
+  },
+  "threadForOwner": "For {owner}",
+  "@threadForOwner": {
+    "description": "Line that names the person an agent message speaks for (FEAT-009).",
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "threadHeld": "Held",
+  "@threadHeld": {
+    "description": "Badge and status label for a held message (FEAT-011)."
+  },
+  "threadBlocked": "Blocked",
+  "@threadBlocked": {
+    "description": "Badge and status label for a blocked message (FEAT-011)."
+  },
+  "threadCleared": "Cleared",
+  "@threadCleared": {
+    "description": "Status label for a cleared hold (FEAT-011)."
+  },
+  "threadNotSent": "Not sent",
+  "@threadNotSent": {
+    "description": "Badge for a message whose delivery failed."
+  },
+  "threadSending": "Sending",
+  "@threadSending": {
+    "description": "Badge for an optimistic message still in flight."
+  },
+  "threadQueuedBadge": "Queued",
+  "@threadQueuedBadge": {
+    "description": "Badge for a message waiting in the outbox."
+  },
+  "threadEmptyTitle": "No messages yet",
+  "@threadEmptyTitle": {
+    "description": "Empty thread headline (Screen 8 Empty)."
+  },
+  "threadEmptyBody": "Your shadow will open with the request. You can also write the first message yourself.",
+  "@threadEmptyBody": {
+    "description": "Empty thread body (Screen 8 Empty)."
+  },
+  "threadHeldTitle": "This message is held for review",
+  "@threadHeldTitle": {
+    "description": "Held message notice title (Screen 8 Message list Held)."
+  },
+  "threadHeldBody": "A safety reviewer is checking it before it can send.",
+  "@threadHeldBody": {
+    "description": "Held message notice body (FEAT-011)."
+  },
+  "threadBlockedTitle": "This message was blocked",
+  "@threadBlockedTitle": {
+    "description": "Blocked message notice title (Screen 8 Message list Blocked)."
+  },
+  "threadBlockedBody": "A safety reviewer kept this message from sending.",
+  "@threadBlockedBody": {
+    "description": "Blocked message notice body (FEAT-011)."
+  },
+  "threadCategoryLabel": "Category",
+  "@threadCategoryLabel": {
+    "description": "Held message notice label for the hold category."
+  },
+  "threadSeverityLabel": "Severity",
+  "@threadSeverityLabel": {
+    "description": "Held message notice label for the classifier score."
+  },
+  "threadStatusLabel": "Status",
+  "@threadStatusLabel": {
+    "description": "Held message notice label for the review state."
+  },
+  "threadReasonLabel": "Reason",
+  "@threadReasonLabel": {
+    "description": "Held message notice label for the hold reason."
+  },
+  "threadSeverityUnknown": "Not scored",
+  "@threadSeverityUnknown": {
+    "description": "Shown when the safety check did not score the held message."
+  },
+  "threadGenericCategory": "Safety review",
+  "@threadGenericCategory": {
+    "description": "Fallback hold category label."
+  },
+  "threadGenericHeldReason": "A reviewer is checking this message before it can send.",
+  "@threadGenericHeldReason": {
+    "description": "Fallback held reason when the hold projection is absent."
+  },
+  "threadGenericBlockedReason": "A reviewer kept this message from sending.",
+  "@threadGenericBlockedReason": {
+    "description": "Fallback blocked reason when the hold projection is absent."
+  },
+  "threadContactSupport": "Contact support",
+  "@threadContactSupport": {
+    "description": "Support action shown with a held or blocked message (Screen 8)."
+  },
+  "threadSupportEmail": "Contact support at support@umbra.app.",
+  "@threadSupportEmail": {
+    "description": "Fallback when the support mail action cannot open."
+  },
+  "threadHoldSelfHarm": "Self-harm risk",
+  "@threadHoldSelfHarm": {
+    "description": "Hold category label for self_harm."
+  },
+  "threadHoldViolence": "Violence risk",
+  "@threadHoldViolence": {
+    "description": "Hold category label for violence."
+  },
+  "threadHoldSexual": "Sexual content",
+  "@threadHoldSexual": {
+    "description": "Hold category label for sexual."
+  },
+  "threadHoldCoercion": "Coercion",
+  "@threadHoldCoercion": {
+    "description": "Hold category label for coercion."
+  },
+  "threadHoldUnclassified": "Not classified",
+  "@threadHoldUnclassified": {
+    "description": "Hold category label for unclassified."
+  },
+  "threadApprovalRegion": "Approval request",
+  "@threadApprovalRegion": {
+    "description": "Accessible label for the approval sheet (Screen 8)."
+  },
+  "threadApprovalTitle": "A decision needs you",
+  "@threadApprovalTitle": {
+    "description": "Approval sheet title (Screen 8 Approval bottom sheet Ready)."
+  },
+  "threadApprovalBody": "Your shadow paused here because this action is above your policy.",
+  "@threadApprovalBody": {
+    "description": "Approval sheet body explaining the pause (FEAT-007)."
+  },
+  "threadApprovalRisk": "Risk",
+  "@threadApprovalRisk": {
+    "description": "Approval sheet label for the risk level."
+  },
+  "threadApprovalAction": "Action",
+  "@threadApprovalAction": {
+    "description": "Approval sheet label for the action category."
+  },
+  "threadApprovalCost": "Cost",
+  "@threadApprovalCost": {
+    "description": "Approval sheet label for the amount."
+  },
+  "threadApprovalNoCost": "No cost",
+  "@threadApprovalNoCost": {
+    "description": "Shown when the proposed action has no cost."
+  },
+  "threadApprovalExpires": "Expires",
+  "@threadApprovalExpires": {
+    "description": "Approval sheet label for the expiry time."
+  },
+  "threadApprovalApprove": "Approve",
+  "@threadApprovalApprove": {
+    "description": "Approval sheet approve action."
+  },
+  "threadApprovalEdit": "Edit",
+  "@threadApprovalEdit": {
+    "description": "Approval sheet edit action."
+  },
+  "threadApprovalDeny": "Deny",
+  "@threadApprovalDeny": {
+    "description": "Approval sheet deny action."
+  },
+  "threadApprovalApproved": "Approved. Your shadow can continue.",
+  "@threadApprovalApproved": {
+    "description": "Result after approving the action unchanged."
+  },
+  "threadApprovalEdited": "Approved with your changes.",
+  "@threadApprovalEdited": {
+    "description": "Result after approving an edited action."
+  },
+  "threadApprovalDenied": "Denied. Your shadow will tell the other side that the plan changed.",
+  "@threadApprovalDenied": {
+    "description": "Result after denying the action."
+  },
+  "threadApprovalQueued": "Your decision is queued and sends when the connection returns.",
+  "@threadApprovalQueued": {
+    "description": "Result when an approval decision is waiting in the outbox."
+  },
+  "threadApprovalEditTitle": "Edit this action",
+  "@threadApprovalEditTitle": {
+    "description": "Approval edit form title."
+  },
+  "threadApprovalEditIntro": "Change the plan text to adjust the time, place, or recipient, or change the amount. Everything else stays as proposed.",
+  "@threadApprovalEditIntro": {
+    "description": "Approval edit form explanation (C-001 revision 5)."
+  },
+  "threadApprovalEditPlan": "Plan and time",
+  "@threadApprovalEditPlan": {
+    "description": "Approval edit field label for the plan text."
+  },
+  "threadApprovalEditAmount": "Amount",
+  "@threadApprovalEditAmount": {
+    "description": "Approval edit field label for the amount."
+  },
+  "threadApprovalEditAmountHint": "In the currency shown above.",
+  "@threadApprovalEditAmountHint": {
+    "description": "Approval edit amount hint."
+  },
+  "threadApprovalEditApprove": "Approve edited action",
+  "@threadApprovalEditApprove": {
+    "description": "Approval edit submit action."
+  },
+  "threadApprovalEditCancel": "Keep as proposed",
+  "@threadApprovalEditCancel": {
+    "description": "Approval edit cancel action."
+  },
+  "threadApprovalEditNoChange": "Change the plan or amount before approving.",
+  "@threadApprovalEditNoChange": {
+    "description": "Validation when an edit changes nothing."
+  },
+  "threadApprovalEditPlanEmpty": "Write the plan before approving.",
+  "@threadApprovalEditPlanEmpty": {
+    "description": "Validation when the edited plan is empty."
+  },
+  "threadApprovalEditPlanTooLong": "Keep the plan under 500 characters.",
+  "@threadApprovalEditPlanTooLong": {
+    "description": "Validation when the edited plan exceeds 500 characters."
+  },
+  "threadApprovalEditAmountInvalid": "Enter an amount of zero or more.",
+  "@threadApprovalEditAmountInvalid": {
+    "description": "Validation when the edited amount is not a non-negative number."
+  },
+  "threadApprovalUpdatedPlan": "Approved plan",
+  "@threadApprovalUpdatedPlan": {
+    "description": "Label for the edited plan after approval."
+  },
+  "threadApprovalPreviousPlan": "Proposed plan",
+  "@threadApprovalPreviousPlan": {
+    "description": "Label for the plan before the owner's edit."
+  },
+  "threadApprovalUpdatedAmount": "Approved amount",
+  "@threadApprovalUpdatedAmount": {
+    "description": "Label for the edited amount after approval."
+  },
+  "threadApprovalPreviousAmount": "Proposed amount",
+  "@threadApprovalPreviousAmount": {
+    "description": "Label for the amount before the owner's edit."
+  },
+  "threadApprovalExpiredTitle": "This request expired",
+  "@threadApprovalExpiredTitle": {
+    "description": "Expired approval title (Screen 8 Approval bottom sheet Expired)."
+  },
+  "threadApprovalExpiredBody": "The action did not run. Ask your shadow for a new plan if you still want it.",
+  "@threadApprovalExpiredBody": {
+    "description": "Expired approval body."
+  },
+  "threadApprovalRequestFresh": "Ask for a new plan",
+  "@threadApprovalRequestFresh": {
+    "description": "Expired approval action that opens the composer with a fresh-plan request."
+  },
+  "threadApprovalFreshMessage": "Could you propose a new plan?",
+  "@threadApprovalFreshMessage": {
+    "description": "Message placed in the composer after an expired approval."
+  },
+  "threadApprovalViewDetail": "View action detail",
+  "@threadApprovalViewDetail": {
+    "description": "Approval exit to Action Detail, disabled until FEAT-008."
+  },
+  "threadApprovalViewLog": "View action log",
+  "@threadApprovalViewLog": {
+    "description": "Approval exit to Action Log, disabled until FEAT-008."
+  },
+  "threadApprovalUnavailable": "Available with the action log.",
+  "@threadApprovalUnavailable": {
+    "description": "Reason shown for the disabled action exits."
+  },
+  "threadApprovalRiskLow": "Low risk",
+  "@threadApprovalRiskLow": {
+    "description": "Risk label for low."
+  },
+  "threadApprovalRiskMedium": "Needs your check",
+  "@threadApprovalRiskMedium": {
+    "description": "Risk label for medium."
+  },
+  "threadApprovalRiskHigh": "High risk",
+  "@threadApprovalRiskHigh": {
+    "description": "Risk label for high."
+  },
+  "threadActionMessaging": "Messaging",
+  "@threadActionMessaging": {
+    "description": "Action category label for messaging."
+  },
+  "threadActionScheduling": "Scheduling",
+  "@threadActionScheduling": {
+    "description": "Action category label for scheduling."
+  },
+  "threadActionPurchase": "Purchase",
+  "@threadActionPurchase": {
+    "description": "Action category label for purchase."
+  },
+  "threadActionDataShare": "Data sharing",
+  "@threadActionDataShare": {
+    "description": "Action category label for data_share."
+  },
+  "threadComposerLabel": "Write as yourself",
+  "@threadComposerLabel": {
+    "description": "Composer field label (Screen 8 Composer)."
+  },
+  "threadComposerHint": "Write a message",
+  "@threadComposerHint": {
+    "description": "Composer placeholder."
+  },
+  "threadComposerSend": "Send",
+  "@threadComposerSend": {
+    "description": "Composer send action."
+  },
+  "threadComposerQueue": "Queue message",
+  "@threadComposerQueue": {
+    "description": "Composer action while offline."
+  },
+  "threadComposerSending": "Sending",
+  "@threadComposerSending": {
+    "description": "Composer progress label while a message is in flight."
+  },
+  "threadComposerEmpty": "Write a message before sending.",
+  "@threadComposerEmpty": {
+    "description": "Composer validation when the draft is empty."
+  },
+  "threadComposerTooLong": "Keep the message under 4,000 characters.",
+  "@threadComposerTooLong": {
+    "description": "Composer validation when the draft exceeds the Message body limit."
+  },
+  "threadComposerReadOnly": "This thread is read-only.",
+  "@threadComposerReadOnly": {
+    "description": "Composer note when the thread is closed or consent ended."
+  },
+  "threadComposerPaused": "Messages are on hold while this thread is paused.",
+  "@threadComposerPaused": {
+    "description": "Composer note while the thread is paused."
+  },
+  "threadComposerOfflineNote": "Your message will send when the connection returns.",
+  "@threadComposerOfflineNote": {
+    "description": "Composer note while offline."
+  },
+  "threadReportTitle": "Report this thread",
+  "@threadReportTitle": {
+    "description": "Report dialog title (Screen 8 Report dialog Default)."
+  },
+  "threadReportIntro": "Tell us what happened. Trust and Safety reads every report.",
+  "@threadReportIntro": {
+    "description": "Report dialog introduction."
+  },
+  "threadReportCategoryLabel": "What is the problem?",
+  "@threadReportCategoryLabel": {
+    "description": "Report dialog category field label."
+  },
+  "threadReportDetailLabel": "What happened?",
+  "@threadReportDetailLabel": {
+    "description": "Report dialog detail field label."
+  },
+  "threadReportDetailHint": "Add the detail that helps a reviewer understand.",
+  "@threadReportDetailHint": {
+    "description": "Report dialog detail field hint."
+  },
+  "threadReportDetailPlaceholder": "Describe what happened",
+  "@threadReportDetailPlaceholder": {
+    "description": "Report dialog detail field placeholder."
+  },
+  "threadReportSubmit": "Send report",
+  "@threadReportSubmit": {
+    "description": "Report dialog submit action."
+  },
+  "threadReportCancel": "Cancel",
+  "@threadReportCancel": {
+    "description": "Report dialog cancel action."
+  },
+  "threadReportClose": "Close",
+  "@threadReportClose": {
+    "description": "Report dialog close action after submission."
+  },
+  "threadReportReceived": "Report received. Trust and Safety will review it.",
+  "@threadReportReceived": {
+    "description": "Report dialog confirmation after the server accepts."
+  },
+  "threadReportReceivedBody": "A reviewer will check the case and take action if needed.",
+  "@threadReportReceivedBody": {
+    "description": "Report dialog confirmation supporting line."
+  },
+  "threadReportQueued": "Your report is queued and sends when the connection returns.",
+  "@threadReportQueued": {
+    "description": "Report dialog state while offline; confirmation waits for the server."
+  },
+  "threadReportValidation": "Choose a problem and describe what happened.",
+  "@threadReportValidation": {
+    "description": "Report dialog validation message."
+  },
+  "threadReportHarassment": "Harassment",
+  "@threadReportHarassment": {
+    "description": "Report category label for harassment."
+  },
+  "threadReportImpersonation": "Impersonation",
+  "@threadReportImpersonation": {
+    "description": "Report category label for impersonation."
+  },
+  "threadReportSexual": "Sexual content",
+  "@threadReportSexual": {
+    "description": "Report category label for sexual."
+  },
+  "threadReportSelfHarm": "Self-harm",
+  "@threadReportSelfHarm": {
+    "description": "Report category label for self_harm."
+  },
+  "threadReportSpam": "Spam",
+  "@threadReportSpam": {
+    "description": "Report category label for spam."
+  },
+  "threadReportPrivacy": "Privacy",
+  "@threadReportPrivacy": {
+    "description": "Report category label for privacy."
+  },
+  "threadWithdrawTitle": "Withdraw shadow consent",
+  "@threadWithdrawTitle": {
+    "description": "Withdraw consent dialog title (Screen 8)."
+  },
+  "threadWithdrawBody": "New messages from either shadow will stop and this thread becomes read-only. You can grant consent again from Friends.",
+  "@threadWithdrawBody": {
+    "description": "Withdraw consent dialog body (FEAT-010)."
+  },
+  "threadWithdrawConfirm": "Withdraw consent",
+  "@threadWithdrawConfirm": {
+    "description": "Withdraw consent confirm action."
+  },
+  "threadWithdrawCancel": "Keep consent",
+  "@threadWithdrawCancel": {
+    "description": "Withdraw consent cancel action."
+  },
+  "threadWithdrawQueued": "Consent withdrawal is queued and sends when the connection returns.",
+  "@threadWithdrawQueued": {
+    "description": "Shown when a consent withdrawal waits in the outbox."
+  },
+  "threadTakeoverTitle": "Take over this conversation",
+  "@threadTakeoverTitle": {
+    "description": "Takeover dialog title (Screen 8 Takeover dialog Open)."
+  },
+  "threadTakeoverBody": "Your shadow will stop sending. You continue the conversation as yourself.",
+  "@threadTakeoverBody": {
+    "description": "Takeover dialog body (FEAT-004)."
+  },
+  "threadTakeoverConfirm": "Take over",
+  "@threadTakeoverConfirm": {
+    "description": "Takeover confirm action."
+  },
+  "threadTakeoverCancel": "Cancel",
+  "@threadTakeoverCancel": {
+    "description": "Takeover cancel action."
+  },
+  "threadLoading": "Loading this conversation",
+  "@threadLoading": {
+    "description": "Accessible label for the thread loading skeleton (Screen 8 Loading)."
+  },
+  "threadErrorTitle": "This conversation did not load",
+  "@threadErrorTitle": {
+    "description": "Thread error title (Screen 8 Error)."
+  },
+  "threadErrorBody": "Nothing was lost. Try again, or return to your conversations.",
+  "@threadErrorBody": {
+    "description": "Thread error body (Screen 8 Error)."
+  },
+  "threadNotFoundTitle": "This conversation is not available",
+  "@threadNotFoundTitle": {
+    "description": "Thread not-found title (Screen 8 Error)."
+  },
+  "threadNotFoundBody": "It may have been removed, or you may not be a participant.",
+  "@threadNotFoundBody": {
+    "description": "Thread not-found body."
+  },
+  "threadErrorRetry": "Try again",
+  "@threadErrorRetry": {
+    "description": "Thread error retry action."
+  },
+  "threadErrorBack": "Back to conversations",
+  "@threadErrorBack": {
+    "description": "Thread error action returning to Conversations."
+  },
+  "threadErrorOfflineTitle": "This conversation is not saved on this device",
+  "@threadErrorOfflineTitle": {
+    "description": "Offline thread error title when no cached snapshot exists."
+  },
+  "threadErrorOfflineBody": "Reconnect to load the conversation.",
+  "@threadErrorOfflineBody": {
+    "description": "Offline thread error body when no cached snapshot exists."
+  },
+  "threadActionSignedOut": "Your session ended. Sign in again to keep reading this conversation.",
+  "@threadActionSignedOut": {
+    "description": "Failure copy for an unauthenticated thread write."
+  },
+  "threadActionForbidden": "This thread no longer accepts that action.",
+  "@threadActionForbidden": {
+    "description": "Failure copy for a forbidden thread write."
+  },
+  "threadActionConflict": "The thread changed before your action arrived. Reload to see the latest state.",
+  "@threadActionConflict": {
+    "description": "Failure copy for a conflict on a thread write."
+  },
+  "threadActionNotFound": "This thread is no longer available.",
+  "@threadActionNotFound": {
+    "description": "Failure copy when the thread is gone."
+  },
+  "threadActionOffline": "The connection dropped. Your action was not sent.",
+  "@threadActionOffline": {
+    "description": "Failure copy when a write cannot reach the API."
+  },
+  "threadActionValidation": "Check the entry and try again.",
+  "@threadActionValidation": {
+    "description": "Failure copy for a rejected thread write payload."
+  },
+  "threadActionRateLimited": "That was too fast. Wait a moment and try again.",
+  "@threadActionRateLimited": {
+    "description": "Failure copy for a rate-limited thread write."
+  },
+  "threadActionGeneric": "Something went wrong. Try again.",
+  "@threadActionGeneric": {
+    "description": "Generic thread write failure copy."
+  },
+  "threadActionDismiss": "Dismiss",
+  "@threadActionDismiss": {
+    "description": "Action that dismisses an inline thread failure."
+  },
+  "threadActionRetry": "Try again",
+  "@threadActionRetry": {
+    "description": "Action that retries a failed thread write."
   }
 }

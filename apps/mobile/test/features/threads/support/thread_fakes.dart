@@ -1,0 +1,415 @@
+import 'package:umbra/core/api/api_failure.dart';
+import 'package:umbra/core/storage/outbox_store.dart';
+import 'package:umbra/features/threads/data/thread_api.dart';
+import 'package:umbra/features/threads/data/thread_cache.dart';
+import 'package:umbra/features/threads/data/thread_models.dart';
+
+final threadTestNow = DateTime.utc(2026, 12, 5, 12);
+final threadTestCreatedAt = DateTime.utc(2026, 12, 5, 10);
+
+ThreadUserSummary threadUser({
+  String id = 'user-1',
+  String displayName = 'Dana Whitfield',
+}) => ThreadUserSummary(id: id, displayName: displayName);
+
+ThreadShadow threadShadow({
+  String id = 'shadow-1',
+  String userId = 'user-1',
+  String name = "Dana's shadow",
+}) => ThreadShadow(
+  id: id,
+  userId: userId,
+  name: name,
+  tone: 'warm',
+  status: 'active',
+  modelVersion: 'test-model',
+  createdAt: threadTestCreatedAt,
+);
+
+ThreadEntity threadEntity({
+  String id = 'thread-1',
+  String kind = 'shadow_shadow',
+  String status = 'active',
+}) => ThreadEntity(
+  id: id,
+  kind: kind,
+  status: status,
+  disclosureState: 'labeled',
+  createdAt: threadTestCreatedAt.subtract(const Duration(days: 1)),
+  lastMessageAt: threadTestCreatedAt,
+);
+
+ThreadDetailEntity threadDetail({
+  ThreadEntity? thread,
+  String kind = 'shadow_shadow',
+  String status = 'active',
+  String friendName = 'Ravi Menon',
+  String friendId = 'user-2',
+}) {
+  final ownerShadow = kind == 'owner_shadow';
+  return ThreadDetailEntity(
+    thread: thread ?? threadEntity(kind: kind, status: status),
+    participants: [
+      ThreadParticipantEntity(
+        id: 'participant-1',
+        threadId: 'thread-1',
+        userId: 'user-1',
+        role: 'owner',
+        joinedAt: threadTestCreatedAt,
+      ),
+      if (!ownerShadow)
+        ThreadParticipantEntity(
+          id: 'participant-2',
+          threadId: 'thread-1',
+          userId: friendId,
+          role: 'recipient',
+          joinedAt: threadTestCreatedAt,
+        ),
+    ],
+    users: [
+      threadUser(),
+      if (!ownerShadow) threadUser(id: friendId, displayName: friendName),
+    ],
+    shadows: [
+      threadShadow(),
+      if (!ownerShadow)
+        threadShadow(
+          id: 'shadow-2',
+          userId: friendId,
+          name: "$friendName's shadow",
+        ),
+    ],
+  );
+}
+
+ThreadMessageEntity threadMessage({
+  String id = 'message-1',
+  String body = 'Saturday at ten works for both of us.',
+  String senderType = 'shadow',
+  String? senderUserId,
+  String? senderShadowId = 'shadow-2',
+  String disclosureLabel = "Ravi's shadow",
+  String status = 'delivered',
+  DateTime? createdAt,
+}) => ThreadMessageEntity(
+  id: id,
+  threadId: 'thread-1',
+  senderType: senderType,
+  senderUserId: senderUserId,
+  senderShadowId: senderType == 'shadow' ? senderShadowId : null,
+  body: body,
+  disclosureLabel: disclosureLabel,
+  status: status,
+  createdAt: createdAt ?? threadTestCreatedAt,
+);
+
+ThreadMessageHold threadHold({
+  String id = 'hold-1',
+  String messageId = 'message-held',
+  String category = 'self_harm',
+  double? severity = 0.82,
+  String reason = 'The message describes self-harm intent.',
+  String status = 'held',
+}) => ThreadMessageHold(
+  id: id,
+  messageId: messageId,
+  category: category,
+  severity: severity,
+  reason: reason,
+  status: status,
+  createdAt: threadTestCreatedAt,
+);
+
+ThreadMessageItem threadItem({
+  ThreadMessageEntity? message,
+  ThreadMessageHold? hold,
+}) => ThreadMessageItem(message: message ?? threadMessage(), hold: hold);
+
+ThreadApprovalListItem threadApproval({
+  String id = 'approval-1',
+  String threadId = 'thread-1',
+  String description = 'Book a table for two on Saturday at 7:00 PM.',
+  DateTime? expiresAt,
+  String status = 'pending',
+  int costCents = 1250,
+  String riskLevel = 'medium',
+  String category = 'scheduling',
+}) {
+  final created = threadTestCreatedAt;
+  return ThreadApprovalListItem(
+    approval: ThreadApproval(
+      id: id,
+      actionId: 'action-$id',
+      ownerUserId: 'user-1',
+      status: status,
+      createdAt: created,
+      expiresAt: expiresAt ?? threadTestNow.add(const Duration(hours: 6)),
+    ),
+    action: ThreadAction(
+      id: 'action-$id',
+      threadId: threadId,
+      actorShadowId: 'shadow-1',
+      ownerUserId: 'user-1',
+      category: category,
+      targetService: 'calendar',
+      description: description,
+      riskLevel: riskLevel,
+      status: 'proposed',
+      reversible: true,
+      costCents: costCents,
+      createdAt: created,
+    ),
+  );
+}
+
+ThreadFriendship threadFriendship({
+  String id = 'friendship-1',
+  String shadowConsent = 'persistent',
+}) => ThreadFriendship(
+  id: id,
+  requesterId: 'user-1',
+  addresseeId: 'user-2',
+  status: 'accepted',
+  shadowConsent: shadowConsent,
+  createdAt: threadTestCreatedAt,
+);
+
+ThreadFriendshipPage threadFriendshipPage({
+  String shadowConsent = 'persistent',
+}) => ThreadFriendshipPage(
+  items: [
+    ThreadFriendshipItem(
+      friendship: threadFriendship(shadowConsent: shadowConsent),
+      counterpart: threadUser(id: 'user-2', displayName: 'Ravi Menon'),
+    ),
+  ],
+  nextCursor: null,
+);
+
+ThreadReportEntity threadReport() => ThreadReportEntity(
+  id: 'report-1',
+  reporterUserId: 'user-1',
+  reporterRef: 'ref-1',
+  source: 'user',
+  category: 'impersonation',
+  detail: 'The shadow claimed to be Ravi.',
+  status: 'open',
+  threadId: 'thread-1',
+  createdAt: threadTestCreatedAt,
+);
+
+/// A scripted C-001 thread API with no network.
+class FakeThreadApi implements ThreadApi {
+  FakeThreadApi({
+    ThreadDetailEntity? detail,
+    List<ThreadMessageItem>? messages,
+    this.approval,
+    ThreadFriendshipPage? friendships,
+    this.detailError,
+    this.messagesError,
+    this.sendError,
+    this.pauseError,
+    this.takeoverError,
+    this.withdrawError,
+    this.reportError,
+    this.decisionError,
+  }) : detail = detail ?? threadDetail(),
+       messages = messages ?? [threadItem()],
+       friendships = friendships ?? threadFriendshipPage();
+
+  ThreadDetailEntity detail;
+  List<ThreadMessageItem> messages;
+  ThreadApprovalListItem? approval;
+  ThreadFriendshipPage friendships;
+  ApiFailure? detailError;
+  ApiFailure? messagesError;
+  ApiFailure? sendError;
+  ApiFailure? pauseError;
+  ApiFailure? takeoverError;
+  ApiFailure? withdrawError;
+  ApiFailure? reportError;
+  ApiFailure? decisionError;
+
+  int getCalls = 0;
+  int messageCalls = 0;
+  int sendCalls = 0;
+  int updateCalls = 0;
+  int takeoverCalls = 0;
+  int reportCalls = 0;
+  int decisionCalls = 0;
+  int withdrawCalls = 0;
+
+  String? lastSentBody;
+  String? lastSentKey;
+  String? lastApprovalStatus;
+  ApprovalActionEdits? lastEdits;
+
+  @override
+  Future<ThreadDetailEntity> getThread(String threadId) async {
+    getCalls++;
+    if (detailError != null) {
+      throw ApiException(detailError!);
+    }
+    return detail;
+  }
+
+  @override
+  Future<ThreadMessagePage> listMessages(
+    String threadId, {
+    String? cursor,
+    int limit = 50,
+  }) async {
+    messageCalls++;
+    if (messagesError != null) {
+      throw ApiException(messagesError!);
+    }
+    return ThreadMessagePage(items: messages, nextCursor: null);
+  }
+
+  @override
+  Future<ThreadMessageItem> sendMessage(
+    String threadId, {
+    required String body,
+    required String idempotencyKey,
+  }) async {
+    sendCalls++;
+    lastSentBody = body;
+    lastSentKey = idempotencyKey;
+    if (sendError != null) {
+      throw ApiException(sendError!);
+    }
+    return threadItem(
+      message: threadMessage(
+        id: 'message-sent',
+        body: body,
+        senderType: 'human',
+        senderUserId: 'user-1',
+        disclosureLabel: '',
+        status: 'sent',
+      ),
+    );
+  }
+
+  @override
+  Future<ThreadEntity> updateThread(
+    String threadId, {
+    String? status,
+    String? disclosureState,
+  }) async {
+    updateCalls++;
+    if (pauseError != null) {
+      throw ApiException(pauseError!);
+    }
+    final next = status ?? detail.thread.status;
+    final updated = threadEntity(id: threadId, status: next);
+    detail = detail.copyWith(thread: updated);
+    return updated;
+  }
+
+  @override
+  Future<ThreadDetailEntity> takeOver(String threadId) async {
+    takeoverCalls++;
+    if (takeoverError != null) {
+      throw ApiException(takeoverError!);
+    }
+    return detail.copyWith(thread: detail.thread.copyWith(status: 'closed'));
+  }
+
+  @override
+  Future<ThreadApprovalPage> listApprovals({
+    String status = 'pending',
+    int limit = 100,
+  }) async {
+    return ThreadApprovalPage(items: [?approval], nextCursor: null);
+  }
+
+  @override
+  Future<ThreadApprovalDecision> decideApproval(
+    String approvalId, {
+    required String status,
+    ApprovalActionEdits? edits,
+    String? note,
+    required String idempotencyKey,
+  }) async {
+    decisionCalls++;
+    lastApprovalStatus = status;
+    lastEdits = edits;
+    if (decisionError != null) {
+      throw ApiException(decisionError!);
+    }
+    final item = approval ?? threadApproval();
+    final edited = edits == null
+        ? item.action
+        : item.action.copyWith(
+            description: edits.description ?? item.action.description,
+            costCents: edits.costCents ?? item.action.costCents,
+            status: status,
+          );
+    return ThreadApprovalDecision(
+      approval: item.approval.copyWith(status: status),
+      action: edits == null ? item.action.copyWith(status: status) : edited,
+      previousAction: edits == null ? null : item.action,
+    );
+  }
+
+  @override
+  Future<ThreadFriendshipPage> listFriendships({
+    String status = 'accepted',
+    int limit = 100,
+  }) async {
+    return friendships;
+  }
+
+  @override
+  Future<ThreadFriendship> withdrawConsent(String friendshipId) async {
+    withdrawCalls++;
+    if (withdrawError != null) {
+      throw ApiException(withdrawError!);
+    }
+    return threadFriendship(shadowConsent: 'none');
+  }
+
+  @override
+  Future<ThreadReportEntity> createReport({
+    required String threadId,
+    required String category,
+    required String detail,
+    String? messageId,
+  }) async {
+    reportCalls++;
+    if (reportError != null) {
+      throw ApiException(reportError!);
+    }
+    return threadReport();
+  }
+}
+
+/// An in-memory thread cache so a widget test never touches preferences.
+class FakeThreadCache implements ThreadCache {
+  FakeThreadCache({this.snapshot});
+
+  ThreadSnapshot? snapshot;
+  int writes = 0;
+
+  @override
+  Future<ThreadSnapshot?> read(String threadId) async => snapshot;
+
+  @override
+  Future<void> write(String threadId, ThreadSnapshot value) async {
+    snapshot = value;
+    writes++;
+  }
+}
+
+/// The outbox store Screen 8's offline writes use in tests.
+class MemoryOutboxStore implements OutboxStore {
+  List<OutboxEntry> entries = [];
+
+  @override
+  Future<List<OutboxEntry>> read() async => List.of(entries);
+
+  @override
+  Future<void> write(List<OutboxEntry> entries) async {
+    this.entries = List.of(entries);
+  }
+}

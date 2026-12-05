@@ -1,0 +1,676 @@
+// ignore_for_file: prefer_initializing_formals
+
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/api/api_failure.dart';
+import '../../../core/connectivity/connectivity_monitor.dart';
+import '../../../core/offline/offline_providers.dart';
+import '../../../core/offline/replay_controller.dart';
+import '../../../core/session/session_providers.dart';
+import '../../../core/storage/outbox_store.dart';
+import '../../../core/telemetry/telemetry_event.dart';
+import '../../../core/telemetry/telemetry_providers.dart';
+import '../data/thread_models.dart';
+import '../data/thread_providers.dart';
+import '../data/thread_selection.dart';
+
+/// The outcome of one screen write, mapped by the widget to an inline state.
+class ThreadActionResult<T> {
+  const ThreadActionResult._({this.value, this.failure, this.isQueued = false});
+
+  factory ThreadActionResult.success(T value) =>
+      ThreadActionResult<T>._(value: value);
+
+  static ThreadActionResult<T> queuedResult<T>() =>
+      ThreadActionResult<T>._(isQueued: true);
+
+  factory ThreadActionResult.failure(ApiFailure failure) =>
+      ThreadActionResult<T>._(failure: failure);
+
+  final T? value;
+  final ApiFailure? failure;
+  final bool isQueued;
+
+  bool get isSuccess => value != null && failure == null;
+}
+
+/// Screen 8 state: the thread, its newest history page, the attached approval,
+/// the friendship consent, and the locally optimistic messages
+/// (FEAT-004, FEAT-009, FEAT-010, FEAT-011).
+///
+/// Reads come from C-001; the Offline state reads the last cached snapshot and
+/// merges the owner's queued writes so nothing disappears while reconnecting.
+class ThreadController extends AsyncNotifier<ThreadData> {
+  ThreadController(this.threadId);
+
+  static const _uuid = Uuid();
+
+  final String threadId;
+
+  final Set<String> _seenShadowMessageIds = {};
+  final Set<String> _seenHoldIds = {};
+  bool _shadowScanDone = false;
+  bool _disclosureSent = false;
+  bool _crisisSent = false;
+  bool _resolvedSent = false;
+
+  String get _messagesPath =>
+      '/v1/threads/${Uri.encodeComponent(threadId)}/messages';
+
+  @override
+  Future<ThreadData> build() async {
+    final online = ref.watch(isOnlineProvider) != false;
+    // Reload when the signed-in owner changes or a queued write leaves the
+    // outbox, so a replayed message replaces its queued copy.
+    ref.watch(sessionStateProvider);
+    final queued =
+        ref.watch(outboxControllerProvider).value ?? const <OutboxEntry>[];
+    final replay = ref.watch(outboxReplayProvider);
+    final data = await _load(online: online, outbox: queued);
+    return data.copyWith(replayFailure: _replayFailure(data, replay));
+  }
+
+  /// The failure of a replayed write that belongs to this thread, if any.
+  ApiFailure? _replayFailure(ThreadData data, ReplayState replay) {
+    final last = replay.lastFailure;
+    if (last == null) {
+      return null;
+    }
+    final path = last.entry.path;
+    if (path == _messagesPath) {
+      return last.failure;
+    }
+    final approval = data.approval;
+    if (approval != null &&
+        path ==
+            '/v1/approvals/${Uri.encodeComponent(approval.approval.id)}/decision') {
+      return last.failure;
+    }
+    final friendship = data.friendship;
+    if (friendship != null &&
+        path == '/v1/friendships/${Uri.encodeComponent(friendship.id)}') {
+      return last.failure;
+    }
+    if (path == '/v1/reports') {
+      try {
+        final body = jsonDecode(last.entry.body ?? '{}');
+        if (body is Map && body['threadId'] == threadId) {
+          return last.failure;
+        }
+      } on FormatException {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  Future<ThreadData> _load({
+    required bool online,
+    required List<OutboxEntry> outbox,
+  }) async {
+    final cache = ref.read(threadCacheProvider);
+    final queued = _queuedMessages(outbox);
+
+    if (!online) {
+      final snapshot = await cache.read(threadId);
+      if (snapshot == null) {
+        throw const ApiException(
+          NetworkFailure(detail: 'The thread is not cached on this device.'),
+        );
+      }
+      final data = ThreadData(
+        detail: snapshot.detail,
+        messages: [...snapshot.messages, ...queued],
+        approval: snapshot.approval,
+        decision: null,
+        friendship: snapshot.friendship,
+        offline: true,
+        consentEnded: snapshot.friendship?.shadowConsent == 'none',
+        takenOver: false,
+        queuedMessageIds: {for (final item in queued) item.message.id},
+      );
+      _emitFirstView(data);
+      return data;
+    }
+
+    final api = ref.read(threadApiProvider);
+    final results = await Future.wait<Object?>([
+      api.getThread(threadId),
+      api.listMessages(threadId),
+      api
+          .listApprovals()
+          .then<ThreadApprovalPage?>((page) => page)
+          .catchError((Object _) => null),
+      api
+          .listFriendships()
+          .then<ThreadFriendshipPage?>((page) => page)
+          .catchError((Object _) => null),
+    ]);
+
+    final detail = results[0]! as ThreadDetailEntity;
+    final messages = results[1]! as ThreadMessagePage;
+    final approvalPage = results[2] as ThreadApprovalPage?;
+    final friendshipPage = results[3] as ThreadFriendshipPage?;
+
+    final approval = approvalPage == null
+        ? null
+        : approvalForThread(approvalPage.items, threadId);
+
+    ThreadFriendship? friendship;
+    if (friendshipPage != null) {
+      friendship = friendshipForCounterpart(
+        detail,
+        _currentUserId,
+        friendshipPage.items,
+      );
+    }
+
+    final data = ThreadData(
+      detail: detail,
+      messages: [...messages.items, ...queued],
+      approval: approval,
+      decision: null,
+      friendship: friendship,
+      offline: false,
+      consentEnded: friendship?.shadowConsent == 'none',
+      takenOver: false,
+      queuedMessageIds: {for (final item in queued) item.message.id},
+    );
+    await cache.write(
+      threadId,
+      ThreadSnapshot(
+        detail: detail,
+        messages: messages.items,
+        approval: approval,
+        friendship: friendship,
+      ),
+    );
+    _emitFirstView(data);
+    return data;
+  }
+
+  String get _currentUserId =>
+      ref.read(sessionStateProvider).value?.user?.id ?? '';
+
+  /// Rebuilds the read after a replay, a pause, or a retry.
+  void refresh() {
+    ref.invalidateSelf();
+  }
+
+  /// Sends the owner's message. Offline, the write joins the outbox and the
+  /// composer reports it as queued instead of claiming delivery.
+  Future<ThreadActionResult<ThreadMessageItem>> sendMessage(
+    String body, {
+    String? idempotencyKey,
+  }) async {
+    final current = state.value;
+    if (current == null) {
+      return ThreadActionResult.failure(
+        const ServerFailure(detail: 'The thread is still loading.'),
+      );
+    }
+    final key = idempotencyKey ?? _uuid.v4();
+    final temporaryId = 'pending-$key';
+    final temporary = ThreadMessageEntity(
+      id: temporaryId,
+      threadId: threadId,
+      senderType: 'human',
+      senderUserId: _currentUserId,
+      body: body,
+      disclosureLabel: '',
+      status: 'sent',
+      createdAt: DateTime.now().toUtc(),
+    );
+    state = AsyncData(
+      current.copyWith(
+        messages: [
+          ...current.messages,
+          ThreadMessageItem(message: temporary),
+        ],
+        pendingMessageIds: {...current.pendingMessageIds, temporaryId},
+      ),
+    );
+
+    if (ref.read(isOnlineProvider) == false) {
+      await ref
+          .read(outboxControllerProvider.notifier)
+          .enqueue(
+            method: 'POST',
+            path: _messagesPath,
+            body: {'body': body},
+            idempotencyKey: key,
+          );
+      final queued = state.value;
+      if (queued != null) {
+        state = AsyncData(
+          queued.copyWith(
+            messages: [
+              for (final item in queued.messages)
+                if (item.message.id != temporaryId) item,
+            ],
+            pendingMessageIds: {...queued.pendingMessageIds}
+              ..remove(temporaryId),
+          ),
+        );
+      }
+      return ThreadActionResult.queuedResult();
+    }
+
+    try {
+      final saved = await ref
+          .read(threadApiProvider)
+          .sendMessage(threadId, body: body, idempotencyKey: key);
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            messages: [
+              for (final item in latest.messages)
+                if (item.message.id != temporaryId) item,
+              saved,
+            ],
+            pendingMessageIds: {...latest.pendingMessageIds}
+              ..remove(temporaryId),
+          ),
+        );
+      }
+      _emitHolds([saved]);
+      return ThreadActionResult.success(saved);
+    } on ApiException catch (error) {
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            messages: [
+              for (final item in latest.messages)
+                if (item.message.id != temporaryId) item,
+            ],
+            pendingMessageIds: {...latest.pendingMessageIds}
+              ..remove(temporaryId),
+          ),
+        );
+      }
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Pauses or resumes delivery (FEAT-004). A pause made offline is queued so
+  /// the composer locks immediately and the server sees the write on replay.
+  Future<ThreadActionResult<ThreadEntity>> togglePause() async {
+    final current = state.value;
+    if (current == null) {
+      return ThreadActionResult.failure(
+        const ServerFailure(detail: 'The thread is still loading.'),
+      );
+    }
+    final nextStatus = current.thread.status == 'paused' ? 'active' : 'paused';
+    final path = '/v1/threads/${Uri.encodeComponent(threadId)}';
+
+    if (ref.read(isOnlineProvider) == false) {
+      await ref
+          .read(outboxControllerProvider.notifier)
+          .enqueue(method: 'PATCH', path: path, body: {'status': nextStatus});
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            detail: latest.detail.copyWith(
+              thread: latest.thread.copyWith(status: nextStatus),
+            ),
+          ),
+        );
+      }
+      return ThreadActionResult.queuedResult();
+    }
+
+    try {
+      final updated = await ref
+          .read(threadApiProvider)
+          .updateThread(threadId, status: nextStatus);
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(detail: latest.detail.copyWith(thread: updated)),
+        );
+      }
+      return ThreadActionResult.success(updated);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Takes the conversation over as the owner and stops the shadow from
+  /// sending (FEAT-004, EVT-012).
+  Future<ThreadActionResult<ThreadDetailEntity>> takeOver() async {
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final detail = await ref.read(threadApiProvider).takeOver(threadId);
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(detail: detail, takenOver: true));
+      }
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            TelemetryEvents.takeoverStarted,
+            properties: {'kind': detail.thread.kind},
+          );
+      return ThreadActionResult.success(detail);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Withdraws shadow consent for the friendship behind the thread
+  /// (FEAT-010, EVT-022). Offline, the change is queued and the notice says so
+  /// rather than claiming contact already stopped.
+  Future<ThreadActionResult<ThreadFriendship>> withdrawConsent() async {
+    final friendship = state.value?.friendship;
+    if (friendship == null) {
+      return ThreadActionResult.failure(
+        const ForbiddenFailure(detail: 'No friendship carries this thread.'),
+      );
+    }
+    final path = '/v1/friendships/${Uri.encodeComponent(friendship.id)}';
+
+    if (ref.read(isOnlineProvider) == false) {
+      await ref
+          .read(outboxControllerProvider.notifier)
+          .enqueue(
+            method: 'PATCH',
+            path: path,
+            body: {'shadowConsent': 'none'},
+          );
+      return ThreadActionResult.queuedResult();
+    }
+
+    try {
+      final updated = await ref
+          .read(threadApiProvider)
+          .withdrawConsent(friendship.id);
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            friendship: updated,
+            consentEnded: true,
+            detail: latest.detail.copyWith(
+              thread: latest.thread.copyWith(status: 'closed'),
+            ),
+          ),
+        );
+      }
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            TelemetryEvents.consentWithdrawn,
+            properties: {'shadowConsent': 'none'},
+          );
+      return ThreadActionResult.success(updated);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Files a report (FEAT-010, EVT-023). Offline, the report joins the outbox
+  /// and is confirmed only after the server accepts it.
+  Future<ThreadActionResult<ThreadReportEntity>> submitReport({
+    required String category,
+    required String detail,
+    String? messageId,
+  }) async {
+    if (ref.read(isOnlineProvider) == false) {
+      await ref
+          .read(outboxControllerProvider.notifier)
+          .enqueue(
+            method: 'POST',
+            path: '/v1/reports',
+            body: {
+              'threadId': threadId,
+              'category': category,
+              'detail': detail,
+              'messageId': ?messageId,
+            },
+          );
+      return ThreadActionResult.queuedResult();
+    }
+    try {
+      final report = await ref
+          .read(threadApiProvider)
+          .createReport(
+            threadId: threadId,
+            category: category,
+            detail: detail,
+            messageId: messageId,
+          );
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            TelemetryEvents.reportSubmitted,
+            properties: {'category': category},
+          );
+      return ThreadActionResult.success(report);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Records the owner's approval decision with any edit (FEAT-007; EVT-015,
+  /// EVT-016). Offline, the decision joins the outbox.
+  Future<ThreadActionResult<ThreadApprovalDecision>> decideApproval({
+    required String approvalId,
+    required String status,
+    ApprovalActionEdits? edits,
+    String? note,
+  }) async {
+    final path = '/v1/approvals/${Uri.encodeComponent(approvalId)}/decision';
+    final body = {
+      'status': status,
+      if (edits != null) 'edits': edits.toJson(),
+      if (note != null && note.isNotEmpty) 'note': note,
+    };
+
+    if (ref.read(isOnlineProvider) == false) {
+      await ref
+          .read(outboxControllerProvider.notifier)
+          .enqueue(
+            method: 'POST',
+            path: path,
+            body: body,
+            idempotencyKey: _uuid.v4(),
+          );
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(approvalQueued: true));
+      }
+      return ThreadActionResult.queuedResult();
+    }
+
+    try {
+      final decision = await ref
+          .read(threadApiProvider)
+          .decideApproval(
+            approvalId,
+            status: status,
+            edits: edits,
+            note: note,
+            idempotencyKey: _uuid.v4(),
+          );
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            approval: ThreadApprovalListItem(
+              approval: decision.approval,
+              action: decision.action,
+            ),
+            decision: decision,
+            approvalQueued: false,
+          ),
+        );
+      }
+      final action = latest?.approval?.action;
+      if (action != null) {
+        ref
+            .read(telemetryClientProvider)
+            .track(
+              status == 'approved'
+                  ? TelemetryEvents.actionApproved
+                  : TelemetryEvents.actionDenied,
+              properties: {
+                'category': action.category,
+                'riskLevel': action.riskLevel,
+              },
+            );
+      }
+      return ThreadActionResult.success(decision);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// The owner's queued writes to this thread, shown in place while offline.
+  List<ThreadMessageItem> _queuedMessages(List<OutboxEntry> outbox) {
+    final items = <ThreadMessageItem>[];
+    for (final entry in outbox) {
+      if (entry.method != 'POST' || entry.path != _messagesPath) {
+        continue;
+      }
+      final raw = entry.body;
+      if (raw is! String) {
+        continue;
+      }
+      String? body;
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded['body'] is String) {
+          body = decoded['body'] as String;
+        }
+      } on FormatException {
+        continue;
+      }
+      if (body == null || body.isEmpty) {
+        continue;
+      }
+      items.add(
+        ThreadMessageItem(
+          message: ThreadMessageEntity(
+            id: 'queued-${entry.id}',
+            threadId: threadId,
+            senderType: 'human',
+            senderUserId: _currentUserId,
+            body: body,
+            disclosureLabel: '',
+            status: 'sent',
+            createdAt: entry.createdAt,
+          ),
+        ),
+      );
+    }
+    return items;
+  }
+
+  /// EVT-024 and EVT-025 for each new hold, including a message the owner
+  /// just sent that the delivery gate withheld (FEAT-011).
+  void _emitHolds(Iterable<ThreadMessageItem> messages) {
+    final telemetry = ref.read(telemetryClientProvider);
+    var selfHarm = false;
+    for (final item in messages) {
+      final hold = item.hold;
+      if (hold == null || hold.status == 'cleared') {
+        continue;
+      }
+      if (hold.category == 'self_harm') {
+        selfHarm = true;
+      }
+      if (!_seenHoldIds.add(hold.id)) {
+        continue;
+      }
+      final category = reportCategoryForHold(hold.category);
+      if (category != null) {
+        telemetry.track(
+          TelemetryEvents.safetyFlagRaised,
+          properties: {'category': category, 'status': hold.status},
+        );
+      }
+    }
+    if (selfHarm && !_crisisSent) {
+      _crisisSent = true;
+      telemetry.track(
+        TelemetryEvents.crisisResourceShown,
+        properties: {'category': 'self_harm'},
+      );
+    }
+  }
+
+  /// Emits the Screen 8 events once per observed change
+  /// (`docs/Umbra/analytics.md` EVT-010–012, EVT-024, EVT-025, EVT-028).
+  void _emitFirstView(ThreadData data) {
+    final telemetry = ref.read(telemetryClientProvider);
+    final kind = data.thread.kind;
+
+    if (!_disclosureSent) {
+      _disclosureSent = true;
+      telemetry.track(
+        TelemetryEvents.disclosureRendered,
+        properties: {'kind': kind},
+      );
+    }
+
+    final deliveredShadow = [
+      for (final item in chronologicalThreadMessages(data.messages))
+        if (item.message.senderType == 'shadow' &&
+            item.message.status == 'delivered')
+          item.message,
+    ];
+    if (!_shadowScanDone) {
+      _shadowScanDone = true;
+      for (final message in deliveredShadow) {
+        _seenShadowMessageIds.add(message.id);
+      }
+      if (deliveredShadow.isNotEmpty) {
+        telemetry.track(
+          TelemetryEvents.shadowMessageSent,
+          properties: {'kind': kind},
+        );
+      }
+    } else {
+      for (final message in deliveredShadow) {
+        if (_seenShadowMessageIds.add(message.id)) {
+          telemetry.track(
+            TelemetryEvents.shadowMessageSent,
+            properties: {'kind': kind},
+          );
+        }
+      }
+    }
+
+    _emitHolds(data.messages);
+
+    if (data.thread.status == 'closed' &&
+        !data.consentEnded &&
+        !_resolvedSent) {
+      _resolvedSent = true;
+      telemetry.track(
+        TelemetryEvents.threadResolved,
+        properties: {'kind': kind},
+      );
+    }
+  }
+}
+
+/// The Screen 8 controller, one instance per thread route.
+final threadControllerProvider = AsyncNotifierProvider.autoDispose
+    .family<ThreadController, ThreadData, String>(
+      ThreadController.new,
+      // The screen owns its retry control; an automatic provider retry would
+      // hide the declared inline error behind a loading skeleton.
+      retry: (retryCount, error) => null,
+    );
