@@ -31,7 +31,6 @@ from app.identity.passkeys import (  # noqa: E402
     VerifiedCredential,
 )
 from app.identity.repository import IdentityStores  # noqa: E402
-from app.identity.router import router as identity_router  # noqa: E402
 from app.identity.service import IdentityService  # noqa: E402
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore  # noqa: E402
 from app.main import create_app  # noqa: E402
@@ -47,7 +46,6 @@ from app.persistence.models.enums import (  # noqa: E402
 from app.policy.service import PolicyService  # noqa: E402
 from app.settings import Settings  # noqa: E402
 from app.shadows.dependencies import get_shadow_service  # noqa: E402
-from app.shadows.router import router as shadow_router  # noqa: E402
 from app.shadows.service import ShadowService  # noqa: E402
 from tests.policy.helpers import InMemoryPolicyStore  # noqa: E402
 
@@ -430,8 +428,6 @@ def client(settings: Settings, fake_redis: Any, harness: Harness) -> Iterator[Te
     app = create_app(settings)
     app.state.redis = fake_redis
     app.state.sessions = harness.sessions
-    app.include_router(identity_router, prefix="/v1")
-    app.include_router(shadow_router, prefix="/v1")
     app.dependency_overrides[get_identity_service] = lambda: harness.service
     app.dependency_overrides[get_shadow_service] = lambda: harness.shadow_service
     test_client = TestClient(app)
