@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import 'app_bootstrap.dart';
 import 'router/app_router.dart';
-import 'theme/generated/umbra_tokens.dart';
+import '../theme/generated/umbra_tokens.dart';
 import 'theme/umbra_theme.dart';
 
 /// The root widget: binds `MaterialApp.router` to the router, the generated

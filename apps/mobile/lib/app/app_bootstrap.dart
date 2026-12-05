@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/connectivity/connectivity_monitor.dart';
 import '../core/offline/offline_providers.dart';
 import '../core/telemetry/telemetry_providers.dart';
-import 'theme/generated/umbra_tokens.dart';
+import '../theme/generated/umbra_tokens.dart';
 
 /// Wires the cross-cutting runtime: telemetry identity and error handlers,
 /// device class for crash reports, and the connectivity replay trigger.

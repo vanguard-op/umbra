@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'generated/umbra_tokens.dart';
+import '../../theme/generated/umbra_tokens.dart';
 
 /// The resolved token set for one colour mode and device class.
 ///

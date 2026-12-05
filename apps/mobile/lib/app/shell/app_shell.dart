@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../theme/generated/umbra_tokens.dart';
+import '../../theme/generated/umbra_tokens.dart';
 
 /// The signed-in shell: Home, Conversations, Friends, and Activity.
 ///

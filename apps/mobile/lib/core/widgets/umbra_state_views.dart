@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/generated/umbra_tokens.dart';
+import '../../theme/generated/umbra_tokens.dart';
 import '../../app/theme/umbra_theme.dart';
 
 /// A declared empty state: headline, supporting line, and an action.
@@ -95,11 +95,12 @@ class UmbraInlineError extends StatelessWidget {
     final colors = tokens.colors;
     final type = tokens.typography;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: EdgeInsets.all(space.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.crimson100,
           borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -311,11 +312,12 @@ class UmbraListSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.umbra;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Semantics(
       label: label,
       child: Padding(
-        padding: EdgeInsets.all(space.space4),
+        padding: EdgeInsets.all(inset),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

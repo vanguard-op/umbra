@@ -16,6 +16,7 @@ class SignedOutLanding extends StatelessWidget {
     final tokens = context.umbra;
     final type = tokens.typography;
     final space = tokens.spacing;
+    final horizontal = space.space5;
 
     return Scaffold(
       body: SafeArea(
@@ -23,7 +24,7 @@ class SignedOutLanding extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: space.space8 * 8),
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: space.space5),
+              padding: EdgeInsets.symmetric(horizontal: horizontal),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
