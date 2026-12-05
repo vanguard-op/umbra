@@ -245,7 +245,7 @@ async def test_capability_selector_runs_memory_extraction(pipeline, model_gatewa
             "memories": [
                 {
                     "kind": "preference",
-                    "content": "Prefers morning meetings.",
+                    "content": "Prefers afternoon calls.",
                     "confidence": 0.94,
                     "sourceMessageId": "msg_1",
                 }
@@ -259,6 +259,51 @@ async def test_capability_selector_runs_memory_extraction(pipeline, model_gatewa
     assert result.memoryCandidates is not None
     assert result.memoryCandidates[0].sourceThreadId == "thread_1"
     assert result.memoryCandidates[0].sourceMessageId == "msg_1"
+
+
+async def test_memory_candidates_use_the_triggering_message_not_the_draft(
+    pipeline, model_gateway
+):
+    model_gateway.text = json.dumps(
+        {
+            "memories": [
+                {
+                    "kind": "fact",
+                    "content": "Lives near the park.",
+                    "confidence": 0.9,
+                    "sourceMessageId": "msg_spoofed",
+                }
+            ]
+        }
+    )
+
+    result = await pipeline.run(
+        make_request(capability="memory_extraction", message_id="msg_trigger")
+    )
+
+    assert result.memoryCandidates is not None
+    assert result.memoryCandidates[0].sourceMessageId == "msg_trigger"
+
+
+async def test_memory_extraction_drops_a_statement_the_owner_already_holds(
+    pipeline, model_gateway
+):
+    model_gateway.text = json.dumps(
+        {
+            "memories": [
+                {
+                    "kind": "preference",
+                    "content": "Prefers morning meetings.",
+                    "confidence": 0.94,
+                    "sourceMessageId": "msg_1",
+                }
+            ]
+        }
+    )
+
+    result = await pipeline.run(make_request(capability="memory_extraction"))
+
+    assert result.memoryCandidates == []
 
 
 async def test_memory_extraction_with_nothing_durable_returns_an_empty_list(

@@ -6,10 +6,19 @@ import json
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from shadow_runtime import ADK_VERSION_PIN
 from shadow_runtime.config import RuntimeCapability
 from shadow_runtime.models.capabilities import RESPONSE_MODELS
-from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore, load_tool_catalog
+from shadow_runtime.tools import (
+    ToolCall,
+    ToolCallRejected,
+    ToolDispatcher,
+    ToolRejection,
+    load_tool_catalog,
+)
+from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore
 
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 SRC = SERVICE_ROOT / "src" / "shadow_runtime"
@@ -60,8 +69,19 @@ def test_template_manifest_lists_every_template_file():
 
 def test_tool_catalog_declares_a_schema_version_and_admits_no_unknown_tool():
     catalog = load_tool_catalog(SRC / "tools" / "catalog.json")
+    dispatcher = ToolDispatcher(catalog)
     assert catalog.schemaVersion == "v1"
-    assert catalog.tools == []
+    assert {entry.name for entry in catalog.tools} == {
+        "calendar.book_event",
+        "email.send_message",
+        "purchase.charge",
+        "data.share",
+    }
+    with pytest.raises(ToolCallRejected) as failure:
+        dispatcher.admit(
+            ToolCall(tool="calendar.delete_event", schemaVersion="v1", arguments={})
+        )
+    assert failure.value.reason == ToolRejection.UNKNOWN_TOOL
 
 
 def test_adk_package_pin_matches_pyproject():

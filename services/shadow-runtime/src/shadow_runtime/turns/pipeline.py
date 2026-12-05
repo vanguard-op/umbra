@@ -31,21 +31,16 @@ from shadow_runtime.config import RuntimeCapability, Settings, installed_adk_ver
 from shadow_runtime.errors import (
     ConfigurationError,
     DependencyUnavailable,
-    MalformedRequest,
     RateLimited,
 )
+from shadow_runtime.memory import extract_candidates, extraction_failed
 from shadow_runtime.models.capabilities import (
     ActionPlanDraft,
     ConversationDraft,
     MemoryExtractionDraft,
     ToneDraft,
 )
-from shadow_runtime.models.domain import (
-    PolicyDecisionRequest,
-    PolicyDecisionScope,
-    ProposedAction,
-    ThreadContextRequest,
-)
+from shadow_runtime.models.domain import ThreadContextRequest
 from shadow_runtime.models.turns import (
     ActionProposal,
     Handoff,
@@ -55,10 +50,18 @@ from shadow_runtime.models.turns import (
     TurnResult,
     VersionStamps,
 )
+from shadow_runtime.planning import (
+    HandoffDecision,
+    PlanningContext,
+    conversation_handoff,
+    model_refusal,
+    plan_action,
+)
 from shadow_runtime.sessions.models import SessionStateError
 from shadow_runtime.sessions.store import SessionStore
 from shadow_runtime.telemetry.events import Telemetry
-from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore, ToolCatalog
+from shadow_runtime.tools import ToolCatalog, ToolDispatcher
+from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore
 from shadow_runtime.turns.context import (
     AssembledContext,
     assemble_context,
@@ -114,6 +117,7 @@ class TurnPipeline:
         self.prompts = prompts
         self.templates = templates
         self.tool_catalog = tool_catalog
+        self.tools = ToolDispatcher(tool_catalog)
         self.telemetry = telemetry
 
     async def run(self, request: TurnRequest) -> TurnResult:
@@ -234,7 +238,7 @@ class TurnPipeline:
             return await self._planning_outcome(context, generation)
 
         if generation.refused:
-            return _handoff("model_refusal", 0.0)
+            return self._handoff_outcome(model_refusal())
 
         model = response_model_for(self.prompts, capability)
         draft = validate_generation(generation.text, model=model)
@@ -257,8 +261,12 @@ class TurnPipeline:
         self, context: AssembledContext, draft: ConversationDraft
     ) -> _Outcome:
         """Apply the confidence, disclosure, length, and safety gates."""
-        if draft.confidence < self.settings.confidence_threshold:
-            return _handoff("low_confidence", draft.confidence)
+        handoff = conversation_handoff(
+            confidence=draft.confidence,
+            threshold=self.settings.confidence_threshold,
+        )
+        if handoff is not None:
+            return self._handoff_outcome(handoff)
 
         gated = await apply_output_gates(
             draft,
@@ -282,29 +290,27 @@ class TurnPipeline:
     ) -> _Outcome:
         """Return the candidate memories an extraction turn produced (FEAT-002)."""
         if generation.refused:
-            return _Outcome(result_type="memory_candidates", confidence=0.0, memory_candidates=[])
-
-        model = response_model_for(self.prompts, RuntimeCapability.MEMORY_EXTRACTION)
-        draft = validate_generation(generation.text, model=model)
-        if not isinstance(draft, MemoryExtractionDraft):
-            raise ConfigurationError("The extraction prompt resolved another response model.")
-
-        candidates = [
-            MemoryCandidate(
-                kind=item.kind,
-                content=item.content,
-                confidence=item.confidence,
-                sourceThreadId=context.thread.thread.id,
-                sourceMessageId=item.sourceMessageId,
+            extraction = extraction_failed()
+        else:
+            model = response_model_for(self.prompts, RuntimeCapability.MEMORY_EXTRACTION)
+            draft = validate_generation(generation.text, model=model)
+            if not isinstance(draft, MemoryExtractionDraft):
+                raise ConfigurationError("The extraction prompt resolved another response model.")
+            extraction = extract_candidates(
+                draft=draft,
+                thread_id=context.thread.thread.id,
+                message_id=context.triggering_message_id,
+                confidence_threshold=self.settings.confidence_threshold,
+                existing_memories=context.memories,
             )
-            for item in draft.memories
-            if item.confidence >= self.settings.confidence_threshold
-        ][:20]
-        confidence = max((item.confidence for item in draft.memories), default=0.0)
+
+        confidence = max(
+            (candidate.confidence for candidate in extraction.candidates), default=0.0
+        )
         return _Outcome(
             result_type="memory_candidates",
             confidence=confidence,
-            memory_candidates=candidates,
+            memory_candidates=extraction.candidates,
         )
 
     async def _planning_outcome(
@@ -312,83 +318,48 @@ class TurnPipeline:
     ) -> _Outcome:
         """Return an action proposal constrained by the Policy Engine (FEAT-006)."""
         if generation.refused:
-            return _handoff("model_refusal", 0.0)
+            return self._handoff_outcome(model_refusal())
 
         model = response_model_for(self.prompts, RuntimeCapability.ACTION_PLANNING)
         draft = validate_generation(generation.text, model=model)
         if not isinstance(draft, ActionPlanDraft):
             raise ConfigurationError("The planning prompt resolved another response model.")
-        if draft.confidence < self.settings.confidence_threshold:
-            return _handoff("low_confidence", draft.confidence)
 
-        proposal = ActionProposal(
-            category=draft.category,
-            targetService=draft.targetService,
-            description=draft.description,
-            riskLevel=draft.riskLevel,
-            reversible=draft.reversible,
-            costCents=draft.costCents,
-            approvalRequired=True,
+        outcome = await plan_action(
+            draft=draft,
+            context=PlanningContext(
+                thread_id=context.thread.thread.id,
+                owner_user_id=context.thread.ownerUserId,
+                shadow_id=context.thread.shadowId,
+                friendship_id=context.thread.friendshipId,
+                group_ids=list(context.thread.groupIds),
+                policy_decision_id=context.policy_decision_id,
+            ),
+            policy=self.policy,
+            tools=self.tools,
+            confidence_threshold=self.settings.confidence_threshold,
         )
-
-        if context.thread.ownerUserId and context.thread.shadowId:
-            decision, decision_id = await self._request_policy_decision(context, draft)
-            if decision == "block":
-                return _handoff("policy_blocked", draft.confidence)
-            proposal = proposal.model_copy(update={"approvalRequired": decision == "ask"})
-        else:
-            # The context carries a decision but C-005 offers no lookup by id, so
-            # the runtime cannot read its value; an unexplained decision fails
-            # closed with an approval requirement rather than proposing an action.
-            decision_id = context.policy_decision_id
-            if decision_id is None:
-                raise MalformedRequest(
-                    "Action planning requires a policy decision for the proposed action."
-                )
-
+        if outcome.handoff is not None:
+            return self._handoff_outcome(outcome.handoff)
+        if outcome.proposal is None:
+            raise ConfigurationError(
+                "The planning turn produced neither a proposal nor a handoff."
+            )
         return _Outcome(
             result_type="action_proposal",
-            confidence=draft.confidence,
-            action_proposal=proposal,
-            policy_decision_id=decision_id,
+            confidence=outcome.confidence,
+            action_proposal=outcome.proposal,
+            policy_decision_id=outcome.policy_decision_id,
         )
 
-    async def _request_policy_decision(
-        self, context: AssembledContext, draft: ActionPlanDraft
-    ) -> tuple[str, str]:
-        """Ask the Policy Engine for one decision; raise when it cannot answer."""
-        owner_user_id = context.thread.ownerUserId
-        actor_shadow_id = context.thread.shadowId
-        if not (owner_user_id and actor_shadow_id):
-            raise MalformedRequest(
-                "Action planning requires the owner and shadow identifiers."
-            )
-
-        request = PolicyDecisionRequest(
-            ownerUserId=owner_user_id,
-            actorShadowId=actor_shadow_id,
-            threadId=context.thread.thread.id,
-            scope=_policy_scope(context.thread.friendshipId, context.thread.groupIds),
-            proposedAction=ProposedAction(
-                category=draft.category,
-                targetService=draft.targetService,
-                description=draft.description,
-                riskLevel=draft.riskLevel,
-                costCents=draft.costCents,
-            ),
+    @staticmethod
+    def _handoff_outcome(decision: HandoffDecision) -> _Outcome:
+        """Turn one handoff decision into the populated C-003 result."""
+        return _Outcome(
+            result_type="handoff",
+            confidence=decision.confidence,
+            handoff=decision.to_handoff(),
         )
-        try:
-            decision = await self.policy.request_decision(request)
-        except UpstreamRejected as exc:
-            raise _dependency_failure(
-                exc, "The Policy Engine rejected the turn."
-            ) from exc
-        except (ServiceUnavailable, MalformedUpstream) as exc:
-            raise DependencyUnavailable("The Policy Engine is unavailable.") from exc
-
-        if decision.decision == "block":
-            return "block", decision.decisionId
-        return decision.decision, decision.decisionId
 
     def _version_stamps(
         self,
@@ -407,26 +378,6 @@ class TurnPipeline:
             modelVersion=model_version,
             policyDecisionId=policy_decision_id or request.context.policyDecisionId,
         )
-
-
-def _policy_scope(
-    friendship_id: str | None, group_ids: list[str]
-) -> PolicyDecisionScope | None:
-    """Carry the scope the thread context supplied; never infer one (C-005 rev 2)."""
-    if friendship_id is None and not group_ids:
-        return None
-    return PolicyDecisionScope(friendshipId=friendship_id, groupIds=list(group_ids))
-
-
-def _handoff(
-    reason: Literal["low_confidence", "model_refusal", "policy_blocked", "owner_requested"],
-    confidence: float,
-) -> _Outcome:
-    return _Outcome(
-        result_type="handoff",
-        confidence=confidence,
-        handoff=Handoff(reason=reason, notifyOwner=True),
-    )
 
 
 def _dependency_failure(exc: UpstreamRejected, detail: str):
