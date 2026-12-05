@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_AUTHENTICATED_PATH,
+  ageDestinationFor,
+  isPendingAccountRoute,
   isSignedOutRoute,
   returnPathFor,
   sanitizeReturnPath,
@@ -47,5 +50,20 @@ describe("return path", () => {
     expect(isSignedOutRoute("/sign-up")).toBe(true);
     expect(isSignedOutRoute("/home")).toBe(false);
     expect(isSignedOutRoute("/welcome-back")).toBe(false);
+  });
+
+  it("marks Age Attestation as the one pending-account entry point", () => {
+    expect(isPendingAccountRoute("/age")).toBe(true);
+    expect(isPendingAccountRoute("/age/")).toBe(true);
+    expect(isPendingAccountRoute("/welcome")).toBe(false);
+    expect(isPendingAccountRoute("/sign-up")).toBe(false);
+    expect(isPendingAccountRoute("/home")).toBe(false);
+  });
+
+  it("keeps a pending account on Age Attestation and sends a settled account Home", () => {
+    expect(ageDestinationFor("pending")).toBeNull();
+    expect(ageDestinationFor("active")).toBe(DEFAULT_AUTHENTICATED_PATH);
+    expect(ageDestinationFor("suspended")).toBe(DEFAULT_AUTHENTICATED_PATH);
+    expect(ageDestinationFor("deleted")).toBe(DEFAULT_AUTHENTICATED_PATH);
   });
 });

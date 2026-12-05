@@ -1315,6 +1315,8 @@ export interface components {
              */
             expiresAt: string;
         };
+        /** @description Owner's current IANA time zone, such as Europe/Berlin; digest and quiet hours are evaluated in this zone. Captured from the device at profile setup, defaults to Etc/UTC, and is editable in Settings. Personal data. */
+        timeZone: string;
         RegistrationRequest: {
             email: components["schemas"]["email"];
             /** @description Transport-only token returned by the age-attestation operation. */
@@ -1365,6 +1367,8 @@ export interface components {
             /** @description Authenticated read path /v1/users/me/photo when the owner has a photo; omitted otherwise. The object key stays server-side (NFR-038). */
             photoUrl?: components["schemas"]["photoUrl"];
             locale: components["schemas"]["locale"];
+            /** @description IANA time zone identifier, for example Europe/Berlin, validated against the IANA database. A new account starts at Etc/UTC until profile setup or Settings records the device zone. */
+            timeZone: components["schemas"]["timeZone"];
             role: components["schemas"]["role"];
             ageAttestedAt?: components["schemas"]["ageAttestedAt"];
             status: components["schemas"]["status"];
@@ -1418,6 +1422,8 @@ export interface components {
         UpdateCurrentUserRequest: {
             displayName?: components["schemas"]["displayName"];
             locale?: components["schemas"]["locale"];
+            /** @description IANA time zone identifier, validated against the IANA database. A change applies to the next digest and the next quiet window not yet started (schema.md). */
+            timeZone?: components["schemas"]["timeZone"];
         };
         ProfilePhotoUpload: {
             /**
@@ -2340,6 +2346,8 @@ export interface components {
              * @enum {string}
              */
             locale: "en-US" | "en-GB";
+            /** @description Owner's current IANA time zone, such as Europe/Berlin; digest and quiet hours are evaluated in this zone. Captured from the device at profile setup, defaults to Etc/UTC, and is editable in Settings. Personal data. */
+            timeZone: string;
             /**
              * @description Access role for the product and console.
              * @enum {string}

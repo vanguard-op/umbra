@@ -83,6 +83,7 @@ export function user(email = "dana@example.com"): UserView {
     displayName: "Dana Whitfield",
     email,
     locale: "en-US",
+    timeZone: "Etc/UTC",
     role: "user",
     status: "active",
     createdAt: CREATED_AT,

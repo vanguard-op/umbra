@@ -9,6 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { refreshSessionTokens } from "./lib/auth/refresh";
 import {
+  isPendingAccountRoute,
   isSignedOutRoute,
   returnPathFor,
   sanitizeReturnPath,
@@ -59,10 +60,14 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return cookie === undefined ? response : clearCookie(response);
   }
 
-  if (isSignedOutRoute(pathname)) {
+  if (isSignedOutRoute(pathname) && !isPendingAccountRoute(pathname)) {
     const next = sanitizeReturnPath(request.nextUrl.searchParams.get("next"));
     return redirectTo(request, next ?? DEFAULT_AUTHENTICATED_PATH);
   }
+
+  // Age Attestation is the signed-out flow's one pending-account entry point: the page reads the
+  // account status and redirects a settled account itself, because the coarse cookie gate cannot
+  // tell a pending account from an active one without the gateway's User projection.
 
   // An access token that has expired is rotated once for a page navigation; the rotated refresh
   // credential is single-use, so the new cookie must be written in the same response and a redirect

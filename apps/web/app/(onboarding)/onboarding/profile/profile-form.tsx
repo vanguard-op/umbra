@@ -17,6 +17,9 @@ import { saveProfile, type ProfileFailureCode } from "./actions";
 export interface ProfileFormProps {
   initialDisplayName: string;
   initialLocale: "en-US" | "en-GB";
+  initialTimeZone: string;
+  /** The IANA identifiers the selector offers, with the default first. */
+  timeZones: readonly string[];
   initialPhoto?: string;
   showPhoto?: boolean;
   locale?: string;
@@ -41,6 +44,8 @@ function initialsFor(name: string): string {
 export function ProfileForm({
   initialDisplayName,
   initialLocale,
+  initialTimeZone,
+  timeZones,
   initialPhoto,
   showPhoto = false,
   locale,
@@ -51,6 +56,7 @@ export function ProfileForm({
 
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [selectedLocale, setSelectedLocale] = useState(initialLocale);
+  const [selectedTimeZone, setSelectedTimeZone] = useState(initialTimeZone);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | undefined>(
     showPhoto ? initialPhoto : undefined,
@@ -99,6 +105,7 @@ export function ProfileForm({
       const body = new FormData();
       body.set("displayName", displayName.trim());
       body.set("locale", selectedLocale);
+      body.set("timeZone", selectedTimeZone);
       if (includePhoto && photo !== null) body.set("photo", photo);
 
       const outcome = await saveProfile(body);
@@ -271,6 +278,21 @@ export function ProfileForm({
         >
           <option value="en-US">{copy.profile.localeOptions.enUS}</option>
           <option value="en-GB">{copy.profile.localeOptions.enGB}</option>
+        </SelectField>
+
+        <SelectField
+          label={copy.profile.timeZoneLabel}
+          hint={copy.profile.timeZoneHint}
+          name="timeZone"
+          value={selectedTimeZone}
+          disabled={saving}
+          onChange={(event) => setSelectedTimeZone(event.target.value)}
+        >
+          {timeZones.map((zone) => (
+            <option key={zone} value={zone}>
+              {zone}
+            </option>
+          ))}
         </SelectField>
 
         <Button type="submit" loading={saving} disabled={!canContinue} fullWidth>
