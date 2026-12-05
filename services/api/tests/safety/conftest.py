@@ -65,6 +65,7 @@ def app(
     register_exception_handlers(application)
     application.include_router(safety_router, prefix="/v1")
     application.include_router(internal_router)
+    application.state.settings = settings
     application.state.database = database
     application.state.redis = fake_redis
     application.state.sessions = SessionStore(fake_redis, settings.access_token_ttl_seconds)

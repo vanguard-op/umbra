@@ -16,11 +16,12 @@ from fastapi import Depends, Request
 from app.conversations.dependencies import get_conversation_service
 from app.conversations.service import ConversationService
 from app.gateway.dependencies import get_database
+from app.identity.service import AccountSuspensionService
 from app.persistence.database import Database
 from app.safety.classifier import ModelGatewaySafetyClassifier, SafetyClassifier
 from app.safety.config import get_safety_settings
 from app.safety.events import SafetyAnalytics
-from app.safety.service import ReportService, SafetyService
+from app.safety.service import MinorSuspensionGateway, ReportService, SafetyService
 
 
 def get_safety_classifier(request: Request) -> SafetyClassifier:
@@ -53,9 +54,21 @@ async def get_report_service(
     )
 
 
+def get_minor_suspensions(
+    request: Request,
+    database: Annotated[Database, Depends(get_database)],
+) -> MinorSuspensionGateway:
+    """Return the identity suspension operation, or the test double on state."""
+    injected = getattr(request.app.state, "minor_suspensions", None)
+    if injected is not None:
+        return injected
+    return AccountSuspensionService(database=database)
+
+
 async def get_safety_service(
     classifier: Annotated[SafetyClassifier, Depends(get_safety_classifier)],
     conversations: Annotated[ConversationService, Depends(get_conversation_service)],
+    minor_suspensions: Annotated[MinorSuspensionGateway, Depends(get_minor_suspensions)],
 ) -> AsyncIterator[SafetyService]:
     """Build the safety service around its classifier and the thread reader."""
     settings = get_safety_settings()
@@ -63,8 +76,14 @@ async def get_safety_service(
         classifier=classifier,
         conversations=conversations,
         settings_threshold=settings.risk_threshold,
+        minor_suspensions=minor_suspensions,
         analytics=get_safety_analytics(),
     )
 
 
-__all__ = ["get_report_service", "get_safety_classifier", "get_safety_service"]
+__all__ = [
+    "get_minor_suspensions",
+    "get_report_service",
+    "get_safety_classifier",
+    "get_safety_service",
+]
