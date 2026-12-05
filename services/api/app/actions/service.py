@@ -4,9 +4,10 @@ FEAT-007's Phase 1 slice stops before execution: a shadow proposal is recorded a
 an Action, and when policy returns ``ask`` the module records an Approval with the
 expiry the matching rule sets. The owner lists approvals, approves, or denies one;
 the first decision wins, a decision at or after the expiry is refused, and a
-pending approval is re-evaluated against the current rules before a decision is
-recorded so a policy change can withdraw it. No connector call and no execution
-happen here (FEAT-006 and execution arrive in Phase 2).
+pending approval is re-evaluated against the current rules and the thread's
+friendship and group scope before a decision is recorded, so a policy change can
+withdraw it. No connector call and no execution happen here (FEAT-006 and
+execution arrive in Phase 2).
 
 Analytics fire only after the unit of work commits, so a failed write never
 reports an event. The service owns the transaction boundary; the router never
@@ -37,6 +38,7 @@ from app.actions.schemas import (
     ApprovalPage,
     DecideApprovalRequest,
 )
+from app.actions.scope import NoThreadPolicyScope, ThreadPolicyScope
 from app.audit import service as audit_service
 from app.audit.schemas import AuditEntry
 from app.errors import ProblemException
@@ -173,11 +175,13 @@ class ActionService:
         policy: PolicyEvaluator | None = None,
         analytics: ActionAnalytics | None = None,
         clock: Callable[[], datetime] = utcnow,
+        thread_scope: ThreadPolicyScope | None = None,
     ) -> None:
         self._database = database
         self._policy = policy
         self._analytics = analytics or ActionAnalytics()
         self._clock = clock
+        self._thread_scope = thread_scope or NoThreadPolicyScope()
 
     # -- Proposals ---------------------------------------------------------
 
@@ -361,7 +365,10 @@ class ActionService:
         is never changed. A decision at or after ``expiresAt`` is refused with 409
         and the approval is reported as expired. A pending approval is
         re-evaluated against the current rules first, so a rule change to ``block``
-        withdraws it instead of letting a stale approval through. An approved
+        withdraws it instead of letting a stale approval through. The proposal's
+        friendship and group scope is resolved from the thread again, so a rule
+        scoped to the relationship or a friend group takes part in that
+        re-evaluation (FEAT-005). An approved
         decision may carry edits to the action's plan text or amount; the edited
         values replace the proposed ones, the decision response carries the
         proposed action, and both versions reach the append-only audit log
@@ -395,9 +402,13 @@ class ActionService:
                     edited_cost,
                 ) = _edited_values(action, payload)
                 policy = self._policy or PolicyService.for_session(uow.session)
+                scope = await self._thread_scope.resolve(
+                    thread_id=action.thread_id, owner_user_id=owner_user_id
+                )
                 resolution = await policy.resolve_for_user(
                     owner_user_id,
                     action_category=_POLICY_CATEGORY[action.category],
+                    scope=scope,
                     spend_cents=edited_cost,
                     now=now,
                 )
