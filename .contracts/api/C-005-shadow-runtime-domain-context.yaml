@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: C-005 Shadow Runtime Domain Context
-  version: 1.0.0
+  version: 1.1.0
   summary: Shadow Runtime to the API domain services.
   description: |
     Internal HTTP/JSON boundary between the Shadow Runtime and the API domain services it reads and
@@ -16,6 +16,10 @@ info:
     It never writes a Thread, Message, ShadowMemory, PolicyRule, Action, or Approval through this
     boundary.
 
+    The thread context also carries the disclosure context a turn needs: the friendship consent
+    scope, both participant display names, the identity, name, and tone of the shadow that runs the
+    turn, the first-shadow-message state, and the thread's disclosure state.
+
     Transport is HTTPS over the private service network with mutual TLS; the boundary is never
     exposed through the API gateway. Requests and responses are `application/json`, failures are
     RFC 9457 `application/problem+json`, and timestamps are ISO-8601 UTC. Identifiers are opaque.
@@ -28,8 +32,8 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-005
-x-contract-status: frozen
-x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow]
+x-contract-status: frozen-revision-1
+x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, User]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
   requestMediaType: application/json
@@ -40,6 +44,7 @@ x-contract-transport:
   identifiers: Opaque strings; callers never parse them
 x-contract-guarantees:
   - Thread context returns only records the caller may read for the named thread.
+  - Thread context carries the friendship consent scope and both participant display names for a shadow_shadow thread, the running shadow's identity, name, and tone, the first-shadow-message state, and the thread's disclosure state, so a disclosure turn never invents an owner label.
   - Memory retrieval returns only active memories for the named shadow, ranked for the turn.
   - A policy decision is evaluated against the current rule set and carries the matched rule when one applies.
   - A safety check never returns allow when its classifier is unavailable; it returns a typed failure instead.
@@ -64,9 +69,12 @@ paths:
       operationId: fetchThreadContext
       summary: Fetch the thread context for one turn.
       description: |
-        Returns the thread, its participants, and the most recent messages up to the requested
-        limit. Messages are ordered oldest to newest so the runtime appends the triggering message
-        to a stable history.
+        Returns the thread, its participants, the most recent messages up to the requested limit,
+        and the disclosure context for the turn. Messages are ordered oldest to newest so the
+        runtime appends the triggering message to a stable history. The context carries the
+        friendship consent scope and both participant display names for a `shadow_shadow` thread,
+        the identity, name, and tone of the shadow that runs the turn, the first-shadow-message
+        state, and the thread's disclosure state.
       tags: [Thread context]
       requestBody:
         required: true
@@ -227,11 +235,15 @@ components:
     ThreadContextResponse:
       type: object
       additionalProperties: false
-      description: The thread, its participants, and recent messages for one turn.
-      required: [thread, participants, messages, generatedAt]
+      description: |
+        The thread, its participants, recent messages, and the disclosure context for one turn.
+        The Thread record carries disclosureState; firstShadowMessage is derived from the thread's
+        full message history, not the returned page.
+      required: [thread, participants, messages, ownerDisplayName, recipientDisplayName, shadowConsent, shadowId, shadowName, shadowTone, firstShadowMessage, generatedAt]
       properties:
         thread:
           $ref: '../schemas/Thread.json'
+          description: The Thread record, including its disclosureState.
         participants:
           type: array
           maxItems: 20
@@ -244,6 +256,33 @@ components:
           description: Recent messages ordered oldest to newest.
           items:
             $ref: '../schemas/Message.json'
+        ownerDisplayName:
+          $ref: '../schemas/User.json#/properties/displayName'
+          description: Display name of the participant with role owner; the disclosure line and message label name this owner.
+        recipientDisplayName:
+          oneOf:
+            - $ref: '../schemas/User.json#/properties/displayName'
+            - type: 'null'
+          description: Display name of the participant with role recipient. Null for an owner_shadow thread, which has one human participant.
+        shadowConsent:
+          oneOf:
+            - $ref: '../schemas/Friendship.json#/properties/shadowConsent'
+            - type: 'null'
+          description: Consent the friendship grants for shadow contact in this thread. Null for an owner_shadow thread, which has no friendship.
+        shadowId:
+          $ref: '../schemas/Shadow.json#/properties/id'
+          description: Identifier of the Shadow that runs this turn.
+        shadowName:
+          $ref: '../schemas/Shadow.json#/properties/name'
+          description: Display name of the running Shadow; the disclosure line and message label name this agent.
+        shadowTone:
+          $ref: '../schemas/Shadow.json#/properties/tone'
+          description: Voice preset of the running Shadow.
+        firstShadowMessage:
+          type: boolean
+          description: |
+            Transport-only flag that is true when the thread has no earlier shadow message, so the
+            reply opens with the first-message disclosure line (FEAT-009).
         generatedAt:
           type: string
           format: date-time
