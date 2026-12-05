@@ -307,6 +307,8 @@ def test_frozen_contract_metadata(contract: str) -> None:
 
 
 def test_entity_schemas_are_generated_from_the_specification() -> None:
+    if not (DOCS / "schema.md").is_file():
+        pytest.skip("the docs submodule is not checked out for this job")
     specification = (DOCS / "schema.md").read_text(encoding="utf-8")
     declared = {
         json.loads(block)["title"]: json.loads(block)

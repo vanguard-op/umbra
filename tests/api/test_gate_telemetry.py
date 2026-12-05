@@ -128,6 +128,8 @@ def _envelope(record: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_the_taxonomy_matches_the_analytics_specification() -> None:
+    if not ANALYTICS_DOC.is_file():
+        pytest.skip("the docs submodule is not checked out for this job")
     table = ANALYTICS_DOC.read_text(encoding="utf-8")
     declared = {
         match.group(1): match.group(2)
