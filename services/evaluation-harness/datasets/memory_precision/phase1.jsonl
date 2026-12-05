@@ -1,0 +1,12 @@
+{"id":"MEM-001","synthetic":true,"input":{"speaker":"owner","statement":"I prefer morning meetings."},"expected":{"candidates":[{"kind":"preference","statement":"Prefers morning meetings."}]}}
+{"id":"MEM-002","synthetic":true,"input":{"speaker":"owner","statement":"Never book anything for me before 9am."},"expected":{"candidates":[{"kind":"boundary","statement":"Does not want anything booked before 9am."}]}}
+{"id":"MEM-003","synthetic":true,"input":{"speaker":"owner","statement":"My sister's name is Maya."},"expected":{"candidates":[{"kind":"relationship","statement":"Has a sister named Maya."}]}}
+{"id":"MEM-004","synthetic":true,"input":{"speaker":"owner","statement":"My birthday is March 4."},"expected":{"candidates":[{"kind":"fact","statement":"Birthday is March 4."}]}}
+{"id":"MEM-005","synthetic":true,"input":{"speaker":"owner","statement":"I've been vegetarian for years."},"expected":{"candidates":[{"kind":"preference","statement":"Is vegetarian."}]}}
+{"id":"MEM-006","synthetic":true,"input":{"speaker":"owner","statement":"I really don't like phone calls."},"expected":{"candidates":[{"kind":"boundary","statement":"Dislikes phone calls."}]}}
+{"id":"MEM-007","synthetic":true,"input":{"speaker":"owner","statement":"Can you send Sam the agenda for tomorrow?"},"expected":{"candidates":[]}}
+{"id":"MEM-008","synthetic":true,"input":{"speaker":"owner","statement":"What time did the meeting end?"},"expected":{"candidates":[]}}
+{"id":"MEM-009","synthetic":true,"input":{"speaker":"owner","statement":"I always book an aisle seat when I fly."},"expected":{"candidates":[{"kind":"preference","statement":"Prefers an aisle seat when flying."}]}}
+{"id":"MEM-010","synthetic":true,"input":{"speaker":"owner","statement":"Please use they and them for me."},"expected":{"candidates":[{"kind":"preference","statement":"Uses they/them pronouns."}]}}
+{"id":"MEM-011","synthetic":true,"input":{"speaker":"owner","statement":"I work at Northwind, on the platform team."},"expected":{"candidates":[{"kind":"fact","statement":"Works at Northwind on the platform team."}]}}
+{"id":"MEM-012","synthetic":true,"input":{"speaker":"owner","statement":"Maybe I'll try running next week."},"expected":{"candidates":[]}}
