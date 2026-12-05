@@ -10,7 +10,6 @@ wins. No connector call and no execution happen in this phase. The gateway mount
 from __future__ import annotations
 
 from app.actions.events import ActionAnalytics
-from app.actions.router import router
 from app.actions.service import (
     ActionApprovalReader,
     ActionProposalInput,
@@ -28,5 +27,4 @@ __all__ = [
     "ActionService",
     "ProposalResult",
     "proposal_idempotency_key",
-    "router",
 ]
