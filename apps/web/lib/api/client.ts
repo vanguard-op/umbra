@@ -30,12 +30,25 @@ export type ResultData<K extends OperationId> = JsonContent<
 type PathParams<K extends OperationId> = NonNullable<OperationSpec<K>["parameters"]["path"]>;
 type QueryParams<K extends OperationId> = NonNullable<OperationSpec<K>["parameters"]["query"]>;
 
-type BodyFor<K extends OperationId> =
-  OperationSpec<K> extends { requestBody: { content: { "application/json": infer B } } }
-    ? B
-    : OperationSpec<K> extends { requestBody: { content: { "multipart/form-data": unknown } } }
-      ? FormData
-      : never;
+type JsonBody<RequestBody> = RequestBody extends {
+  content: { "application/json": infer Body };
+}
+  ? Body
+  : never;
+
+type MultipartBody<RequestBody> = RequestBody extends {
+  content: { "multipart/form-data": unknown };
+}
+  ? FormData
+  : never;
+
+/**
+ * The body shape a request carries. A request body C-001 marks optional (createInvite) still has a
+ * JSON type; matching only a required `requestBody` would collapse it to `never` and reject the body.
+ */
+type BodyContent<RequestBody> = [JsonBody<RequestBody>] extends [never]
+  ? MultipartBody<RequestBody>
+  : JsonBody<RequestBody>;
 
 type PathOptions<K extends OperationId> = [PathParams<K>] extends [never]
   ? object
@@ -45,9 +58,15 @@ type QueryOptions<K extends OperationId> = [QueryParams<K>] extends [never]
   ? object
   : { query?: QueryParams<K> };
 
-type BodyOptions<K extends OperationId> = [BodyFor<K>] extends [never]
-  ? object
-  : { body: BodyFor<K> };
+type BodyOptions<K extends OperationId> = OperationSpec<K> extends { requestBody: infer RequestBody }
+  ? [BodyContent<RequestBody>] extends [never]
+    ? object
+    : { body: BodyContent<RequestBody> }
+  : OperationSpec<K> extends { requestBody?: infer RequestBody }
+    ? [BodyContent<RequestBody>] extends [never]
+      ? object
+      : { body?: BodyContent<RequestBody> }
+    : object;
 
 export type CallOptions<K extends OperationId> = {
   signal?: AbortSignal;
