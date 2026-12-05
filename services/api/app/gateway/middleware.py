@@ -23,6 +23,15 @@ CORRELATION_ID_HEADER = "x-correlation-id"
 _SAFE_IDENTIFIER = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 _MAX_PATH_IN_LOG = 512
 
+# A redacted path segment stands in for a path parameter the contract marks
+# sensitive when no route template matched the request.
+_REDACTED_SEGMENT = "{redacted}"
+
+# C-001: the plaintext invite token travels in the path. For a request whose
+# path did not match a route template, the segment immediately inside each of
+# these collections is opaque and is never recorded.
+_SENSITIVE_COLLECTIONS = frozenset({"invites"})
+
 access_logger = logging.getLogger("app.request")
 
 
@@ -89,7 +98,47 @@ def _access_fields(scope: Scope, status: int, started: float) -> dict[str, objec
     """Build the allowlisted access record; the query string and body are excluded."""
     return {
         "method": scope.get("method", ""),
-        "path": str(scope.get("path", ""))[:_MAX_PATH_IN_LOG],
+        "path": _loggable_path(scope)[:_MAX_PATH_IN_LOG],
         "status": status,
         "durationMs": round((time.perf_counter() - started) * 1000, 3),
     }
+
+
+def _loggable_path(scope: Scope) -> str:
+    """Return the matched route template, or a path with sensitive segments removed.
+
+    FastAPI records the resolved route on the scope before the endpoint runs.
+    The effective route context carries the full template, including the mount
+    prefix, so parameter names replace client values (C-001, NFR-017, NFR-018).
+    An unmatched request has no template; its opaque path parameters are
+    replaced before the path reaches the log.
+    """
+    fastapi_scope = scope.get("fastapi")
+    if isinstance(fastapi_scope, dict):
+        template = getattr(
+            fastapi_scope.get("effective_route_context"), "path_format", None
+        )
+        if isinstance(template, str) and template:
+            return template
+    template = getattr(scope.get("route"), "path", None)
+    if isinstance(template, str) and template:
+        return template
+    return _redact_path(str(scope.get("path", "")))
+
+
+def _redact_path(path: str) -> str:
+    segments = path.split("/")
+    redacted_values: set[str] = set()
+    redact_next = False
+    for index, segment in enumerate(segments):
+        if segment in redacted_values:
+            segments[index] = _REDACTED_SEGMENT
+            continue
+        if redact_next and segment:
+            redacted_values.add(segment)
+            segments[index] = _REDACTED_SEGMENT
+            redact_next = False
+            continue
+        if segment in _SENSITIVE_COLLECTIONS:
+            redact_next = True
+    return "/".join(segments)
