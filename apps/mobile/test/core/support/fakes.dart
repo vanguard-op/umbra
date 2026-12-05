@@ -60,12 +60,14 @@ User testUser({
   DateTime? ageAttestedAt,
   String status = 'active',
   String displayName = 'Ama Mensah',
+  String timeZone = 'Etc/UTC',
 }) {
   return User(
     id: 'user-1',
     displayName: displayName,
     email: 'ama@example.com',
     locale: 'en-US',
+    timeZone: timeZone,
     role: 'user',
     ageAttestedAt: ageAttestedAt ?? DateTime.utc(2027, 1, 11, 9),
     status: status,
@@ -76,12 +78,14 @@ User testUser({
 Map<String, Object?> testUserJson({
   DateTime? ageAttestedAt,
   String status = 'active',
+  String timeZone = 'Etc/UTC',
 }) {
   return {
     'id': 'user-1',
     'displayName': 'Ama Mensah',
     'email': 'ama@example.com',
     'locale': 'en-US',
+    'timeZone': timeZone,
     'role': 'user',
     'ageAttestedAt': (ageAttestedAt ?? DateTime.utc(2027, 1, 11, 9))
         .toIso8601String(),

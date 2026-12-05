@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbra/core/api/api_failure.dart';
+import 'package:umbra/core/api/api_models.dart';
 import 'package:umbra/features/onboarding/data/photo_picker.dart';
 
 import '../../core/support/fakes.dart';
 import 'support/onboarding_fakes.dart';
 
 void main() {
-  OnboardingHarness harnessForProfile({bool online = true}) {
+  OnboardingHarness harnessForProfile({
+    bool online = true,
+    String? deviceZone = 'Europe/Berlin',
+    User? user,
+  }) {
     return OnboardingHarness(
-      session: FakeOnboardingSession(user: testUser()),
+      session: FakeOnboardingSession(user: user ?? testUser()),
       online: online,
+      timeZone: FakeTimeZoneService()..deviceZone = deviceZone,
     );
   }
 
@@ -129,9 +135,35 @@ void main() {
     expect(harness.fakeApi.updateProfileCalls, 1);
     expect(harness.fakeApi.lastDisplayName, 'Ama M.');
     expect(harness.fakeApi.lastLocale, 'en-US');
+    expect(harness.fakeApi.lastTimeZone, 'Europe/Berlin');
     expect(harness.fakeDraftStore.writes, 1);
     expect(harness.fakeDraftStore.timeZone, 'Europe/Berlin');
     expect(harness.currentLocation(tester), '/onboarding/shadow');
+  });
+
+  testWidgets('the server-recorded time zone is shown on return', (
+    tester,
+  ) async {
+    final harness = harnessForProfile(
+      user: testUser(timeZone: 'America/New_York'),
+    );
+    await harness.pump(tester, '/onboarding/profile');
+    await tester.pumpAndSettle();
+
+    expect(find.text('America/New_York'), findsOneWidget);
+  });
+
+  testWidgets('a device without a time zone defaults to UTC and saves it', (
+    tester,
+  ) async {
+    final harness = harnessForProfile(deviceZone: null);
+    await harness.pump(tester, '/onboarding/profile');
+    await tester.pumpAndSettle();
+
+    expect(find.text('UTC'), findsOneWidget);
+    await tapSave(tester);
+
+    expect(harness.fakeApi.lastTimeZone, 'Etc/UTC');
   });
 
   testWidgets('a photo upload failure keeps the values and allows saving', (
