@@ -87,6 +87,51 @@ def build_parser() -> argparse.ArgumentParser:
         help="seconds allowed for one rubric judgment (default: 30)",
     )
 
+    opencode = commands.add_parser(
+        "opencode",
+        help="run every suite against the OpenCode DeepSeek pin through a local bridge",
+    )
+    opencode.add_argument(
+        "--provider",
+        default="opencode-go",
+        help="OpenCode provider (default: opencode-go)",
+    )
+    opencode.add_argument(
+        "--model",
+        default="deepseek-v4.1-flash",
+        help="OpenCode model id and Model Gateway pin (default: deepseek-v4.1-flash)",
+    )
+    opencode.add_argument(
+        "--dataset-dir",
+        type=Path,
+        default=None,
+        help="directory holding one subdirectory per suite with its JSONL dataset",
+    )
+    opencode.add_argument(
+        "--spec-dir",
+        type=Path,
+        default=None,
+        help="directory holding nfr.md (default: docs/Umbra)",
+    )
+    opencode.add_argument(
+        "--output",
+        type=Path,
+        default=Path(_DEFAULT_OUTPUT),
+        help=f"report path (default: {_DEFAULT_OUTPUT})",
+    )
+    opencode.add_argument(
+        "--state-dir",
+        type=Path,
+        default=Path(_DEFAULT_STATE_DIR),
+        help=f"last-passing state directory (default: {_DEFAULT_STATE_DIR})",
+    )
+    opencode.add_argument(
+        "--timeout",
+        type=float,
+        default=180.0,
+        help="seconds allowed for one model or judge request (default: 180)",
+    )
+
     report = commands.add_parser("report", help="print a saved evaluation report")
     report.add_argument("path", type=Path, help="report JSON path")
     return parser
@@ -104,6 +149,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if arguments.command == "report":
             print(render_saved_report(load_report(arguments.path)))
             return 0
+        if arguments.command == "opencode":
+            return _run_opencode(arguments)
         return _run(arguments)
     except HarnessError as exc:
         print(f"evaluation-harness: {exc}", file=sys.stderr)
@@ -134,6 +181,22 @@ def _run(arguments: argparse.Namespace) -> int:
     return 0 if run_report.release_ready else 1
 
 
+def _run_opencode(arguments: argparse.Namespace) -> int:
+    """Run the local OpenCode profile with the same defaults as ``run``."""
+    from evaluation_harness.profile import ProfileOptions, run_opencode_profile
+
+    options = ProfileOptions(
+        spec_dir=arguments.spec_dir or _default_spec_dir(),
+        dataset_dir=arguments.dataset_dir or _default_dataset_dir(),
+        output=arguments.output,
+        state_dir=arguments.state_dir,
+        provider=arguments.provider,
+        model=arguments.model,
+        request_timeout_seconds=arguments.timeout,
+    )
+    return run_opencode_profile(options)
+
+
 def _selected_suites(selected: list[str] | None) -> tuple[str, ...]:
     if not selected:
         return SUITE_NAMES
@@ -142,17 +205,27 @@ def _selected_suites(selected: list[str] | None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(selected))
 
 
+_JUDGED_SUITES = frozenset({"memory_precision", "conversation_policy"})
+
+
 def _build_judge(arguments: argparse.Namespace, suites: Sequence[str]) -> GatewayRubricJudge | None:
-    if "conversation_policy" not in suites:
+    judged = [suite for suite in suites if suite in _JUDGED_SUITES]
+    if not judged:
         return None
     gateway_url = arguments.gateway_url or os.environ.get("MODEL_GATEWAY_URL")
     judge_model = arguments.judge_model or os.environ.get("EVALUATION_JUDGE_MODEL")
     if not gateway_url:
         raise HarnessError(
-            "the conversation suite needs --gateway-url or MODEL_GATEWAY_URL for its rubric judge"
+            "the "
+            + " and ".join(judged)
+            + " suite(s) need --gateway-url or MODEL_GATEWAY_URL for the rubric judge"
         )
     if not judge_model:
-        raise HarnessError("the conversation suite needs --judge-model or EVALUATION_JUDGE_MODEL")
+        raise HarnessError(
+            "the "
+            + " and ".join(judged)
+            + " suite(s) need --judge-model or EVALUATION_JUDGE_MODEL"
+        )
     return GatewayRubricJudge(
         base_url=gateway_url,
         model_version=judge_model,

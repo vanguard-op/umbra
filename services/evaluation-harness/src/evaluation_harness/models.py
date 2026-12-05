@@ -200,10 +200,16 @@ class SuiteReport:
 
 @dataclass(frozen=True)
 class RunReport:
-    """Every suite run in one invocation, plus the release-gate outcome."""
+    """Every suite run in one invocation, plus the release-gate outcome.
+
+    ``execution`` names the path a local run took (the model pin and the
+    evaluation-only bridge) so a report outlives the terminal that produced it.
+    A plain gateway run leaves it empty.
+    """
 
     suites: tuple[SuiteReport, ...]
     gate: Mapping[str, Any]
+    execution: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def entries(self) -> tuple[tuple[SuiteReport, Mapping[str, Any]], ...]:
@@ -218,12 +224,15 @@ class RunReport:
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the run report to JSON."""
-        return {
+        payload = {
             "generatedAt": datetime.now(UTC).isoformat(),
             "releaseReady": self.release_ready,
             "suites": [report.to_dict() for report in self.suites],
             "gate": dict(self.gate),
         }
+        if self.execution:
+            payload["execution"] = dict(self.execution)
+        return payload
 
 
 def _metric_key(metric: str) -> str:

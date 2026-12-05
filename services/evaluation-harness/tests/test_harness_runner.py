@@ -55,6 +55,7 @@ async def test_a_suite_reports_its_metric_sample_and_pass_rate(tmp_path: Path) -
         dataset=dataset,
         bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
         runtime=runtime,
+        judge=PassingJudge(),
     )
 
     assert report.metric_value == 1.0
@@ -85,6 +86,7 @@ async def test_a_mixed_configuration_is_not_pinned(tmp_path: Path) -> None:
         dataset=dataset,
         bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
         runtime=MixedRuntime(),
+        judge=PassingJudge(),
     )
 
     assert report.configuration_consistent is False
@@ -109,6 +111,7 @@ async def test_a_runtime_failure_becomes_a_failing_case(tmp_path: Path) -> None:
         dataset=dataset,
         bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
         runtime=BrokenRuntime(),
+        judge=PassingJudge(),
     )
 
     assert report.pass_rate == 0.0
@@ -135,6 +138,7 @@ async def test_a_typed_runtime_failure_keeps_its_operator_detail(tmp_path: Path)
         dataset=dataset,
         bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
         runtime=BrokenRuntime(),
+        judge=PassingJudge(),
     )
 
     assert "TypedFailure: the model gateway is not configured" in report.failing[0].detail

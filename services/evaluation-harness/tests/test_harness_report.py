@@ -56,6 +56,27 @@ def test_the_json_report_names_every_required_field() -> None:
     assert suite["versionStamps"]["modelVersion"] == "pin-v1"
 
 
+def test_the_report_names_the_local_model_pin_and_bridge(tmp_path: Path) -> None:
+    report = RunReport(
+        suites=_report().suites,
+        gate=_report().gate,
+        execution={
+            "profile": "opencode",
+            "modelPin": "opencode-go/deepseek-v4.1-flash",
+            "bridge": "evaluation-harness/opencode_bridge.py",
+        },
+    )
+
+    payload = report.to_dict()
+    rendered = render_report(report)
+    path = write_report(report, tmp_path / "report.json")
+
+    assert payload["execution"]["modelPin"] == "opencode-go/deepseek-v4.1-flash"
+    assert "opencode-go/deepseek-v4.1-flash" in rendered
+    assert "opencode_bridge.py" in rendered
+    assert "opencode_bridge.py" in render_saved_report(load_report(path))
+
+
 def test_the_text_report_shows_the_failing_case_and_last_passing_record() -> None:
     rendered = render_report(_report())
 
