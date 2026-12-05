@@ -7,6 +7,8 @@ members = [
     "umbra",
     "umbra-api",
     "umbra-connectors",
+    "umbra-evaluation-harness",
+    "umbra-model-gateway",
     "umbra-shadow-runtime",
     "umbra-workers",
 ]
@@ -1109,6 +1111,26 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.16.4,<3" },
     { name = "redis", specifier = ">=8.2.0,<9" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.9" },
+    { name = "uvicorn", specifier = ">=0.55.0,<0.56" },
+]
+
+[[package]]
+name = "umbra-evaluation-harness"
+version = "0.0.0"
+source = { editable = "services/evaluation-harness" }
+
+[[package]]
+name = "umbra-model-gateway"
+version = "0.0.0"
+source = { editable = "services/model-gateway" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = "==0.165.1" },
     { name = "uvicorn", specifier = ">=0.55.0,<0.56" },
 ]
 
