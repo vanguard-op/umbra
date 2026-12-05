@@ -1,0 +1,168 @@
+"""C-003 contract conformance for the turn request, result, and problem shapes."""
+
+from __future__ import annotations
+
+import typing
+
+import pytest
+from pydantic import ValidationError
+
+from shadow_runtime.models.turns import (
+    ActionProposal,
+    Handoff,
+    MemoryCandidate,
+    ProblemCode,
+    Reply,
+    TurnContext,
+    TurnProblem,
+    TurnRequest,
+    TurnResult,
+    VersionStamps,
+)
+
+
+def test_turn_request_required_and_optional_fields_match_the_contract():
+    assert set(TurnRequest.model_fields) == {
+        "threadId",
+        "triggeringMessageId",
+        "senderType",
+        "context",
+        "idempotencyKey",
+    }
+    assert {name for name, field in TurnRequest.model_fields.items() if field.is_required()} == {
+        "threadId",
+        "triggeringMessageId",
+        "senderType",
+        "context",
+        "idempotencyKey",
+    }
+    assert TurnRequest.model_config["extra"] == "forbid"
+
+
+def test_turn_context_caps_memory_and_connection_references():
+    assert set(TurnContext.model_fields) == {"memoryIds", "policyDecisionId", "connectionIds"}
+    assert TurnContext.model_fields["memoryIds"].is_required()
+
+    with pytest.raises(ValidationError):
+        TurnContext(memoryIds=[f"m{index}" for index in range(51)])
+    with pytest.raises(ValidationError):
+        TurnContext(memoryIds=[], connectionIds=[f"c{index}" for index in range(21)])
+
+
+def test_turn_result_required_fields_and_discriminator_enums_match_the_contract():
+    assert set(TurnResult.model_fields) == {
+        "turnId",
+        "resultType",
+        "reply",
+        "memoryCandidates",
+        "actionProposal",
+        "handoff",
+        "confidence",
+        "versionStamps",
+    }
+    assert {name for name, field in TurnResult.model_fields.items() if field.is_required()} == {
+        "turnId",
+        "resultType",
+        "confidence",
+        "versionStamps",
+    }
+    assert set(typing.get_args(TurnResult.model_fields["resultType"].annotation)) == {
+        "reply",
+        "memory_candidates",
+        "action_proposal",
+        "handoff",
+    }
+
+
+def test_result_requires_the_field_its_type_selects():
+    stamps = VersionStamps(
+        runtimeVersion="0.0.0",
+        adkVersion="2.15.1",
+        promptVersion="v1",
+        templateVersion="v1",
+        toolSchemaVersion="v1",
+        modelVersion="gemini-2.5-pro-001",
+        policyDecisionId="none",
+    )
+    with pytest.raises(ValidationError):
+        TurnResult(turnId="t1", resultType="reply", confidence=0.9, versionStamps=stamps)
+
+
+def test_reply_body_and_label_limits_come_from_the_message_entity():
+    with pytest.raises(ValidationError):
+        Reply(body="x" * 4001, intent="question", disclosureLabel="Agent")
+    with pytest.raises(ValidationError):
+        Reply(body="ok", intent="question", disclosureLabel="x" * 121)
+
+
+def test_action_proposal_uses_the_action_entity_enums():
+    proposal = ActionProposal(
+        category="scheduling",
+        targetService="calendar",
+        description="Book Tuesday at 10.",
+        riskLevel="low",
+        reversible=True,
+        costCents=0,
+        approvalRequired=False,
+    )
+    assert proposal.category == "scheduling"
+    with pytest.raises(ValidationError):
+        ActionProposal(
+            category="travel",
+            targetService="calendar",
+            description="Book a flight.",
+            riskLevel="low",
+            reversible=True,
+            costCents=0,
+            approvalRequired=False,
+        )
+
+
+def test_memory_candidate_and_handoff_shapes():
+    candidate = MemoryCandidate(
+        kind="preference",
+        content="Prefers morning meetings.",
+        confidence=0.9,
+        sourceThreadId="thread_1",
+        sourceMessageId="msg_1",
+    )
+    assert candidate.kind == "preference"
+
+    with pytest.raises(ValidationError):
+        Handoff(reason="because", notifyOwner=True)
+
+
+def test_problem_code_enum_is_exactly_the_contract_set():
+    assert set(typing.get_args(ProblemCode)) == {
+        "model_unavailable",
+        "safety_hold",
+        "consent_withdrawn",
+        "configuration_error",
+    }
+    with pytest.raises(ValidationError):
+        TurnProblem(
+            type="https://umbra.app/problems/forbidden",
+            title="Forbidden",
+            status=403,
+            detail="No.",
+            correlationId="corr",
+            code="thread_inactive",
+        )
+
+
+def test_turn_request_round_trips_a_contract_payload():
+    payload = {
+        "threadId": "thread_1",
+        "triggeringMessageId": "msg_1",
+        "senderType": "shadow",
+        "context": {"memoryIds": ["mem_1"], "connectionIds": ["conn_1"]},
+        "idempotencyKey": "thread_1:msg_1",
+    }
+    request = TurnRequest.model_validate(payload)
+    assert request.model_dump(mode="json") == {
+        "threadId": "thread_1",
+        "triggeringMessageId": "msg_1",
+        "senderType": "shadow",
+        "context": {"memoryIds": ["mem_1"], "policyDecisionId": None, "connectionIds": ["conn_1"]},
+        "idempotencyKey": "thread_1:msg_1",
+    }
