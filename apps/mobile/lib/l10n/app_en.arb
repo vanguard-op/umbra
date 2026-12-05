@@ -1491,5 +1491,520 @@
   "threadActionRetry": "Try again",
   "@threadActionRetry": {
     "description": "Action that retries a failed thread write."
+  },
+  "friendsTitle": "Friends",
+  "@friendsTitle": {
+    "description": "Screen 9 title."
+  },
+  "friendsSubtitle": "The people your shadow can reach, and what you have allowed.",
+  "@friendsSubtitle": {
+    "description": "Screen 9 supporting line under the title."
+  },
+  "friendsInviteAction": "Invite a friend",
+  "@friendsInviteAction": {
+    "description": "Screen 9 action that opens Invite Friend."
+  },
+  "friendsRequestsLabel": "Friend requests",
+  "@friendsRequestsLabel": {
+    "description": "Screen 9 link to Friend Requests."
+  },
+  "friendsRequestsNone": "Nothing pending",
+  "@friendsRequestsNone": {
+    "description": "Screen 9 request link when no request is waiting."
+  },
+  "friendsRequestsPending": "{count, plural, =1{1 request pending} other{{count} requests pending}}",
+  "@friendsRequestsPending": {
+    "description": "Screen 9 request link count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsRequestsAction": "Review requests",
+  "@friendsRequestsAction": {
+    "description": "Screen 9 request link action label."
+  },
+  "friendsListHeading": "Your friends",
+  "@friendsListHeading": {
+    "description": "Heading above the accepted friend list."
+  },
+  "friendsConnectionCount": "{count, plural, =1{1 connection} other{{count} connections}}",
+  "@friendsConnectionCount": {
+    "description": "Screen 9 count of accepted friends.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "friendsGroupsHeading": "Groups",  "@friendsGroupsHeading": {
+    "description": "Screen 9 group section heading."
+  },
+  "friendsGroupsHint": "One policy for several friends at a time.",
+  "@friendsGroupsHint": {
+    "description": "Screen 9 explanation of what groups are for."
+  },
+  "friendsGroupsEmpty": "No groups yet. You can group friends when you set a policy.",
+  "@friendsGroupsEmpty": {
+    "description": "Screen 9 group section when the owner has no groups."
+  },
+  "friendsGroupsError": "Your groups could not load. Check your connection and try again.",
+  "@friendsGroupsError": {
+    "description": "Screen 9 inline error for the group section."
+  },
+  "friendsListError": "Your friends could not load. Check your connection and try again.",
+  "@friendsListError": {
+    "description": "Screen 9 inline error for the friend list."
+  },
+  "friendsGenericError": "We couldn't load your friends. Check your connection and try again.",
+  "@friendsGenericError": {
+    "description": "Screen 9 error state when the whole screen fails."
+  },
+  "friendsEmptyIllustrationAlt": "A blank contact card with an empty photo frame",
+  "@friendsEmptyIllustrationAlt": {
+    "description": "Alt text for the Screen 9 empty-contact illustration."
+  },
+  "friendsLoading": "Loading your friends",
+  "@friendsLoading": {
+    "description": "Screen 9 loading announcement."
+  },
+  "friendsOfflineNotice": "You're offline. Showing the list you last loaded.",
+  "@friendsOfflineNotice": {
+    "description": "Screen 9 offline notice above cached friends."
+  },
+  "consentBadgeNone": "No shadow contact",
+  "@consentBadgeNone": {
+    "description": "Consent badge for a friendship with shadow consent none."
+  },
+  "consentBadgeOneTime": "One-time consent",
+  "@consentBadgeOneTime": {
+    "description": "Consent badge for one-time shadow consent."
+  },
+  "consentBadgePersistent": "Persistent consent",
+  "@consentBadgePersistent": {
+    "description": "Consent badge for persistent shadow consent."
+  },
+  "consentChoiceOneTimeLabel": "Just this once",
+  "@consentChoiceOneTimeLabel": {
+    "description": "Default consent choice on Screen 10."
+  },
+  "consentChoiceOneTimeDescription": "One conversation between your shadows. A second one needs a new decision.",
+  "@consentChoiceOneTimeDescription": {
+    "description": "Explanation of the one-time consent choice."
+  },
+  "consentChoicePersistentLabel": "Until I withdraw",
+  "@consentChoicePersistentLabel": {
+    "description": "Persistent consent choice on Screen 10."
+  },
+  "consentChoicePersistentDescription": "Your shadows can keep talking until you change this in Friends.",
+  "@consentChoicePersistentDescription": {
+    "description": "Explanation of the persistent consent choice."
+  },
+  "consentChoiceNoneLabel": "No shadow contact",
+  "@consentChoiceNoneLabel": {
+    "description": "Consent choice that connects without shadow contact."
+  },
+  "consentChoiceNoneDescription": "You connect as friends, but your shadows stay apart.",
+  "@consentChoiceNoneDescription": {
+    "description": "Explanation of the no-shadow-contact choice."
+  },
+  "consentDetailsTitle": "What shadow contact allows",
+  "@consentDetailsTitle": {
+    "description": "Consent details sheet title (Screen 10)."
+  },
+  "consentDetailsIntro": "A shadow is an automated agent that speaks for its owner. Your friend's shadow can message your shadow, and your shadow can answer for you.",
+  "@consentDetailsIntro": {
+    "description": "Consent details introduction."
+  },
+  "consentDetailsAllowedHeading": "What it may ask about",
+  "@consentDetailsAllowedHeading": {
+    "description": "Consent details heading for allowed requests."
+  },
+  "consentDetailsAllowedPlans": "Times that work for you, and plans you might join.",
+  "@consentDetailsAllowedPlans": {
+    "description": "First allowed request in the consent disclosure."
+  },
+  "consentDetailsAllowedPreferences": "The preferences you have already shared with your shadow.",
+  "@consentDetailsAllowedPreferences": {
+    "description": "Second allowed request in the consent disclosure."
+  },
+  "consentDetailsAllowedUpdates": "Short updates about a plan the two of you are arranging.",
+  "@consentDetailsAllowedUpdates": {
+    "description": "Third allowed request in the consent disclosure."
+  },
+  "consentDetailsLimitsHeading": "What it will not do",
+  "@consentDetailsLimitsHeading": {
+    "description": "Consent details heading for limits."
+  },
+  "consentDetailsLimits": "It will not speak as you, share your memories, or reach anyone else. Every message it sends is labelled as an agent acting for your friend.",
+  "@consentDetailsLimits": {
+    "description": "Consent disclosure limits."
+  },
+  "consentDetailsStopHeading": "How to stop it",
+  "@consentDetailsStopHeading": {
+    "description": "Consent details heading for withdrawal."
+  },
+  "consentDetailsStop": "Change the consent on this friendship, or withdraw the friendship, and no new conversation can start. Conversations already open become read-only.",
+  "@consentDetailsStop": {
+    "description": "Consent disclosure withdrawal instructions."
+  },
+  "consentDetailsClose": "Close",
+  "@consentDetailsClose": {
+    "description": "Closes the consent details sheet."
+  },
+  "requestsTitle": "Friend requests",
+  "@requestsTitle": {
+    "description": "Screen 10 title."
+  },
+  "requestsSubtitle": "Choose what a friend's shadow may do before you connect.",
+  "@requestsSubtitle": {
+    "description": "Screen 10 supporting line."
+  },
+  "requestsBack": "Back to friends",
+  "@requestsBack": {
+    "description": "Screen 10 app bar back action."
+  },
+  "requestsIncoming": "{name} wants to connect.",
+  "@requestsIncoming": {
+    "description": "Screen 10 request card headline naming the requester.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestsIncomingBody": "Their shadow could speak with yours, but only at the level you choose.",
+  "@requestsIncomingBody": {
+    "description": "Screen 10 request card supporting line."
+  },
+  "requestsIncomingBadge": "Needs your decision",
+  "@requestsIncomingBadge": {
+    "description": "Badge on an incoming friend request."
+  },
+  "requestsOutgoingHeading": "Waiting on them",
+  "@requestsOutgoingHeading": {
+    "description": "Heading above requests the owner sent."
+  },
+  "requestsOutgoing": "Waiting for {name}.",
+  "@requestsOutgoing": {
+    "description": "Outgoing request headline.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestsOutgoingBody": "They will decide whether their shadow may speak with yours.",
+  "@requestsOutgoingBody": {
+    "description": "Outgoing request supporting line."
+  },
+  "requestsOutgoingBadge": "Waiting",
+  "@requestsOutgoingBadge": {
+    "description": "Badge on an outgoing friend request."
+  },
+  "requestsConsentLegend": "What your shadow may share",
+  "@requestsConsentLegend": {
+    "description": "Legend for the Screen 10 consent choice."
+  },
+  "requestsAcceptOneTime": "Accept with one conversation",
+  "@requestsAcceptOneTime": {
+    "description": "Accept action when one-time consent is selected."
+  },
+  "requestsAcceptPersistent": "Accept with ongoing contact",
+  "@requestsAcceptPersistent": {
+    "description": "Accept action when persistent consent is selected."
+  },
+  "requestsAcceptNone": "Accept without shadow contact",
+  "@requestsAcceptNone": {
+    "description": "Accept action when no shadow contact is selected."
+  },
+  "requestsDecline": "Decline",
+  "@requestsDecline": {
+    "description": "Decline action on Screen 10."
+  },
+  "requestsDetailsTrigger": "What this allows",
+  "@requestsDetailsTrigger": {
+    "description": "Opens the consent details sheet."
+  },
+  "requestsEmptyTitle": "No requests waiting.",
+  "@requestsEmptyTitle": {
+    "description": "Screen 10 empty state headline."
+  },
+  "requestsEmptyBody": "When someone asks to connect, their request appears here.",
+  "@requestsEmptyBody": {
+    "description": "Screen 10 empty state body."
+  },
+  "requestsEmptyAction": "Back to friends",
+  "@requestsEmptyAction": {
+    "description": "Screen 10 empty state action."
+  },
+  "requestsLoading": "Loading friend requests",
+  "@requestsLoading": {
+    "description": "Screen 10 loading announcement."
+  },
+  "requestsLoadError": "Requests could not load. Check your connection and try again.",
+  "@requestsLoadError": {
+    "description": "Screen 10 inline error with retry."
+  },
+  "requestsOfflineNotice": "You're offline. Showing the last request you loaded. You can decide when you reconnect.",
+  "@requestsOfflineNotice": {
+    "description": "Screen 10 offline notice above a cached request."
+  },
+  "requestsClosed": "{name}'s request is closed.",
+  "@requestsClosed": {
+    "description": "Screen 10 confirmation after a decline.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestsClosedBody": "They see only that the request closed, never why.",
+  "@requestsClosedBody": {
+    "description": "Screen 10 decline confirmation body (FEAT-003)."
+  },
+  "requestsActionSession": "Your session ended. Sign in again to decide.",
+  "@requestsActionSession": {
+    "description": "Screen 10 failure when the session ended."
+  },
+  "requestsActionOffline": "You're offline. Try again when you reconnect.",
+  "@requestsActionOffline": {
+    "description": "Screen 10 failure when a decision cannot reach the API."
+  },
+  "requestsActionForbidden": "This request is not available for your account.",
+  "@requestsActionForbidden": {
+    "description": "Screen 10 failure for a forbidden decision."
+  },
+  "requestsActionConflict": "This request was already decided.",
+  "@requestsActionConflict": {
+    "description": "Screen 10 failure when another device decided first."
+  },
+  "requestsActionExpired": "This request is no longer available.",
+  "@requestsActionExpired": {
+    "description": "Screen 10 failure when the request is gone."
+  },
+  "requestsActionInvalid": "The choice was not valid. Try again.",
+  "@requestsActionInvalid": {
+    "description": "Screen 10 failure for a rejected decision payload."
+  },
+  "requestsActionUnavailable": "The service is busy. Try again in a moment.",
+  "@requestsActionUnavailable": {
+    "description": "Screen 10 failure for a rate-limited or failed server write."
+  },
+  "requestsActionError": "The request could not be decided. Try again.",
+  "@requestsActionError": {
+    "description": "Generic Screen 10 failure copy."
+  },
+  "inviteTitle": "Invite a friend",
+  "@inviteTitle": {
+    "description": "Screen 11 title."
+  },
+  "inviteSubtitle": "Send a link that lets one person connect with you and choose what their shadow may share.",
+  "@inviteSubtitle": {
+    "description": "Screen 11 supporting line."
+  },
+  "inviteBack": "Back to friends",
+  "@inviteBack": {
+    "description": "Screen 11 app bar back action."
+  },
+  "inviteLinkHeading": "Your invite link",
+  "@inviteLinkHeading": {
+    "description": "Screen 11 link card heading."
+  },
+  "inviteLinkLabel": "Single-use link",
+  "@inviteLinkLabel": {
+    "description": "Label for the read-only invite link field."
+  },
+  "inviteLinkPlaceholder": "Create a link to share",
+  "@inviteLinkPlaceholder": {
+    "description": "Placeholder in the invite link field before a link exists."
+  },
+  "inviteLinkEmpty": "Create a single-use link, then copy or share it. It works once and expires after seven days.",
+  "@inviteLinkEmpty": {
+    "description": "Screen 11 link card before a link exists."
+  },
+  "inviteLinkReady": "Share this link with one person. It stops working once they connect or after seven days.",
+  "@inviteLinkReady": {
+    "description": "Screen 11 link card after a link is created."
+  },
+  "inviteCopy": "Copy link",
+  "@inviteCopy": {
+    "description": "Screen 11 copy action."
+  },
+  "inviteCopied": "Link copied.",
+  "@inviteCopied": {
+    "description": "Screen 11 copied confirmation."
+  },
+  "inviteCopyError": "The link could not be copied. Select it and copy it yourself.",
+  "@inviteCopyError": {
+    "description": "Screen 11 copy failure."
+  },
+  "inviteShare": "Share",
+  "@inviteShare": {
+    "description": "Opens the Screen 11 share sheet."
+  },
+  "inviteCreate": "Create invite link",
+  "@inviteCreate": {
+    "description": "Screen 11 action that creates the first link."
+  },
+  "inviteRegenerate": "Create a new link",
+  "@inviteRegenerate": {
+    "description": "Screen 11 action after a link expires."
+  },
+  "inviteCreating": "Creating your invite link",
+  "@inviteCreating": {
+    "description": "Screen 11 loading announcement while the link is created."
+  },
+  "inviteExpiredNotice": "This link expired. Create a new one when you are ready.",
+  "@inviteExpiredNotice": {
+    "description": "Screen 11 Expired state notice."
+  },
+  "inviteShareSheetTitle": "Share invite",
+  "@inviteShareSheetTitle": {
+    "description": "Screen 11 share sheet title."
+  },
+  "inviteShareSheetBody": "Anyone with this link can connect with you once. It stops working after the connection or after seven days.",
+  "@inviteShareSheetBody": {
+    "description": "Screen 11 share sheet body."
+  },
+  "inviteShareSheetAction": "Share to another app",
+  "@inviteShareSheetAction": {
+    "description": "Screen 11 share sheet action that opens the platform share sheet."
+  },
+  "inviteShareUnsupported": "This device has no share sheet. Copy the link instead.",
+  "@inviteShareUnsupported": {
+    "description": "Screen 11 share sheet fallback when the platform cannot share."
+  },
+  "inviteShareClose": "Close",
+  "@inviteShareClose": {
+    "description": "Closes the Screen 11 share sheet."
+  },
+  "inviteShareSubject": "Join me on Umbra",
+  "@inviteShareSubject": {
+    "description": "Subject line for the platform share sheet."
+  },
+  "inviteEmailHeading": "Or send it by email",
+  "@inviteEmailHeading": {
+    "description": "Screen 11 email section heading."
+  },
+  "inviteEmailField": "Their email address",
+  "@inviteEmailField": {
+    "description": "Screen 11 email field label."
+  },
+  "inviteEmailPlaceholder": "name@example.com",
+  "@inviteEmailPlaceholder": {
+    "description": "Screen 11 email field placeholder."
+  },
+  "inviteEmailAction": "Send email invite",
+  "@inviteEmailAction": {
+    "description": "Screen 11 action that sends the email invitation."
+  },
+  "inviteEmailSuccess": "Invitation sent to {email}.",
+  "@inviteEmailSuccess": {
+    "description": "Screen 11 confirmation after an email invitation.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteEmailInvalid": "Enter a valid email address.",
+  "@inviteEmailInvalid": {
+    "description": "Screen 11 email validation message."
+  },
+  "inviteRecentHeading": "Recent invitations",
+  "@inviteRecentHeading": {
+    "description": "Screen 11 recent invitations heading."
+  },
+  "inviteRecentEmpty": "No invitations yet.",
+  "@inviteRecentEmpty": {
+    "description": "Screen 11 recent invitations empty line."
+  },
+  "inviteRecentFallback": "Link invitation",
+  "@inviteRecentFallback": {
+    "description": "Recent invitation label when no email was supplied."
+  },
+  "inviteStatusPending": "Waiting",
+  "@inviteStatusPending": {
+    "description": "Recent invitation status for a pending invite."
+  },
+  "inviteStatusResolved": "Accepted",
+  "@inviteStatusResolved": {
+    "description": "Recent invitation status for a resolved invite."
+  },
+  "inviteStatusExpired": "Expired",
+  "@inviteStatusExpired": {
+    "description": "Recent invitation status for an expired invite."
+  },
+  "inviteStatusRevoked": "Withdrawn",
+  "@inviteStatusRevoked": {
+    "description": "Recent invitation status for a revoked invite."
+  },
+  "inviteExpiresOn": "Expires {date}",
+  "@inviteExpiresOn": {
+    "description": "Recent invitation expiry date.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteExpiredOn": "Expired {date}",
+  "@inviteExpiredOn": {
+    "description": "Recent invitation already-expired date.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteRecentError": "Recent invitations could not load. Check your connection and try again.",
+  "@inviteRecentError": {
+    "description": "Screen 11 inline error for the recent invitation list."
+  },
+  "inviteLoading": "Loading invitations",
+  "@inviteLoading": {
+    "description": "Screen 11 loading announcement."
+  },
+  "inviteLoadError": "We couldn't load invitations. Check your connection and try again.",
+  "@inviteLoadError": {
+    "description": "Screen 11 error state when the screen fails."
+  },
+  "inviteOfflineNotice": "Invitations need a connection. You can still copy a link you already created.",
+  "@inviteOfflineNotice": {
+    "description": "Screen 11 offline notice."
+  },
+  "inviteActionSession": "Your session ended. Sign in again to invite someone.",
+  "@inviteActionSession": {
+    "description": "Screen 11 failure when the session ended."
+  },
+  "inviteActionOffline": "You're offline. Try again when you reconnect.",
+  "@inviteActionOffline": {
+    "description": "Screen 11 failure when an invite write cannot reach the API."
+  },
+  "inviteActionForbidden": "Invitations are not available for this account.",
+  "@inviteActionForbidden": {
+    "description": "Screen 11 failure for a forbidden invite write."
+  },
+  "inviteActionConflict": "That invitation was already used.",
+  "@inviteActionConflict": {
+    "description": "Screen 11 failure when an invitation is already resolved."
+  },
+  "inviteActionExpired": "That invitation is no longer available.",
+  "@inviteActionExpired": {
+    "description": "Screen 11 failure when an invitation is gone."
+  },
+  "inviteActionInvalid": "The invite details were not valid.",
+  "@inviteActionInvalid": {
+    "description": "Screen 11 failure for a rejected invite payload."
+  },
+  "inviteActionUnavailable": "The service is busy. Try again in a moment.",
+  "@inviteActionUnavailable": {
+    "description": "Screen 11 failure for a rate-limited or failed server write."
+  },
+  "inviteActionError": "The invitation could not be created. Try again.",
+  "@inviteActionError": {
+    "description": "Generic Screen 11 failure copy."
   }
 }

@@ -1,0 +1,138 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'friends_models.freezed.dart';
+part 'friends_models.g.dart';
+
+/// A consented connection between two owners (`docs/Umbra/schema.md`
+/// Friendship, C-001).
+///
+/// [shadowConsent] is the scope the addressee granted: `none`, `one_time`, or
+/// `persistent`. Either side sees the same value, and Screen 9 renders it
+/// beside each friend.
+@freezed
+abstract class FriendshipEntity with _$FriendshipEntity {
+  const factory FriendshipEntity({
+    required String id,
+    required String requesterId,
+    required String addresseeId,
+    required String status,
+    required String shadowConsent,
+    required DateTime createdAt,
+    DateTime? respondedAt,
+  }) = _FriendshipEntity;
+
+  factory FriendshipEntity.fromJson(Map<String, Object?> json) =>
+      _$FriendshipEntityFromJson(json);
+}
+
+/// The other party in a social-graph view (C-001 UserSummary).
+///
+/// C-001 revision 2 deliberately omits email, role, and another person's photo
+/// path, so the row shows a display name and a local initials mark only.
+@freezed
+abstract class FriendUserSummary with _$FriendUserSummary {
+  const factory FriendUserSummary({
+    required String id,
+    required String displayName,
+  }) = _FriendUserSummary;
+
+  factory FriendUserSummary.fromJson(Map<String, Object?> json) =>
+      _$FriendUserSummaryFromJson(json);
+}
+
+/// One friendship with its counterpart (C-001 FriendshipListItem, Screens 9
+/// and 10).
+@freezed
+abstract class FriendshipListItem with _$FriendshipListItem {
+  const factory FriendshipListItem({
+    required FriendshipEntity friendship,
+    required FriendUserSummary counterpart,
+  }) = _FriendshipListItem;
+
+  factory FriendshipListItem.fromJson(Map<String, Object?> json) =>
+      _$FriendshipListItemFromJson(json);
+}
+
+/// A cursor page of friendship rows (C-001 FriendshipPage).
+@freezed
+abstract class FriendshipPage with _$FriendshipPage {
+  const factory FriendshipPage({
+    required List<FriendshipListItem> items,
+    String? nextCursor,
+  }) = _FriendshipPage;
+
+  factory FriendshipPage.fromJson(Map<String, Object?> json) =>
+      _$FriendshipPageFromJson(json);
+}
+
+/// A named set of friends that shares one policy scope (`docs/Umbra/schema.md`
+/// FriendGroup, C-001).
+@freezed
+abstract class FriendGroupEntity with _$FriendGroupEntity {
+  const factory FriendGroupEntity({
+    required String id,
+    required String ownerId,
+    required String name,
+    required DateTime createdAt,
+  }) = _FriendGroupEntity;
+
+  factory FriendGroupEntity.fromJson(Map<String, Object?> json) =>
+      _$FriendGroupEntityFromJson(json);
+}
+
+/// A cursor page of friend groups (C-001 FriendGroupPage).
+@freezed
+abstract class FriendGroupPage with _$FriendGroupPage {
+  const factory FriendGroupPage({
+    required List<FriendGroupEntity> items,
+    String? nextCursor,
+  }) = _FriendGroupPage;
+
+  factory FriendGroupPage.fromJson(Map<String, Object?> json) =>
+      _$FriendGroupPageFromJson(json);
+}
+
+/// One single-use invitation and its lifecycle (`docs/Umbra/schema.md` Invite,
+/// C-001 InviteView). `tokenHash` is deliberately absent.
+@freezed
+abstract class InviteEntity with _$InviteEntity {
+  const factory InviteEntity({
+    required String id,
+    required String ownerId,
+    String? invitedEmail,
+    required String status,
+    String? friendshipId,
+    required DateTime createdAt,
+    required DateTime expiresAt,
+    DateTime? resolvedAt,
+  }) = _InviteEntity;
+
+  factory InviteEntity.fromJson(Map<String, Object?> json) =>
+      _$InviteEntityFromJson(json);
+}
+
+/// A cursor page of the owner's invitations (C-001 InvitePage).
+@freezed
+abstract class InvitePage with _$InvitePage {
+  const factory InvitePage({
+    required List<InviteEntity> items,
+    String? nextCursor,
+  }) = _InvitePage;
+
+  factory InvitePage.fromJson(Map<String, Object?> json) =>
+      _$InvitePageFromJson(json);
+}
+
+/// The creation response: the Invite record and the plaintext token C-001
+/// returns exactly once so the client can build the shareable link (C-001
+/// InviteLink).
+@freezed
+abstract class InviteLinkEntity with _$InviteLinkEntity {
+  const factory InviteLinkEntity({
+    required InviteEntity invite,
+    required String token,
+  }) = _InviteLinkEntity;
+
+  factory InviteLinkEntity.fromJson(Map<String, Object?> json) =>
+      _$InviteLinkEntityFromJson(json);
+}

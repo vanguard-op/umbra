@@ -1,0 +1,301 @@
+import 'dart:async';
+
+import 'package:umbra/core/api/api_failure.dart';
+import 'package:umbra/features/friends/data/friends_api.dart';
+import 'package:umbra/features/friends/data/friends_cache.dart';
+import 'package:umbra/features/friends/data/friends_format.dart';
+import 'package:umbra/features/friends/data/friends_models.dart';
+
+final friendsTestNow = DateTime.utc(2026, 12, 5, 12);
+final friendsTestCreatedAt = DateTime.utc(2026, 12, 5, 10);
+final friendsTestExpiry = DateTime.utc(2026, 12, 12, 10);
+
+FriendshipListItem friendshipItem(
+  String id, {
+  String requesterId = 'user-2',
+  String addresseeId = 'user-1',
+  String status = 'pending',
+  String consent = 'one_time',
+  String name = 'Ravi Menon',
+  String counterpartId = 'user-2',
+  DateTime? createdAt,
+}) {
+  return FriendshipListItem(
+    friendship: FriendshipEntity(
+      id: id,
+      requesterId: requesterId,
+      addresseeId: addresseeId,
+      status: status,
+      shadowConsent: consent,
+      createdAt: createdAt ?? friendsTestCreatedAt,
+    ),
+    counterpart: FriendUserSummary(id: counterpartId, displayName: name),
+  );
+}
+
+FriendGroupEntity friendGroup(String id, {String name = 'Close friends'}) {
+  return FriendGroupEntity(
+    id: id,
+    ownerId: 'user-1',
+    name: name,
+    createdAt: friendsTestCreatedAt,
+  );
+}
+
+InviteEntity inviteEntity(
+  String id, {
+  String status = 'pending',
+  String? email,
+  DateTime? expiresAt,
+}) {
+  return InviteEntity(
+    id: id,
+    ownerId: 'user-1',
+    invitedEmail: email,
+    status: status,
+    createdAt: friendsTestCreatedAt,
+    expiresAt: expiresAt ?? friendsTestExpiry,
+  );
+}
+
+class FriendDecision {
+  const FriendDecision({
+    required this.friendshipId,
+    required this.status,
+    this.shadowConsent,
+  });
+
+  final String friendshipId;
+  final String status;
+  final String? shadowConsent;
+}
+
+/// A C-001 friend API with scripted pages, no network, and captured writes.
+class FakeFriendsApi implements FriendsApi {
+  FakeFriendsApi({
+    this.accepted = const [],
+    this.pending = const [],
+    this.groups = const [],
+    this.invites = const [],
+    this.acceptedError = false,
+    this.pendingError = false,
+    this.groupsError = false,
+    this.invitesError = false,
+    this.createError,
+    this.decideError,
+    this.createdInvite,
+    this.hold,
+  });
+
+  List<FriendshipListItem> accepted;
+  List<FriendshipListItem> pending;
+  List<FriendGroupEntity> groups;
+  List<InviteEntity> invites;
+  bool acceptedError;
+  bool pendingError;
+  bool groupsError;
+  bool invitesError;
+  FriendActionFailure? createError;
+  FriendActionFailure? decideError;
+  InviteEntity? createdInvite;
+  Future<void>? hold;
+
+  int acceptedCalls = 0;
+  int pendingCalls = 0;
+  int groupCalls = 0;
+  int inviteCalls = 0;
+  int createCalls = 0;
+  final List<String?> invitedEmails = [];
+  final List<FriendDecision> decisions = [];
+  String? lastCreatedToken;
+
+  @override
+  Future<FriendshipPage> listFriendships({
+    String? status,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    if (hold != null) {
+      await hold;
+    }
+    if (status == 'accepted') {
+      acceptedCalls++;
+      if (acceptedError) {
+        throw const ApiException(NetworkFailure());
+      }
+      return FriendshipPage(items: accepted, nextCursor: null);
+    }
+    pendingCalls++;
+    if (pendingError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return FriendshipPage(items: pending, nextCursor: null);
+  }
+
+  @override
+  Future<FriendGroupPage> listFriendGroups({
+    String? cursor,
+    int limit = 100,
+  }) async {
+    if (hold != null) {
+      await hold;
+    }
+    groupCalls++;
+    if (groupsError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return FriendGroupPage(items: groups, nextCursor: null);
+  }
+
+  @override
+  Future<InvitePage> listInvites({
+    String? status,
+    String? cursor,
+    int limit = 100,
+  }) async {
+    if (hold != null) {
+      await hold;
+    }
+    inviteCalls++;
+    if (invitesError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return InvitePage(items: invites, nextCursor: null);
+  }
+
+  @override
+  Future<InviteLinkEntity> createInvite({String? invitedEmail}) async {
+    createCalls++;
+    invitedEmails.add(invitedEmail);
+    final failure = createError;
+    if (failure == FriendActionFailure.offline) {
+      throw const ApiException(NetworkFailure());
+    }
+    if (failure == FriendActionFailure.session) {
+      throw const ApiException(UnauthorizedFailure());
+    }
+    if (failure == FriendActionFailure.forbidden) {
+      throw const ApiException(ForbiddenFailure());
+    }
+    if (failure == FriendActionFailure.conflict) {
+      throw const ApiException(ConflictFailure());
+    }
+    if (failure == FriendActionFailure.invalid) {
+      throw const ApiException(ValidationFailure());
+    }
+    if (failure == FriendActionFailure.unavailable) {
+      throw const ApiException(ServerFailure());
+    }
+    if (failure == FriendActionFailure.error) {
+      throw const ApiException(MalformedResponseFailure());
+    }
+    final invite =
+        createdInvite ??
+        inviteEntity('invite-${createCalls + 1}', email: invitedEmail);
+    lastCreatedToken = 'token-$createCalls';
+    return InviteLinkEntity(invite: invite, token: lastCreatedToken!);
+  }
+
+  @override
+  Future<FriendshipEntity> decideFriendship(
+    String friendshipId, {
+    required String status,
+    String? shadowConsent,
+  }) async {
+    decisions.add(
+      FriendDecision(
+        friendshipId: friendshipId,
+        status: status,
+        shadowConsent: shadowConsent,
+      ),
+    );
+    final failure = decideError;
+    if (failure != null) {
+      throw switch (failure) {
+        FriendActionFailure.offline => const ApiException(NetworkFailure()),
+        FriendActionFailure.session => const ApiException(
+          UnauthorizedFailure(),
+        ),
+        FriendActionFailure.forbidden => const ApiException(ForbiddenFailure()),
+        FriendActionFailure.conflict => const ApiException(ConflictFailure()),
+        FriendActionFailure.expired => const ApiException(NotFoundFailure()),
+        FriendActionFailure.invalid => const ApiException(ValidationFailure()),
+        FriendActionFailure.unavailable => const ApiException(ServerFailure()),
+        FriendActionFailure.error => const ApiException(
+          MalformedResponseFailure(),
+        ),
+      };
+    }
+    final item = pending.firstWhere(
+      (entry) => entry.friendship.id == friendshipId,
+      orElse: () => friendshipItem(friendshipId),
+    );
+    final decided = item.friendship.copyWith(
+      status: status,
+      shadowConsent: shadowConsent ?? item.friendship.shadowConsent,
+    );
+    pending = [
+      for (final entry in pending)
+        if (entry.friendship.id == friendshipId)
+          entry.copyWith(friendship: decided)
+        else
+          entry,
+    ];
+    if (status == 'accepted') {
+      accepted = [...accepted, item.copyWith(friendship: decided)];
+    }
+    return decided;
+  }
+}
+
+/// An in-memory [FriendsCache] so a widget test never touches preferences.
+class FakeFriendsCache implements FriendsCache {
+  FakeFriendsCache({this.accepted, this.pending, this.groups, this.invites});
+
+  FriendshipPage? accepted;
+  FriendshipPage? pending;
+  FriendGroupPage? groups;
+  InvitePage? invites;
+  int reads = 0;
+  int writes = 0;
+
+  @override
+  Future<FriendshipPage?> readFriendships(String status) async {
+    reads++;
+    return status == 'accepted' ? accepted : pending;
+  }
+
+  @override
+  Future<void> writeFriendships(String status, FriendshipPage page) async {
+    writes++;
+    if (status == 'accepted') {
+      accepted = page;
+    } else {
+      pending = page;
+    }
+  }
+
+  @override
+  Future<FriendGroupPage?> readGroups() async {
+    reads++;
+    return groups;
+  }
+
+  @override
+  Future<void> writeGroups(FriendGroupPage page) async {
+    writes++;
+    groups = page;
+  }
+
+  @override
+  Future<InvitePage?> readInvites() async {
+    reads++;
+    return invites;
+  }
+
+  @override
+  Future<void> writeInvites(InvitePage page) async {
+    writes++;
+    invites = page;
+  }
+}

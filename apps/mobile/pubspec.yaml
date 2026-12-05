@@ -25,6 +25,7 @@ dependencies:
   json_annotation: 4.12.0
   package_info_plus: 10.2.2
   passkeys: 2.23.1
+  share_plus: 13.3.0
   shared_preferences: 2.5.6
   timezone: 0.11.1
   url_launcher: 6.3.3
@@ -44,6 +45,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/master.svg
+    - assets/empty-contact/master.png
     - assets/empty-thread/master.png
     - assets/name-card/master.png
     - assets/fonts/OFL-Newsreader.txt

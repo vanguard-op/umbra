@@ -5,8 +5,10 @@ import 'package:umbra/app/app.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
+import 'package:umbra/features/friends/data/friends_providers.dart';
 import 'package:umbra/features/home/data/home_providers.dart';
 
+import '../../features/friends/support/friends_fakes.dart';
 import '../../features/home/support/home_fakes.dart';
 import '../support/fakes.dart';
 
@@ -30,6 +32,8 @@ void main() {
           ),
           homeApiProvider.overrideWithValue(FakeHomeApi()),
           homeCacheProvider.overrideWithValue(FakeHomeCache()),
+          friendsApiProvider.overrideWithValue(FakeFriendsApi()),
+          friendsCacheProvider.overrideWithValue(FakeFriendsCache()),
         ],
         child: const UmbraApp(),
       ),

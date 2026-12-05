@@ -2205,6 +2205,720 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get threadActionRetry;
+
+  /// Screen 9 title.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get friendsTitle;
+
+  /// Screen 9 supporting line under the title.
+  ///
+  /// In en, this message translates to:
+  /// **'The people your shadow can reach, and what you have allowed.'**
+  String get friendsSubtitle;
+
+  /// Screen 9 action that opens Invite Friend.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a friend'**
+  String get friendsInviteAction;
+
+  /// Screen 9 link to Friend Requests.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend requests'**
+  String get friendsRequestsLabel;
+
+  /// Screen 9 request link when no request is waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing pending'**
+  String get friendsRequestsNone;
+
+  /// Screen 9 request link count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 request pending} other{{count} requests pending}}'**
+  String friendsRequestsPending(int count);
+
+  /// Screen 9 request link action label.
+  ///
+  /// In en, this message translates to:
+  /// **'Review requests'**
+  String get friendsRequestsAction;
+
+  /// Heading above the accepted friend list.
+  ///
+  /// In en, this message translates to:
+  /// **'Your friends'**
+  String get friendsListHeading;
+
+  /// Screen 9 count of accepted friends.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 connection} other{{count} connections}}'**
+  String friendsConnectionCount(int count);
+
+  /// Screen 9 group section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get friendsGroupsHeading;
+
+  /// Screen 9 explanation of what groups are for.
+  ///
+  /// In en, this message translates to:
+  /// **'One policy for several friends at a time.'**
+  String get friendsGroupsHint;
+
+  /// Screen 9 group section when the owner has no groups.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups yet. You can group friends when you set a policy.'**
+  String get friendsGroupsEmpty;
+
+  /// Screen 9 inline error for the group section.
+  ///
+  /// In en, this message translates to:
+  /// **'Your groups could not load. Check your connection and try again.'**
+  String get friendsGroupsError;
+
+  /// Screen 9 inline error for the friend list.
+  ///
+  /// In en, this message translates to:
+  /// **'Your friends could not load. Check your connection and try again.'**
+  String get friendsListError;
+
+  /// Screen 9 error state when the whole screen fails.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load your friends. Check your connection and try again.'**
+  String get friendsGenericError;
+
+  /// Alt text for the Screen 9 empty-contact illustration.
+  ///
+  /// In en, this message translates to:
+  /// **'A blank contact card with an empty photo frame'**
+  String get friendsEmptyIllustrationAlt;
+
+  /// Screen 9 loading announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your friends'**
+  String get friendsLoading;
+
+  /// Screen 9 offline notice above cached friends.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the list you last loaded.'**
+  String get friendsOfflineNotice;
+
+  /// Consent badge for a friendship with shadow consent none.
+  ///
+  /// In en, this message translates to:
+  /// **'No shadow contact'**
+  String get consentBadgeNone;
+
+  /// Consent badge for one-time shadow consent.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time consent'**
+  String get consentBadgeOneTime;
+
+  /// Consent badge for persistent shadow consent.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistent consent'**
+  String get consentBadgePersistent;
+
+  /// Default consent choice on Screen 10.
+  ///
+  /// In en, this message translates to:
+  /// **'Just this once'**
+  String get consentChoiceOneTimeLabel;
+
+  /// Explanation of the one-time consent choice.
+  ///
+  /// In en, this message translates to:
+  /// **'One conversation between your shadows. A second one needs a new decision.'**
+  String get consentChoiceOneTimeDescription;
+
+  /// Persistent consent choice on Screen 10.
+  ///
+  /// In en, this message translates to:
+  /// **'Until I withdraw'**
+  String get consentChoicePersistentLabel;
+
+  /// Explanation of the persistent consent choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadows can keep talking until you change this in Friends.'**
+  String get consentChoicePersistentDescription;
+
+  /// Consent choice that connects without shadow contact.
+  ///
+  /// In en, this message translates to:
+  /// **'No shadow contact'**
+  String get consentChoiceNoneLabel;
+
+  /// Explanation of the no-shadow-contact choice.
+  ///
+  /// In en, this message translates to:
+  /// **'You connect as friends, but your shadows stay apart.'**
+  String get consentChoiceNoneDescription;
+
+  /// Consent details sheet title (Screen 10).
+  ///
+  /// In en, this message translates to:
+  /// **'What shadow contact allows'**
+  String get consentDetailsTitle;
+
+  /// Consent details introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'A shadow is an automated agent that speaks for its owner. Your friend\'s shadow can message your shadow, and your shadow can answer for you.'**
+  String get consentDetailsIntro;
+
+  /// Consent details heading for allowed requests.
+  ///
+  /// In en, this message translates to:
+  /// **'What it may ask about'**
+  String get consentDetailsAllowedHeading;
+
+  /// First allowed request in the consent disclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Times that work for you, and plans you might join.'**
+  String get consentDetailsAllowedPlans;
+
+  /// Second allowed request in the consent disclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'The preferences you have already shared with your shadow.'**
+  String get consentDetailsAllowedPreferences;
+
+  /// Third allowed request in the consent disclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Short updates about a plan the two of you are arranging.'**
+  String get consentDetailsAllowedUpdates;
+
+  /// Consent details heading for limits.
+  ///
+  /// In en, this message translates to:
+  /// **'What it will not do'**
+  String get consentDetailsLimitsHeading;
+
+  /// Consent disclosure limits.
+  ///
+  /// In en, this message translates to:
+  /// **'It will not speak as you, share your memories, or reach anyone else. Every message it sends is labelled as an agent acting for your friend.'**
+  String get consentDetailsLimits;
+
+  /// Consent details heading for withdrawal.
+  ///
+  /// In en, this message translates to:
+  /// **'How to stop it'**
+  String get consentDetailsStopHeading;
+
+  /// Consent disclosure withdrawal instructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the consent on this friendship, or withdraw the friendship, and no new conversation can start. Conversations already open become read-only.'**
+  String get consentDetailsStop;
+
+  /// Closes the consent details sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get consentDetailsClose;
+
+  /// Screen 10 title.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend requests'**
+  String get requestsTitle;
+
+  /// Screen 10 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what a friend\'s shadow may do before you connect.'**
+  String get requestsSubtitle;
+
+  /// Screen 10 app bar back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to friends'**
+  String get requestsBack;
+
+  /// Screen 10 request card headline naming the requester.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to connect.'**
+  String requestsIncoming(String name);
+
+  /// Screen 10 request card supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Their shadow could speak with yours, but only at the level you choose.'**
+  String get requestsIncomingBody;
+
+  /// Badge on an incoming friend request.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your decision'**
+  String get requestsIncomingBadge;
+
+  /// Heading above requests the owner sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting on them'**
+  String get requestsOutgoingHeading;
+
+  /// Outgoing request headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name}.'**
+  String requestsOutgoing(String name);
+
+  /// Outgoing request supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'They will decide whether their shadow may speak with yours.'**
+  String get requestsOutgoingBody;
+
+  /// Badge on an outgoing friend request.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get requestsOutgoingBadge;
+
+  /// Legend for the Screen 10 consent choice.
+  ///
+  /// In en, this message translates to:
+  /// **'What your shadow may share'**
+  String get requestsConsentLegend;
+
+  /// Accept action when one-time consent is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept with one conversation'**
+  String get requestsAcceptOneTime;
+
+  /// Accept action when persistent consent is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept with ongoing contact'**
+  String get requestsAcceptPersistent;
+
+  /// Accept action when no shadow contact is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept without shadow contact'**
+  String get requestsAcceptNone;
+
+  /// Decline action on Screen 10.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get requestsDecline;
+
+  /// Opens the consent details sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'What this allows'**
+  String get requestsDetailsTrigger;
+
+  /// Screen 10 empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests waiting.'**
+  String get requestsEmptyTitle;
+
+  /// Screen 10 empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'When someone asks to connect, their request appears here.'**
+  String get requestsEmptyBody;
+
+  /// Screen 10 empty state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to friends'**
+  String get requestsEmptyAction;
+
+  /// Screen 10 loading announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading friend requests'**
+  String get requestsLoading;
+
+  /// Screen 10 inline error with retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests could not load. Check your connection and try again.'**
+  String get requestsLoadError;
+
+  /// Screen 10 offline notice above a cached request.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the last request you loaded. You can decide when you reconnect.'**
+  String get requestsOfflineNotice;
+
+  /// Screen 10 confirmation after a decline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s request is closed.'**
+  String requestsClosed(String name);
+
+  /// Screen 10 decline confirmation body (FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'They see only that the request closed, never why.'**
+  String get requestsClosedBody;
+
+  /// Screen 10 failure when the session ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Sign in again to decide.'**
+  String get requestsActionSession;
+
+  /// Screen 10 failure when a decision cannot reach the API.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Try again when you reconnect.'**
+  String get requestsActionOffline;
+
+  /// Screen 10 failure for a forbidden decision.
+  ///
+  /// In en, this message translates to:
+  /// **'This request is not available for your account.'**
+  String get requestsActionForbidden;
+
+  /// Screen 10 failure when another device decided first.
+  ///
+  /// In en, this message translates to:
+  /// **'This request was already decided.'**
+  String get requestsActionConflict;
+
+  /// Screen 10 failure when the request is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'This request is no longer available.'**
+  String get requestsActionExpired;
+
+  /// Screen 10 failure for a rejected decision payload.
+  ///
+  /// In en, this message translates to:
+  /// **'The choice was not valid. Try again.'**
+  String get requestsActionInvalid;
+
+  /// Screen 10 failure for a rate-limited or failed server write.
+  ///
+  /// In en, this message translates to:
+  /// **'The service is busy. Try again in a moment.'**
+  String get requestsActionUnavailable;
+
+  /// Generic Screen 10 failure copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The request could not be decided. Try again.'**
+  String get requestsActionError;
+
+  /// Screen 11 title.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a friend'**
+  String get inviteTitle;
+
+  /// Screen 11 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a link that lets one person connect with you and choose what their shadow may share.'**
+  String get inviteSubtitle;
+
+  /// Screen 11 app bar back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to friends'**
+  String get inviteBack;
+
+  /// Screen 11 link card heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your invite link'**
+  String get inviteLinkHeading;
+
+  /// Label for the read-only invite link field.
+  ///
+  /// In en, this message translates to:
+  /// **'Single-use link'**
+  String get inviteLinkLabel;
+
+  /// Placeholder in the invite link field before a link exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a link to share'**
+  String get inviteLinkPlaceholder;
+
+  /// Screen 11 link card before a link exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a single-use link, then copy or share it. It works once and expires after seven days.'**
+  String get inviteLinkEmpty;
+
+  /// Screen 11 link card after a link is created.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this link with one person. It stops working once they connect or after seven days.'**
+  String get inviteLinkReady;
+
+  /// Screen 11 copy action.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get inviteCopy;
+
+  /// Screen 11 copied confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied.'**
+  String get inviteCopied;
+
+  /// Screen 11 copy failure.
+  ///
+  /// In en, this message translates to:
+  /// **'The link could not be copied. Select it and copy it yourself.'**
+  String get inviteCopyError;
+
+  /// Opens the Screen 11 share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get inviteShare;
+
+  /// Screen 11 action that creates the first link.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invite link'**
+  String get inviteCreate;
+
+  /// Screen 11 action after a link expires.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new link'**
+  String get inviteRegenerate;
+
+  /// Screen 11 loading announcement while the link is created.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating your invite link'**
+  String get inviteCreating;
+
+  /// Screen 11 Expired state notice.
+  ///
+  /// In en, this message translates to:
+  /// **'This link expired. Create a new one when you are ready.'**
+  String get inviteExpiredNotice;
+
+  /// Screen 11 share sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Share invite'**
+  String get inviteShareSheetTitle;
+
+  /// Screen 11 share sheet body.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this link can connect with you once. It stops working after the connection or after seven days.'**
+  String get inviteShareSheetBody;
+
+  /// Screen 11 share sheet action that opens the platform share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Share to another app'**
+  String get inviteShareSheetAction;
+
+  /// Screen 11 share sheet fallback when the platform cannot share.
+  ///
+  /// In en, this message translates to:
+  /// **'This device has no share sheet. Copy the link instead.'**
+  String get inviteShareUnsupported;
+
+  /// Closes the Screen 11 share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get inviteShareClose;
+
+  /// Subject line for the platform share sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Join me on Umbra'**
+  String get inviteShareSubject;
+
+  /// Screen 11 email section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Or send it by email'**
+  String get inviteEmailHeading;
+
+  /// Screen 11 email field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Their email address'**
+  String get inviteEmailField;
+
+  /// Screen 11 email field placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'name@example.com'**
+  String get inviteEmailPlaceholder;
+
+  /// Screen 11 action that sends the email invitation.
+  ///
+  /// In en, this message translates to:
+  /// **'Send email invite'**
+  String get inviteEmailAction;
+
+  /// Screen 11 confirmation after an email invitation.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation sent to {email}.'**
+  String inviteEmailSuccess(String email);
+
+  /// Screen 11 email validation message.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get inviteEmailInvalid;
+
+  /// Screen 11 recent invitations heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent invitations'**
+  String get inviteRecentHeading;
+
+  /// Screen 11 recent invitations empty line.
+  ///
+  /// In en, this message translates to:
+  /// **'No invitations yet.'**
+  String get inviteRecentEmpty;
+
+  /// Recent invitation label when no email was supplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link invitation'**
+  String get inviteRecentFallback;
+
+  /// Recent invitation status for a pending invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get inviteStatusPending;
+
+  /// Recent invitation status for a resolved invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get inviteStatusResolved;
+
+  /// Recent invitation status for an expired invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get inviteStatusExpired;
+
+  /// Recent invitation status for a revoked invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawn'**
+  String get inviteStatusRevoked;
+
+  /// Recent invitation expiry date.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String inviteExpiresOn(String date);
+
+  /// Recent invitation already-expired date.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired {date}'**
+  String inviteExpiredOn(String date);
+
+  /// Screen 11 inline error for the recent invitation list.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent invitations could not load. Check your connection and try again.'**
+  String get inviteRecentError;
+
+  /// Screen 11 loading announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading invitations'**
+  String get inviteLoading;
+
+  /// Screen 11 error state when the screen fails.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load invitations. Check your connection and try again.'**
+  String get inviteLoadError;
+
+  /// Screen 11 offline notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitations need a connection. You can still copy a link you already created.'**
+  String get inviteOfflineNotice;
+
+  /// Screen 11 failure when the session ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Sign in again to invite someone.'**
+  String get inviteActionSession;
+
+  /// Screen 11 failure when an invite write cannot reach the API.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Try again when you reconnect.'**
+  String get inviteActionOffline;
+
+  /// Screen 11 failure for a forbidden invite write.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitations are not available for this account.'**
+  String get inviteActionForbidden;
+
+  /// Screen 11 failure when an invitation is already resolved.
+  ///
+  /// In en, this message translates to:
+  /// **'That invitation was already used.'**
+  String get inviteActionConflict;
+
+  /// Screen 11 failure when an invitation is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'That invitation is no longer available.'**
+  String get inviteActionExpired;
+
+  /// Screen 11 failure for a rejected invite payload.
+  ///
+  /// In en, this message translates to:
+  /// **'The invite details were not valid.'**
+  String get inviteActionInvalid;
+
+  /// Screen 11 failure for a rate-limited or failed server write.
+  ///
+  /// In en, this message translates to:
+  /// **'The service is busy. Try again in a moment.'**
+  String get inviteActionUnavailable;
+
+  /// Generic Screen 11 failure copy.
+  ///
+  /// In en, this message translates to:
+  /// **'The invitation could not be created. Try again.'**
+  String get inviteActionError;
 }
 
 class _AppLocalizationsDelegate
