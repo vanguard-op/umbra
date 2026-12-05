@@ -276,5 +276,8 @@ async def test_public_auth_routes_are_rate_limited(
         statuses.append(response.status_code)
         if response.status_code == 429:
             assert int(response.headers["retry-after"]) >= 1
-    assert statuses.count(202) == 5
+    # The route throttles before it reaches the mail transport. With SMTP
+    # configured the first five answer 202; in the Compose CI job without SMTP
+    # they answer 503 and the sixth still answers 429.
+    assert all(status in {202, 503} for status in statuses[:5])
     assert statuses[-1] == 429

@@ -167,6 +167,8 @@ async def test_queued_identity_events_validate_against_the_shared_schema(
 async def test_server_events_fire_with_the_declared_properties(
     gate_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
 ) -> None:
+    if not gate.API_LOG_PATH:
+        pytest.skip("UMBRA_GATE_API_LOG is not set for this run")
     start = gate.event_log_size()
     dana = await gate.create_owner(gate_http, gate_redis, label="events-dana", display_name="Dana")
     sam = await gate.create_owner(gate_http, gate_redis, label="events-sam", display_name="Sam")
@@ -267,6 +269,8 @@ async def test_approval_decisions_emit_evt_015_and_evt_016(
     gate_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
 ) -> None:
     """EVT-015/EVT-016: the decision event carries category and risk level."""
+    if not gate.API_LOG_PATH:
+        pytest.skip("UMBRA_GATE_API_LOG is not set for this run")
     owner = await gate.create_owner(gate_http, gate_redis, label="decision", display_name="Dana")
     owned_emails.append(owner.email)
     shadow = (await gate_http.get("/v1/shadows/me", headers=owner.headers)).json()

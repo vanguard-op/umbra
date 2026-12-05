@@ -224,7 +224,10 @@ def test_c003_shadow_runtime_matches_the_frozen_turn_contract() -> None:
     contract = _contract_document("C-003-shadow-runtime-turn.yaml")
     assert contract["x-contract-id"] == "C-003"
     assert contract["x-contract-status"].startswith("frozen")
-    service = _sync_fetch_json(f"{_INTERNAL_SERVICES['C-003']}/openapi.json")
+    try:
+        service = _sync_fetch_json(f"{_INTERNAL_SERVICES['C-003']}/openapi.json")
+    except (httpx.ConnectError, httpx.TimeoutException):
+        pytest.skip("the Shadow Runtime is not booted for this run")
     _assert_slice(contract, service, set(_surface_paths(contract)), prefixes=("/internal/v1/",))
 
 
@@ -232,7 +235,10 @@ def test_c004_model_gateway_matches_the_frozen_capability_contract() -> None:
     contract = _contract_document("C-004-model-gateway-capability.yaml")
     assert contract["x-contract-id"] == "C-004"
     assert contract["x-contract-status"].startswith("frozen")
-    service = _sync_fetch_json(f"{_INTERNAL_SERVICES['C-004']}/openapi.json")
+    try:
+        service = _sync_fetch_json(f"{_INTERNAL_SERVICES['C-004']}/openapi.json")
+    except (httpx.ConnectError, httpx.TimeoutException):
+        pytest.skip("the Model Gateway is not booted for this run")
     _assert_slice(contract, service, set(_surface_paths(contract)), prefixes=("/internal/v1/",))
 
 
@@ -262,7 +268,10 @@ async def test_every_mounted_operation_uses_the_contract_operation_id(
         ("C-004-model-gateway-capability.yaml", _INTERNAL_SERVICES["C-004"]),
     ):
         contract = _contract_document(contract_name)
-        internal = _sync_fetch_json(f"{url}/openapi.json")
+        try:
+            internal = _sync_fetch_json(f"{url}/openapi.json")
+        except (httpx.ConnectError, httpx.TimeoutException):
+            pytest.skip("an internal service is not booted for this run")
         problems.extend(
             _operation_id_drift(contract, internal, prefixes=("/internal/v1/",))
         )

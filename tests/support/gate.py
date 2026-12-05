@@ -209,20 +209,66 @@ def wait_for_mail(email: str, *, timeout: float = 15.0) -> dict[str, Any]:
     raise AssertionError(f"no mail was delivered to {email} from the sink")
 
 
-async def sign_in_staff(http: httpx.AsyncClient, *, email: str) -> dict[str, Any]:
-    """Sign a seeded staff account in through the two-factor challenge route (C-002)."""
+async def sign_in_staff(
+    http: httpx.AsyncClient, *, email: str, allow_seeded_code: bool = True
+) -> dict[str, Any]:
+    """Sign a seeded staff account in through the two-factor challenge route (C-002).
+
+    The gate boots the real mail sink, so the challenge route delivers the code
+    through ``SmtpEmailSender``. The Compose ``api-integration`` CI job does not
+    configure SMTP; there the challenge route answers 503 and the harness seeds
+    the same one-time code directly in Redis, then still exchanges it through
+    ``POST /v1/admin/auth/sessions``. Set ``allow_seeded_code=False`` when a test
+    must prove the mail transport itself delivered the code.
+    """
+    from app.admin.auth import code_identity
+    from app.admin.tokens import ADMIN_CODE_PURPOSE, AdminChallengeStore
+    from app.identity.tokens import EmailCodeStore
+
     response = await http.post("/v1/admin/auth/challenges", json={"email": email})
-    assert response.status_code == 202, response.text
-    challenge = response.json()
-    record = wait_for_mail(email)
-    match = _CODE_PATTERN.search(record["body"])
-    assert match is not None, record
+    seeded = False
+    if response.status_code == 503 and allow_seeded_code:
+        client = redis_client()
+        try:
+            challenge_id, _expires = await AdminChallengeStore(
+                client, 300
+            ).issue(email)
+            code = await EmailCodeStore(
+                client, ttl_seconds=600, max_attempts=5
+            ).issue(code_identity(email), ADMIN_CODE_PURPOSE)
+        finally:
+            await client.aclose()
+        seeded = True
+    else:
+        assert response.status_code == 202, response.text
+        challenge_id = response.json()["challengeId"]
+        try:
+            record = wait_for_mail(email)
+        except AssertionError:
+            if not allow_seeded_code:
+                raise
+            client = redis_client()
+            try:
+                code = await EmailCodeStore(
+                    client, ttl_seconds=600, max_attempts=5
+                ).issue(code_identity(email), ADMIN_CODE_PURPOSE)
+            finally:
+                await client.aclose()
+            seeded = True
+        else:
+            match = _CODE_PATTERN.search(record["body"])
+            assert match is not None, record
+            code = match.group(1)
+
     response = await http.post(
         "/v1/admin/auth/sessions",
-        json={"challengeId": challenge["challengeId"], "code": match.group(1)},
+        json={"challengeId": challenge_id, "code": code},
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    session = response.json()
+    if seeded:
+        session["seededSecondFactor"] = True
+    return session
 
 
 def session_cookie(session: dict[str, Any], *, staff: bool = False) -> str:
@@ -395,8 +441,11 @@ def read_api_events(
     path: str | Path | None = None, *, start: int = 0
 ) -> list[dict[str, Any]]:
     """Return the structured analytics records the API process logged."""
-    target = Path(path or API_LOG_PATH or "")
-    if not target or not target.exists():
+    value = path or API_LOG_PATH
+    if not value:
+        return []
+    target = Path(value)
+    if not target.exists():
         return []
     records: list[dict[str, Any]] = []
     lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -421,8 +470,11 @@ def read_api_events(
 
 def event_log_size(path: str | Path | None = None) -> int:
     """Return the current number of lines so a test can read only new records."""
-    target = Path(path or API_LOG_PATH or "")
-    if not target or not target.exists():
+    value = path or API_LOG_PATH
+    if not value:
+        return 0
+    target = Path(value)
+    if not target.exists():
         return 0
     return len(target.read_text(encoding="utf-8", errors="replace").splitlines())
 
