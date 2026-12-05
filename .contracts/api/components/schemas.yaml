@@ -1,15 +1,40 @@
 UserSummary:
   type: object
   additionalProperties: false
-  description: Minimum User projection used for the other party in a social-graph view. Email and role are deliberately absent; photoUrl is present only when the owner has a photo.
+  description: Minimum User projection used for the other party in a social-graph view. Email and role are deliberately absent. photoUrl is deliberately absent in C-001 revision 2 because the photo read is owner-scoped; the object key and another person's photo path never reach a client (NFR-038).
   required: [id, displayName]
   properties:
     id:
       $ref: '../../schemas/User.json#/properties/id'
     displayName:
       $ref: '../../schemas/User.json#/properties/displayName'
+
+UserView:
+  type: object
+  additionalProperties: false
+  description: The signed-in owner's User projection. photoUrl is the authenticated read path to GET /v1/users/me/photo when a photo exists, never the object key (NFR-038).
+  required: [id, displayName, email, locale, role, status, createdAt]
+  properties:
+    id:
+      $ref: '../../schemas/User.json#/properties/id'
+    displayName:
+      $ref: '../../schemas/User.json#/properties/displayName'
+    email:
+      $ref: '../../schemas/User.json#/properties/email'
     photoUrl:
-      $ref: '../../schemas/User.json#/properties/photoUrl'
+      allOf:
+        - $ref: '../../schemas/User.json#/properties/photoUrl'
+      description: Authenticated read path /v1/users/me/photo when the owner has a photo; omitted otherwise. The object key stays server-side (NFR-038).
+    locale:
+      $ref: '../../schemas/User.json#/properties/locale'
+    role:
+      $ref: '../../schemas/User.json#/properties/role'
+    ageAttestedAt:
+      $ref: '../../schemas/User.json#/properties/ageAttestedAt'
+    status:
+      $ref: '../../schemas/User.json#/properties/status'
+    createdAt:
+      $ref: '../../schemas/User.json#/properties/createdAt'
 
 AdminUserView:
   type: object
@@ -45,7 +70,7 @@ Session:
       minimum: 1
       description: Transport-only access-token lifetime in seconds. NFR-019 sets 1,800 seconds.
     user:
-      $ref: '../../schemas/User.json'
+      $ref: '#/UserView'
 
 AgeAttestationRequest:
   type: object

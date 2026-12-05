@@ -9,7 +9,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: '../../schemas/User.json'
+            $ref: '../components/schemas.yaml#/UserView'
     '401':
       $ref: '../components/common.yaml#/responses/Unauthorized'
     '403':
@@ -35,7 +35,7 @@ patch:
       content:
         application/json:
           schema:
-            $ref: '../../schemas/User.json'
+            $ref: '../components/schemas.yaml#/UserView'
     '400':
       $ref: '../components/common.yaml#/responses/BadRequest'
     '401':
