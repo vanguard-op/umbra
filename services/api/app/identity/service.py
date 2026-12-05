@@ -39,6 +39,7 @@ from app.identity.schemas import AgeAttestation, Session, UserRead
 from app.identity.storage import PhotoStore, PhotoStoreError
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore
 from app.persistence.models.enums import ShadowTone, UserLocale, UserStatus
+from app.policy.service import PolicyService
 from app.shadows.service import ShadowService
 
 logger = logging.getLogger("app.identity")
@@ -73,6 +74,7 @@ class IdentityService:
         *,
         stores: IdentityStores,
         shadows: ShadowService,
+        policy: PolicyService,
         passkeys: PasskeyService,
         attestations: AttestationStore,
         email_codes: EmailCodeStore,
@@ -88,6 +90,7 @@ class IdentityService:
     ) -> None:
         self._stores = stores
         self._shadows = shadows
+        self._policy = policy
         self._passkeys = passkeys
         self._attestations = attestations
         self._email_codes = email_codes
@@ -349,7 +352,10 @@ class IdentityService:
         try:
             await self._stores.users.add(user)
             await self._shadows.create_default(user.id)
-            await self._stores.policy.seed_defaults(user.id)
+            # FEAT-005: the policy module owns the first-run rules. The seed
+            # joins this account's unit of work so the defaults and the account
+            # commit together, never in a second transaction.
+            await self._policy.seed_defaults(user.id, commit=False)
             await self._commit()
         except IntegrityError as exc:
             raise _duplicate_account() from exc

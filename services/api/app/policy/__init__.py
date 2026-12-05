@@ -2,8 +2,8 @@
 
 The package exposes the owner rule-CRUD router, the private decision router the
 Shadow Runtime calls, a side-effect-free resolver that maps a rule set and an
-action to allow, ask, or block, and the first-run defaults the identity module
-seeds on account creation.
+action to allow, ask, or block, and the first-run defaults the service seeds when
+an account is created.
 
 Import direction follows ``services/api/AGENTS.md``: ``router`` -> ``service`` ->
 ``repository`` -> the shared ``PolicyRule`` ORM mapping. Other domain modules call

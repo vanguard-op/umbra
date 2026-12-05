@@ -2,9 +2,9 @@
 
 A new owner sees messaging and scheduling allowed, purchases requiring approval,
 and data sharing blocked, with a 24-hour approval window wherever a decision is
-``ask``. The identity module seeds these rows on account creation; the resolver
-also falls back to the same table when a user has no rule for a category, so a
-deleted default keeps the documented behaviour.
+``ask``. The policy service seeds these rows when identity creates an account; the
+resolver also falls back to the same table when a user has no rule for a category,
+so a deleted default keeps the documented behaviour.
 """
 
 from __future__ import annotations
