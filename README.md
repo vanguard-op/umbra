@@ -18,7 +18,7 @@ rules, or takes over the conversation.
 | `services/connectors/` | OAuth grants, token vault, and Google/Microsoft adapters |
 | `services/workers/` | Safety, notification, digest, analytics, and deletion jobs |
 | `infra/` | Terraform, environments, CI/CD, and secrets |
-| `tests/` | Cross-area integration and end-to-end verification |
+| `tests/` | Cross-area integration tests and verification support |
 | `docs/` | Private specification submodule |
 | `.contracts/` | Frozen interface contracts and entity schemas |
 | `.assets/` | Brand and illustration asset ledger |
