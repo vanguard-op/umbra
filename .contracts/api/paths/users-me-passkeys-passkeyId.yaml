@@ -1,0 +1,20 @@
+delete:
+  operationId: removePasskey
+  summary: Remove one registered passkey from the owner's account. Derived from PasskeyCredential, FEAT-001, NFR-019, and Screen 18.
+  description: Revokes the passkey so it can no longer complete a sign-in and drops it from the owner's device list. The owner's other passkeys and the one-time email code stay available. A passkey that the account does not own is reported as not found.
+  tags: [Account]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/PasskeyId'
+  responses:
+    '204':
+      description: The passkey was removed.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

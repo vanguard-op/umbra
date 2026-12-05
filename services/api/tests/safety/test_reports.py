@@ -8,7 +8,13 @@ from uuid import uuid4
 
 import httpx
 
-from app.persistence.models.enums import ReportStatus, SenderType, ThreadKind
+from app.persistence.models.enums import (
+    ReportSource,
+    ReportStatus,
+    SenderType,
+    ThreadKind,
+)
+from app.persistence.models.identity import User
 from app.persistence.models.safety import Report
 from app.safety.events import EVT_REPORT_SUBMITTED
 from tests.safety.safety_helpers import (
@@ -84,6 +90,55 @@ async def test_report_records_category_message_and_thread(
     assert len(events) == 1
     assert events[0].category == "self_harm"
     assert events[0].userId == jonas.id
+
+
+async def test_report_mints_a_pseudonymous_reporter_reference(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    _dana, jonas, thread, _message = await _pair(database)
+    headers = await auth(jonas.id)
+
+    response = await client.post(
+        "/v1/reports",
+        json=_body(thread_id=thread.id, category="harassment"),
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["reporterUserId"] == jonas.id
+    assert payload["source"] == "user"
+    assert payload["reporterRef"]
+    assert jonas.email not in str(payload)
+
+
+async def test_deleting_the_reporter_keeps_the_anonymized_case(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    _dana, jonas, thread, message = await _pair(database)
+    headers = await auth(jonas.id)
+
+    created = await client.post(
+        "/v1/reports",
+        json=_body(thread_id=thread.id, message_id=message.id, category="harassment"),
+        headers=headers,
+    )
+    assert created.status_code == 201
+    reporter_ref = created.json()["reporterRef"]
+
+    async with database.session() as session:
+        user = await session.get(User, jonas.id)
+        await session.delete(user)
+        await session.commit()
+        retained = await session.get(Report, created.json()["id"])
+
+    assert retained is not None
+    assert retained.reporter_user_id is None
+    assert retained.reporter_ref == reporter_ref
+    assert retained.category == "harassment"
+    assert retained.thread_id == thread.id
+    assert retained.message_id == message.id
+    assert retained.source == "user"
 
 
 async def test_report_without_a_thread_is_allowed(
@@ -214,6 +269,8 @@ async def test_list_reports_uses_a_stable_cursor(database, client: httpx.AsyncCl
         report = Report(
             id=str(uuid4()),
             reporter_user_id=jonas.id,
+            reporter_ref=str(uuid4()),
+            source=ReportSource.USER,
             category="spam",
             detail=f"Report {offset}",
             status=ReportStatus.OPEN,

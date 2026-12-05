@@ -17,7 +17,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 23,
-      "description": "Local hour when the digest is sent."
+      "description": "Local hour in the owner's time zone when the digest is sent."
     },
     "channels": {
       "type": "string",
@@ -31,12 +31,22 @@
     },
     "quietStart": {
       "type": "string",
-      "description": "Local time when notifications pause."
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "Local wall-clock start of the notification quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight."
     },
     "quietEnd": {
       "type": "string",
-      "description": "Local time when notifications resume."
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "Local wall-clock end of the notification quiet window as HH:MM in 24-hour form in the owner's time zone, when non-urgent notifications may resume."
     }
+  },
+  "dependentRequired": {
+    "quietStart": [
+      "quietEnd"
+    ],
+    "quietEnd": [
+      "quietStart"
+    ]
   },
   "required": [
     "id",

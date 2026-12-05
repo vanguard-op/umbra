@@ -1,20 +1,24 @@
 post:
-  operationId: clearReportHold
-  summary: Clear a safety hold on a reported message. Derived from FEAT-011, FEAT-014, and Screen 21; the schema has no hold property.
-  description: Releases the held message so it may send and writes one immutable audit entry with the reason. The hold state itself is not an entity property, so this operation returns no body.
+  operationId: decideHold
+  summary: Clear or block a safety hold by its identifier with a reason. Derived from MessageHold, FEAT-011, FEAT-014, and Screen 21.
+  description: Records the reviewer and time on the hold and returns the decided MessageHold. One immutable audit entry names the reviewer, the action, and the reason; a cleared message may send only after that entry commits, and a blocked message never sends.
   tags: [Admin Enforcement]
   x-required-roles: [trust_safety, trust_safety_lead]
   parameters:
-    - $ref: '../components/common.yaml#/parameters/ReportId'
+    - $ref: '../components/common.yaml#/parameters/HoldId'
   requestBody:
     required: true
     content:
       application/json:
         schema:
-          $ref: '../components/schemas.yaml#/AdminActionRequest'
+          $ref: '../components/schemas.yaml#/AdminHoldDecisionRequest'
   responses:
-    '204':
-      description: The hold was cleared and audited.
+    '200':
+      description: The decided MessageHold, carrying the reviewer, the decision time, and the cleared or blocked status.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/MessageHold.json'
     '400':
       $ref: '../components/common.yaml#/responses/BadRequest'
     '401':
@@ -24,7 +28,7 @@ post:
     '404':
       $ref: '../components/common.yaml#/responses/NotFound'
     '409':
-      description: The report has no message on hold.
+      description: The hold was already cleared or blocked.
       content:
         application/problem+json:
           schema:
