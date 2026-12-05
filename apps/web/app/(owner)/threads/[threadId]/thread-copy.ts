@@ -161,6 +161,7 @@ export const threadCopy = {
       self_harm: "Self-harm",
       spam: "Spam",
       privacy: "Privacy",
+      safety: "Safety review",
     },
     submit: "Send report",
     cancel: "Cancel",

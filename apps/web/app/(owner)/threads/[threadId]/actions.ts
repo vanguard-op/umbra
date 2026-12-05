@@ -29,13 +29,13 @@ import type {
   Friendship,
   Message,
   Report,
-  ReportCategory,
   Thread,
   ThreadDetail,
   ThreadStatus,
+  UserReportCategory,
 } from "./thread-types";
 
-const REPORT_CATEGORIES: readonly ReportCategory[] = [
+const REPORT_CATEGORIES: readonly UserReportCategory[] = [
   "harassment",
   "impersonation",
   "sexual",
@@ -245,7 +245,7 @@ export async function decideThreadApproval(input: {
 export async function submitThreadReport(input: {
   threadId: string;
   messageId?: string;
-  category: ReportCategory;
+  category: UserReportCategory;
   detail: string;
 }): Promise<ActionResult<Report>> {
   const detail = typeof input.detail === "string" ? input.detail.trim() : "";

@@ -44,10 +44,10 @@ import type {
   ApprovalDecision,
   HeldMessage,
   Message,
-  ReportCategory,
   SafeFailure,
   ThreadScreenProps,
   ThreadStatus,
+  UserReportCategory,
 } from "./thread-types";
 import { deliveryStatus, isOwnMessage } from "./thread-types";
 
@@ -128,7 +128,7 @@ export function ThreadScreen({
   const [pauseError, setPauseError] = useState<SafeFailure | null>(null);
 
   const [reportStage, setReportStage] = useState<ReportStage>("editing");
-  const [reportCategory, setReportCategory] = useState<ReportCategory>("harassment");
+  const [reportCategory, setReportCategory] = useState<UserReportCategory>("harassment");
   const [reportDetail, setReportDetail] = useState("");
   const [reportError, setReportError] = useState<string | null>(null);
 
