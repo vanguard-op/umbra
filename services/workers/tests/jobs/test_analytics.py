@@ -55,6 +55,29 @@ async def test_a_valid_event_reaches_the_warehouse(
     assert event.payload == {"locale": "en-US"}
 
 
+async def test_an_accepted_event_writes_through_the_http_sink(
+    make_analytics_jobs,
+) -> None:
+    written: list[dict[str, object]] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        written.append(json.loads(request.content))
+        return httpx.Response(202, json={"accepted": True})
+
+    sink = HttpWarehouseSink(
+        "https://warehouse.test",
+        timeout_seconds=1.0,
+        transport=httpx.MockTransport(record),
+    )
+    jobs = make_analytics_jobs(sink=sink)
+
+    await jobs.handle_ingest(analytics_envelope(telemetry_event()))
+
+    assert len(written) == 1
+    assert written[0]["event_id"] == "event-1"
+    assert written[0]["name"] == "account_created"
+
+
 async def test_pseudo_identifiers_are_used_unchanged(
     make_analytics_jobs, warehouse: FakeWarehouse
 ) -> None:
@@ -322,6 +345,15 @@ async def test_the_http_sink_accepts_a_2xx() -> None:
 
 @pytest.mark.parametrize("status_code", [500, 503])
 async def test_the_http_sink_classifies_a_server_error_as_retryable(
+    status_code: int,
+) -> None:
+    event = TelemetryEvent.model_validate(telemetry_event())
+    with pytest.raises(WarehouseUnavailable):
+        await _sink(status_code).write(event)
+
+
+@pytest.mark.parametrize("status_code", [408, 425, 429])
+async def test_the_http_sink_classifies_a_throttle_as_retryable(
     status_code: int,
 ) -> None:
     event = TelemetryEvent.model_validate(telemetry_event())

@@ -5,8 +5,11 @@ FEAT-003, NFR-004, and ``docs/Umbra/architecture.md`` (Notification Service).
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
+from email.message import Message
 
+import httpx
 import pytest
 from conftest import (
     FakeEmailClient,
@@ -17,6 +20,7 @@ from conftest import (
     make_envelope,
 )
 
+from workers.adapters import FcmPushClient, SmtpEmailClient, StaticTokenProvider
 from workers.idempotency import EffectKeyGuard
 from workers.jobs.notifications import (
     NOTIFICATION_DELIVERY_TOPIC,
@@ -121,6 +125,128 @@ async def test_invite_ignores_the_inviter_channels_and_quiet_hours(
     assert push_client.messages == []
     assert scheduler.scheduled == []
     assert receipts[0].status is DeliveryStatus.SENT
+
+
+class _RecordingSmtp:
+    """One SMTP connection that records the delivered message."""
+
+    def __init__(self, sent: list[Message]) -> None:
+        self._sent = sent
+
+    def starttls(self) -> None:
+        return None
+
+    def login(self, _username: str, _password: str) -> None:
+        return None
+
+    def send_message(self, message: Message) -> None:
+        self._sent.append(message)
+
+    def quit(self) -> None:
+        return None
+
+
+async def test_an_invite_job_sends_through_the_smtp_adapter(
+    notification_database,
+    fake_redis,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> None:
+    sent: list[Message] = []
+    jobs = NotificationJobs(
+        settings=NotificationJobSettings(),
+        database=notification_database,
+        guard=EffectKeyGuard(fake_redis, ttl_seconds=3600),
+        scheduler=scheduler,
+        email=SmtpEmailClient(
+            "smtp://mailer.test:587",
+            sender="no-reply@umbra.test",
+            smtp_factory=lambda *_args: _RecordingSmtp(sent),
+        ),
+        receipt_sink=lambda _receipt: None,
+        clock=notification_clock,
+    )
+
+    await jobs.handle_delivery(
+        make_envelope(NOTIFICATION_DELIVERY_TOPIC, _invite())
+    )
+
+    assert len(sent) == 1
+    assert sent[0]["To"] == "friend@example.test"
+
+
+async def test_a_push_job_sends_through_the_fcm_adapter(
+    notification_database,
+    notification_seeder: NotificationSeeder,
+    fake_redis,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> None:
+    requests: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"name": "projects/umbra-test/messages/1"})
+
+    user_id = await notification_seeder.owner(channels="push")
+    jobs = NotificationJobs(
+        settings=NotificationJobSettings(),
+        database=notification_database,
+        guard=EffectKeyGuard(fake_redis, ttl_seconds=3600),
+        scheduler=scheduler,
+        push=FcmPushClient(
+            project_id="umbra-test",
+            token_provider=StaticTokenProvider("access-token"),
+            endpoint="https://fcm.test",
+            transport=httpx.MockTransport(record),
+        ),
+        receipt_sink=lambda _receipt: None,
+        clock=notification_clock,
+    )
+
+    await jobs.handle_delivery(
+        make_envelope(NOTIFICATION_DELIVERY_TOPIC, _payload(user_id))
+    )
+
+    assert len(requests) == 1
+    assert str(requests[0].url).endswith(
+        "/v1/projects/umbra-test/messages:send"
+    )
+
+
+async def test_a_push_failure_logs_no_device_token_or_copy(
+    notification_database,
+    notification_seeder: NotificationSeeder,
+    fake_redis,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+    caplog,
+) -> None:
+    caplog.set_level(logging.INFO, logger="workers.notifications")
+    user_id = await notification_seeder.owner(channels="push")
+    jobs = NotificationJobs(
+        settings=NotificationJobSettings(),
+        database=notification_database,
+        guard=EffectKeyGuard(fake_redis, ttl_seconds=3600),
+        scheduler=scheduler,
+        push=FcmPushClient(
+            project_id="umbra-test",
+            token_provider=StaticTokenProvider("access-token"),
+            endpoint="https://fcm.test",
+            transport=httpx.MockTransport(lambda _request: httpx.Response(400)),
+        ),
+        receipt_sink=lambda _receipt: None,
+        clock=notification_clock,
+    )
+
+    with pytest.raises(TerminalJobError):
+        await jobs.handle_delivery(
+            make_envelope(NOTIFICATION_DELIVERY_TOPIC, _payload(user_id))
+        )
+
+    assert user_id not in caplog.text
+    assert "access-token" not in caplog.text
+    assert "open umbra to see who is asking" not in caplog.text.lower()
 
 
 # -- Preference-aware owner notices ------------------------------------------

@@ -569,10 +569,13 @@ class HttpWarehouseSink:
                 )
         except httpx.HTTPError as exc:
             raise WarehouseUnavailable("the warehouse did not answer") from exc
-        if response.status_code >= 500:
-            raise WarehouseUnavailable("the warehouse returned a server error")
-        if response.status_code >= 400:
-            raise WarehouseRejected("the warehouse rejected the event")
+        if 200 <= response.status_code < 300:
+            return
+        # A timeout, a rate limit, or a 5xx is retryable; every other rejection
+        # is terminal (``services/workers/AGENTS.md``).
+        if response.status_code in {408, 425, 429} or response.status_code >= 500:
+            raise WarehouseUnavailable("the warehouse is temporarily unavailable")
+        raise WarehouseRejected("the warehouse rejected the event")
 
 
 # -- Typed job settings -------------------------------------------------------
