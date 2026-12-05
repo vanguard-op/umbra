@@ -221,6 +221,53 @@ describe("ThreadPage", () => {
     ).toBeVisible();
   });
 
+  it("projects a held message and the self-harm crisis state from the message read", async () => {
+    const heldMessage = {
+      ...MESSAGE,
+      id: "m-held",
+      senderShadowId: "s1",
+      disclosureLabel: "Dana's shadow",
+      body: "I have been thinking about hurting myself.",
+      status: "held",
+    };
+    const hold = {
+      id: "h1",
+      messageId: "m-held",
+      category: "self_harm",
+      severity: 0.82,
+      reason: "The message describes self-harm intent.",
+      status: "held",
+      reviewedByUserId: "staff-1",
+      createdAt: AT,
+    };
+
+    const call = vi.fn(async (operation: string) => {
+      if (operation === "getThread") {
+        return { ok: true, data: { ...THREAD, thread: { ...THREAD.thread, status: "paused" } } };
+      }
+      if (operation === "listMessages") {
+        return { ok: true, data: { items: [{ message: heldMessage, hold }], nextCursor: null } };
+      }
+      return successfulOperation(operation);
+    });
+    signedIn(call);
+
+    const page = await pageElement();
+    render(
+      <TelemetryProvider consent identity={{ user_id: "u1" }} transport={transport}>
+        {page}
+      </TelemetryProvider>,
+    );
+
+    expect(screen.getByText("This thread is paused")).toBeVisible();
+    expect(screen.getByText("This message is held for review")).toBeVisible();
+    expect(screen.getByText("Self-harm risk")).toBeVisible();
+    expect(screen.getByText("82%")).toBeVisible();
+    expect(screen.getByText("The message describes self-harm intent.")).toBeVisible();
+    expect(screen.getByText("If you or someone else is in danger")).toBeVisible();
+    expect(screen.queryByText("staff-1")).toBeNull();
+  });
+
   it("shows the inline error with retry and Conversations when the thread is gone", async () => {
     signedIn(
       vi.fn(async (operation: string) => {

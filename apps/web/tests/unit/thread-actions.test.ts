@@ -35,6 +35,30 @@ const MESSAGE = {
   createdAt: "2025-12-05T10:00:00.000Z",
 };
 
+const ACTION = {
+  id: "a1",
+  threadId: "t1",
+  actorShadowId: "s1",
+  ownerUserId: "u1",
+  category: "scheduling",
+  targetService: "calendar",
+  description: "Book a table for two on Saturday at 7:00 PM.",
+  riskLevel: "medium",
+  status: "proposed",
+  reversible: true,
+  costCents: 1250,
+  createdAt: "2025-12-05T10:00:00.000Z",
+};
+
+const APPROVAL = {
+  id: "ap1",
+  actionId: "a1",
+  ownerUserId: "u1",
+  status: "approved",
+  createdAt: "2025-12-05T10:00:00.000Z",
+  expiresAt: "2025-12-06T10:00:00.000Z",
+};
+
 function signedIn(call: ReturnType<typeof vi.fn>): void {
   apiServer.getSessionApi.mockResolvedValue({ client: { call }, session: SESSION });
 }
@@ -125,9 +149,12 @@ describe("thread actions", () => {
     });
   });
 
-  it("decides an approval only with an approve or deny status", async () => {
-    const approval = { id: "ap1", status: "approved" };
-    const call = vi.fn().mockResolvedValue({ ok: true, data: approval });
+  it("decides an approval and projects the decision response", async () => {
+    const decision = {
+      approval: APPROVAL,
+      action: { ...ACTION, status: "approved" },
+    };
+    const call = vi.fn().mockResolvedValue({ ok: true, data: decision });
     signedIn(call);
 
     const result = await decideThreadApproval({
@@ -137,12 +164,87 @@ describe("thread actions", () => {
       idempotencyKey: "key-3",
     });
 
-    expect(result).toEqual({ ok: true, data: approval });
+    expect(result).toEqual({ ok: true, data: decision });
     expect(call).toHaveBeenCalledWith("decideApproval", {
       path: { approvalId: "ap1" },
       body: { status: "approved" },
       idempotencyKey: "key-3",
     });
+  });
+
+  it("sends the revision-5 edit envelope and keeps both action versions", async () => {
+    const edited = { ...ACTION, status: "approved", description: "Book a table for four on Saturday at 8:00 PM.", costCents: 1800 };
+    const decision = {
+      approval: APPROVAL,
+      action: edited,
+      previousAction: ACTION,
+    };
+    const call = vi.fn().mockResolvedValue({ ok: true, data: decision });
+    signedIn(call);
+
+    const result = await decideThreadApproval({
+      threadId: "t1",
+      approvalId: "ap1",
+      status: "approved",
+      idempotencyKey: "key-4",
+      edits: {
+        description: "  Book a table for four on Saturday at 8:00 PM.  ",
+        costCents: 1800,
+      },
+    });
+
+    expect(call).toHaveBeenCalledWith("decideApproval", {
+      path: { approvalId: "ap1" },
+      body: {
+        status: "approved",
+        edits: {
+          description: "Book a table for four on Saturday at 8:00 PM.",
+          costCents: 1800,
+        },
+      },
+      idempotencyKey: "key-4",
+    });
+    expect(result).toEqual({ ok: true, data: decision });
+  });
+
+  it("refuses edits on a denied decision or an edit that changes nothing", async () => {
+    const call = vi.fn();
+    signedIn(call);
+
+    const denied = await decideThreadApproval({
+      threadId: "t1",
+      approvalId: "ap1",
+      status: "denied",
+      idempotencyKey: "key-5",
+      edits: { costCents: 1800 },
+    });
+    const empty = await decideThreadApproval({
+      threadId: "t1",
+      approvalId: "ap1",
+      status: "approved",
+      idempotencyKey: "key-6",
+      edits: {},
+    });
+
+    expect(denied).toEqual({ ok: false, failure: { code: "validation", status: 422 } });
+    expect(empty).toEqual({ ok: false, failure: { code: "validation", status: 422 } });
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it("rejects an edit outside the Action schema", async () => {
+    const call = vi.fn();
+    signedIn(call);
+
+    const result = await decideThreadApproval({
+      threadId: "t1",
+      approvalId: "ap1",
+      status: "approved",
+      idempotencyKey: "key-7",
+      edits: { costCents: -1 },
+    });
+
+    expect(result).toEqual({ ok: false, failure: { code: "validation", status: 422 } });
+    expect(call).not.toHaveBeenCalled();
   });
 
   it("requires report detail before creating a report", async () => {

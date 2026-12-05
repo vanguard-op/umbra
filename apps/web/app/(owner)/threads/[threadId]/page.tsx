@@ -5,8 +5,9 @@ import type { ApiFailureCode } from "../../../../lib/api";
 import { getSessionApi } from "../../../../lib/api/server";
 
 import { threadCopy } from "./thread-copy";
-import type { ApprovalListItem } from "./thread-types";
+import { readThreadHistory } from "./thread-projection";
 import { ThreadScreen } from "./thread-screen";
+import type { ApprovalListItem } from "./thread-types";
 
 /**
  * C-001 revision 3 projects `UserView.timeZone`, but the committed generated client predates that
@@ -74,6 +75,7 @@ export default async function ThreadPage({
 
   const thread = threadResult.data;
   const currentUser = userResult.data;
+  const history = readThreadHistory(messagesResult.data.items);
   const counterpart = thread.users.find((user) => user.id !== currentUser.id);
 
   const friendshipItem = friendshipsResult.ok
@@ -97,7 +99,7 @@ export default async function ThreadPage({
   return (
     <ThreadScreen
       thread={thread}
-      messages={messagesResult.data.items}
+      messages={history.messages}
       approval={pendingApproval ?? null}
       friendship={
         friendshipItem === undefined
@@ -111,10 +113,10 @@ export default async function ThreadPage({
       locale={currentUser.locale}
       timeZone={readTimeZone(currentUser)}
       initialNow={new Date().toISOString()}
-      // C-001 revision 3 does not project MessageHold to the owner surface yet. A held or blocked
-      // message still renders from Message.status; the self-harm crisis state lights up when the
-      // contract exposes the hold category.
-      heldMessages={[]}
+      // C-001 revision 8 projects the hold on message reads. The reader accepts both the
+      // `ThreadMessage` envelope and a Message that carries its hold inline, so the screen renders
+      // the real category, severity, reason, status, and the self-harm crisis state.
+      heldMessages={history.heldMessages}
     />
   );
 }
