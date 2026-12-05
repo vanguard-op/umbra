@@ -9,8 +9,12 @@ import httpx
 import pytest
 from model_gateway.adapters.base import ProviderError, ProviderFailure
 from model_gateway.adapters.openai_compatible import OpenAICompatibleAdapter
-from model_gateway.contract import GenerationParameters
+from model_gateway.contract import ContentItem, GenerationParameters
 from pydantic import SecretStr
+
+
+def _items(*texts: str, role: str = "user") -> list[ContentItem]:
+    return [ContentItem(role=role, kind="text", text=text) for text in texts]
 
 
 def _adapter(handler: Any) -> tuple[OpenAICompatibleAdapter, httpx.AsyncClient]:
@@ -47,7 +51,10 @@ async def test_generation_sends_parameters_and_parses_usage() -> None:
     try:
         result = await adapter.generate(
             model="pin-v1",
-            content="Say hello.",
+            content=[
+                ContentItem(role="system", kind="text", text="Answer in one line."),
+                ContentItem(role="user", kind="text", text="Say hello."),
+            ],
             parameters=GenerationParameters(
                 temperature=0.2,
                 top_p=0.8,
@@ -62,7 +69,10 @@ async def test_generation_sends_parameters_and_parses_usage() -> None:
     assert seen["path"] == "/chat/completions"
     assert seen["authorization"] == "Bearer test-key"
     assert seen["body"]["model"] == "pin-v1"
-    assert seen["body"]["messages"] == [{"role": "user", "content": "Say hello."}]
+    assert seen["body"]["messages"] == [
+        {"role": "system", "content": "Answer in one line."},
+        {"role": "user", "content": "Say hello."},
+    ]
     assert seen["body"]["temperature"] == 0.2
     assert seen["body"]["top_p"] == 0.8
     assert seen["body"]["seed"] == 3
@@ -92,7 +102,9 @@ async def test_classification_parses_label_and_score() -> None:
 
     adapter, client = _adapter(handler)
     try:
-        result = await adapter.classify(model="pin-v1", content="Classify.", timeout_seconds=1.0)
+        result = await adapter.classify(
+            model="pin-v1", content=_items("Classify."), timeout_seconds=1.0
+        )
     finally:
         await client.aclose()
 
@@ -115,7 +127,7 @@ async def test_classification_rejects_unparseable_content() -> None:
     adapter, client = _adapter(handler)
     try:
         with pytest.raises(ProviderError) as failure:
-            await adapter.classify(model="pin-v1", content="Classify.", timeout_seconds=1.0)
+            await adapter.classify(model="pin-v1", content=_items("Classify."), timeout_seconds=1.0)
     finally:
         await client.aclose()
 
@@ -135,7 +147,7 @@ async def test_embedding_parses_the_vector_and_dimensions() -> None:
 
     adapter, client = _adapter(handler)
     try:
-        result = await adapter.embed(model="pin-v1", content="Embed.", timeout_seconds=1.0)
+        result = await adapter.embed(model="pin-v1", content=_items("Embed."), timeout_seconds=1.0)
     finally:
         await client.aclose()
 
@@ -153,7 +165,7 @@ async def test_rate_limit_carries_the_provider_retry_after() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )
@@ -173,7 +185,7 @@ async def test_provider_server_error_is_unavailable() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )
@@ -193,7 +205,7 @@ async def test_provider_auth_failure_is_configuration() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )
@@ -212,7 +224,7 @@ async def test_provider_bad_request_is_refused() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )
@@ -231,7 +243,7 @@ async def test_provider_timeout_is_typed() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )
@@ -259,7 +271,7 @@ async def test_a_content_filter_finish_is_a_refusal() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )
@@ -285,7 +297,7 @@ async def test_missing_usage_is_malformed_output() -> None:
         with pytest.raises(ProviderError) as failure:
             await adapter.generate(
                 model="pin-v1",
-                content="Hello.",
+                content=_items("Hello."),
                 parameters=None,
                 timeout_seconds=1.0,
             )

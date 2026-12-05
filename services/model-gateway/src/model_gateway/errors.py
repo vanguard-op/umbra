@@ -26,6 +26,7 @@ logger = logging.getLogger("model_gateway.errors")
 class FailureCode(StrEnum):
     """The failure classes C-004 declares."""
 
+    MALFORMED_REQUEST = "malformed_request"
     MODEL_UNAVAILABLE = "model_unavailable"
     TIMEOUT = "timeout"
     RATE_LIMITED = "rate_limited"
@@ -57,12 +58,9 @@ class GatewayError(Exception):
 
     @classmethod
     def malformed_request(cls) -> GatewayError:
-        # C-004 declares a 400 response but has no distinct code for a malformed
-        # request; ``refusal`` is the declared class for a request that violates
-        # the contract's constraints. A change request should add the code.
         return cls(
             status=400,
-            code=FailureCode.REFUSAL,
+            code=FailureCode.MALFORMED_REQUEST,
             title="Malformed Request",
             detail="The request does not match the capability contract.",
             problem_slug="malformed-request",

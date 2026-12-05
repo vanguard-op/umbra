@@ -7,14 +7,12 @@ from typing import Any
 
 from conftest import (
     FakeAdapter,
-    FakeResolver,
     capability_body,
     make_pin,
     make_settings,
 )
 from fastapi.testclient import TestClient
 from model_gateway.adapters.base import ProviderError, ProviderFailure
-from model_gateway.resolution import UnconfiguredInputResolver
 
 
 def _client_for(
@@ -25,7 +23,6 @@ def _client_for(
     return client_factory(
         make_settings(pins={"generation": make_pin(**pin_overrides)}),
         adapter=adapter,
-        resolver=FakeResolver(),
     )
 
 
@@ -139,22 +136,6 @@ def test_the_gateway_rate_limit_returns_429_with_retry_after(
     assert second.status_code == 429
     assert int(second.headers["retry-after"]) >= 1
     assert second.json()["code"] == "rate_limited"
-
-
-def test_an_unconfigured_resolver_is_a_configuration_failure(
-    client_factory: Any,
-    adapter: FakeAdapter,
-) -> None:
-    client = client_factory(
-        make_settings(pins={"generation": make_pin()}),
-        adapter=adapter,
-        resolver=UnconfiguredInputResolver(),
-    )
-
-    response = client.post("/internal/v1/capabilities", json=capability_body())
-
-    assert response.status_code == 500
-    assert response.json()["code"] == "configuration_error"
 
 
 def test_a_successful_call_records_tokens_cost_and_no_content(

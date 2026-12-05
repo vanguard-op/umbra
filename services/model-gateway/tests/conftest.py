@@ -24,8 +24,7 @@ from model_gateway.adapters.base import (  # noqa: E402
 )
 from model_gateway.app import create_app  # noqa: E402
 from model_gateway.config import CapabilityPin, Settings  # noqa: E402
-from model_gateway.contract import InputReference  # noqa: E402
-from model_gateway.resolution import ResolvedInput  # noqa: E402
+from model_gateway.contract import ContentItem  # noqa: E402
 
 CAPABILITIES = ("generation", "classification", "embedding")
 
@@ -76,7 +75,7 @@ class FakeAdapter:
             vector=[0.1, 0.2, 0.3],
             usage=ProviderUsage(input_tokens=4, output_tokens=0),
         )
-        self.last_content: str | None = None
+        self.last_content: list[ContentItem] | None = None
         self.last_parameters: Any = None
         self.closed = False
 
@@ -89,7 +88,7 @@ class FakeAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: list[ContentItem],
         parameters: Any,
         timeout_seconds: float,
     ) -> GenerationResult:
@@ -102,7 +101,7 @@ class FakeAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: list[ContentItem],
         timeout_seconds: float,
     ) -> ClassificationResult:
         self._count()
@@ -113,7 +112,7 @@ class FakeAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: list[ContentItem],
         timeout_seconds: float,
     ) -> EmbeddingResult:
         self._count()
@@ -124,26 +123,9 @@ class FakeAdapter:
         self.closed = True
 
 
-class FakeResolver:
-    """Resolver double that returns one synthetic segment."""
-
-    def __init__(self, text: str = "A synthetic input statement.") -> None:
-        self.text = text
-        self.references: list[InputReference] = []
-
-    async def resolve(self, references: Any, /) -> ResolvedInput:
-        self.references = list(references)
-        return ResolvedInput(text=self.text)
-
-
 @pytest.fixture
 def adapter() -> FakeAdapter:
     return FakeAdapter()
-
-
-@pytest.fixture
-def resolver() -> FakeResolver:
-    return FakeResolver()
 
 
 @pytest.fixture
@@ -154,12 +136,10 @@ def client_factory() -> Iterator[Any]:
         settings: Settings | None = None,
         *,
         adapter: FakeAdapter | None = None,
-        resolver: FakeResolver | None = None,
     ) -> TestClient:
         app = create_app(
             settings or make_settings(),
             adapter=adapter or FakeAdapter(),
-            resolver=resolver or FakeResolver(),
         )
         test_client = TestClient(app)
         clients.append(test_client)
@@ -171,15 +151,15 @@ def client_factory() -> Iterator[Any]:
 
 
 @pytest.fixture
-def client(client_factory: Any, adapter: FakeAdapter, resolver: FakeResolver) -> TestClient:
-    return client_factory(adapter=adapter, resolver=resolver)
+def client(client_factory: Any, adapter: FakeAdapter) -> TestClient:
+    return client_factory(adapter=adapter)
 
 
 def capability_body(capability: str = "generation", **overrides: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "capability": capability,
         "modelVersion": "pin-v1",
-        "inputReferences": [{"kind": "message", "id": "message-1"}],
+        "input": [{"role": "user", "kind": "text", "text": "A synthetic input statement."}],
     }
     payload.update(overrides)
     return payload

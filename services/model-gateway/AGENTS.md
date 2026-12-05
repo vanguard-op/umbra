@@ -18,7 +18,7 @@ value from these documents in code, comments, or this file; consume it.
 | Question | Document |
 |---|---|
 | Component responsibility, provider boundary, failure fallback | `docs/Umbra/architecture.md` — Model Gateway |
-| Generation, classification, and embedding operation shape | the frozen `C-004` in `.contracts/internal/` |
+| Generation, classification, and embedding operation shape, including the caller-composed input items | the frozen `.contracts/api/C-004-model-gateway-capability.yaml` |
 | Cost ceilings, latency budgets, model-quality bars | `docs/Umbra/nfr.md` NFR-005 to NFR-007, NFR-022 to NFR-025 |
 | Model version pin, model-change gate, provider outage fallback | `docs/Umbra/architecture.md` — model behavior and upgrade rules |
 | Provider credentials and secret handling | `docs/Umbra/nfr.md`, `docs/Umbra/operations.md` |
@@ -40,11 +40,12 @@ there or in modules the implementation adds beneath `src/model_gateway/`; provid
 configuration, usage accounting, and typed failures stay behind this package's boundary.
 
 Dependencies point one way: the HTTP surface calls capability modules, which call provider adapters.
-An adapter is the only place a provider SDK is imported. No module reaches into a domain service,
-domain store, prompt, or owner content.
+An adapter is the only place a provider SDK is imported. No module reaches into a domain service or
+domain store, and no module resolves a reference into content: the caller composes every input item
+before the call, and the gateway only transports those items to the pinned provider.
 
-This area holds no domain records, prompt text, feature logic, or owner content. A capability is
-resolved from the model configuration store; the service never invents a version, threshold, or
+This area holds no domain records, prompt text, feature logic, or stored owner content. A capability
+is resolved from the model configuration store; the service never invents a version, threshold, or
 provider default. A provider outage returns the typed failure C-004 declares so the calling feature
 applies its stated fallback.
 

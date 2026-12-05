@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
@@ -23,7 +24,7 @@ from model_gateway.adapters.base import (
     ProviderFailure,
     ProviderUsage,
 )
-from model_gateway.contract import FinishReason, GenerationParameters
+from model_gateway.contract import ContentItem, FinishReason, GenerationParameters
 
 _FINISH_REASONS: dict[str, FinishReason] = {
     "stop": "stop",
@@ -33,6 +34,16 @@ _FINISH_REASONS: dict[str, FinishReason] = {
 
 _CONFIGURATION_STATUSES = frozenset({401, 403, 404, 405})
 _REFUSAL_STATUSES = frozenset({400, 413, 422})
+
+
+def _messages(content: Sequence[ContentItem]) -> list[dict[str, str]]:
+    """Map the caller-composed items onto the provider's message shape."""
+    return [{"role": item.role, "content": item.text} for item in content]
+
+
+def _text(content: Sequence[ContentItem]) -> str:
+    """Flatten items for the embeddings endpoint, which takes text, not roles."""
+    return "\n".join(item.text for item in content)
 
 
 def _integer(value: Any) -> int | None:
@@ -163,13 +174,13 @@ class OpenAICompatibleAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         parameters: GenerationParameters | None,
         timeout_seconds: float,
     ) -> GenerationResult:
         payload: dict[str, Any] = {
             "model": model,
-            "messages": [{"role": "user", "content": content}],
+            "messages": _messages(content),
         }
         if parameters is not None:
             if parameters.temperature is not None:
@@ -193,12 +204,12 @@ class OpenAICompatibleAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         timeout_seconds: float,
     ) -> ClassificationResult:
         payload = {
             "model": model,
-            "messages": [{"role": "user", "content": content}],
+            "messages": _messages(content),
             "response_format": {"type": "json_object"},
         }
         body = await self._post("/chat/completions", payload, timeout_seconds=timeout_seconds)
@@ -229,10 +240,10 @@ class OpenAICompatibleAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         timeout_seconds: float,
     ) -> EmbeddingResult:
-        payload = {"model": model, "input": content}
+        payload = {"model": model, "input": _text(content)}
         body = await self._post("/embeddings", payload, timeout_seconds=timeout_seconds)
 
         data = body.get("data")
