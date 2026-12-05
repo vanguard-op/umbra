@@ -45,9 +45,11 @@
       "enum": [
         "sent",
         "delivered",
-        "failed"
+        "failed",
+        "held",
+        "blocked"
       ],
-      "description": "Delivery state."
+      "description": "Delivery state: sent when the sender submits it, delivered when the recipient receives it, failed when delivery fails, held when a safety review withholds it until a reviewer decides, or blocked when a reviewer keeps it from sending."
     },
     "createdAt": {
       "type": "string",

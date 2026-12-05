@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/message-hold.schema.json",
+  "title": "MessageHold",
+  "description": "One safety hold on a message the delivery gate withheld, reviewed through the case it opened.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier; the hold identifier a reviewer uses to clear or block the message."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "References the withheld Message."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "self_harm",
+        "violence",
+        "sexual",
+        "coercion",
+        "unclassified"
+      ],
+      "description": "Risk class that triggered the hold, or unclassified when the safety check could not run."
+    },
+    "severity": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Classifier score from 0 to 1; null when the safety check did not run."
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Short rationale shown to the sender and the reviewer. Contains no personal data."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "held",
+        "cleared",
+        "blocked"
+      ],
+      "description": "Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending."
+    },
+    "reviewedByUserId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the staff User who cleared or blocked the hold; null until a reviewer decides."
+    },
+    "reviewedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time a reviewer cleared or blocked the hold; null until then."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "messageId",
+    "category",
+    "reason",
+    "status",
+    "createdAt"
+  ]
+}

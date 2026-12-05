@@ -1,6 +1,10 @@
 x-contract-id: C-002
-x-contract-status: frozen
-x-contract-entities: [User, Shadow, Thread, ThreadParticipant, Message, Action, Friendship, Report, AuditEvent]
+x-contract-status: frozen-revision-1
+x-contract-entities: [User, Shadow, Thread, ThreadParticipant, Message, MessageHold, Action, Friendship, Report, AuditEvent]
+x-contract-revisions:
+  - revision: 1
+    settledBy: '#184'
+    summary: Project MessageHold on the case detail; clear or block a hold by its identifier with a required reason; carry held and blocked message states and the reporter-deleted case.
 name: Admin API
 surface: HTTP / JSON
 basePath: /v1/admin
@@ -35,11 +39,11 @@ authentication:
 authorization:
   roles:
     support: Read the case queue, case detail, audit log, and metrics; cannot enforce
-    trust_safety: Read and enforce, including resolution, suspension, warning, and hold clearance
+    trust_safety: Read and enforce, including resolution, suspension, warning, and hold decisions
     trust_safety_lead: Read and enforce, including escalation duties in FEAT-011
   enforcementOperations:
     - POST /v1/admin/reports/{reportId}/resolution
-    - POST /v1/admin/reports/{reportId}/hold-clearance
+    - POST /v1/admin/holds/{holdId}/decision
     - POST /v1/admin/shadows/{shadowId}/suspension
     - POST /v1/admin/users/{userId}/suspension
     - POST /v1/admin/users/{userId}/warnings
@@ -75,7 +79,7 @@ idempotency:
 
 conventions:
   entityShapes: Defined once under ../schemas and referenced, never retyped
-  transportOnly: Bearer tokens, refresh tokens, challenge identifiers, cursors, and dashboard counts are envelopes
+  transportOnly: Bearer tokens, refresh tokens, challenge identifiers, cursors, the reporterAccountDeleted flag, and dashboard counts are envelopes
   sensitiveFields:
     - AuditEvent.reason is visible only to staff
     - Message.body is visible to staff only inside a case and is never written to logs
@@ -85,7 +89,10 @@ guarantees:
   - Every privileged action writes one append-only AuditEvent within 5 seconds (FEAT-014, NFR-021)
   - A failed audit write blocks the privileged action (architecture)
   - Audit entries retain actor, action, target, reason, and time for 400 days (NFR-021)
-  - The case detail assembles thread, messages, actions, consent, disclosure labels, and accounts in one response
+  - The case detail assembles the report, the hold, the thread, messages, actions, consent, disclosure labels, the reporter reference, and accounts in one response
+  - A message withheld by a safety check carries status held or blocked in the case transcript, and the case detail projects the MessageHold that reviews it with its identifier, risk class, severity, reason, status, reviewer, and timestamps (FEAT-011, FEAT-014)
+  - Clearing or blocking a hold requires a reason, records the reviewer and time on the MessageHold, returns the decided hold, and writes one append-only AuditEvent before a cleared message may send (FEAT-011, NFR-021)
+  - A case whose reporter account was deleted keeps the pseudonymous reporterRef, is marked reporterAccountDeleted, and carries no reporter account (NFR-036)
   - A second analyst acting on a decided case sees the first decision and cannot silently overwrite it (FEAT-014)
   - Support can read a case but cannot suspend an account or shadow (FEAT-014, Flow 6 alternate path A)
 
@@ -97,7 +104,7 @@ operations:
   - {method: GET, path: '/v1/admin/reports', operationId: listAdminReports}
   - {method: GET, path: '/v1/admin/reports/{reportId}', operationId: getAdminReport}
   - {method: POST, path: '/v1/admin/reports/{reportId}/resolution', operationId: resolveAdminReport}
-  - {method: POST, path: '/v1/admin/reports/{reportId}/hold-clearance', operationId: clearReportHold}
+  - {method: POST, path: '/v1/admin/holds/{holdId}/decision', operationId: decideHold}
   - {method: POST, path: '/v1/admin/shadows/{shadowId}/suspension', operationId: suspendShadow}
   - {method: POST, path: '/v1/admin/users/{userId}/suspension', operationId: suspendUser}
   - {method: POST, path: '/v1/admin/users/{userId}/warnings', operationId: warnUser}
