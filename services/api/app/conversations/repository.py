@@ -2,11 +2,9 @@
 
 Every query that returns an owner-scoped thread filters by the caller's
 identifier in SQL. Thread rows are only read through this repository, which is the
-single place the conversation tables are queried. The build has no identity,
-friendship, or action read service yet, so the projections a conversation view
-needs (participant display names, the running shadow, the friendship consent
-record, blocks) are read here and cannot write their tables; a boundary follow-up
-will route those reads through the owning modules.
+single place the conversation tables are queried. Account, shadow, friendship,
+group, and block projections come from their owning services; this module never
+reads a table it does not own.
 """
 
 from __future__ import annotations
@@ -21,16 +19,12 @@ from app.conversations.models import Message, Thread, ThreadParticipant
 from app.conversations.pagination import decode_cursor
 from app.persistence.models.enums import (
     DisclosureState,
-    FriendshipStatus,
     MessageStatus,
     ParticipantRole,
     SenderType,
-    ShadowConsent,
     ThreadKind,
     ThreadStatus,
 )
-from app.persistence.models.identity import Shadow, User
-from app.persistence.models.social import Block, FriendGroup, FriendGroupMember, Friendship
 
 # A takeover has no column on Thread (C-001 says so explicitly), so the owner's
 # takeover is recorded as a system message both participants can read. The label
@@ -98,6 +92,7 @@ async def list_threads(
     status: ThreadStatus | None,
     kind: ThreadKind | None,
     query: str | None,
+    counterpart_user_ids: set[str] | None,
     cursor: str | None,
     limit: int,
 ) -> list[Thread]:
@@ -114,22 +109,25 @@ async def list_threads(
         statement = statement.where(Thread.kind == kind)
     if query:
         pattern = _like_pattern(query)
-        friend_match = exists(
-            select(ThreadParticipant.id)
-            .join(User, User.id == ThreadParticipant.user_id)
-            .where(
-                ThreadParticipant.thread_id == Thread.id,
-                ThreadParticipant.user_id != user_id,
-                User.display_name.ilike(pattern, escape="\\"),
-            )
-        )
         message_match = exists(
             select(Message.id).where(
                 Message.thread_id == Thread.id,
                 Message.body.ilike(pattern, escape="\\"),
             )
         )
-        statement = statement.where(or_(friend_match, message_match))
+        matches: list[object] = [message_match]
+        if counterpart_user_ids:
+            matches.append(
+                exists(
+                    select(ThreadParticipant.id)
+                    .correlate(Thread)
+                    .where(
+                        ThreadParticipant.thread_id == Thread.id,
+                        ThreadParticipant.user_id.in_(counterpart_user_ids),
+                    )
+                )
+            )
+        statement = statement.where(or_(*matches))
     statement = _apply_cursor(
         statement,
         timestamp_column=Thread.last_message_at,
@@ -161,103 +159,33 @@ async def get_participant(
     )
 
 
-async def get_users(session: AsyncSession, user_ids: set[str]) -> dict[str, User]:
-    if not user_ids:
-        return {}
-    rows = (await session.scalars(select(User).where(User.id.in_(user_ids)))).all()
-    return {user.id: user for user in rows}
-
-
-async def get_user(session: AsyncSession, user_id: str) -> User | None:
-    return await session.get(User, user_id)
-
-
-async def get_shadows_for_users(
-    session: AsyncSession, user_ids: set[str]
-) -> dict[str, Shadow]:
-    if not user_ids:
-        return {}
-    rows = (await session.scalars(select(Shadow).where(Shadow.user_id.in_(user_ids)))).all()
-    return {shadow.user_id: shadow for shadow in rows}
-
-
-async def get_shadow_for_user(session: AsyncSession, user_id: str) -> Shadow | None:
-    return await session.scalar(select(Shadow).where(Shadow.user_id == user_id).limit(1))
-
-
-async def find_friendship_between(
-    session: AsyncSession, first_user_id: str, second_user_id: str
-) -> Friendship | None:
-    """Return the newest friendship the pair shares, in either direction."""
-    return await session.scalar(
-        select(Friendship)
-        .where(
-            or_(
-                and_(
-                    Friendship.requester_id == first_user_id,
-                    Friendship.addressee_id == second_user_id,
-                ),
-                and_(
-                    Friendship.requester_id == second_user_id,
-                    Friendship.addressee_id == first_user_id,
-                ),
-            )
-        )
-        .order_by(Friendship.created_at.desc(), Friendship.id.desc())
-        .limit(1)
+async def list_counterpart_user_ids(session: AsyncSession, *, user_id: str) -> set[str]:
+    """Return every account that shares a thread with the caller."""
+    own_threads = select(ThreadParticipant.thread_id).where(
+        ThreadParticipant.user_id == user_id
     )
-
-
-async def get_friendship_for_participant(
-    session: AsyncSession, *, friendship_id: str, user_id: str
-) -> Friendship | None:
-    return await session.scalar(
-        select(Friendship).where(
-            Friendship.id == friendship_id,
-            or_(
-                Friendship.requester_id == user_id,
-                Friendship.addressee_id == user_id,
-            ),
-        )
-    )
-
-
-async def list_group_ids_for_pair(
-    session: AsyncSession, *, owner_id: str, other_user_id: str
-) -> list[str]:
-    """Return the owner's groups that contain the other participant (C-005 rev 2)."""
     statement = (
-        select(FriendGroup.id)
-        .join(FriendGroupMember, FriendGroupMember.group_id == FriendGroup.id)
+        select(ThreadParticipant.user_id)
         .where(
-            FriendGroup.owner_id == owner_id,
-            FriendGroupMember.user_id == other_user_id,
+            ThreadParticipant.thread_id.in_(own_threads),
+            ThreadParticipant.user_id != user_id,
         )
-        .order_by(FriendGroup.created_at.asc(), FriendGroup.id.asc())
+        .distinct()
+    )
+    return set((await session.scalars(statement)).all())
+
+
+async def list_counterpart_participants(
+    session: AsyncSession, *, thread_ids: Sequence[str], user_id: str
+) -> list[ThreadParticipant]:
+    """Return the other participants of the given threads."""
+    if not thread_ids:
+        return []
+    statement = select(ThreadParticipant).where(
+        ThreadParticipant.thread_id.in_(list(thread_ids)),
+        ThreadParticipant.user_id != user_id,
     )
     return list((await session.scalars(statement)).all())
-
-
-async def blocks_between(
-    session: AsyncSession, first_user_id: str, second_user_id: str
-) -> bool:
-    statement = (
-        select(Block.id)
-        .where(
-            or_(
-                and_(
-                    Block.user_id == first_user_id,
-                    Block.blocked_user_id == second_user_id,
-                ),
-                and_(
-                    Block.user_id == second_user_id,
-                    Block.blocked_user_id == first_user_id,
-                ),
-            )
-        )
-        .limit(1)
-    )
-    return await session.scalar(statement) is not None
 
 
 async def find_open_thread_for_pair(
@@ -498,11 +426,3 @@ async def list_shadow_bodies(
         .limit(limit)
     )
     return list((await session.scalars(statement)).all())
-
-
-def accepted_with_consent(friendship: Friendship) -> bool:
-    """Return whether a friendship still permits shadow contact (C-001)."""
-    return (
-        friendship.status == FriendshipStatus.ACCEPTED
-        and friendship.shadow_consent != ShadowConsent.NONE
-    )
