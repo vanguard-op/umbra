@@ -20,8 +20,8 @@ get:
       $ref: '../components/common.yaml#/responses/InternalError'
 patch:
   operationId: updateCurrentUser
-  summary: Update the owner's display name or locale. Derived from User and Screens 4 and 18.
-  description: Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned.
+  summary: Update the owner's display name, locale, or time zone. Derived from User and Screens 4 and 18.
+  description: Accepts only the profile fields the owner may change. Email, role, status, and attestation time are server-owned. timeZone is a valid IANA identifier and defaults to Etc/UTC at account creation.
   tags: [Account]
   requestBody:
     required: true
