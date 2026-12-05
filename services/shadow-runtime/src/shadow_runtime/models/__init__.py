@@ -30,7 +30,6 @@ from shadow_runtime.models.domain import (
     RetrievedMemory,
     SafetyCheckRequest,
     SafetyCheckResponse,
-    ThreadContextEnvelope,
     ThreadContextRequest,
     ThreadContextResponse,
 )
@@ -96,7 +95,6 @@ __all__ = [
     "SafetyCheckResponse",
     "ShadowMemory",
     "Thread",
-    "ThreadContextEnvelope",
     "ThreadContextRequest",
     "ThreadContextResponse",
     "ThreadParticipant",

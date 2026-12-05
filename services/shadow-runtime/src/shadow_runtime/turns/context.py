@@ -12,10 +12,9 @@ from dataclasses import dataclass, field
 
 from shadow_runtime.clients import ClientFailure, MemoryClient
 from shadow_runtime.config import RuntimeCapability
-from shadow_runtime.errors import ConfigurationError
 from shadow_runtime.models.domain import (
     MemoryRetrievalRequest,
-    ThreadContextEnvelope,
+    ThreadContextResponse,
 )
 from shadow_runtime.models.entities import Message, ShadowMemory, ThreadView
 from shadow_runtime.models.turns import Capability, TurnRequest
@@ -28,11 +27,6 @@ _CAPABILITIES: dict[Capability, RuntimeCapability] = {
     "action_planning": RuntimeCapability.ACTION_PLANNING,
     "tone_preview": RuntimeCapability.TONE,
 }
-
-_DISCLOSURE_CAPABILITIES = frozenset(
-    {RuntimeCapability.CONVERSATION, RuntimeCapability.TONE}
-)
-
 
 @dataclass(frozen=True)
 class AssembledContext:
@@ -53,44 +47,26 @@ def resolve_capability(request: TurnRequest) -> RuntimeCapability:
     return _CAPABILITIES[request.capability]
 
 
-def assemble_thread_view(
-    response: ThreadContextEnvelope,
-    *,
-    capability: RuntimeCapability,
-) -> ThreadView:
-    """Build the intake and disclosure view from a C-005 thread context.
+def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
+    """Build the intake and disclosure view from a C-005 revision 1 thread context.
 
-    Consent, display names, the running shadow, and the first-message flag are
-    not C-005 members. The Conversation Service may return them as enrichment;
-    when it does not, the runtime derives the shadow, owner, and first-message
-    state from the participants and history. A disclosure-capable turn without
-    display names is a configuration error, because a shadow message must name
-    the owner it represents (FEAT-009).
+    The contract carries the consent scope, both display names, the running
+    shadow's identity, name, and tone, and the first-message flag, so the view
+    uses them verbatim. A shadow message always names the owner and the agent it
+    represents (FEAT-009); there is no generic fallback label.
     """
-    shadow_id = response.shadowId or _shadow_from_history(response.messages)
-    owner_user_id = response.ownerUserId or _owner_from_participants(response)
-    first_shadow_message = (
-        response.firstShadowMessage
-        if response.firstShadowMessage is not None
-        else not any(message.senderType == "shadow" for message in response.messages)
-    )
-
-    owner_display_name = response.ownerDisplayName
-    shadow_name = response.shadowName
-    if capability in _DISCLOSURE_CAPABILITIES and not (owner_display_name and shadow_name):
-        raise ConfigurationError("The thread context carries no display names for disclosure.")
-
     return ThreadView(
         thread=response.thread,
         participants=response.participants,
         messages=response.messages,
         shadowConsent=response.shadowConsent,
-        ownerDisplayName=owner_display_name or "the owner",
-        shadowName=shadow_name or "the shadow",
-        firstShadowMessage=first_shadow_message,
-        shadowId=shadow_id,
-        ownerUserId=owner_user_id,
-        tone=response.tone or "plain",
+        ownerDisplayName=response.ownerDisplayName,
+        recipientDisplayName=response.recipientDisplayName,
+        shadowName=response.shadowName,
+        firstShadowMessage=response.firstShadowMessage,
+        shadowId=response.shadowId,
+        ownerUserId=_owner_from_participants(response),
+        tone=response.shadowTone,
     )
 
 
@@ -148,15 +124,7 @@ def _retrieval_query(request: TurnRequest, view: ThreadView) -> str:
     return request.threadId
 
 
-def _shadow_from_history(messages: list[Message]) -> str | None:
-    """Return the shadow that last spoke in the thread, when one did."""
-    for message in reversed(messages):
-        if message.senderShadowId:
-            return message.senderShadowId
-    return None
-
-
-def _owner_from_participants(response: ThreadContextEnvelope) -> str | None:
+def _owner_from_participants(response: ThreadContextResponse) -> str | None:
     """Return the owner participant, falling back to the first participant."""
     for participant in response.participants:
         if participant.role == "owner":

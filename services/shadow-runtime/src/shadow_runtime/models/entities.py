@@ -137,11 +137,10 @@ class PolicyRule(_Entity):
 class ThreadView(BaseModel):
     """The one thread, its participants, and its history a turn is assembled from.
 
-    C-005 returns the thread, participants, and messages. Intake and the
-    disclosure gate also need the consent scope, display names, the running
-    shadow, and the first-message state; a C-005 thread-context response may
-    carry them as transport-only enrichment, and the runtime derives what it can
-    from the records when they are absent.
+    C-005 revision 1 carries the friendship consent scope, both participant
+    display names, the running shadow's identity, name, and tone, and the
+    first-message flag. ``ownerUserId`` is the only member derived here, from the
+    owner participant the context already includes.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -149,10 +148,11 @@ class ThreadView(BaseModel):
     thread: Thread
     participants: list[ThreadParticipant] = Field(default_factory=list, max_length=20)
     messages: list[Message] = Field(default_factory=list, max_length=200)
-    shadowConsent: ShadowConsent | None = None
+    shadowConsent: ShadowConsent | None
     ownerDisplayName: str = Field(min_length=1, max_length=80)
+    recipientDisplayName: str | None = Field(default=None, min_length=1, max_length=80)
     shadowName: str = Field(min_length=1, max_length=40)
     firstShadowMessage: bool
-    shadowId: str | None = None
+    shadowId: str = Field(min_length=1)
     ownerUserId: str | None = None
-    tone: TonePreset = "plain"
+    tone: TonePreset

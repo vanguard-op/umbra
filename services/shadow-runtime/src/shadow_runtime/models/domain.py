@@ -43,32 +43,25 @@ class ThreadContextRequest(_DomainModel):
 
 
 class ThreadContextResponse(_DomainModel):
-    """The thread, its participants, and recent messages for one turn."""
+    """The thread, its participants, recent messages, and disclosure context.
+
+    C-005 revision 1 carries every fact the disclosure gate labels a message
+    with, so a turn never invents an owner or agent label. ``recipientDisplayName``
+    and ``shadowConsent`` are absent values for an ``owner_shadow`` thread but
+    remain required members of the response.
+    """
 
     thread: Thread
     participants: list[ThreadParticipant] = Field(max_length=20)
     messages: list[Message] = Field(max_length=200)
+    ownerDisplayName: str = Field(min_length=1, max_length=80)
+    recipientDisplayName: str | None = Field(min_length=1, max_length=80)
+    shadowConsent: ShadowConsent | None
+    shadowId: str = Field(min_length=1)
+    shadowName: str = Field(min_length=1, max_length=40)
+    shadowTone: TonePreset
+    firstShadowMessage: bool
     generatedAt: AwareDatetime
-
-
-class ThreadContextEnvelope(ThreadContextResponse):
-    """A C-005 thread-context response plus the runtime's transport-only needs.
-
-    C-005 names only the thread, participants, messages, and generated time.
-    Intake and the disclosure gate also need the consent scope, display names,
-    the running shadow, and the first-message state, which the Conversation
-    Service may supply beside the C-005 members. Each is optional so a strict
-    C-005 response still parses; the runtime derives what it can from the records
-    and refuses a conversation turn that cannot build a truthful disclosure.
-    """
-
-    shadowConsent: ShadowConsent | None = None
-    ownerDisplayName: str | None = Field(default=None, min_length=1, max_length=80)
-    shadowName: str | None = Field(default=None, min_length=1, max_length=40)
-    firstShadowMessage: bool | None = None
-    shadowId: str | None = None
-    ownerUserId: str | None = None
-    tone: TonePreset | None = None
 
 
 class MemoryRetrievalRequest(_DomainModel):
@@ -168,7 +161,6 @@ __all__ = [
     "RetrievedMemory",
     "SafetyCheckRequest",
     "SafetyCheckResponse",
-    "ThreadContextEnvelope",
     "ThreadContextRequest",
     "ThreadContextResponse",
 ]

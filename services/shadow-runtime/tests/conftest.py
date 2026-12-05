@@ -53,8 +53,8 @@ from shadow_runtime.models.domain import (  # noqa: E402
     PolicyDecisionResponse,
     RetrievedMemory,
     SafetyCheckResponse,
-    ThreadContextEnvelope,
     ThreadContextRequest,
+    ThreadContextResponse,
 )
 from shadow_runtime.models.entities import (  # noqa: E402
     Message,
@@ -73,6 +73,7 @@ from shadow_runtime.turns.pipeline import TurnPipeline  # noqa: E402
 
 CREATED_AT = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 OWNER_NAME = "Dana Whitfield"
+RECIPIENT_NAME = "Sam Okafor"
 SHADOW_NAME = "Dana's shadow"
 
 
@@ -112,7 +113,7 @@ class FakeConversationClient:
 
     async def fetch_thread_context(
         self, request: ThreadContextRequest
-    ) -> ThreadContextEnvelope:
+    ) -> ThreadContextResponse:
         self.calls += 1
         return self.context
 
@@ -236,10 +237,10 @@ def make_thread_context(
     kind: str = "shadow_shadow",
     status: str = "active",
     consent: str | None = "persistent",
-    first_shadow_message: bool | None = None,
-) -> ThreadContextEnvelope:
-    """Build one C-005 thread context with its transport-only enrichment."""
-    return ThreadContextEnvelope(
+    first_shadow_message: bool = True,
+) -> ThreadContextResponse:
+    """Build one C-005 revision 1 thread context with its disclosure fields."""
+    return ThreadContextResponse(
         thread=Thread(
             id="thread_1",
             kind=kind,
@@ -255,7 +256,14 @@ def make_thread_context(
                 userId="user_1",
                 role="owner",
                 joinedAt=CREATED_AT,
-            )
+            ),
+            ThreadParticipant(
+                id="participant_2",
+                threadId="thread_1",
+                userId="user_2",
+                role="recipient",
+                joinedAt=CREATED_AT,
+            ),
         ],
         messages=[
             Message(
@@ -269,14 +277,14 @@ def make_thread_context(
                 createdAt=CREATED_AT,
             )
         ],
-        generatedAt=CREATED_AT,
-        shadowConsent=consent,
         ownerDisplayName=OWNER_NAME,
-        shadowName=SHADOW_NAME,
-        firstShadowMessage=first_shadow_message,
+        recipientDisplayName=RECIPIENT_NAME,
+        shadowConsent=consent,
         shadowId="shadow_1",
-        ownerUserId="user_1",
-        tone="plain",
+        shadowName=SHADOW_NAME,
+        shadowTone="plain",
+        firstShadowMessage=first_shadow_message,
+        generatedAt=CREATED_AT,
     )
 
 

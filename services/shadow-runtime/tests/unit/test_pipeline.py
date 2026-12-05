@@ -326,9 +326,7 @@ async def test_action_planning_block_returns_a_handoff(pipeline, model_gateway, 
 async def test_action_planning_without_identifiers_fails_closed_on_the_context_decision(
     pipeline, conversation, model_gateway, policy
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"ownerUserId": None, "shadowId": None}
-    )
+    conversation.context = conversation.context.model_copy(update={"participants": []})
     model_gateway.text = json.dumps(
         {
             "category": "scheduling",
@@ -464,61 +462,55 @@ async def test_injected_thread_text_stays_in_a_data_item(
     assert result.actionProposal is None
 
 
-async def test_thread_context_enrichment_is_optional_when_records_are_enough(
+async def test_missing_thread_context_disclosure_field_is_a_configuration_failure(
     pipeline, conversation, model_gateway
 ):
-    conversation.context = conversation.context.model_copy(
-        update={
-            "ownerDisplayName": None,
-            "shadowName": None,
-            "shadowId": None,
-            "ownerUserId": None,
-            "firstShadowMessage": None,
-            "tone": None,
-            "messages": [
-                conversation.context.messages[0].model_copy(
-                    update={"senderType": "shadow", "senderShadowId": "shadow_1"}
-                )
-            ],
-        }
-    )
-
-    # A disclosure turn still needs display names, so this fails closed rather
-    # than mislabel the owner (C-005 does not carry names).
+    from shadow_runtime.clients import MalformedUpstream
     from shadow_runtime.errors import ConfigurationError
 
-    with pytest.raises(ConfigurationError):
+    async def malformed(request):
+        raise MalformedUpstream()
+
+    conversation.fetch_thread_context = malformed
+
+    with pytest.raises(ConfigurationError) as failure:
         await pipeline.run(make_request())
 
+    assert failure.value.status == 500
+    assert failure.value.code == "configuration_error"
     assert model_gateway.calls == 0
 
 
-async def test_first_shadow_message_is_derived_from_history(pipeline, conversation):
+async def test_disclosure_labels_the_owner_and_agent_from_the_contract_fields(
+    pipeline, conversation
+):
     conversation.context = conversation.context.model_copy(
         update={
-            "firstShadowMessage": None,
-            "messages": [
-                conversation.context.messages[0].model_copy(
-                    update={"senderType": "shadow", "senderShadowId": "shadow_1"}
-                )
-            ],
+            "ownerDisplayName": "Priya Raman",
+            "shadowName": "Priya's assistant",
+            "firstShadowMessage": True,
         }
     )
 
     result = await pipeline.run(make_request())
 
     assert result.reply is not None
-    assert not result.reply.body.startswith("Hi, I'm")
+    assert result.reply.body.startswith(
+        "Hi, I'm Priya's assistant, an AI agent acting for Priya Raman."
+    )
+    assert result.reply.disclosureLabel == "Priya's assistant · agent for Priya Raman"
 
+
+async def test_first_shadow_message_comes_from_the_contract_not_the_page(
+    pipeline, conversation
+):
+    # The returned page holds no shadow message, but the contract says a shadow
+    # already spoke, so the turn must not repeat the first-message disclosure.
     conversation.context = conversation.context.model_copy(
-        update={
-            "messages": [
-                conversation.context.messages[0].model_copy(update={"senderType": "human"})
-            ]
-        }
+        update={"firstShadowMessage": False}
     )
 
-    result = await pipeline.run(make_request(idempotency_key="idem_2"))
+    result = await pipeline.run(make_request())
 
     assert result.reply is not None
-    assert result.reply.body.startswith("Hi, I'm")
+    assert not result.reply.body.startswith("Hi, I'm")

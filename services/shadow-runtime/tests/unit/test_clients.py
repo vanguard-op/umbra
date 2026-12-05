@@ -131,6 +131,13 @@ async def test_thread_context_posts_the_c005_request_and_parses_the_response():
                 },
                 "participants": [],
                 "messages": [],
+                "ownerDisplayName": "Dana Whitfield",
+                "recipientDisplayName": None,
+                "shadowConsent": None,
+                "shadowId": "shadow_1",
+                "shadowName": "Dana's shadow",
+                "shadowTone": "plain",
+                "firstShadowMessage": True,
                 "generatedAt": NOW.isoformat(),
             },
         )
@@ -142,6 +149,41 @@ async def test_thread_context_posts_the_c005_request_and_parses_the_response():
     assert seen["path"] == "/internal/v1/thread-context"
     assert seen["body"] == {"threadId": "thread_1", "messageLimit": 20}
     assert response.thread.id == "thread_1"
+    assert response.ownerDisplayName == "Dana Whitfield"
+    assert response.shadowName == "Dana's shadow"
+    assert response.shadowTone == "plain"
+    assert response.firstShadowMessage is True
+
+
+async def test_thread_context_missing_a_disclosure_field_is_malformed():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "thread": {
+                    "id": "thread_1",
+                    "kind": "owner_shadow",
+                    "status": "active",
+                    "disclosureState": "labeled",
+                    "createdAt": NOW.isoformat(),
+                    "lastMessageAt": NOW.isoformat(),
+                },
+                "participants": [],
+                "messages": [],
+                "recipientDisplayName": None,
+                "shadowConsent": None,
+                "shadowId": "shadow_1",
+                "shadowName": "Dana's shadow",
+                "shadowTone": "plain",
+                "firstShadowMessage": True,
+                "generatedAt": NOW.isoformat(),
+            },
+        )
+
+    with pytest.raises(MalformedUpstream):
+        await ConversationClient(
+            "https://domain.internal", _http(handler), 2.0
+        ).fetch_thread_context(ThreadContextRequest(threadId="thread_1", messageLimit=20))
 
 
 async def test_memory_retrieval_posts_the_c005_request():
