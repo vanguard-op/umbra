@@ -83,11 +83,12 @@ class _MemoryEditorSheetState extends ConsumerState<MemoryEditorSheet> {
     final tooLong = length > _maxLength;
     final canSave = !_saving && content.isNotEmpty && !tooLong;
     final confirm = memory?.status == 'proposed';
+    final inset = space.space5;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(space.space5),
+        padding: EdgeInsets.all(inset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

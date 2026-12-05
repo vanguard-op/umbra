@@ -89,6 +89,7 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space5;
 
     return Material(
       color: colors.surface,
@@ -124,7 +125,7 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: space.space5),
+            padding: EdgeInsets.symmetric(horizontal: inset),
             child: TextField(
               controller: _search,
               autofocus: true,
@@ -140,7 +141,7 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
             child: _filtered.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(space.space5),
+                      padding: EdgeInsets.all(inset),
                       child: Text(
                         l10n.timeZoneNoResults,
                         textAlign: TextAlign.center,

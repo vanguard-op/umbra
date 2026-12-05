@@ -29,10 +29,11 @@ class _SettingsPrivacySheetState extends ConsumerState<SettingsPrivacySheet> {
     final space = tokens.spacing;
     final consent =
         ref.watch(settingsControllerProvider).value?.analyticsConsent ?? false;
+    final inset = space.space5;
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.all(space.space5),
+        padding: EdgeInsets.all(inset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

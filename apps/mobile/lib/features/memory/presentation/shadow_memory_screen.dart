@@ -343,6 +343,7 @@ class _MemorySkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final space = context.umbraSpace;
+    final inset = space.space4;
 
     return Semantics(
       label: l10n.memoryLoading,
@@ -360,7 +361,7 @@ class _MemorySkeleton extends StatelessWidget {
           SizedBox(height: space.space5),
           for (var index = 0; index < 3; index++) ...[
             Container(
-              padding: EdgeInsets.all(space.space4),
+              padding: EdgeInsets.all(inset),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(UmbraRadii.md),
                 border: Border.all(color: context.umbraColors.border),

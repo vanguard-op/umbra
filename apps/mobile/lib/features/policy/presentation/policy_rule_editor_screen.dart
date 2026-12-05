@@ -751,12 +751,13 @@ class _SummaryCard extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Semantics(
       liveRegion: true,
       child: Container(
         width: double.infinity,
-        padding: EdgeInsets.all(space.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.dusk100,
           borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -970,11 +971,12 @@ class _WarningNotice extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space4;
 
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: EdgeInsets.all(space.space4),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.amber100,
           borderRadius: BorderRadius.circular(UmbraRadii.md),

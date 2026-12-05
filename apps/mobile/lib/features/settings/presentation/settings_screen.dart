@@ -334,6 +334,8 @@ class _ProfileCard extends StatelessWidget {
     final colors = tokens.colors;
     final space = tokens.spacing;
     final device = umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width);
+    final nameGap = space.space1;
+    final cardInset = space.space5;
 
     final nameField = _FieldGroup(
       label: l10n.displayNameLabel,
@@ -360,7 +362,7 @@ class _ProfileCard extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: Padding(
-                padding: EdgeInsets.only(top: space.space1),
+                padding: EdgeInsets.only(top: nameGap),
                 child: Text(
                   l10n.displayNameCounter(nameLength),
                   style: tokens.typography.caption.copyWith(
@@ -406,7 +408,7 @@ class _ProfileCard extends StatelessWidget {
     );
 
     return Container(
-      padding: EdgeInsets.all(space.space5),
+      padding: EdgeInsets.all(cardInset),
       decoration: BoxDecoration(
         color: colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
@@ -571,6 +573,7 @@ class _TimeZoneField extends StatelessWidget {
     final colors = tokens.colors;
     final space = tokens.spacing;
     final label = timeZone == 'Etc/UTC' ? l10n.timeZoneUtcLabel : timeZone;
+    final inset = space.space4;
 
     return Semantics(
       button: true,
@@ -587,7 +590,7 @@ class _TimeZoneField extends StatelessWidget {
           child: SizedBox(
             height: inputs.height,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: space.space4),
+              padding: EdgeInsets.symmetric(horizontal: inset),
               child: Row(
                 children: [
                   Expanded(
@@ -632,9 +635,10 @@ class _ControlsCard extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space5;
 
     return Container(
-      padding: EdgeInsets.all(space.space5),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
@@ -756,11 +760,12 @@ class _SuccessNotice extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final inset = space.space3;
 
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: EdgeInsets.all(space.space3),
+        padding: EdgeInsets.all(inset),
         decoration: BoxDecoration(
           color: colors.sage100,
           borderRadius: BorderRadius.circular(UmbraRadii.md),
@@ -854,6 +859,7 @@ class _SettingsSkeleton extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final space = context.umbraSpace;
     final tokens = context.umbra;
+    final inset = space.space5;
 
     return Semantics(
       label: l10n.settingsLoading,
@@ -866,7 +872,7 @@ class _SettingsSkeleton extends StatelessWidget {
         ),
         children: [
           Container(
-            padding: EdgeInsets.all(space.space5),
+            padding: EdgeInsets.all(inset),
             decoration: BoxDecoration(
               color: tokens.colors.surfaceSecondary,
               borderRadius: BorderRadius.circular(UmbraRadii.lg),

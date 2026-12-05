@@ -246,9 +246,10 @@ class _DefaultPolicyCard extends StatelessWidget {
     final colors = tokens.colors;
     final space = tokens.spacing;
     final device = umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width);
+    final inset = space.space5;
 
     return Container(
-      padding: EdgeInsets.all(space.space5),
+      padding: EdgeInsets.all(inset),
       decoration: BoxDecoration(
         color: colors.surfaceSecondary,
         borderRadius: BorderRadius.circular(UmbraRadii.lg),
@@ -328,9 +329,10 @@ class _DefaultDecisionRow extends StatelessWidget {
     final tokens = context.umbra;
     final colors = tokens.colors;
     final space = tokens.spacing;
+    final gap = space.space2;
 
     return Container(
-      margin: EdgeInsets.only(bottom: space.space2),
+      margin: EdgeInsets.only(bottom: gap),
       padding: EdgeInsets.symmetric(
         horizontal: space.space3,
         vertical: space.space2,
