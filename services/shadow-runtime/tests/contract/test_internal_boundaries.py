@@ -1,4 +1,4 @@
-"""C-004 revision 1 and C-005 conformance for the runtime's typed boundaries."""
+"""C-004 revision 1 and C-005 revision 2 conformance for the runtime's typed boundaries."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from shadow_runtime.models.domain import (
     DomainProblem,
     MemoryRetrievalRequest,
     PolicyDecisionRequest,
+    PolicyDecisionScope,
     SafetyCheckRequest,
     ThreadContextRequest,
     ThreadContextResponse,
@@ -85,6 +86,8 @@ def test_c005_request_shapes_match_the_contract():
         "ownerDisplayName",
         "recipientDisplayName",
         "shadowConsent",
+        "friendshipId",
+        "groupIds",
         "shadowId",
         "shadowName",
         "shadowTone",
@@ -102,7 +105,12 @@ def test_c005_request_shapes_match_the_contract():
         "ownerUserId",
         "actorShadowId",
         "threadId",
+        "scope",
         "proposedAction",
+    }
+    assert set(PolicyDecisionScope.model_fields) == {
+        "friendshipId",
+        "groupIds",
     }
     assert set(SafetyCheckRequest.model_fields) == {
         "threadId",
@@ -113,7 +121,7 @@ def test_c005_request_shapes_match_the_contract():
     }
 
 
-def test_thread_context_response_requires_every_c005_revision_1_disclosure_field():
+def test_thread_context_response_requires_every_c005_revision_2_disclosure_and_scope_field():
     required = {
         name
         for name, field in ThreadContextResponse.model_fields.items()
@@ -126,12 +134,20 @@ def test_thread_context_response_requires_every_c005_revision_1_disclosure_field
         "ownerDisplayName",
         "recipientDisplayName",
         "shadowConsent",
+        "friendshipId",
+        "groupIds",
         "shadowId",
         "shadowName",
         "shadowTone",
         "firstShadowMessage",
         "generatedAt",
     }
+
+
+def test_policy_decision_scope_is_optional_and_rejects_unknown_fields():
+    assert not PolicyDecisionRequest.model_fields["scope"].is_required()
+    with pytest.raises(ValidationError):
+        PolicyDecisionScope(friendshipId="friendship_1", extraScope="group_1")
 
 
 def test_safety_direction_and_age_status_use_the_contract_enums():

@@ -42,6 +42,7 @@ from shadow_runtime.models.capabilities import (
 )
 from shadow_runtime.models.domain import (
     PolicyDecisionRequest,
+    PolicyDecisionScope,
     ProposedAction,
     ThreadContextRequest,
 )
@@ -367,6 +368,7 @@ class TurnPipeline:
             ownerUserId=owner_user_id,
             actorShadowId=actor_shadow_id,
             threadId=context.thread.thread.id,
+            scope=_policy_scope(context.thread.friendshipId, context.thread.groupIds),
             proposedAction=ProposedAction(
                 category=draft.category,
                 targetService=draft.targetService,
@@ -405,6 +407,15 @@ class TurnPipeline:
             modelVersion=model_version,
             policyDecisionId=policy_decision_id or request.context.policyDecisionId,
         )
+
+
+def _policy_scope(
+    friendship_id: str | None, group_ids: list[str]
+) -> PolicyDecisionScope | None:
+    """Carry the scope the thread context supplied; never infer one (C-005 rev 2)."""
+    if friendship_id is None and not group_ids:
+        return None
+    return PolicyDecisionScope(friendshipId=friendship_id, groupIds=list(group_ids))
 
 
 def _handoff(

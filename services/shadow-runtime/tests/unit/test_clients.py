@@ -23,6 +23,7 @@ from shadow_runtime.models.capabilities import (
 from shadow_runtime.models.domain import (
     MemoryRetrievalRequest,
     PolicyDecisionRequest,
+    PolicyDecisionScope,
     ProposedAction,
     SafetyCheckRequest,
     ThreadContextRequest,
@@ -134,6 +135,8 @@ async def test_thread_context_posts_the_c005_request_and_parses_the_response():
                 "ownerDisplayName": "Dana Whitfield",
                 "recipientDisplayName": None,
                 "shadowConsent": None,
+                "friendshipId": None,
+                "groupIds": [],
                 "shadowId": "shadow_1",
                 "shadowName": "Dana's shadow",
                 "shadowTone": "plain",
@@ -153,6 +156,8 @@ async def test_thread_context_posts_the_c005_request_and_parses_the_response():
     assert response.shadowName == "Dana's shadow"
     assert response.shadowTone == "plain"
     assert response.firstShadowMessage is True
+    assert response.friendshipId is None
+    assert response.groupIds == []
 
 
 async def test_thread_context_missing_a_disclosure_field_is_malformed():
@@ -172,6 +177,8 @@ async def test_thread_context_missing_a_disclosure_field_is_malformed():
                 "messages": [],
                 "recipientDisplayName": None,
                 "shadowConsent": None,
+                "friendshipId": None,
+                "groupIds": [],
                 "shadowId": "shadow_1",
                 "shadowName": "Dana's shadow",
                 "shadowTone": "plain",
@@ -227,6 +234,7 @@ async def test_policy_decision_posts_the_c005_request():
             ownerUserId="user_1",
             actorShadowId="shadow_1",
             threadId="thread_1",
+            scope=PolicyDecisionScope(friendshipId="friendship_1", groupIds=["group_1"]),
             proposedAction=ProposedAction(
                 category="scheduling",
                 targetService="calendar",
@@ -238,6 +246,7 @@ async def test_policy_decision_posts_the_c005_request():
     )
 
     assert seen["path"] == "/internal/v1/policy-decisions"
+    assert seen["body"]["scope"] == {"friendshipId": "friendship_1", "groupIds": ["group_1"]}
     assert seen["body"]["proposedAction"]["category"] == "scheduling"
     assert response.decision == "ask"
 
