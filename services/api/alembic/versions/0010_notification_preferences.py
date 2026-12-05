@@ -1,6 +1,6 @@
 """Create the notification preference table.
 
-Revision ID: 0009_notification_preferences
+Revision ID: 0010_notification_preferences
 Revises: 0009_audit_events
 Create Date: 2026-12-05
 
