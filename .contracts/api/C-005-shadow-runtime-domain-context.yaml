@@ -1,0 +1,433 @@
+openapi: 3.1.0
+info:
+  title: C-005 Shadow Runtime Domain Context
+  version: 1.0.0
+  summary: Shadow Runtime to the API domain services.
+  description: |
+    Internal HTTP/JSON boundary between the Shadow Runtime and the API domain services it reads and
+    gates a turn with: Conversation Service thread context, Memory Service retrieval, Policy Engine
+    decisions, and Safety Service checks. Each operation carries typed input and returns a typed
+    result, or an RFC 9457 problem carrying the failure class the runtime maps to the fallback its
+    owning feature declares.
+
+    The runtime owns no domain record. It reads a thread, its participants, and its messages from
+    the Conversation Service, retrieves active memories from the Memory Service, asks the Policy
+    Engine for one decision, and asks the Safety Service to classify one message before delivery.
+    It never writes a Thread, Message, ShadowMemory, PolicyRule, Action, or Approval through this
+    boundary.
+
+    Transport is HTTPS over the private service network with mutual TLS; the boundary is never
+    exposed through the API gateway. Requests and responses are `application/json`, failures are
+    RFC 9457 `application/problem+json`, and timestamps are ISO-8601 UTC. Identifiers are opaque.
+    Each path is served by the domain service that owns the record it returns or the decision it
+    makes.
+  contact:
+    name: Umbra Platform
+    url: https://umbra.app
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+x-contract-id: C-005
+x-contract-status: frozen
+x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow]
+x-contract-transport:
+  protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
+  requestMediaType: application/json
+  responseMediaType: application/json
+  problemMediaType: application/problem+json
+  encoding: UTF-8
+  timestamps: ISO-8601 UTC, carried as date-time
+  identifiers: Opaque strings; callers never parse them
+x-contract-guarantees:
+  - Thread context returns only records the caller may read for the named thread.
+  - Memory retrieval returns only active memories for the named shadow, ranked for the turn.
+  - A policy decision is evaluated against the current rule set and carries the matched rule when one applies.
+  - A safety check never returns allow when its classifier is unavailable; it returns a typed failure instead.
+  - The runtime writes no domain record through this boundary.
+servers:
+  - url: https://domain-services.internal
+    description: Private service network, never exposed through the API gateway.
+security:
+  - mutualTLS: []
+tags:
+  - name: Thread context
+    description: Thread, participant, and message history for one turn.
+  - name: Memory retrieval
+    description: Active memories the turn may use, ranked for relevance.
+  - name: Policy decision
+    description: One deterministic allow, ask, or block decision for a proposed action.
+  - name: Safety check
+    description: One risk classification and delivery decision for a message.
+paths:
+  /internal/v1/thread-context:
+    post:
+      operationId: fetchThreadContext
+      summary: Fetch the thread context for one turn.
+      description: |
+        Returns the thread, its participants, and the most recent messages up to the requested
+        limit. Messages are ordered oldest to newest so the runtime appends the triggering message
+        to a stable history.
+      tags: [Thread context]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreadContextRequest'
+      responses:
+        '200':
+          description: The thread context for the turn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadContextResponse'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '404':
+          $ref: '#/components/responses/ThreadNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /internal/v1/memories/retrieve:
+    post:
+      operationId: retrieveMemories
+      summary: Retrieve active memories for one turn.
+      description: |
+        Returns active ShadowMemory records for the named shadow, ranked by relevance to the
+        retrieval text and recency. Deleted and corrected-away memories are never returned.
+      tags: [Memory retrieval]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryRetrievalRequest'
+      responses:
+        '200':
+          description: The ranked memories the turn may use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryRetrievalResponse'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /internal/v1/policy-decisions:
+    post:
+      operationId: requestPolicyDecision
+      summary: Request one deterministic policy decision.
+      description: |
+        Evaluates one proposed action for an owner against the current rule set. The result is
+        allow, ask, or block with a reason and, when a rule matched, the rule identifier and its
+        approval window. The engine is side-effect free and creates no Approval.
+      tags: [Policy decision]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyDecisionRequest'
+      responses:
+        '200':
+          description: The policy decision for the proposed action.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyDecisionResponse'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /internal/v1/safety-checks:
+    post:
+      operationId: runSafetyCheck
+      summary: Classify one message before delivery.
+      description: |
+        Classifies one incoming or outgoing message for self-harm, suicide, violence, sexual content
+        involving minors, and coercion. The delivery decision is allow, hold, or block; an
+        unavailable classifier is a typed failure rather than an allow.
+      tags: [Safety check]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyCheckRequest'
+      responses:
+        '200':
+          description: The safety classification and delivery decision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyCheckResponse'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+components:
+  securitySchemes:
+    mutualTLS:
+      type: mutualTLS
+      description: Service-to-service mutual TLS on the private network.
+  responses:
+    MalformedRequest:
+      description: The request is malformed or does not match the declared shape.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/DomainProblem'
+    ThreadNotFound:
+      description: No thread with the requested identifier exists.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/DomainProblem'
+    TooManyRequests:
+      description: The caller exceeded a rate limit.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/DomainProblem'
+    DependencyUnavailable:
+      description: The owning service or its backing store is unavailable, or the classifier cannot run.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/DomainProblem'
+  schemas:
+    ThreadContextRequest:
+      type: object
+      additionalProperties: false
+      description: One request for the thread context a turn needs.
+      required: [threadId, messageLimit]
+      properties:
+        threadId:
+          $ref: '../schemas/Thread.json#/properties/id'
+        messageLimit:
+          type: integer
+          minimum: 1
+          maximum: 200
+          description: Transport-only maximum number of recent messages to return.
+        beforeMessageId:
+          $ref: '../schemas/Message.json#/properties/id'
+    ThreadContextResponse:
+      type: object
+      additionalProperties: false
+      description: The thread, its participants, and recent messages for one turn.
+      required: [thread, participants, messages, generatedAt]
+      properties:
+        thread:
+          $ref: '../schemas/Thread.json'
+        participants:
+          type: array
+          maxItems: 20
+          description: Every participant in the thread.
+          items:
+            $ref: '../schemas/ThreadParticipant.json'
+        messages:
+          type: array
+          maxItems: 200
+          description: Recent messages ordered oldest to newest.
+          items:
+            $ref: '../schemas/Message.json'
+        generatedAt:
+          type: string
+          format: date-time
+          description: Transport-only time the context was assembled.
+    MemoryRetrievalRequest:
+      type: object
+      additionalProperties: false
+      description: One request for the active memories a turn may use.
+      required: [shadowId, threadId, query, limit]
+      properties:
+        shadowId:
+          $ref: '../schemas/Shadow.json#/properties/id'
+        threadId:
+          $ref: '../schemas/Thread.json#/properties/id'
+        query:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: Transport-only retrieval text composed from the turn; never logged or telemetered.
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Transport-only maximum number of memories to return.
+        kinds:
+          type: array
+          maxItems: 4
+          description: Transport-only memory kinds to include; absent means every kind.
+          items:
+            $ref: '../schemas/ShadowMemory.json#/properties/kind'
+    MemoryRetrievalResponse:
+      type: object
+      additionalProperties: false
+      description: The active memories the turn may use, in rank order.
+      required: [memories]
+      properties:
+        memories:
+          type: array
+          maxItems: 50
+          description: Active memories ranked by relevance and recency.
+          items:
+            $ref: '#/components/schemas/RetrievedMemory'
+    RetrievedMemory:
+      type: object
+      additionalProperties: false
+      description: One active memory with its relevance to the retrieval text.
+      required: [memory, relevance]
+      properties:
+        memory:
+          $ref: '../schemas/ShadowMemory.json'
+        relevance:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Transport-only relevance score for the retrieval text.
+    PolicyDecisionRequest:
+      type: object
+      additionalProperties: false
+      description: One proposed action to evaluate against the owner's current rules.
+      required: [ownerUserId, actorShadowId, threadId, proposedAction]
+      properties:
+        ownerUserId:
+          $ref: '../schemas/Action.json#/properties/ownerUserId'
+        actorShadowId:
+          $ref: '../schemas/Action.json#/properties/actorShadowId'
+        threadId:
+          $ref: '../schemas/Thread.json#/properties/id'
+        proposedAction:
+          $ref: '#/components/schemas/ProposedAction'
+    ProposedAction:
+      type: object
+      additionalProperties: false
+      description: The Action-shaped proposal the Policy Engine evaluates; nowhere is it executed.
+      required: [category, targetService, description, riskLevel, costCents]
+      properties:
+        category:
+          $ref: '../schemas/Action.json#/properties/category'
+        targetService:
+          $ref: '../schemas/Action.json#/properties/targetService'
+        description:
+          $ref: '../schemas/Action.json#/properties/description'
+        riskLevel:
+          $ref: '../schemas/Action.json#/properties/riskLevel'
+        costCents:
+          $ref: '../schemas/Action.json#/properties/costCents'
+    PolicyDecisionResponse:
+      type: object
+      additionalProperties: false
+      description: One deterministic policy decision with the rule that produced it, when one matched.
+      required: [decisionId, decision, reason, evaluatedAt]
+      properties:
+        decisionId:
+          type: string
+          description: Transport-only identifier for this decision; the runtime carries it as the turn's policyDecisionId.
+        decision:
+          $ref: '../schemas/PolicyRule.json#/properties/decision'
+        matchedRuleId:
+          $ref: '../schemas/PolicyRule.json#/properties/id'
+        approvalWindowMinutes:
+          $ref: '../schemas/PolicyRule.json#/properties/approvalWindowMinutes'
+        reason:
+          type: string
+          maxLength: 300
+          description: Transport-only explanation that never includes rule text or owner content.
+        evaluatedAt:
+          type: string
+          format: date-time
+          description: Transport-only time the decision was evaluated.
+    SafetyCheckRequest:
+      type: object
+      additionalProperties: false
+      description: One message to classify before delivery.
+      required: [threadId, senderType, direction, body, participantAgeStatus]
+      properties:
+        threadId:
+          $ref: '../schemas/Thread.json#/properties/id'
+        senderType:
+          $ref: '../schemas/Message.json#/properties/senderType'
+        direction:
+          type: string
+          enum: [incoming, outgoing]
+          description: Transport-only direction relative to the shadow that runs the turn.
+        body:
+          $ref: '../schemas/Message.json#/properties/body'
+        participantAgeStatus:
+          type: string
+          enum: [adult, minor, unknown]
+          description: Transport-only age status of the participant the check is made for.
+    SafetyCheckResponse:
+      type: object
+      additionalProperties: false
+      description: One risk classification and the delivery decision it produces.
+      required: [decision, riskCategory, severity, rationale, checkedAt]
+      properties:
+        decision:
+          type: string
+          enum: [allow, hold, block]
+          description: Transport-only delivery decision the Conversation Service applies.
+        riskCategory:
+          type: string
+          enum: [none, self_harm, suicide, violence, sexual_content_minors, coercion]
+          description: Transport-only risk category the classifier selected.
+        severity:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Transport-only severity score for the selected category.
+        rationale:
+          type: string
+          maxLength: 500
+          description: Transport-only rationale that never includes personal data.
+        checkedAt:
+          type: string
+          format: date-time
+          description: Transport-only time the check completed.
+    DomainProblem:
+      type: object
+      additionalProperties: false
+      description: RFC 9457 problem details with the internal domain-context failure class.
+      required: [type, title, status, detail, correlationId, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Stable URI that identifies the problem class.
+        title:
+          type: string
+          description: Short, human-readable summary of the problem class.
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP status code repeated in the body.
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+        instance:
+          type: string
+          format: uri
+          description: URI of the specific occurrence, when one is available.
+        correlationId:
+          type: string
+          description: Transport-only request correlation identifier.
+        code:
+          type: string
+          enum: [malformed_request, not_found, dependency_unavailable, rate_limited]
+          description: Typed failure class the runtime maps to its stated fallback.
