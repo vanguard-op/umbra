@@ -10,15 +10,23 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials
 from redis.asyncio import Redis
 
-from app.gateway.dependencies import get_app_settings, get_database
+from app.errors import ProblemException
+from app.gateway.dependencies import (
+    get_app_settings,
+    get_current_principal,
+    get_database,
+    get_session_store,
+)
+from app.gateway.principal import Principal, SessionStore, bearer_scheme
 from app.gateway.redis import get_redis
 from app.identity.config import get_identity_settings
 from app.identity.email import SmtpEmailSender
 from app.identity.events import LogAnalyticsEmitter
 from app.identity.passkeys import WebAuthnPasskeyService
-from app.identity.repository import IdentityStores, SqlUserStore
+from app.identity.repository import IdentityStores, SqlPasskeyStore, SqlUserStore
 from app.identity.service import IdentityService
 from app.identity.storage import S3PhotoStore
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore
@@ -49,9 +57,13 @@ async def get_identity_service(
             rp_name=identity_settings.webauthn_rp_name,
             allowed_origins=identity_settings.allowed_origins,
             challenge_ttl_seconds=identity_settings.challenge_ttl_seconds,
+            directory=SqlPasskeyStore(session),
         )
         service = IdentityService(
-            stores=IdentityStores(users=SqlUserStore(session)),
+            stores=IdentityStores(
+                users=SqlUserStore(session),
+                passkeys=SqlPasskeyStore(session),
+            ),
             shadows=shadow_service,
             policy=PolicyService.for_session(session),
             passkeys=passkeys,
@@ -74,3 +86,45 @@ async def get_identity_service(
 
 
 IdentityServiceDep = Annotated[IdentityService, Depends(get_identity_service)]
+
+
+async def get_optional_principal(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
+    ],
+    sessions: Annotated[SessionStore, Depends(get_session_store)],
+) -> Principal | None:
+    """Resolve a bearer token when present without making the route private.
+
+    Age Attestation serves an anonymous visitor and a signed-in pending account
+    (FEAT-001, Screen 2). A malformed or expired token is still rejected rather
+    than silently ignored.
+    """
+    if credentials is None:
+        return None
+    if credentials.scheme.lower() != "bearer":
+        raise ProblemException(status=401, detail="Authentication is required.")
+    principal = await sessions.resolve(credentials.credentials)
+    if principal is None:
+        raise ProblemException(
+            status=401,
+            detail="The access token is missing, expired, or invalid.",
+        )
+    return principal
+
+
+OptionalPrincipalDep = Annotated[Principal | None, Depends(get_optional_principal)]
+
+
+async def require_active_account(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    service: IdentityServiceDep,
+) -> Principal:
+    """Refuse a pending account from contact, messaging, or delegated action.
+
+    FEAT-001 keeps sign-in, profile edits, and Age Attestation open while a
+    pending account is blocked from every other owner action. A module applies
+    this dependency to the routes that list, send, or accept contact.
+    """
+    await service.ensure_active(user_id=principal.userId)
+    return principal

@@ -6,10 +6,11 @@ assertions can be verified without a password. Passkeys are discoverable, so the
 sign-in challenge returns no credential list and reveals nothing about whether an
 address belongs to an account.
 
-C-001 and ``schema.md`` declare no credential entity. The credential directory is
-therefore a private account record in the session cache, keyed by the credential
-identifier; it is written only after the attestation verifies and is never exposed
-by an API. Record it as a schema gap before the data model is frozen again.
+The credential directory is the ``PasskeyCredential`` table (``schema.md``;
+FEAT-001, NFR-013). It is written only after the attestation verifies, is updated
+with the signature counter and last-used time on every accepted assertion, and is
+removed with the account (NFR-031). Challenges stay in the session cache because
+they are single-use operational records, not schema entities.
 """
 
 from __future__ import annotations
@@ -30,7 +31,6 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
 from redis.asyncio import Redis
 
 _CHALLENGE_PREFIX = "auth:webauthn-challenge:"
-_CREDENTIAL_PREFIX = "auth:passkey:"
 _CHALLENGE_BYTES = 32
 _USER_HANDLE_BYTES = 24
 _TIMEOUT_MS = 300_000
@@ -270,6 +270,8 @@ class StoredCredential:
     public_key: bytes
     sign_count: int
     transports: tuple[str, ...]
+    created_at: datetime | None = None
+    last_used_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -279,11 +281,17 @@ class AssertionResult:
 
 
 class PasskeyDirectory(Protocol):
+    """The ``PasskeyCredential`` persistence the verifier depends on."""
+
     async def save(self, credential: StoredCredential) -> None: ...
 
     async def get(self, credential_id: str) -> StoredCredential | None: ...
 
-    async def update_counter(self, credential_id: str, sign_count: int) -> None: ...
+    async def record_assertion(
+        self, credential_id: str, *, sign_count: int, used_at: datetime
+    ) -> None: ...
+
+    async def delete_for_user(self, user_id: str) -> None: ...
 
 
 class PasskeyService(Protocol):
@@ -306,57 +314,6 @@ class PasskeyService(Protocol):
     ) -> None: ...
 
 
-class RedisPasskeyDirectory:
-    """Credential public keys keyed by credential id, held in the session cache."""
-
-    def __init__(self, redis: Redis) -> None:
-        self._redis = redis
-
-    async def save(self, credential: StoredCredential) -> None:
-        await self._redis.set(
-            f"{_CREDENTIAL_PREFIX}{credential.credential_id}",
-            json.dumps(
-                {
-                    "userId": credential.user_id,
-                    "publicKey": b64url_encode(credential.public_key),
-                    "signCount": credential.sign_count,
-                    "transports": list(credential.transports),
-                }
-            ),
-        )
-
-    async def get(self, credential_id: str) -> StoredCredential | None:
-        raw = await self._redis.get(f"{_CREDENTIAL_PREFIX}{credential_id}")
-        if raw is None:
-            return None
-        try:
-            payload = json.loads(raw)
-            return StoredCredential(
-                credential_id=credential_id,
-                user_id=str(payload["userId"]),
-                public_key=b64url_decode(payload["publicKey"]),
-                sign_count=int(payload["signCount"]),
-                transports=tuple(str(item) for item in payload.get("transports", [])),
-            )
-        except (KeyError, TypeError, ValueError) as exc:
-            raise PasskeyError("The stored credential is not readable.") from exc
-
-    async def update_counter(self, credential_id: str, sign_count: int) -> None:
-        raw = await self._redis.get(f"{_CREDENTIAL_PREFIX}{credential_id}")
-        if raw is None:
-            return
-        try:
-            payload = json.loads(raw)
-        except (TypeError, ValueError) as exc:
-            raise PasskeyError("The stored credential is not readable.") from exc
-        payload["signCount"] = sign_count
-        await self._redis.set(
-            f"{_CREDENTIAL_PREFIX}{credential_id}",
-            json.dumps(payload),
-            keepttl=True,
-        )
-
-
 @dataclass(frozen=True)
 class _ChallengeRecord:
     challenge: bytes
@@ -377,7 +334,7 @@ class WebAuthnPasskeyService:
         rp_name: str,
         allowed_origins: tuple[str, ...],
         challenge_ttl_seconds: int,
-        directory: PasskeyDirectory | None = None,
+        directory: PasskeyDirectory,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._redis = redis
@@ -385,7 +342,7 @@ class WebAuthnPasskeyService:
         self._rp_name = rp_name
         self._allowed_origins = frozenset(allowed_origins)
         self._challenge_ttl = challenge_ttl_seconds
-        self._directory = directory or RedisPasskeyDirectory(redis)
+        self._directory = directory
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def registration_options(self, email: str) -> Challenge:
@@ -472,11 +429,17 @@ class WebAuthnPasskeyService:
             and auth_data.sign_count <= stored.sign_count
         ):
             raise PasskeyError("The credential counter did not advance.")
-        if auth_data.sign_count:
-            await self._directory.update_counter(credential_id, auth_data.sign_count)
+        # A counter of zero means the authenticator does not support one; the
+        # last-used time still advances on every accepted assertion (FEAT-001).
+        await self._directory.record_assertion(
+            credential_id,
+            sign_count=auth_data.sign_count or stored.sign_count,
+            used_at=self._clock(),
+        )
         return AssertionResult(user_id=stored.user_id, sign_count=auth_data.sign_count)
 
     async def register_credential(self, *, user_id: str, verified: VerifiedCredential) -> None:
+        now = self._clock()
         await self._directory.save(
             StoredCredential(
                 credential_id=verified.credential_id,
@@ -484,6 +447,8 @@ class WebAuthnPasskeyService:
                 public_key=verified.public_key,
                 sign_count=verified.sign_count,
                 transports=verified.transports,
+                created_at=now,
+                last_used_at=now,
             )
         )
 

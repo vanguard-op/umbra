@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.gateway.principal import Principal, bearer_scheme, require_roles
-from app.identity.dependencies import IdentityServiceDep
+from app.identity.dependencies import IdentityServiceDep, OptionalPrincipalDep
 from app.identity.rate_limit import public_rate_limit
 from app.identity.schemas import (
     AgeAttestation,
@@ -59,9 +59,16 @@ _refresh_limit = public_rate_limit("refresh", limit=20, window_seconds=60)
 async def create_age_attestation(
     payload: AgeAttestationRequest,
     service: IdentityServiceDep,
+    principal: OptionalPrincipalDep,
 ) -> AgeAttestation:
-    """Record an adult statement and return the single-use registration token."""
-    return await service.create_age_attestation(is_adult=payload.is_adult)
+    """Record an adult statement and return the single-use registration token.
+
+    A signed-in pending account records the attestation here and becomes active
+    in the same session (FEAT-001, Screen 2).
+    """
+    return await service.create_age_attestation(
+        is_adult=payload.is_adult, principal=principal
+    )
 
 
 @router.post(

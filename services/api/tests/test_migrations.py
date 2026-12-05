@@ -18,7 +18,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import UniqueConstraint, create_engine, inspect
+from sqlalchemy import UniqueConstraint, create_engine, inspect, text
 
 from alembic import command
 from app.persistence import Base
@@ -26,7 +26,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0010_notification_preferences"
+HEAD_REVISION = "0011_passkey_credentials"
 
 EXPECTED_TABLES = {
     "actions",
@@ -39,6 +39,7 @@ EXPECTED_TABLES = {
     "invites",
     "messages",
     "notification_preferences",
+    "passkey_credentials",
     "policy_rules",
     "reports",
     "shadow_memories",
@@ -51,6 +52,7 @@ EXPECTED_TABLES = {
 # Connection belongs to the Phase 2 execution path and is not part of this spine.
 SCHEMA_TABLES = {
     "User": "users",
+    "PasskeyCredential": "passkey_credentials",
     "Shadow": "shadows",
     "ShadowMemory": "shadow_memories",
     "Friendship": "friendships",
@@ -121,6 +123,25 @@ def test_every_entity_property_exists_on_its_table(entity: str, table_name: str)
     assert columns - declared <= {"idempotency_key"}
 
 
+def test_passkey_credential_table_carries_every_declared_property() -> None:
+    """``schema.md`` PasskeyCredential backed FEAT-001's persistent directory."""
+    columns = Base.metadata.tables["passkey_credentials"].c
+
+    assert set(columns.keys()) == {
+        "id",
+        "user_id",
+        "credential_id",
+        "public_key",
+        "signature_counter",
+        "transports",
+        "created_at",
+        "last_used_at",
+    }
+    assert columns["credential_id"].nullable is False
+    assert columns["signature_counter"].nullable is False
+    assert columns["last_used_at"].nullable is False
+
+
 def test_action_idempotency_key_is_required_and_unique() -> None:
     table = Action.__table__
     column = table.c.idempotency_key
@@ -159,6 +180,45 @@ def test_migrations_run_from_an_empty_database_and_match_orm_metadata(
         engine.dispose()
 
     assert diff == []
+
+
+def test_passkey_migration_upgrades_from_the_previous_head(tmp_path: Path) -> None:
+    """An existing active account survives the pending-aware upgrade."""
+    url = f"sqlite:///{tmp_path / 'umbra.sqlite3'}"
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "0010_notification_preferences")
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users ("
+                    "id, display_name, email, photo_url, locale, role,"
+                    " age_attested_at, status, created_at"
+                    ") VALUES ("
+                    "'user-1', 'Dana Whitfield', 'dana@example.com', NULL,"
+                    " 'en-US', 'user', '2026-01-01 00:00:00', 'active',"
+                    " '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+
+        command.upgrade(config, "head")
+
+        columns = {
+            column["name"]: column for column in inspect(engine).get_columns("users")
+        }
+        assert columns["age_attested_at"]["nullable"] is True
+        assert "passkey_credentials" in inspect(engine).get_table_names()
+        with engine.connect() as connection:
+            retained = connection.scalar(
+                text("SELECT email FROM users WHERE id = 'user-1'")
+            )
+        assert retained == "dana@example.com"
+    finally:
+        engine.dispose()
 
 
 def test_alembic_logging_configuration_keeps_existing_loggers(

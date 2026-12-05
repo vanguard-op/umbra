@@ -1,15 +1,25 @@
-"""User and Shadow tables (``docs/Umbra/schema.md``; C-001).
+"""User, PasskeyCredential, and Shadow tables (``docs/Umbra/schema.md``; C-001).
 
-Identity owns the account holder, the one shadow each owner has, and the profile
-photo reference. The photo bytes live in the object store; the row stores only the
-authenticated reference (NFR-038).
+Identity owns the account holder, the WebAuthn passkeys registered to it, the one
+shadow each owner has, and the profile photo reference. A passkey that has never
+completed a sign-in carries its registration time as ``last_used_at``
+(FEAT-001, NFR-013). The photo bytes live in the object store; the row stores only
+the authenticated reference (NFR-038).
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.persistence.base import Base
@@ -35,7 +45,10 @@ class User(Base):
     photo_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     locale: Mapped[UserLocale] = mapped_column(enum_type(UserLocale, "user_locale"), nullable=False)
     role: Mapped[UserRole] = mapped_column(enum_type(UserRole, "user_role"), nullable=False)
-    age_attested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Null until the adult attestation is recorded; a pending account has no time.
+    age_attested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     status: Mapped[UserStatus] = mapped_column(enum_type(UserStatus, "user_status"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
@@ -47,6 +60,42 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    passkeys: Mapped[list[PasskeyCredential]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class PasskeyCredential(Base):
+    """One WebAuthn passkey an owner has registered for sign-in."""
+
+    __tablename__ = "passkey_credentials"
+    __table_args__ = (
+        UniqueConstraint("credential_id", name="uq_passkey_credentials_credential_id"),
+        CheckConstraint(
+            "signature_counter >= 0",
+            name="counter_non_negative",
+        ),
+        Index("ix_passkey_credentials_user_id", "user_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    credential_id: Mapped[str] = mapped_column(String(2048), nullable=False)
+    public_key: Mapped[str] = mapped_column(String(2048), nullable=False)
+    signature_counter: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    transports: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    last_used_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    user: Mapped[User] = relationship(back_populates="passkeys")
 
 
 class Shadow(Base):
