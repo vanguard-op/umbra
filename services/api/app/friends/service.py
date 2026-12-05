@@ -16,6 +16,7 @@ from app.errors import ProblemException
 from app.friends import repository
 from app.friends.counterparts import CounterpartDirectory
 from app.friends.events import FriendAnalytics
+from app.friends.invite_delivery import InviteDelivery
 from app.friends.pagination import decode_cursor, encode_cursor
 from app.friends.policy_scope import group_has_rule
 from app.friends.schemas import (
@@ -146,10 +147,12 @@ class FriendGraphService:
         self,
         database: Database,
         counterparts: CounterpartDirectory,
+        invites: InviteDelivery,
         analytics: FriendAnalytics | None = None,
     ) -> None:
         self._database = database
         self._counterparts = counterparts
+        self._invites = invites
         self._analytics = analytics or FriendAnalytics()
 
     async def list_friendships(
@@ -394,7 +397,8 @@ class FriendGraphService:
         token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
         now = datetime.now(UTC)
         async with self._database.unit_of_work() as uow:
-            if await self._counterparts.get(owner_id) is None:
+            owner = await self._counterparts.get(owner_id)
+            if owner is None:
                 raise _not_found("The account was not found.")
             invite = await repository.add_invite(
                 uow.session,
@@ -406,6 +410,15 @@ class FriendGraphService:
             )
             result = InviteLink(invite=_invite_view(invite), token=token)
         self._analytics.invite_sent(user_id=owner_id, status=InviteStatus.PENDING.value)
+        if payload.invitedEmail is not None:
+            # The invite is already committed; delivery runs outside the transaction
+            # so a provider failure records a receipt without undoing the invite.
+            await self._invites.send(
+                inviter_id=owner_id,
+                inviter_display_name=owner.displayName,
+                invitee_email=payload.invitedEmail,
+                invite_token=token,
+            )
         return result
 
     async def get_invite_context(self, *, token: str) -> InviteContext:

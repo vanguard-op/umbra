@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response
 from fastapi.responses import JSONResponse
 
 from app.friends.counterparts import IdentityCounterparts
+from app.friends.invite_delivery import NotificationInviteDelivery
 from app.friends.schemas import (
     AddFriendGroupMemberRequest,
     BlockModel,
@@ -44,6 +45,7 @@ from app.gateway.dependencies import (
 )
 from app.gateway.idempotency import IdempotencyStore, request_fingerprint
 from app.identity.dependencies import IdentityServiceDep
+from app.notifications.dependencies import NotificationServiceDep
 from app.persistence.database import Database
 from app.persistence.models.enums import FriendshipStatus, InviteStatus
 
@@ -56,10 +58,16 @@ IdempotencyKeyDep = Annotated[str, Depends(require_idempotency_key)]
 
 
 def get_friend_graph_service(
-    database: DatabaseDep, identity: IdentityServiceDep
+    database: DatabaseDep,
+    identity: IdentityServiceDep,
+    notifications: NotificationServiceDep,
 ) -> FriendGraphService:
-    """Build the module service around the process database and identity service."""
-    return FriendGraphService(database, IdentityCounterparts(identity))
+    """Build the module service around the process database, identity, and notifications."""
+    return FriendGraphService(
+        database,
+        IdentityCounterparts(identity),
+        NotificationInviteDelivery(notifications),
+    )
 
 
 ServiceDep = Annotated[FriendGraphService, Depends(get_friend_graph_service)]
