@@ -18,6 +18,7 @@ EVT_INVITE_SENT = "EVT-005"
 EVT_FRIEND_REQUEST_RECEIVED = "EVT-006"
 EVT_FRIEND_REQUEST_ACCEPTED = "EVT-007"
 EVT_SHADOW_CONSENT_GRANTED = "EVT-008"
+EVT_CONSENT_WITHDRAWN = "EVT-022"
 
 
 class FriendAnalytics:
@@ -62,6 +63,15 @@ class FriendAnalytics:
         self._emit(
             "shadow_consent_granted",
             EVT_SHADOW_CONSENT_GRANTED,
+            user_id,
+            shadowConsent=shadow_consent,
+        )
+
+    def consent_withdrawn(self, *, user_id: str, shadow_consent: str) -> None:
+        """EVT-022: a recipient withdraws shadow consent (FEAT-010)."""
+        self._emit(
+            "consent_withdrawn",
+            EVT_CONSENT_WITHDRAWN,
             user_id,
             shadowConsent=shadow_consent,
         )

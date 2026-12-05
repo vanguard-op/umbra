@@ -973,3 +973,21 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
             decode_cursor(cursor)
         except ValueError as exc:
             raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+
+
+async def close_shadow_threads_for_pair(
+    session: AsyncSession, *, first_user_id: str, second_user_id: str
+) -> list[str]:
+    """Close every open shadow thread a pair shares, inside the caller's unit of work.
+
+    The friend graph calls this when shadow consent is withdrawn, so the consent
+    change and the thread close commit together (FEAT-010; C-001). A closed thread
+    is read-only: the message path refuses it and a later turn cannot reopen it.
+    Returns the identifiers of the threads it closed.
+    """
+    threads = await repository.list_open_threads_for_pair(
+        session, first_user_id=first_user_id, second_user_id=second_user_id
+    )
+    for thread in threads:
+        thread.status = ThreadStatus.CLOSED
+    return [thread.id for thread in threads]

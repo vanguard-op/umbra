@@ -12,6 +12,7 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from app.conversations.service import close_shadow_threads_for_pair
 from app.errors import ProblemException
 from app.friends import repository
 from app.friends.counterparts import CounterpartDirectory
@@ -342,9 +343,23 @@ class FriendGraphService:
                 )
             changed = friendship.shadow_consent != payload.shadowConsent
             friendship.shadow_consent = payload.shadowConsent
+            withdrawn = changed and payload.shadowConsent == ShadowConsent.NONE
+            if payload.shadowConsent == ShadowConsent.NONE:
+                # FEAT-010: withdrawal stops agent contact at once. The current
+                # thread closes inside this unit of work so the consent change and
+                # the read-only thread commit together (C-001).
+                await close_shadow_threads_for_pair(
+                    uow.session,
+                    first_user_id=friendship.requester_id,
+                    second_user_id=friendship.addressee_id,
+                )
             result = _friendship_model(friendship)
         if changed and payload.shadowConsent != ShadowConsent.NONE:
             self._analytics.shadow_consent_granted(
+                user_id=user_id, shadow_consent=payload.shadowConsent.value
+            )
+        elif withdrawn:
+            self._analytics.consent_withdrawn(
                 user_id=user_id, shadow_consent=payload.shadowConsent.value
             )
         return result
