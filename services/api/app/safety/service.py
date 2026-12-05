@@ -28,7 +28,8 @@ from app.conversations.schemas import ThreadContextRequest
 from app.conversations.service import ConversationService
 from app.errors import ProblemException
 from app.persistence.database import Database
-from app.persistence.models.enums import ParticipantRole, ReportStatus
+from app.persistence.models._common import new_identifier
+from app.persistence.models.enums import ParticipantRole, ReportSource, ReportStatus
 from app.safety.classifier import (
     Classification,
     ClassifierUnavailable,
@@ -168,6 +169,10 @@ class ReportService:
         now = self._clock()
         report = Report(
             reporter_user_id=user_id,
+            # The pseudonymous reference is minted now and survives account
+            # deletion, so the case keeps a stable reporter without identity.
+            reporter_ref=new_identifier(),
+            source=ReportSource.USER,
             thread_id=payload.thread_id,
             message_id=payload.message_id,
             category=payload.category,

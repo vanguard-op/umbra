@@ -1,7 +1,7 @@
 """Add the owner time zone.
 
-Revision ID: 0014_user_time_zone
-Revises: 0013_memory_source_message
+Revision ID: 0015_user_time_zone
+Revises: 0014_message_holds
 Create Date: 2026-12-05
 
 C-001 revision 3 adds ``User.timeZone`` (FEAT-001, FEAT-005, FEAT-012). The
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0014_user_time_zone"
-down_revision: str | Sequence[str] | None = "0013_memory_source_message"
+revision: str = "0015_user_time_zone"
+down_revision: str | Sequence[str] | None = "0014_message_holds"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
