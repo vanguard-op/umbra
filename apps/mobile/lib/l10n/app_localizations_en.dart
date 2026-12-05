@@ -1653,4 +1653,572 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get inviteActionError =>
       'The invitation could not be created. Try again.';
+
+  @override
+  String get policyTitle => 'Policy';
+
+  @override
+  String get policyIntro =>
+      'What your shadow may do, and the rules that narrow it.';
+
+  @override
+  String get policyDefaultsHeading => 'When no rule matches';
+
+  @override
+  String get policyDefaultsBody =>
+      'These decisions apply wherever you have not set a rule. When two rules match, the more specific one wins.';
+
+  @override
+  String get policyAddRule => 'Add rule';
+
+  @override
+  String get policyFilterLabel => 'Filter rules by action';
+
+  @override
+  String get policyFilterAll => 'All';
+
+  @override
+  String get policyRulesHeading => 'Your rules';
+
+  @override
+  String get policyEmptyTitle => 'No rules yet.';
+
+  @override
+  String get policyEmptyBody =>
+      'Only the defaults above apply. Add a rule to narrow one action or one relationship.';
+
+  @override
+  String get policyEmptyAction => 'Add rule';
+
+  @override
+  String get policyFilteredEmptyTitle => 'No rules for this action.';
+
+  @override
+  String get policyFilteredEmptyBody =>
+      'Try another action, or add a rule for this one.';
+
+  @override
+  String get policyFilteredEmptyAction => 'Show all rules';
+
+  @override
+  String get policyLoadError =>
+      'Policy could not load. Check your connection and try again.';
+
+  @override
+  String get policyLoading => 'Loading policy';
+
+  @override
+  String get policyOfflineTitle => 'You\'re offline';
+
+  @override
+  String get policyOfflineBody =>
+      'Showing the rules from your last visit. Editing resumes when you reconnect.';
+
+  @override
+  String policyRowSpend(String amount) {
+    return 'Up to $amount';
+  }
+
+  @override
+  String policyRowQuiet(String window) {
+    return 'Quiet hours $window';
+  }
+
+  @override
+  String get policyRowNoQuiet => 'No quiet hours';
+
+  @override
+  String policyRowOpen(String summary) {
+    return 'Edit rule: $summary';
+  }
+
+  @override
+  String get policyCategoryMessaging => 'Messaging';
+
+  @override
+  String get policyCategoryScheduling => 'Scheduling';
+
+  @override
+  String get policyCategoryPurchases => 'Purchases';
+
+  @override
+  String get policyCategoryDataSharing => 'Data sharing';
+
+  @override
+  String get policyDecisionAllow => 'Allow';
+
+  @override
+  String get policyDecisionAsk => 'Ask first';
+
+  @override
+  String get policyDecisionBlock => 'Block';
+
+  @override
+  String get policyScopeEveryone => 'Everyone';
+
+  @override
+  String get policyScopeCategory => 'This action only';
+
+  @override
+  String policyScopeGroup(String name) {
+    return 'Group $name';
+  }
+
+  @override
+  String get policyScopeRemoved => 'Removed friend or group';
+
+  @override
+  String get ruleEditorNewTitle => 'New rule';
+
+  @override
+  String get ruleEditorEditTitle => 'Edit rule';
+
+  @override
+  String get ruleEditorBackPolicy => 'Back to policy';
+
+  @override
+  String get ruleEditorIntro =>
+      'Choose who the rule applies to, the action it covers, and what your shadow may do.';
+
+  @override
+  String get ruleEditorScopeLabel => 'Applies to';
+
+  @override
+  String get ruleEditorScopeGlobal => 'Everyone';
+
+  @override
+  String get ruleEditorScopeCategory => 'This action only';
+
+  @override
+  String ruleEditorScopeFriend(String name) {
+    return 'Friend — $name';
+  }
+
+  @override
+  String ruleEditorScopeGroup(String name) {
+    return 'Group — $name';
+  }
+
+  @override
+  String get ruleEditorScopeRemoved => 'Removed friend or group';
+
+  @override
+  String get ruleEditorCategoryLabel => 'Action';
+
+  @override
+  String get ruleEditorCategoryPlaceholder => 'Choose an action';
+
+  @override
+  String get ruleEditorDecisionLegend => 'Decision';
+
+  @override
+  String get ruleEditorDecisionAllow => 'Allow';
+
+  @override
+  String get ruleEditorDecisionAllowBody => 'Act without asking you.';
+
+  @override
+  String get ruleEditorDecisionAsk => 'Ask me first';
+
+  @override
+  String get ruleEditorDecisionAskBody =>
+      'Create an approval before anything happens.';
+
+  @override
+  String get ruleEditorDecisionBlock => 'Block';
+
+  @override
+  String get ruleEditorDecisionBlockBody =>
+      'Refuse the action and explain the boundary.';
+
+  @override
+  String get ruleEditorSummaryLabel => 'Rule summary';
+
+  @override
+  String get ruleEditorSummaryScopeGlobal => 'Everyone';
+
+  @override
+  String ruleEditorSummaryScopeCategory(String category) {
+    return '$category everywhere';
+  }
+
+  @override
+  String ruleEditorSummaryScopeFriend(String name) {
+    return 'Your friend $name';
+  }
+
+  @override
+  String ruleEditorSummaryScopeGroup(String name) {
+    return 'The group $name';
+  }
+
+  @override
+  String get ruleEditorSummaryChoose => 'Choose an action to see the rule.';
+
+  @override
+  String ruleEditorSummaryDecision(String decision, String category) {
+    return '$decision for $category';
+  }
+
+  @override
+  String ruleEditorSummarySpend(String amount) {
+    return 'up to $amount';
+  }
+
+  @override
+  String ruleEditorSummaryQuiet(String window) {
+    return 'Quiet hours $window';
+  }
+
+  @override
+  String get ruleEditorSummaryQuietInvalid => 'Quiet hours incomplete';
+
+  @override
+  String get ruleEditorSummaryNoQuiet => 'No quiet hours';
+
+  @override
+  String get ruleEditorSpendLabel => 'Spend limit (cents)';
+
+  @override
+  String get ruleEditorSpendHint =>
+      'Applies to purchases. Leave blank for no limit.';
+
+  @override
+  String get ruleEditorSpendRemoveHint =>
+      'Saving with this blank removes the spend limit.';
+
+  @override
+  String get ruleEditorSpendError =>
+      'Enter a whole number of cents, or leave it blank.';
+
+  @override
+  String get ruleEditorQuietHeading => 'Quiet hours';
+
+  @override
+  String get ruleEditorQuietIntro =>
+      'Shadow contact with you is held during this window.';
+
+  @override
+  String ruleEditorQuietTimeZone(String zone) {
+    return 'Times use your time zone ($zone).';
+  }
+
+  @override
+  String get ruleEditorQuietStart => 'Start';
+
+  @override
+  String get ruleEditorQuietEnd => 'End';
+
+  @override
+  String get ruleEditorQuietHint => 'HH:MM';
+
+  @override
+  String get ruleEditorQuietNotSet => 'No quiet window applies.';
+
+  @override
+  String get ruleEditorQuietEqual =>
+      'Start and end match, so no quiet window applies.';
+
+  @override
+  String get ruleEditorQuietOvernight =>
+      'This window runs overnight and ends the next day.';
+
+  @override
+  String get ruleEditorQuietDaytime =>
+      'This window starts and ends on the same day.';
+
+  @override
+  String get ruleEditorQuietInvalid => 'Enter both times, or leave both empty.';
+
+  @override
+  String get ruleEditorSave => 'Save rule';
+
+  @override
+  String get ruleEditorSaveError =>
+      'The rule could not be saved. Check your connection and try again.';
+
+  @override
+  String get ruleEditorDelete => 'Delete rule';
+
+  @override
+  String get ruleEditorDeleteTitle => 'Delete this rule?';
+
+  @override
+  String ruleEditorDeleteBody(String category, String scope) {
+    return 'The broader rule or the default takes over for $category at $scope.';
+  }
+
+  @override
+  String get ruleEditorDeleteCancel => 'Keep rule';
+
+  @override
+  String get ruleEditorDeleteConfirm => 'Delete rule';
+
+  @override
+  String get ruleEditorDeleteError => 'The rule could not be deleted.';
+
+  @override
+  String get ruleEditorConflictTitle => 'A more specific rule wins.';
+
+  @override
+  String ruleEditorConflictBody(String scope, String category) {
+    return '$scope is more specific for $category. This rule still applies everywhere that one does not.';
+  }
+
+  @override
+  String get ruleEditorConflictOnSaveTitle =>
+      'A rule already covers this scope.';
+
+  @override
+  String get ruleEditorConflictOnSaveBody =>
+      'Change the action or the scope, then save again.';
+
+  @override
+  String get ruleEditorLoadError =>
+      'This rule could not load. Go back to Policy and try again.';
+
+  @override
+  String get ruleEditorMissingTitle => 'This rule no longer exists.';
+
+  @override
+  String get ruleEditorMissingBody =>
+      'It may have been deleted from another device.';
+
+  @override
+  String get ruleEditorLoading => 'Loading rule';
+
+  @override
+  String get memoryTitle => 'Shadow memory';
+
+  @override
+  String get memoryIntro =>
+      'What your shadow carries between conversations. Correct anything that is wrong, or remove what you no longer want it to use.';
+
+  @override
+  String get memoryAdd => 'Add memory';
+
+  @override
+  String get memoryAddTitle => 'Add a memory';
+
+  @override
+  String get memoryEditTitle => 'Edit memory';
+
+  @override
+  String memoryRowOpen(String kind) {
+    return 'Edit memory: $kind';
+  }
+
+  @override
+  String get memorySource => 'From a conversation';
+
+  @override
+  String get memorySourceOpen => 'Open conversation';
+
+  @override
+  String get memorySourceRemoved => 'No source conversation is linked.';
+
+  @override
+  String memoryUpdated(String when) {
+    return 'Updated $when';
+  }
+
+  @override
+  String get memoryKindLabel => 'Kind';
+
+  @override
+  String get memoryKindPreference => 'Preference';
+
+  @override
+  String get memoryKindBoundary => 'Boundary';
+
+  @override
+  String get memoryKindRelationship => 'Relationship';
+
+  @override
+  String get memoryKindFact => 'Fact';
+
+  @override
+  String get memoryStatusProposed => 'Proposed';
+
+  @override
+  String get memoryStatusCorrected => 'Corrected';
+
+  @override
+  String get memoryContentLabel => 'Memory';
+
+  @override
+  String get memoryContentHint =>
+      'A short statement your shadow can use later.';
+
+  @override
+  String get memoryLongError => 'Shorten this to 500 characters or fewer.';
+
+  @override
+  String memoryCount(int length) {
+    return '$length of 500 characters';
+  }
+
+  @override
+  String get memorySave => 'Save memory';
+
+  @override
+  String get memoryConfirm => 'Confirm memory';
+
+  @override
+  String get memoryProposedNote =>
+      'Proposed — saving confirms it and your shadow can use it.';
+
+  @override
+  String get memorySaved => 'Memory saved.';
+
+  @override
+  String get memoryDeleted => 'Memory deleted.';
+
+  @override
+  String get memoryCancel => 'Cancel';
+
+  @override
+  String get memoryDelete => 'Delete memory';
+
+  @override
+  String get memoryDeleteTitle => 'Delete this memory?';
+
+  @override
+  String get memoryDeleteBody =>
+      'Your shadow stops using it right away, and it leaves retrieval within seven days.';
+
+  @override
+  String get memoryDeleteCancel => 'Keep memory';
+
+  @override
+  String get memoryDeleteConfirm => 'Delete memory';
+
+  @override
+  String get memoryEmptyTitle => 'Your shadow has no memory yet.';
+
+  @override
+  String get memoryEmptyBody =>
+      'When you tell it something worth keeping, it will appear here for you to review.';
+
+  @override
+  String get memoryEmptyAction => 'Add a memory';
+
+  @override
+  String get memoryLoadError =>
+      'Memory could not load. Check your connection and try again.';
+
+  @override
+  String get memorySaveError => 'The memory could not be saved.';
+
+  @override
+  String get memoryDeleteError => 'The memory could not be deleted.';
+
+  @override
+  String get memoryLoading => 'Loading memory';
+
+  @override
+  String get memoryOfflineTitle => 'You\'re offline';
+
+  @override
+  String get memoryOfflineBody =>
+      'Showing the memories from your last visit. Editing resumes when you reconnect.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsBackHome => 'Back to home';
+
+  @override
+  String get settingsIntro =>
+      'Your name, your language, and the controls around your shadow.';
+
+  @override
+  String get settingsProfileHeading => 'Your profile';
+
+  @override
+  String get settingsProfileIntro =>
+      'Friends see your name. Your shadow follows your language and time zone.';
+
+  @override
+  String get settingsEmailLabel => 'Email';
+
+  @override
+  String get settingsEmailHint =>
+      'Used to sign in. Contact support to change it.';
+
+  @override
+  String get settingsSaveProfile => 'Save profile';
+
+  @override
+  String get settingsProfileSaved => 'Profile saved.';
+
+  @override
+  String get settingsProfileError => 'Your profile could not be saved.';
+
+  @override
+  String get settingsControlsHeading => 'Controls';
+
+  @override
+  String get settingsPolicyTitle => 'Policy';
+
+  @override
+  String get settingsPolicyAction =>
+      'Set what your shadow may decide, for everyone or one relationship.';
+
+  @override
+  String get settingsMemoryTitle => 'Shadow memory';
+
+  @override
+  String get settingsMemoryAction =>
+      'Read, correct, and remove what your shadow remembers about you.';
+
+  @override
+  String get settingsPrivacyTitle => 'Privacy and data';
+
+  @override
+  String get settingsPrivacyAction => 'Review your data controls';
+
+  @override
+  String get settingsPrivacyHeading => 'Privacy and data';
+
+  @override
+  String get settingsPrivacyIntro =>
+      'Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory.';
+
+  @override
+  String get settingsPrivacyAnalyticsLabel =>
+      'Share anonymous product analytics';
+
+  @override
+  String get settingsPrivacyAnalyticsBody =>
+      'Usage counts show us which screens fail. They never include your name, email, messages, or memories.';
+
+  @override
+  String get settingsPrivacyAnalyticsSaved =>
+      'Analytics preference saved on this device.';
+
+  @override
+  String get settingsPrivacyClose => 'Close';
+
+  @override
+  String get settingsSignOut => 'Sign out';
+
+  @override
+  String get settingsSignOutHint =>
+      'You will need your passkey or a one-time email code to sign back in.';
+
+  @override
+  String get settingsLoading => 'Loading settings';
+
+  @override
+  String get settingsOfflineTitle => 'You\'re offline';
+
+  @override
+  String get settingsOfflineBody =>
+      'Showing the values from your last visit. Changes cannot save until you reconnect.';
+
+  @override
+  String get settingsLoadError =>
+      'Settings could not load. Check your connection and try again.';
 }

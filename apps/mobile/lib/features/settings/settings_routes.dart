@@ -1,0 +1,11 @@
+/// The Screen 18 destination and the two settings paths it opens
+/// (FEAT-005, FEAT-012, FEAT-002).
+///
+/// Settings is a root drill-down from Home, not a shell tab, so its app bar owns
+/// the back action.
+abstract final class SettingsRoutes {
+  static const settings = '/settings';
+  static const name = 'settings';
+  static const policy = '/settings/policy';
+  static const memory = '/settings/memory';
+}

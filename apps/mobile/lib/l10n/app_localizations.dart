@@ -2919,6 +2919,990 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The invitation could not be created. Try again.'**
   String get inviteActionError;
+
+  /// Screen 12 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy'**
+  String get policyTitle;
+
+  /// Screen 12 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'What your shadow may do, and the rules that narrow it.'**
+  String get policyIntro;
+
+  /// Screen 12 default-policy card heading and visual focus.
+  ///
+  /// In en, this message translates to:
+  /// **'When no rule matches'**
+  String get policyDefaultsHeading;
+
+  /// Screen 12 default-policy card explanation of scope precedence.
+  ///
+  /// In en, this message translates to:
+  /// **'These decisions apply wherever you have not set a rule. When two rules match, the more specific one wins.'**
+  String get policyDefaultsBody;
+
+  /// Screen 12 action that opens a new rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Add rule'**
+  String get policyAddRule;
+
+  /// Accessible label for the Screen 12 category filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter rules by action'**
+  String get policyFilterLabel;
+
+  /// Screen 12 filter option that shows every rule.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get policyFilterAll;
+
+  /// Screen 12 rules section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rules'**
+  String get policyRulesHeading;
+
+  /// Screen 12 Empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules yet.'**
+  String get policyEmptyTitle;
+
+  /// Screen 12 Empty state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the defaults above apply. Add a rule to narrow one action or one relationship.'**
+  String get policyEmptyBody;
+
+  /// Screen 12 Empty state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Add rule'**
+  String get policyEmptyAction;
+
+  /// Screen 12 state when the selected category has no rule.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules for this action.'**
+  String get policyFilteredEmptyTitle;
+
+  /// Screen 12 filtered-empty supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another action, or add a rule for this one.'**
+  String get policyFilteredEmptyBody;
+
+  /// Screen 12 action that clears the category filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all rules'**
+  String get policyFilteredEmptyAction;
+
+  /// Screen 12 Error state message.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy could not load. Check your connection and try again.'**
+  String get policyLoadError;
+
+  /// Screen 12 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading policy'**
+  String get policyLoading;
+
+  /// Screen 12 Offline notice title.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get policyOfflineTitle;
+
+  /// Screen 12 Offline notice body.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the rules from your last visit. Editing resumes when you reconnect.'**
+  String get policyOfflineBody;
+
+  /// Screen 12 rule row spend-limit summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {amount}'**
+  String policyRowSpend(String amount);
+
+  /// Screen 12 rule row quiet-window summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours {window}'**
+  String policyRowQuiet(String window);
+
+  /// Screen 12 rule row when no quiet window applies.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiet hours'**
+  String get policyRowNoQuiet;
+
+  /// Accessible label for a Screen 12 rule row that opens the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit rule: {summary}'**
+  String policyRowOpen(String summary);
+
+  /// Action category label for messaging.
+  ///
+  /// In en, this message translates to:
+  /// **'Messaging'**
+  String get policyCategoryMessaging;
+
+  /// Action category label for scheduling.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling'**
+  String get policyCategoryScheduling;
+
+  /// Action category label for purchases.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases'**
+  String get policyCategoryPurchases;
+
+  /// Action category label for data sharing.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sharing'**
+  String get policyCategoryDataSharing;
+
+  /// Decision label for allow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get policyDecisionAllow;
+
+  /// Decision label for ask.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask first'**
+  String get policyDecisionAsk;
+
+  /// Decision label for block.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get policyDecisionBlock;
+
+  /// Scope label for an account-wide rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get policyScopeEveryone;
+
+  /// Scope label for a category-scoped rule.
+  ///
+  /// In en, this message translates to:
+  /// **'This action only'**
+  String get policyScopeCategory;
+
+  /// Scope label for a friend-group rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Group {name}'**
+  String policyScopeGroup(String name);
+
+  /// Scope label when the friendship or group is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed friend or group'**
+  String get policyScopeRemoved;
+
+  /// Screen 13 app bar title for a new rule.
+  ///
+  /// In en, this message translates to:
+  /// **'New rule'**
+  String get ruleEditorNewTitle;
+
+  /// Screen 13 app bar title for an existing rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit rule'**
+  String get ruleEditorEditTitle;
+
+  /// Screen 13 back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to policy'**
+  String get ruleEditorBackPolicy;
+
+  /// Screen 13 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who the rule applies to, the action it covers, and what your shadow may do.'**
+  String get ruleEditorIntro;
+
+  /// Screen 13 scope select label.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to'**
+  String get ruleEditorScopeLabel;
+
+  /// Screen 13 scope option for the whole account.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get ruleEditorScopeGlobal;
+
+  /// Screen 13 scope option for an existing category-scoped rule.
+  ///
+  /// In en, this message translates to:
+  /// **'This action only'**
+  String get ruleEditorScopeCategory;
+
+  /// Screen 13 scope option for one friendship.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend — {name}'**
+  String ruleEditorScopeFriend(String name);
+
+  /// Screen 13 scope option for one friend group.
+  ///
+  /// In en, this message translates to:
+  /// **'Group — {name}'**
+  String ruleEditorScopeGroup(String name);
+
+  /// Screen 13 scope option when the friendship or group is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed friend or group'**
+  String get ruleEditorScopeRemoved;
+
+  /// Screen 13 category select label.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get ruleEditorCategoryLabel;
+
+  /// Screen 13 category select placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an action'**
+  String get ruleEditorCategoryPlaceholder;
+
+  /// Screen 13 decision control legend.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision'**
+  String get ruleEditorDecisionLegend;
+
+  /// Screen 13 allow decision label.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get ruleEditorDecisionAllow;
+
+  /// Screen 13 allow decision explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Act without asking you.'**
+  String get ruleEditorDecisionAllowBody;
+
+  /// Screen 13 ask decision label.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask me first'**
+  String get ruleEditorDecisionAsk;
+
+  /// Screen 13 ask decision explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an approval before anything happens.'**
+  String get ruleEditorDecisionAskBody;
+
+  /// Screen 13 block decision label.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get ruleEditorDecisionBlock;
+
+  /// Screen 13 block decision explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse the action and explain the boundary.'**
+  String get ruleEditorDecisionBlockBody;
+
+  /// Screen 13 live summary label.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule summary'**
+  String get ruleEditorSummaryLabel;
+
+  /// Screen 13 summary for an account-wide rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get ruleEditorSummaryScopeGlobal;
+
+  /// Screen 13 summary for a category-scoped rule.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} everywhere'**
+  String ruleEditorSummaryScopeCategory(String category);
+
+  /// Screen 13 summary for a friendship rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Your friend {name}'**
+  String ruleEditorSummaryScopeFriend(String name);
+
+  /// Screen 13 summary for a group rule.
+  ///
+  /// In en, this message translates to:
+  /// **'The group {name}'**
+  String ruleEditorSummaryScopeGroup(String name);
+
+  /// Screen 13 summary before a category is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an action to see the rule.'**
+  String get ruleEditorSummaryChoose;
+
+  /// Screen 13 summary of the selected decision and category.
+  ///
+  /// In en, this message translates to:
+  /// **'{decision} for {category}'**
+  String ruleEditorSummaryDecision(String decision, String category);
+
+  /// Screen 13 summary of the spend limit.
+  ///
+  /// In en, this message translates to:
+  /// **'up to {amount}'**
+  String ruleEditorSummarySpend(String amount);
+
+  /// Screen 13 summary of the quiet window.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours {window}'**
+  String ruleEditorSummaryQuiet(String window);
+
+  /// Screen 13 summary when the quiet fields are invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours incomplete'**
+  String get ruleEditorSummaryQuietInvalid;
+
+  /// Screen 13 summary when no quiet window applies.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiet hours'**
+  String get ruleEditorSummaryNoQuiet;
+
+  /// Screen 13 spend limit field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend limit (cents)'**
+  String get ruleEditorSpendLabel;
+
+  /// Screen 13 spend limit helper.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to purchases. Leave blank for no limit.'**
+  String get ruleEditorSpendHint;
+
+  /// Screen 13 spend helper when a saved limit can be cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving with this blank removes the spend limit.'**
+  String get ruleEditorSpendRemoveHint;
+
+  /// Screen 13 spend validation message.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number of cents, or leave it blank.'**
+  String get ruleEditorSpendError;
+
+  /// Screen 13 quiet hours heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours'**
+  String get ruleEditorQuietHeading;
+
+  /// Screen 13 quiet hours explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow contact with you is held during this window.'**
+  String get ruleEditorQuietIntro;
+
+  /// Screen 13 quiet hours zone note.
+  ///
+  /// In en, this message translates to:
+  /// **'Times use your time zone ({zone}).'**
+  String ruleEditorQuietTimeZone(String zone);
+
+  /// Screen 13 quiet start field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get ruleEditorQuietStart;
+
+  /// Screen 13 quiet end field label.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get ruleEditorQuietEnd;
+
+  /// Screen 13 quiet time field format hint.
+  ///
+  /// In en, this message translates to:
+  /// **'HH:MM'**
+  String get ruleEditorQuietHint;
+
+  /// Screen 13 Quiet hours Not set state.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiet window applies.'**
+  String get ruleEditorQuietNotSet;
+
+  /// Screen 13 Quiet hours Equal state.
+  ///
+  /// In en, this message translates to:
+  /// **'Start and end match, so no quiet window applies.'**
+  String get ruleEditorQuietEqual;
+
+  /// Screen 13 Quiet hours Overnight state.
+  ///
+  /// In en, this message translates to:
+  /// **'This window runs overnight and ends the next day.'**
+  String get ruleEditorQuietOvernight;
+
+  /// Screen 13 quiet window within one day.
+  ///
+  /// In en, this message translates to:
+  /// **'This window starts and ends on the same day.'**
+  String get ruleEditorQuietDaytime;
+
+  /// Screen 13 Quiet hours Invalid state.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both times, or leave both empty.'**
+  String get ruleEditorQuietInvalid;
+
+  /// Screen 13 primary action.
+  ///
+  /// In en, this message translates to:
+  /// **'Save rule'**
+  String get ruleEditorSave;
+
+  /// Screen 13 Error state message.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule could not be saved. Check your connection and try again.'**
+  String get ruleEditorSaveError;
+
+  /// Screen 13 delete action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete rule'**
+  String get ruleEditorDelete;
+
+  /// Screen 13 delete confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this rule?'**
+  String get ruleEditorDeleteTitle;
+
+  /// Screen 13 delete confirmation explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'The broader rule or the default takes over for {category} at {scope}.'**
+  String ruleEditorDeleteBody(String category, String scope);
+
+  /// Screen 13 delete confirmation cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep rule'**
+  String get ruleEditorDeleteCancel;
+
+  /// Screen 13 delete confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete rule'**
+  String get ruleEditorDeleteConfirm;
+
+  /// Screen 13 delete failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'The rule could not be deleted.'**
+  String get ruleEditorDeleteError;
+
+  /// Screen 13 Conflict state title.
+  ///
+  /// In en, this message translates to:
+  /// **'A more specific rule wins.'**
+  String get ruleEditorConflictTitle;
+
+  /// Screen 13 Conflict state explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'{scope} is more specific for {category}. This rule still applies everywhere that one does not.'**
+  String ruleEditorConflictBody(String scope, String category);
+
+  /// Screen 13 notice when a duplicate scope is rejected.
+  ///
+  /// In en, this message translates to:
+  /// **'A rule already covers this scope.'**
+  String get ruleEditorConflictOnSaveTitle;
+
+  /// Screen 13 duplicate-scope guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the action or the scope, then save again.'**
+  String get ruleEditorConflictOnSaveBody;
+
+  /// Screen 13 load failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'This rule could not load. Go back to Policy and try again.'**
+  String get ruleEditorLoadError;
+
+  /// Screen 13 state when the rule identifier is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'This rule no longer exists.'**
+  String get ruleEditorMissingTitle;
+
+  /// Screen 13 missing-rule supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been deleted from another device.'**
+  String get ruleEditorMissingBody;
+
+  /// Screen 13 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading rule'**
+  String get ruleEditorLoading;
+
+  /// Screen 17 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow memory'**
+  String get memoryTitle;
+
+  /// Screen 17 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'What your shadow carries between conversations. Correct anything that is wrong, or remove what you no longer want it to use.'**
+  String get memoryIntro;
+
+  /// Screen 17 add action.
+  ///
+  /// In en, this message translates to:
+  /// **'Add memory'**
+  String get memoryAdd;
+
+  /// Screen 17 add sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a memory'**
+  String get memoryAddTitle;
+
+  /// Screen 17 edit sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit memory'**
+  String get memoryEditTitle;
+
+  /// Accessible label for a Screen 17 memory row.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit memory: {kind}'**
+  String memoryRowOpen(String kind);
+
+  /// Screen 17 row marker for a memory with a source thread.
+  ///
+  /// In en, this message translates to:
+  /// **'From a conversation'**
+  String get memorySource;
+
+  /// Screen 17 action that opens the source thread.
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get memorySourceOpen;
+
+  /// Screen 17 Source removed state.
+  ///
+  /// In en, this message translates to:
+  /// **'No source conversation is linked.'**
+  String get memorySourceRemoved;
+
+  /// Screen 17 last-change line.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {when}'**
+  String memoryUpdated(String when);
+
+  /// Screen 17 memory kind label.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get memoryKindLabel;
+
+  /// Memory kind label for preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference'**
+  String get memoryKindPreference;
+
+  /// Memory kind label for boundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Boundary'**
+  String get memoryKindBoundary;
+
+  /// Memory kind label for relationship.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationship'**
+  String get memoryKindRelationship;
+
+  /// Memory kind label for fact.
+  ///
+  /// In en, this message translates to:
+  /// **'Fact'**
+  String get memoryKindFact;
+
+  /// Memory status badge for proposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed'**
+  String get memoryStatusProposed;
+
+  /// Memory status badge for corrected.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrected'**
+  String get memoryStatusCorrected;
+
+  /// Screen 17 memory statement field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get memoryContentLabel;
+
+  /// Screen 17 memory statement hint.
+  ///
+  /// In en, this message translates to:
+  /// **'A short statement your shadow can use later.'**
+  String get memoryContentHint;
+
+  /// Screen 17 Long content state.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorten this to 500 characters or fewer.'**
+  String get memoryLongError;
+
+  /// Screen 17 character count.
+  ///
+  /// In en, this message translates to:
+  /// **'{length} of 500 characters'**
+  String memoryCount(int length);
+
+  /// Screen 17 save action.
+  ///
+  /// In en, this message translates to:
+  /// **'Save memory'**
+  String get memorySave;
+
+  /// Screen 17 action that confirms a proposed memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm memory'**
+  String get memoryConfirm;
+
+  /// Screen 17 note on a proposed memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed — saving confirms it and your shadow can use it.'**
+  String get memoryProposedNote;
+
+  /// Screen 17 confirmation after a save.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory saved.'**
+  String get memorySaved;
+
+  /// Screen 17 confirmation after a delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory deleted.'**
+  String get memoryDeleted;
+
+  /// Screen 17 sheet cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get memoryCancel;
+
+  /// Screen 17 delete action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete memory'**
+  String get memoryDelete;
+
+  /// Screen 17 delete confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this memory?'**
+  String get memoryDeleteTitle;
+
+  /// Screen 17 delete confirmation explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow stops using it right away, and it leaves retrieval within seven days.'**
+  String get memoryDeleteBody;
+
+  /// Screen 17 delete confirmation cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep memory'**
+  String get memoryDeleteCancel;
+
+  /// Screen 17 delete confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete memory'**
+  String get memoryDeleteConfirm;
+
+  /// Screen 17 Empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow has no memory yet.'**
+  String get memoryEmptyTitle;
+
+  /// Screen 17 Empty state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'When you tell it something worth keeping, it will appear here for you to review.'**
+  String get memoryEmptyBody;
+
+  /// Screen 17 Empty state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a memory'**
+  String get memoryEmptyAction;
+
+  /// Screen 17 load failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory could not load. Check your connection and try again.'**
+  String get memoryLoadError;
+
+  /// Screen 17 save failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'The memory could not be saved.'**
+  String get memorySaveError;
+
+  /// Screen 17 delete failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'The memory could not be deleted.'**
+  String get memoryDeleteError;
+
+  /// Screen 17 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading memory'**
+  String get memoryLoading;
+
+  /// Screen 17 Offline notice title.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get memoryOfflineTitle;
+
+  /// Screen 17 Offline notice body.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the memories from your last visit. Editing resumes when you reconnect.'**
+  String get memoryOfflineBody;
+
+  /// Screen 18 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Screen 18 back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to home'**
+  String get settingsBackHome;
+
+  /// Screen 18 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name, your language, and the controls around your shadow.'**
+  String get settingsIntro;
+
+  /// Screen 18 profile section heading and visual focus.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile'**
+  String get settingsProfileHeading;
+
+  /// Screen 18 profile section explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends see your name. Your shadow follows your language and time zone.'**
+  String get settingsProfileIntro;
+
+  /// Screen 18 email label.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get settingsEmailLabel;
+
+  /// Screen 18 email helper.
+  ///
+  /// In en, this message translates to:
+  /// **'Used to sign in. Contact support to change it.'**
+  String get settingsEmailHint;
+
+  /// Screen 18 primary action.
+  ///
+  /// In en, this message translates to:
+  /// **'Save profile'**
+  String get settingsSaveProfile;
+
+  /// Screen 18 confirmation after a save.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile saved.'**
+  String get settingsProfileSaved;
+
+  /// Screen 18 save failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile could not be saved.'**
+  String get settingsProfileError;
+
+  /// Screen 18 controls section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls'**
+  String get settingsControlsHeading;
+
+  /// Screen 18 Policy path title.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy'**
+  String get settingsPolicyTitle;
+
+  /// Screen 18 Policy path caption.
+  ///
+  /// In en, this message translates to:
+  /// **'Set what your shadow may decide, for everyone or one relationship.'**
+  String get settingsPolicyAction;
+
+  /// Screen 18 Shadow memory path title.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow memory'**
+  String get settingsMemoryTitle;
+
+  /// Screen 18 Shadow memory path caption.
+  ///
+  /// In en, this message translates to:
+  /// **'Read, correct, and remove what your shadow remembers about you.'**
+  String get settingsMemoryAction;
+
+  /// Screen 18 privacy link title.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy and data'**
+  String get settingsPrivacyTitle;
+
+  /// Screen 18 privacy link caption.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your data controls'**
+  String get settingsPrivacyAction;
+
+  /// Privacy sheet heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy and data'**
+  String get settingsPrivacyHeading;
+
+  /// Privacy sheet explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory.'**
+  String get settingsPrivacyIntro;
+
+  /// Privacy sheet analytics switch label.
+  ///
+  /// In en, this message translates to:
+  /// **'Share anonymous product analytics'**
+  String get settingsPrivacyAnalyticsLabel;
+
+  /// Privacy sheet analytics switch explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage counts show us which screens fail. They never include your name, email, messages, or memories.'**
+  String get settingsPrivacyAnalyticsBody;
+
+  /// Privacy sheet confirmation after a change.
+  ///
+  /// In en, this message translates to:
+  /// **'Analytics preference saved on this device.'**
+  String get settingsPrivacyAnalyticsSaved;
+
+  /// Privacy sheet close action.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get settingsPrivacyClose;
+
+  /// Screen 18 sign-out action.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get settingsSignOut;
+
+  /// Screen 18 sign-out helper.
+  ///
+  /// In en, this message translates to:
+  /// **'You will need your passkey or a one-time email code to sign back in.'**
+  String get settingsSignOutHint;
+
+  /// Screen 18 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading settings'**
+  String get settingsLoading;
+
+  /// Screen 18 Offline notice title.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline'**
+  String get settingsOfflineTitle;
+
+  /// Screen 18 Offline notice body.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the values from your last visit. Changes cannot save until you reconnect.'**
+  String get settingsOfflineBody;
+
+  /// Screen 18 Error state message.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings could not load. Check your connection and try again.'**
+  String get settingsLoadError;
 }
 
 class _AppLocalizationsDelegate
