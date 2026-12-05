@@ -1,6 +1,8 @@
 """ShadowMemory table (FEAT-002, C-001).
 
-The row holds the remembered statement and its lifecycle. The embedding is not a
+The row holds the remembered statement and its lifecycle. The source links are
+``SET NULL``: deleting the source message or thread clears only the link the
+schema names and leaves the statement in place (FEAT-002). The embedding is not a
 column: it lives in the memory vector index keyed by memory id, so deleting a
 memory excludes it from retrieval immediately (NFR-032).
 """
@@ -27,6 +29,7 @@ class ShadowMemory(Base):
         ),
         Index("ix_shadow_memories_shadow_status", "shadow_id", "status"),
         Index("ix_shadow_memories_source_thread_id", "source_thread_id"),
+        Index("ix_shadow_memories_source_message_id", "source_message_id"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
@@ -37,6 +40,9 @@ class ShadowMemory(Base):
     content: Mapped[str] = mapped_column(String(500), nullable=False)
     source_thread_id: Mapped[str | None] = mapped_column(
         ForeignKey("threads.id", ondelete="SET NULL"), nullable=True
+    )
+    source_message_id: Mapped[str | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL"), nullable=True
     )
     confidence: Mapped[float] = mapped_column(Float, nullable=False)
     status: Mapped[MemoryStatus] = mapped_column(
