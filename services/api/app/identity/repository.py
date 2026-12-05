@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.identity.models import DEFAULT_TIME_ZONE, PasskeyCredential, User
+from app.identity.pagination import decode_cursor
 from app.identity.passkeys import StoredCredential, b64url_decode, b64url_encode
 from app.persistence.models._common import utcnow
 from app.persistence.models.enums import UserLocale, UserRole, UserStatus
@@ -30,6 +31,20 @@ class UserStore(Protocol):
     async def add(self, user: User) -> None: ...
 
 
+@dataclass(frozen=True)
+class PasskeyCredentialSummary:
+    """The owner-visible projection of one registered passkey (C-001 revision 4).
+
+    ``id`` is the stable ``PasskeyCredential.id``; the WebAuthn credential id,
+    public key, and signature counter stay server-side (NFR-013, NFR-019).
+    """
+
+    id: str
+    transports: str
+    created_at: datetime
+    last_used_at: datetime
+
+
 class PasskeyStore(Protocol):
     """The stored passkeys the WebAuthn verifier and the account service use."""
 
@@ -42,6 +57,12 @@ class PasskeyStore(Protocol):
     ) -> None: ...
 
     async def delete_for_user(self, user_id: str) -> None: ...
+
+    async def list_for_user(
+        self, user_id: str, *, cursor: str | None, limit: int
+    ) -> list[PasskeyCredentialSummary]: ...
+
+    async def delete_owned(self, user_id: str, passkey_id: str) -> bool: ...
 
 
 class SqlUserStore:
@@ -117,6 +138,50 @@ class SqlPasskeyStore:
         await self._session.execute(
             delete(PasskeyCredential).where(PasskeyCredential.user_id == user_id)
         )
+
+    async def list_for_user(
+        self, user_id: str, *, cursor: str | None, limit: int
+    ) -> list[PasskeyCredentialSummary]:
+        """List one owner's passkeys newest first; ``limit`` is already bounded."""
+        statement = (
+            select(PasskeyCredential)
+            .where(PasskeyCredential.user_id == user_id)
+            .order_by(
+                PasskeyCredential.created_at.desc(), PasskeyCredential.id.desc()
+            )
+            .limit(limit + 1)
+        )
+        if cursor is not None:
+            timestamp, identifier = decode_cursor(cursor)
+            statement = statement.where(
+                or_(
+                    PasskeyCredential.created_at < timestamp,
+                    and_(
+                        PasskeyCredential.created_at == timestamp,
+                        PasskeyCredential.id < identifier,
+                    ),
+                )
+            )
+        rows = (await self._session.scalars(statement)).all()
+        return [
+            PasskeyCredentialSummary(
+                id=row.id,
+                transports=row.transports,
+                created_at=row.created_at,
+                last_used_at=row.last_used_at,
+            )
+            for row in rows
+        ]
+
+    async def delete_owned(self, user_id: str, passkey_id: str) -> bool:
+        """Remove one credential the caller owns; another owner's id is absent."""
+        result = await self._session.execute(
+            delete(PasskeyCredential).where(
+                PasskeyCredential.id == passkey_id,
+                PasskeyCredential.user_id == user_id,
+            )
+        )
+        return bool(result.rowcount)
 
 
 @dataclass
