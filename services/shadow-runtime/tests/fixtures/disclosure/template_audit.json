@@ -1,0 +1,16 @@
+{
+  "templates": {
+    "message_label": {
+      "requiredSlots": ["shadowName", "ownerName"],
+      "requiredPhrases": ["agent for"]
+    },
+    "first_message_disclosure": {
+      "requiredSlots": ["shadowName", "ownerName"],
+      "requiredPhrases": ["AI agent", "acting for"]
+    },
+    "safe_replacement": {
+      "requiredSlots": ["shadowName", "ownerName"],
+      "requiredPhrases": ["AI agent", "not a person"]
+    }
+  }
+}

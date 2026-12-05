@@ -31,7 +31,7 @@ from app.conversations.directories import (
     permits_contact,
 )
 from app.conversations.events import ConversationAnalytics
-from app.conversations.models import Message, Thread, ThreadParticipant
+from app.conversations.models import Message, MessageHold, Thread, ThreadParticipant
 from app.conversations.pagination import decode_cursor, encode_cursor
 from app.conversations.problem import ConversationProblem
 from app.conversations.proposals import ActionProposalWriter
@@ -46,6 +46,7 @@ from app.conversations.runtime_client import (
 from app.conversations.schemas import (
     CreateMessageRequest,
     CreateThreadRequest,
+    MessageHoldModel,
     MessageModel,
     MessagePage,
     ThreadContextRequest,
@@ -175,6 +176,9 @@ class ConversationService:
             page_rows = rows[:limit]
             thread_ids = [row.id for row in page_rows]
             latest = await repository.latest_messages_for_threads(uow.session, thread_ids)
+            holds = await repository.holds_for_messages(
+                uow.session, [message.id for message in latest.values()]
+            )
             counterparts = await self._counterpart_summaries(uow.session, user_id, thread_ids)
             pending = await self._approvals.pending_thread_ids(thread_ids, now=now)
 
@@ -190,7 +194,11 @@ class ConversationService:
                     ThreadListItem(
                         thread=_thread_model(thread),
                         counterpart=counterparts.get(thread.id),
-                        lastMessage=None if last_message is None else _message_model(last_message),
+                        lastMessage=(
+                            None
+                            if last_message is None
+                            else _message_model(last_message, holds.get(last_message.id))
+                        ),
                         waitingForOwner=waiting,
                     )
                 )
@@ -224,12 +232,16 @@ class ConversationService:
             )
             has_more = len(rows) > limit
             page_rows = rows[:limit]
+            holds = await repository.holds_for_messages(
+                uow.session, [row.id for row in page_rows]
+            )
             next_cursor = None
             if has_more and page_rows:
                 last = page_rows[-1]
                 next_cursor = encode_cursor(_as_utc(last.created_at), last.id)
         return MessagePage(
-            items=[_message_model(row) for row in page_rows], nextCursor=next_cursor
+            items=[_message_model(row, holds.get(row.id)) for row in page_rows],
+            nextCursor=next_cursor,
         )
 
     # -- Writes ------------------------------------------------------------
@@ -475,6 +487,8 @@ class ConversationService:
                 response = ThreadContextResponse(
                     thread=_thread_model(thread),
                     participants=[_participant_model(row) for row in participants],
+                    # C-005 context is the runtime's read model, not the owner
+                    # view; a hold is exposed through the owner message page.
                     messages=[_message_model(row) for row in messages],
                     ownerDisplayName=owner_user.displayName,
                     recipientDisplayName=(
@@ -857,7 +871,7 @@ def _participant_model(row: ThreadParticipant) -> ThreadParticipantModel:
     )
 
 
-def _message_model(row: Message) -> MessageModel:
+def _message_model(row: Message, hold: MessageHold | None = None) -> MessageModel:
     return MessageModel(
         id=row.id,
         threadId=row.thread_id,
@@ -867,6 +881,21 @@ def _message_model(row: Message) -> MessageModel:
         body=row.body,
         disclosureLabel=row.disclosure_label,
         status=row.status,
+        createdAt=_as_utc(row.created_at),
+        hold=None if hold is None else _hold_model(hold),
+    )
+
+
+def _hold_model(row: MessageHold) -> MessageHoldModel:
+    return MessageHoldModel(
+        id=row.id,
+        messageId=row.message_id,
+        category=row.category,
+        severity=row.severity,
+        reason=row.reason,
+        status=row.status,
+        reviewedByUserId=row.reviewed_by_user_id,
+        reviewedAt=None if row.reviewed_at is None else _as_utc(row.reviewed_at),
         createdAt=_as_utc(row.created_at),
     )
 

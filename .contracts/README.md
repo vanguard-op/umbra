@@ -22,8 +22,8 @@ generated: regenerate with `scaffold.mjs entities --emit` and never edit one by 
 
 | ID | Interface | Boundary | Entities | File |
 |---|---|---|---|---|
-| C-001 | Owner and Recipient API | Mobile and owner web clients to the API Gateway | User, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference | [C-001-owner-recipient-api.yaml](api/C-001-owner-recipient-api.yaml) |
-| C-002 | Admin API | Trust and Safety console to the API Gateway | User, Shadow, Thread, ThreadParticipant, Message, Action, Friendship, Report, AuditEvent | [C-002-admin-api.yaml](api/C-002-admin-api.yaml) |
+| C-001 | Owner and Recipient API | Mobile and owner web clients to the API Gateway | User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, Action, Approval, Connection, Report, Block, NotificationPreference | [C-001-owner-recipient-api.yaml](api/C-001-owner-recipient-api.yaml) |
+| C-002 | Admin API | Trust and Safety console to the API Gateway | User, Shadow, Thread, ThreadParticipant, Message, MessageHold, Action, Friendship, Report, AuditEvent | [C-002-admin-api.yaml](api/C-002-admin-api.yaml) |
 | C-003 | Shadow Runtime turn | API Gateway and Conversation Service to the Shadow Runtime | Thread, Message, Connection, ShadowMemory, Action, PolicyRule | [C-003-shadow-runtime-turn.yaml](api/C-003-shadow-runtime-turn.yaml) |
 | C-004 | Model Gateway capability | Shadow Runtime to the Model Gateway | — | [C-004-model-gateway-capability.yaml](api/C-004-model-gateway-capability.yaml) |
 | C-005 | Shadow Runtime domain context | Shadow Runtime to the Conversation Service, Memory Service, Policy Engine, and Safety Service | Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, FriendGroup, FriendGroupMember, User | [C-005-shadow-runtime-domain-context.yaml](api/C-005-shadow-runtime-domain-context.yaml) |

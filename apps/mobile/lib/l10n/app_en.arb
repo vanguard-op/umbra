@@ -6,6 +6,98 @@
   },
   "homeTagline": "Plans, handled quietly.",
   "@homeTagline": {
-    "description": "The line shown on the app shell's home route."
+    "description": "The line shown on the signed-out entry point and app shell."
+  },
+  "tabHome": "Home",
+  "@tabHome": {
+    "description": "Label for the Home tab in the signed-in shell."
+  },
+  "tabConversations": "Conversations",
+  "@tabConversations": {
+    "description": "Label for the Conversations tab in the signed-in shell."
+  },
+  "tabFriends": "Friends",
+  "@tabFriends": {
+    "description": "Label for the Friends tab in the signed-in shell."
+  },
+  "tabActivity": "Activity",
+  "@tabActivity": {
+    "description": "Label for the Activity tab in the signed-in shell."
+  },
+  "activityEmptyHeadline": "Nothing has been acted on yet.",
+  "@activityEmptyHeadline": {
+    "description": "Headline for the Activity tab's Phase 1 empty state (Screen 15, FEAT-008)."
+  },
+  "activityEmptyBody": "When your shadow proposes, completes, or reverses something, it will appear here.",
+  "@activityEmptyBody": {
+    "description": "Supporting line for the Activity tab's Phase 1 empty state."
+  },
+  "activityEmptyAction": "Back to Home",
+  "@activityEmptyAction": {
+    "description": "Action that leaves the empty Activity tab and returns to Home."
+  },
+  "homeEmptyHeadline": "Nothing needs you yet.",
+  "@homeEmptyHeadline": {
+    "description": "Headline used when the Home tab has no decision, thread, or digest to show."
+  },
+  "homeEmptyBody": "When a friend connects or your shadow has a question, it will appear here.",
+  "@homeEmptyBody": {
+    "description": "Supporting line for the Home tab's empty state."
+  },
+  "conversationsEmptyHeadline": "No conversations yet.",
+  "@conversationsEmptyHeadline": {
+    "description": "Headline for the Conversations tab's empty state."
+  },
+  "conversationsEmptyBody": "Invite a friend and your shadows will take it from there.",
+  "@conversationsEmptyBody": {
+    "description": "Supporting line for the Conversations tab's empty state."
+  },
+  "conversationsEmptyAction": "Find friends",
+  "@conversationsEmptyAction": {
+    "description": "Action that opens the Friends tab from the empty Conversations state."
+  },
+  "friendsEmptyHeadline": "No friends yet.",
+  "@friendsEmptyHeadline": {
+    "description": "Headline for the Friends tab's empty state."
+  },
+  "friendsEmptyBody": "Invite someone you trust so your shadows can coordinate.",
+  "@friendsEmptyBody": {
+    "description": "Supporting line for the Friends tab's empty state."
+  },
+  "retryLabel": "Try again",
+  "@retryLabel": {
+    "description": "Label for retrying a failed section."
+  },
+  "loadingLabel": "Loading",
+  "@loadingLabel": {
+    "description": "Semantics label announced while a screen or section is loading."
+  },
+  "offlineNotice": "You're offline. Showing the last saved view.",
+  "@offlineNotice": {
+    "description": "Notice shown above cached content while the device is offline."
+  },
+  "pendingNotice": "Waiting to send.",
+  "@pendingNotice": {
+    "description": "Notice shown on a queued offline write."
+  },
+  "getStartedLabel": "Get started",
+  "@getStartedLabel": {
+    "description": "Action on the signed-out entry point that opens Age Attestation."
+  },
+  "routeErrorHeadline": "This page isn't available.",
+  "@routeErrorHeadline": {
+    "description": "Headline when a deep link does not match a route."
+  },
+  "routeErrorBody": "Check the link, or head back to where you were.",
+  "@routeErrorBody": {
+    "description": "Supporting line for an unmatched deep link."
+  },
+  "unavailableLabel": "Unavailable",
+  "@unavailableLabel": {
+    "description": "Accessible label for content that is not available in this build."
+  },
+  "routeErrorAction": "Go to Home",
+  "@routeErrorAction": {
+    "description": "Action that leaves an unmatched deep link and opens Home."
   }
 }

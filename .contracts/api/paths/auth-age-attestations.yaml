@@ -1,9 +1,16 @@
 post:
   operationId: createAgeAttestation
-  summary: Record the visitor's adult attestation. Derived from User.ageAttestedAt, FEAT-001, and Screen 2.
-  description: Public. A true statement returns a single-use attestation token that registration consumes. A false statement returns the age-floor problem and creates no account.
+  summary: Record the visitor's adult attestation. Derived from User, FEAT-001, Flow 1, and Screen 2.
+  description: >-
+    Accepts an anonymous visitor or a bearer session. A true statement returns a single-use
+    attestation token that registration consumes. When a bearer session is present, the attestation
+    is recorded on that account instead of waiting for a registration: User.ageAttestedAt is set, a
+    pending account moves to active in the same session, and the actions FEAT-001 blocks become
+    available. A false statement returns the age-floor problem and creates or activates no account.
   tags: [Auth]
-  security: []
+  security:
+    - {}
+    - bearerAuth: []
   requestBody:
     required: true
     content:
@@ -12,15 +19,17 @@ post:
           $ref: '../components/schemas.yaml#/AgeAttestationRequest'
   responses:
     '201':
-      description: The adult attestation was recorded.
+      description: The adult attestation was recorded. A bearer session also updates the caller's account.
       content:
         application/json:
           schema:
             $ref: '../components/schemas.yaml#/AgeAttestation'
     '400':
       $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
     '403':
-      description: The visitor stated they are under 18; no account is created.
+      description: The visitor stated they are under 18; no account is created or activated.
       content:
         application/problem+json:
           schema:

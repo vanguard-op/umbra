@@ -69,6 +69,13 @@ parameters:
     description: Opaque User identifier.
     schema:
       type: string
+  PasskeyId:
+    name: passkeyId
+    in: path
+    required: true
+    description: Opaque PasskeyCredential identifier. It is never the WebAuthn credential id.
+    schema:
+      type: string
   RuleId:
     name: ruleId
     in: path
@@ -109,6 +116,13 @@ parameters:
     in: path
     required: true
     description: Opaque Report identifier; the admin console calls it a case identifier.
+    schema:
+      type: string
+  HoldId:
+    name: holdId
+    in: path
+    required: true
+    description: Opaque MessageHold identifier.
     schema:
       type: string
   ShadowId:
