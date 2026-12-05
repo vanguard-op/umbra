@@ -106,7 +106,11 @@ class ThreadParticipantModel(_ResponseModel):
 
 
 class MessageHoldModel(_ResponseModel):
-    """The safety hold a withheld message carries (FEAT-011; MessageHold)."""
+    """The safety hold a withheld message carries (FEAT-011; MessageHold).
+
+    This is the internal and staff projection: staff review needs the reviewer
+    identity. The sender-facing projection is :class:`MessageHoldView`.
+    """
 
     id: str
     messageId: str
@@ -119,8 +123,25 @@ class MessageHoldModel(_ResponseModel):
     createdAt: datetime
 
 
+class MessageHoldView(_ResponseModel):
+    """The sender-facing MessageHold projection (C-001, FEAT-011, Screen 8).
+
+    ``reviewedByUserId`` is deliberately absent so reviewer identity never
+    reaches the owner. Category, severity, reason, status, and timestamps stay.
+    """
+
+    id: str
+    messageId: str
+    category: MessageHoldCategory
+    severity: float | None = Field(default=None, ge=0, le=1)
+    reason: str = Field(max_length=300)
+    status: MessageHoldStatus
+    reviewedAt: datetime | None = None
+    createdAt: datetime
+
+
 class MessageModel(_ResponseModel):
-    """One message in a thread, with the hold that withholds it when present."""
+    """One Message in a thread; the safety hold is projected beside it."""
 
     id: str
     threadId: str
@@ -131,7 +152,17 @@ class MessageModel(_ResponseModel):
     disclosureLabel: str
     status: MessageStatus
     createdAt: datetime
-    hold: MessageHoldModel | None = None
+
+
+class ThreadMessage(_ResponseModel):
+    """One Message with the hold reviewing it when the gate withheld it (C-001).
+
+    The envelope keeps Message and MessageHold as sibling projections so a held
+    message carries its case detail without nesting it inside ``Message``.
+    """
+
+    message: MessageModel
+    hold: MessageHoldView | None = None
 
 
 class ThreadListItem(_ResponseModel):
@@ -139,7 +170,7 @@ class ThreadListItem(_ResponseModel):
 
     thread: ThreadModel
     counterpart: UserSummary | None = None
-    lastMessage: MessageModel | None = None
+    lastMessage: ThreadMessage | None = None
     waitingForOwner: bool
 
 
@@ -166,7 +197,7 @@ class MessagePage(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    items: list[MessageModel]
+    items: list[ThreadMessage]
     nextCursor: str | None
 
 
@@ -381,6 +412,7 @@ __all__ = [
     "CreateThreadRequest",
     "DomainProblem",
     "MessageHoldModel",
+    "MessageHoldView",
     "MessageModel",
     "MessagePage",
     "ProblemCode",
@@ -389,6 +421,7 @@ __all__ = [
     "ThreadContextResponse",
     "ThreadDetail",
     "ThreadListItem",
+    "ThreadMessage",
     "ThreadModel",
     "ThreadPage",
     "ThreadParticipantModel",

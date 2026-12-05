@@ -123,7 +123,7 @@ async def test_a_sent_human_message_enqueues_one_incoming_check(
     message = response.json()
     assert len(safety_jobs.checks) == 1
     check = safety_jobs.checks[0]
-    assert check.message_id == message["id"]
+    assert check.message_id == message["message"]["id"]
     assert check.thread_id == thread.id
     assert check.sender_type == SenderType.HUMAN.value
     assert check.direction is SafetyDirection.INCOMING
@@ -142,11 +142,15 @@ async def test_a_shadow_reply_enqueues_one_outgoing_check(
         headers={**headers, "Idempotency-Key": "check-shadow"},
     )
     assert response.status_code == 201, response.text
-    human_id = response.json()["id"]
+    human_id = response.json()["message"]["id"]
 
     listed = await client.get(f"/v1/threads/{thread.id}/messages", headers=headers)
     items = listed.json()["items"]
-    shadow = next(item for item in items if item["senderType"] == "shadow")
+    shadow = next(
+        item["message"]
+        for item in items
+        if item["message"]["senderType"] == "shadow"
+    )
     assert shadow["status"] == "sent"
 
     incoming = [c for c in safety_jobs.checks if c.message_id == human_id]
@@ -178,7 +182,7 @@ async def test_a_replayed_send_does_not_enqueue_a_second_check(
 
     assert first.status_code == 201
     assert second.status_code == 201
-    assert second.json()["id"] == first.json()["id"]
+    assert second.json()["message"]["id"] == first.json()["message"]["id"]
     assert len(safety_jobs.checks) == 1
 
 

@@ -15,6 +15,7 @@ import type {
   SafeFailure,
   Shadow,
   ThreadDetail,
+  UserReportCategory,
   UserSummary,
 } from "./thread-types";
 
@@ -147,8 +148,17 @@ export function holdStatusLabel(status: HoldStatus): string {
   }
 }
 
+/**
+ * Labels every contract report class, including the system-only `safety` case the picker never
+ * offers. `threadCopy.report.categories` carries one row per `ReportCategory`, so the generated
+ * union and the label map cannot drift.
+ */
+export function reportCategoryLabel(category: ReportCategory): string {
+  return threadCopy.report.categories[category];
+}
+
 /** The analytics taxonomy carries a subset of hold classes; a class outside it emits no event. */
-export function reportCategoryForHold(category: HoldCategory): ReportCategory | null {
+export function reportCategoryForHold(category: HoldCategory): UserReportCategory | null {
   switch (category) {
     case "self_harm":
       return "self_harm";

@@ -13,10 +13,11 @@ import {
 } from "../../../../components/primitives";
 
 import { threadCopy } from "./thread-copy";
-import type { ReportCategory } from "./thread-types";
+import { reportCategoryLabel } from "./thread-format";
+import type { UserReportCategory } from "./thread-types";
 import { isReportCategory } from "./thread-types";
 
-const REPORT_CATEGORY_OPTIONS: readonly ReportCategory[] = [
+const REPORT_CATEGORY_OPTIONS: readonly UserReportCategory[] = [
   "harassment",
   "impersonation",
   "sexual",
@@ -30,10 +31,10 @@ export type ReportStage = "editing" | "submitting" | "submitted";
 export interface ReportDialogProps {
   open: boolean;
   stage: ReportStage;
-  category: ReportCategory;
+  category: UserReportCategory;
   detail: string;
   error: string | null;
-  onCategoryChange: (category: ReportCategory) => void;
+  onCategoryChange: (category: UserReportCategory) => void;
   onDetailChange: (detail: string) => void;
   onSubmit: () => void;
   onClose: () => void;
@@ -100,7 +101,7 @@ export function ReportDialog({
           >
             {REPORT_CATEGORY_OPTIONS.map((option) => (
               <option key={option} value={option}>
-                {threadCopy.report.categories[option]}
+                {reportCategoryLabel(option)}
               </option>
             ))}
           </SelectField>

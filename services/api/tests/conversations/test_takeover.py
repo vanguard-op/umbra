@@ -37,7 +37,7 @@ async def test_takeover_records_the_owner_and_stops_the_shadow(
 
     assert response.status_code == 200
     assert response.json()["thread"]["status"] == "active"
-    notice = messages.json()["items"][0]
+    notice = messages.json()["items"][0]["message"]
     assert notice["senderType"] == "system"
     assert notice["disclosureLabel"] == "Human takeover"
     assert "Dana Whitfield" in notice["body"]
@@ -101,6 +101,6 @@ async def test_takeover_does_not_create_a_shadow_message(
     )
 
     assert all(
-        item["senderType"] != SenderType.SHADOW.value
+        item["message"]["senderType"] != SenderType.SHADOW.value
         for item in messages.json()["items"]
     )
