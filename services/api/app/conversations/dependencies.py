@@ -3,6 +3,12 @@
 The public router depends on the service; the service owns the transaction. The
 Shadow Runtime turn client and the approvals port are read from the application
 state so a test or a later module can replace them without touching the module.
+
+The projections a thread view needs come from the modules that own them: the
+identity service for accounts, the shadows service for the running shadow, and the
+friend graph for the friendship, group, and block facts that gate contact. The
+conversation service receives those reads as ports, so it never queries another
+module's tables (C-001, C-005; services/api/AGENTS.md).
 """
 
 from __future__ import annotations
@@ -12,14 +18,23 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from app.conversations.approvals import NoPendingApprovals, PendingApprovalReader
+from app.conversations.directories import (
+    IdentityCounterparts,
+    ServiceFriends,
+    ServiceShadows,
+)
 from app.conversations.runtime_client import (
     HttpTurnClient,
     RuntimeConnection,
     TurnClient,
 )
 from app.conversations.service import ConversationService
+from app.friends.router import get_friend_graph_service
+from app.friends.service import FriendGraphService
 from app.gateway.dependencies import get_database
+from app.identity.dependencies import IdentityServiceDep
 from app.persistence.database import Database
+from app.shadows.dependencies import ShadowServiceDep
 
 
 def get_turn_client(request: Request) -> TurnClient:
@@ -42,9 +57,19 @@ def get_conversation_service(
     database: Annotated[Database, Depends(get_database)],
     turns: Annotated[TurnClient, Depends(get_turn_client)],
     approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
+    identity: IdentityServiceDep,
+    shadows: ShadowServiceDep,
+    friends: Annotated[FriendGraphService, Depends(get_friend_graph_service)],
 ) -> ConversationService:
-    """Build the module service around the process database and its boundaries."""
-    return ConversationService(database=database, turns=turns, approvals=approvals)
+    """Build the module service around the process database and its read ports."""
+    return ConversationService(
+        database=database,
+        turns=turns,
+        approvals=approvals,
+        counterparts=IdentityCounterparts(identity),
+        shadows=ServiceShadows(shadows),
+        friends=ServiceFriends(friends),
+    )
 
 
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]

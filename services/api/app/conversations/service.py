@@ -18,12 +18,17 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.conversations import repository
 from app.conversations.approvals import NoPendingApprovals, PendingApprovalReader
+from app.conversations.directories import (
+    CounterpartDirectory,
+    FriendDirectory,
+    ShadowDirectory,
+    permits_contact,
+)
 from app.conversations.events import ConversationAnalytics
 from app.conversations.models import Message, Thread, ThreadParticipant
 from app.conversations.pagination import decode_cursor, encode_cursor
@@ -41,7 +46,6 @@ from app.conversations.schemas import (
     CreateThreadRequest,
     MessageModel,
     MessagePage,
-    ShadowModel,
     ThreadContextRequest,
     ThreadContextResponse,
     ThreadDetail,
@@ -66,9 +70,7 @@ from app.persistence.models.enums import (
     ShadowConsent,
     ThreadKind,
     ThreadStatus,
-    UserStatus,
 )
-from app.persistence.models.identity import Shadow, User
 
 _LOW_CONFIDENCE = 0.5
 _LOW_CONFIDENCE_FALLBACK = (
@@ -110,12 +112,18 @@ class ConversationService:
         *,
         database: Database,
         turns: TurnClient,
+        counterparts: CounterpartDirectory,
+        shadows: ShadowDirectory,
+        friends: FriendDirectory,
         approvals: PendingApprovalReader | None = None,
         analytics: ConversationAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._database = database
         self._turns = turns
+        self._counterparts = counterparts
+        self._shadows = shadows
+        self._friends = friends
         self._approvals = approvals or NoPendingApprovals()
         self._analytics = analytics or ConversationAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -136,12 +144,25 @@ class ConversationService:
         _cursor_or_bad_request(cursor)
         now = self._clock()
         async with self._database.unit_of_work() as uow:
+            counterpart_user_ids: set[str] | None = None
+            if query:
+                candidate_ids = await repository.list_counterpart_user_ids(
+                    uow.session, user_id=user_id
+                )
+                summaries = await self._counterparts.get_many(candidate_ids)
+                needle = query.casefold()
+                counterpart_user_ids = {
+                    identifier
+                    for identifier, summary in summaries.items()
+                    if needle in summary.displayName.casefold()
+                }
             rows = await repository.list_threads(
                 uow.session,
                 user_id=user_id,
                 status=status,
                 kind=kind,
                 query=query,
+                counterpart_user_ids=counterpart_user_ids,
                 cursor=cursor,
                 limit=limit,
             )
@@ -149,7 +170,7 @@ class ConversationService:
             page_rows = rows[:limit]
             thread_ids = [row.id for row in page_rows]
             latest = await repository.latest_messages_for_threads(uow.session, thread_ids)
-            counterparts = await self._counterparts(uow.session, user_id, thread_ids)
+            counterparts = await self._counterpart_summaries(uow.session, user_id, thread_ids)
             pending = await self._approvals.pending_thread_ids(thread_ids, now=now)
 
             items: list[ThreadListItem] = []
@@ -219,21 +240,21 @@ class ConversationService:
                     raise ProblemException(
                         status=422, detail="friendshipId is required for this thread."
                     )
-                friendship = await repository.get_friendship_for_participant(
-                    uow.session, friendship_id=payload.friendshipId, user_id=user_id
+                friendship = await self._friends.get_for_participant(
+                    friendship_id=payload.friendshipId, user_id=user_id
                 )
                 if friendship is None:
                     raise _not_found("The friendship was not found.")
                 other_id = (
-                    friendship.addressee_id
-                    if friendship.requester_id == user_id
-                    else friendship.requester_id
+                    friendship.addresseeId
+                    if friendship.requesterId == user_id
+                    else friendship.requesterId
                 )
-                if not repository.accepted_with_consent(friendship):
+                if not permits_contact(friendship):
                     raise ProblemException(
                         status=403, detail="Shadow contact is not available for this friendship."
                     )
-                if await repository.blocks_between(uow.session, user_id, other_id):
+                if await self._friends.blocks_between(user_id, other_id):
                     raise ProblemException(
                         status=403, detail="Contact is not available with this account."
                     )
@@ -247,8 +268,8 @@ class ConversationService:
                 participant_ids = [user_id, other_id]
                 roles = {user_id: ParticipantRole.OWNER, other_id: ParticipantRole.RECIPIENT}
             else:
-                account = await repository.get_user(uow.session, user_id)
-                if account is None or account.status == UserStatus.DELETED:
+                account = await self._counterparts.get(user_id)
+                if account is None:
                     raise _not_found("The account was not found.")
                 existing = await repository.find_open_owner_thread(
                     uow.session, user_id=user_id
@@ -329,8 +350,8 @@ class ConversationService:
                 raise ProblemException(
                     status=409, detail="The owner already took over this thread."
                 )
-            account = await repository.get_user(uow.session, user_id)
-            display_name = account.display_name if account is not None else "The owner"
+            account = await self._counterparts.get(user_id)
+            display_name = "The owner" if account is None else account.displayName
             notice = await repository.add_message(
                 uow.session,
                 thread_id=thread_id,
@@ -413,8 +434,8 @@ class ConversationService:
                     limit=payload.messageLimit,
                     before_message=before,
                 )
-                users = await repository.get_users(
-                    uow.session, {participant.user_id for participant in participants}
+                users = await self._counterparts.get_many(
+                    {participant.user_id for participant in participants}
                 )
                 owner = _participant_with_role(participants, ParticipantRole.OWNER)
                 recipient = _participant_with_role(participants, ParticipantRole.RECIPIENT)
@@ -422,25 +443,24 @@ class ConversationService:
                 recipient_user = None if recipient is None else users.get(recipient.user_id)
                 if owner_user is None:
                     raise ConversationProblem.dependency_unavailable()
-                shadow = await repository.get_shadow_for_user(uow.session, owner_user.id)
+                shadow = await self._shadows.get(owner_user.id)
                 if shadow is None:
                     raise ConversationProblem.dependency_unavailable()
                 consent: ShadowConsent | None = None
                 friendship_id: str | None = None
                 group_ids: list[str] = []
                 if thread.kind is ThreadKind.SHADOW_SHADOW and recipient_user is not None:
-                    friendship = await repository.find_friendship_between(
-                        uow.session, owner_user.id, recipient_user.id
+                    friendship = await self._friends.find_friendship(
+                        owner_user.id, recipient_user.id
                     )
                     if friendship is not None:
                         consent = (
-                            friendship.shadow_consent
+                            friendship.shadowConsent
                             if friendship.status == FriendshipStatus.ACCEPTED
                             else ShadowConsent.NONE
                         )
                         friendship_id = friendship.id
-                    group_ids = await repository.list_group_ids_for_pair(
-                        uow.session,
+                    group_ids = await self._friends.list_group_ids(
                         owner_id=owner_user.id,
                         other_user_id=recipient_user.id,
                     )
@@ -451,9 +471,9 @@ class ConversationService:
                     thread=_thread_model(thread),
                     participants=[_participant_model(row) for row in participants],
                     messages=[_message_model(row) for row in messages],
-                    ownerDisplayName=owner_user.display_name,
+                    ownerDisplayName=owner_user.displayName,
                     recipientDisplayName=(
-                        None if recipient_user is None else recipient_user.display_name
+                        None if recipient_user is None else recipient_user.displayName
                     ),
                     shadowConsent=consent,
                     friendshipId=friendship_id,
@@ -477,9 +497,9 @@ class ConversationService:
                 return
             if await repository.has_takeover(uow.session, thread_id):
                 return
-            shadow = await repository.get_shadow_for_user(uow.session, user_id)
-            if shadow is None:
-                return
+        shadow = await self._shadows.get(user_id)
+        if shadow is None:
+            return
         # C-003 names a triggering Message; an opening turn has no human message,
         # so the API supplies one stable identifier for the thread's first turn.
         await self._dispatch_turn(
@@ -487,6 +507,7 @@ class ConversationService:
             triggering_message_id=f"opening:{thread_id}",
             sender_type=SenderType.SYSTEM,
             owner_shadow_id=shadow.id,
+            owner_user_id=user_id,
         )
 
     async def _dispatch_turn(
@@ -496,6 +517,7 @@ class ConversationService:
         triggering_message_id: str,
         sender_type: SenderType,
         owner_shadow_id: str | None = None,
+        owner_user_id: str | None = None,
     ) -> None:
         if owner_shadow_id is None:
             async with self._database.unit_of_work() as uow:
@@ -503,10 +525,13 @@ class ConversationService:
                 owner = _participant_with_role(participants, ParticipantRole.OWNER)
                 if owner is None:
                     return
-                shadow = await repository.get_shadow_for_user(uow.session, owner.user_id)
-                if shadow is None:
-                    return
-                owner_shadow_id = shadow.id
+                owner_user_id = owner.user_id
+            shadow = await self._shadows.get(owner_user_id)
+            if shadow is None:
+                return
+            owner_shadow_id = shadow.id
+        if owner_user_id is None:
+            return
 
         request = TurnRequest(
             capability="conversation",
@@ -530,10 +555,20 @@ class ConversationService:
         except TurnMalformed:
             await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
             return
-        await self._apply_result(thread_id, result, owner_shadow_id=owner_shadow_id)
+        await self._apply_result(
+            thread_id,
+            result,
+            owner_shadow_id=owner_shadow_id,
+            owner_user_id=owner_user_id,
+        )
 
     async def _apply_result(
-        self, thread_id: str, result: TurnResult, *, owner_shadow_id: str
+        self,
+        thread_id: str,
+        result: TurnResult,
+        *,
+        owner_shadow_id: str,
+        owner_user_id: str,
     ) -> None:
         if result.resultType == "reply":
             reply = result.reply
@@ -563,12 +598,10 @@ class ConversationService:
                         participants, ParticipantRole.RECIPIENT
                     )
                     if owner is not None and recipient is not None:
-                        friendship = await repository.find_friendship_between(
-                            uow.session, owner.user_id, recipient.user_id
+                        friendship = await self._friends.find_friendship(
+                            owner.user_id, recipient.user_id
                         )
-                        if friendship is None or not repository.accepted_with_consent(
-                            friendship
-                        ):
+                        if not permits_contact(friendship):
                             # Consent withdrawal stops a new shadow message even
                             # when a turn was already in flight (C-001 guarantee).
                             thread.status = ThreadStatus.PAUSED
@@ -615,9 +648,8 @@ class ConversationService:
                     )
                 ]
             if kind is not None:
-                shadow_owner = await self._shadow_owner(owner_shadow_id)
                 self._analytics.shadow_message_sent(
-                    user_id=shadow_owner, kind=kind
+                    user_id=owner_user_id, kind=kind
                 )
                 if resolved:
                     for participant_id in participant_ids:
@@ -675,55 +707,42 @@ class ConversationService:
         )
         if other is None:
             raise ProblemException(status=403, detail="This thread cannot take new messages.")
-        friendship = await repository.find_friendship_between(session, user_id, other)
-        if friendship is None or not repository.accepted_with_consent(friendship):
+        friendship = await self._friends.find_friendship(user_id, other)
+        if not permits_contact(friendship):
             raise ProblemException(
                 status=403, detail="Shadow contact for this thread has ended."
             )
-        if await repository.blocks_between(session, user_id, other):
+        if await self._friends.blocks_between(user_id, other):
             raise ProblemException(status=403, detail="Contact for this thread has ended.")
 
-    async def _shadow_owner(self, shadow_id: str) -> str:
-        async with self._database.unit_of_work() as uow:
-            shadow = await uow.session.get(Shadow, shadow_id)
-            return "" if shadow is None else shadow.user_id
-
-    async def _counterparts(
+    async def _counterpart_summaries(
         self, session: AsyncSession, user_id: str, thread_ids: list[str]
     ) -> dict[str, UserSummary]:
         if not thread_ids:
             return {}
-        rows = (
-            await session.scalars(
-                select(ThreadParticipant).where(
-                    ThreadParticipant.thread_id.in_(thread_ids),
-                    ThreadParticipant.user_id != user_id,
-                )
-            )
-        ).all()
-        users = await repository.get_users(session, {row.user_id for row in rows})
+        rows = await repository.list_counterpart_participants(
+            session, thread_ids=thread_ids, user_id=user_id
+        )
+        users = await self._counterparts.get_many({row.user_id for row in rows})
         summaries: dict[str, UserSummary] = {}
         for row in rows:
             user = users.get(row.user_id)
             if user is not None:
-                summaries[row.thread_id] = _user_summary(user)
+                summaries[row.thread_id] = user
         return summaries
 
     async def _detail(self, session: AsyncSession, thread: Thread) -> ThreadDetail:
         participants = await repository.list_participants(session, thread.id)
-        users = await repository.get_users(
-            session, {participant.user_id for participant in participants}
-        )
-        shadows = await repository.get_shadows_for_users(
-            session, {participant.user_id for participant in participants}
-        )
+        user_ids = {participant.user_id for participant in participants}
+        users = await self._counterparts.get_many(user_ids)
+        shadows = await self._shadows.get_many(user_ids)
         ordered_users = [
-            _user_summary(users[participant.user_id])
+            users[participant.user_id]
             for participant in participants
             if participant.user_id in users
         ]
         ordered_shadows = [
-            _shadow_model(shadows[participant.user_id])
+            shadows[participant.user_id]
             for participant in participants
             if participant.user_id in shadows
         ]
@@ -773,26 +792,6 @@ def _message_model(row: Message) -> MessageModel:
         disclosureLabel=row.disclosure_label,
         status=row.status,
         createdAt=_as_utc(row.created_at),
-    )
-
-
-def _user_summary(user: User) -> UserSummary:
-    return UserSummary(
-        id=user.id,
-        displayName=user.display_name,
-        photoUrl=user.photo_url,
-    )
-
-
-def _shadow_model(shadow: Shadow) -> ShadowModel:
-    return ShadowModel(
-        id=shadow.id,
-        userId=shadow.user_id,
-        name=shadow.name,
-        tone=shadow.tone,
-        status=shadow.status,
-        modelVersion=shadow.model_version,
-        createdAt=_as_utc(shadow.created_at),
     )
 
 

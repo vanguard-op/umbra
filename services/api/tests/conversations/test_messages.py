@@ -10,6 +10,7 @@ from conversation_helpers import (
     NOW,
     action_result,
     add_message,
+    build_service,
     create_friendship,
     create_thread,
     create_user,
@@ -20,7 +21,7 @@ from conversation_helpers import (
 from sqlalchemy import select
 
 from app.conversations.runtime_client import TurnUnavailable
-from app.conversations.service import ConversationService
+from app.friends.schemas import FriendshipModel
 from app.persistence.models.conversations import Message, Thread
 from app.persistence.models.enums import (
     SenderType,
@@ -237,10 +238,13 @@ async def test_a_paused_thread_holds_shadow_delivery(
         row.status = ThreadStatus.PAUSED
         await session.commit()
     shadow = await get_shadow(database, dana.id)
-    service = ConversationService(database=database, turns=turn_client)
+    service = build_service(database, turn_client)
 
     await service._apply_result(
-        thread.id, reply_result(), owner_shadow_id=shadow.id
+        thread.id,
+        reply_result(),
+        owner_shadow_id=shadow.id,
+        owner_user_id=dana.id,
     )
 
     async with database.session() as session:
@@ -258,10 +262,21 @@ async def test_consent_withdrawal_stops_an_in_flight_shadow_message(
         assert friendship is not None
         friendship.shadow_consent = ShadowConsent.NONE
         await session.commit()
-    service = ConversationService(database=database, turns=turn_client)
+        withdrawn = FriendshipModel(
+            id=friendship.id,
+            requesterId=friendship.requester_id,
+            addresseeId=friendship.addressee_id,
+            status=friendship.status,
+            shadowConsent=friendship.shadow_consent,
+            createdAt=friendship.created_at,
+        )
+    service = build_service(database, turn_client, friendship=withdrawn)
 
     await service._apply_result(
-        thread.id, reply_result(), owner_shadow_id=shadow.id
+        thread.id,
+        reply_result(),
+        owner_shadow_id=shadow.id,
+        owner_user_id=dana.id,
     )
 
     async with database.session() as session:

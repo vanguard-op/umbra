@@ -276,6 +276,32 @@ async def test_list_filters_by_status_kind_and_text(
     assert [item["thread"]["id"] for item in by_text.json()["items"]] == [paused.id]
 
 
+async def test_list_searches_counterpart_names_through_identity(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    jonas = await create_user(database, display_name="Jonas Weber")
+    priya = await create_user(database, display_name="Priya Nair")
+    with_jonas = await create_thread(
+        database,
+        kind=ThreadKind.SHADOW_SHADOW,
+        participant_ids=[dana.id, jonas.id],
+        last_message_at=NOW,
+    )
+    await create_thread(
+        database,
+        kind=ThreadKind.SHADOW_SHADOW,
+        participant_ids=[dana.id, priya.id],
+        last_message_at=NOW - timedelta(minutes=1),
+    )
+    headers = await auth(dana.id)
+
+    by_name = await client.get("/v1/threads?q=jonas", headers=headers)
+
+    assert by_name.status_code == 200
+    assert [item["thread"]["id"] for item in by_name.json()["items"]] == [with_jonas.id]
+
+
 async def test_list_pages_with_an_opaque_cursor(
     database, client: httpx.AsyncClient, auth
 ) -> None:
