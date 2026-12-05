@@ -20,7 +20,6 @@ from model_gateway.config import Settings, get_settings
 from model_gateway.contract import CapabilityRequest, CapabilityResponse
 from model_gateway.errors import register_exception_handlers
 from model_gateway.middleware import RequestContextMiddleware
-from model_gateway.resolution import InputResolver, UnconfiguredInputResolver
 from model_gateway.service import CapabilityService
 from model_gateway.telemetry import configure_logging
 
@@ -88,16 +87,14 @@ def create_app(
     settings: Settings | None = None,
     *,
     adapter: ProviderAdapter | None = None,
-    resolver: InputResolver | None = None,
 ) -> FastAPI:
-    """Build the gateway around validated settings and injectable ports."""
+    """Build the gateway around validated settings and an injectable provider."""
     resolved = settings or get_settings()
     app = FastAPI(title="Umbra Model Gateway", version=resolved.build_version, lifespan=lifespan)
     app.state.settings = resolved
     app.state.capability_service = CapabilityService(
         settings=resolved,
         adapter=adapter or _provider_adapter(resolved),
-        resolver=resolver or UnconfiguredInputResolver(),
     )
 
     app.add_middleware(RequestContextMiddleware)

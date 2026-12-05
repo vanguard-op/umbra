@@ -7,11 +7,12 @@ status to the capability layer.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
-from model_gateway.contract import FinishReason, GenerationParameters
+from model_gateway.contract import ContentItem, FinishReason, GenerationParameters
 
 
 class ProviderFailure(StrEnum):
@@ -91,7 +92,7 @@ class ProviderAdapter(Protocol):
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         parameters: GenerationParameters | None,
         timeout_seconds: float,
     ) -> GenerationResult: ...
@@ -100,7 +101,7 @@ class ProviderAdapter(Protocol):
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         timeout_seconds: float,
     ) -> ClassificationResult: ...
 
@@ -108,7 +109,7 @@ class ProviderAdapter(Protocol):
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         timeout_seconds: float,
     ) -> EmbeddingResult: ...
 
@@ -122,7 +123,7 @@ class UnconfiguredProviderAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         parameters: GenerationParameters | None,
         timeout_seconds: float,
     ) -> GenerationResult:
@@ -132,7 +133,7 @@ class UnconfiguredProviderAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         timeout_seconds: float,
     ) -> ClassificationResult:
         raise ProviderError(ProviderFailure.CONFIGURATION)
@@ -141,7 +142,7 @@ class UnconfiguredProviderAdapter:
         self,
         *,
         model: str,
-        content: str,
+        content: Sequence[ContentItem],
         timeout_seconds: float,
     ) -> EmbeddingResult:
         raise ProviderError(ProviderFailure.CONFIGURATION)

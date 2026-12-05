@@ -50,7 +50,7 @@ tooling.
 
 | Surface | Folder | Format | Metadata | Lint | Breaking change | Conformance |
 |---|---|---|---|---|---|---|
-| HTTP / JSON — Owner and Recipient API, Admin API, and internal service boundaries | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml .contracts/api/C-003-*.yaml .contracts/api/C-004-*.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` and each `C-###-*.yaml` |
+| HTTP / JSON — Owner and Recipient API, Admin API, and internal service boundaries | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml .contracts/api/C-003-*.yaml .contracts/api/C-004-*.yaml .contracts/api/C-005-*.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` and each `C-###-*.yaml` |
 
 ## Writing a contract
 

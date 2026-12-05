@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conftest import FakeAdapter, FakeResolver, capability_body, make_pin, make_settings
+from conftest import FakeAdapter, capability_body, make_pin, make_settings
 from fastapi.testclient import TestClient
 
 
@@ -70,24 +70,26 @@ def test_embedding_returns_vector_and_dimensions(client: TestClient) -> None:
     assert payload["cost"] == {"currency": "USD", "amountMicros": 4}
 
 
-def test_resolved_references_reach_the_adapter_not_the_request_body(
+def test_composed_input_reaches_the_adapter_with_its_roles(
     client: TestClient,
     adapter: FakeAdapter,
-    resolver: FakeResolver,
 ) -> None:
     response = client.post(
         "/internal/v1/capabilities",
         json=capability_body(
-            inputReferences=[
-                {"kind": "message", "id": "message-1"},
-                {"kind": "memory", "id": "memory-9"},
+            input=[
+                {"role": "system", "kind": "text", "text": "Be concise."},
+                {"role": "user", "kind": "text", "text": "A synthetic message."},
             ]
         ),
     )
 
     assert response.status_code == 200
-    assert [reference.id for reference in resolver.references] == ["message-1", "memory-9"]
-    assert adapter.last_content == resolver.text
+    assert adapter.last_content is not None
+    assert [(item.role, item.text) for item in adapter.last_content] == [
+        ("system", "Be concise."),
+        ("user", "A synthetic message."),
+    ]
 
 
 def test_generation_parameters_are_forwarded(client: TestClient, adapter: FakeAdapter) -> None:
@@ -120,7 +122,7 @@ def test_undeclared_field_is_a_malformed_request(client: TestClient) -> None:
     assert response.status_code == 400
     assert response.headers["content-type"].startswith("application/problem+json")
     payload = response.json()
-    assert payload["code"] == "refusal"
+    assert payload["code"] == "malformed_request"
     assert set(payload) >= {
         "type",
         "title",
@@ -133,14 +135,72 @@ def test_undeclared_field_is_a_malformed_request(client: TestClient) -> None:
     assert payload["correlationId"] == response.headers["x-correlation-id"]
 
 
-def test_empty_input_references_are_rejected(client: TestClient) -> None:
+def test_empty_input_is_rejected(client: TestClient) -> None:
     response = client.post(
         "/internal/v1/capabilities",
-        json=capability_body(inputReferences=[]),
+        json=capability_body(input=[]),
     )
 
     assert response.status_code == 400
-    assert response.json()["status"] == 400
+    assert response.json()["code"] == "malformed_request"
+
+
+def test_more_than_the_declared_input_maximum_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/internal/v1/capabilities",
+        json=capability_body(
+            input=[{"role": "user", "kind": "text", "text": "x"} for _ in range(65)]
+        ),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "malformed_request"
+
+
+def test_an_undeclared_content_role_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/internal/v1/capabilities",
+        json=capability_body(
+            input=[{"role": "tool", "kind": "text", "text": "x"}]
+        ),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "malformed_request"
+
+
+def test_a_missing_content_kind_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/internal/v1/capabilities",
+        json=capability_body(input=[{"role": "user", "text": "x"}]),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "malformed_request"
+
+
+def test_a_non_text_content_kind_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/internal/v1/capabilities",
+        json=capability_body(
+            input=[{"role": "user", "kind": "image", "text": "x"}]
+        ),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "malformed_request"
+
+
+def test_text_beyond_the_declared_maximum_is_rejected(client: TestClient) -> None:
+    response = client.post(
+        "/internal/v1/capabilities",
+        json=capability_body(
+            input=[{"role": "user", "kind": "text", "text": "x" * 32_001}]
+        ),
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "malformed_request"
 
 
 def test_unknown_capability_is_rejected(client: TestClient) -> None:
@@ -150,7 +210,7 @@ def test_unknown_capability_is_rejected(client: TestClient) -> None:
     )
 
     assert response.status_code == 400
-    assert response.json()["code"] == "refusal"
+    assert response.json()["code"] == "malformed_request"
 
 
 def test_a_different_model_version_is_a_configuration_failure(client: TestClient) -> None:
@@ -166,10 +226,9 @@ def test_a_different_model_version_is_a_configuration_failure(client: TestClient
 def test_no_pin_for_the_capability_is_a_configuration_failure(
     client_factory: Any,
     adapter: FakeAdapter,
-    resolver: FakeResolver,
 ) -> None:
     settings = make_settings(pins={"generation": make_pin()})
-    client = client_factory(settings, adapter=adapter, resolver=resolver)
+    client = client_factory(settings, adapter=adapter)
 
     response = client.post(
         "/internal/v1/capabilities",
@@ -183,10 +242,9 @@ def test_no_pin_for_the_capability_is_a_configuration_failure(
 def test_a_missing_provider_credential_is_a_configuration_failure(
     client_factory: Any,
     adapter: FakeAdapter,
-    resolver: FakeResolver,
 ) -> None:
     settings = make_settings(provider_api_key=None)
-    client = client_factory(settings, adapter=adapter, resolver=resolver)
+    client = client_factory(settings, adapter=adapter)
 
     response = client.post("/internal/v1/capabilities", json=capability_body())
 
@@ -197,33 +255,13 @@ def test_a_missing_provider_credential_is_a_configuration_failure(
 def test_a_provider_not_named_by_the_pin_is_a_configuration_failure(
     client_factory: Any,
     adapter: FakeAdapter,
-    resolver: FakeResolver,
 ) -> None:
     settings = make_settings(
         pins={"generation": make_pin(provider="other-provider")},
     )
-    client = client_factory(settings, adapter=adapter, resolver=resolver)
+    client = client_factory(settings, adapter=adapter)
 
     response = client.post("/internal/v1/capabilities", json=capability_body())
 
     assert response.status_code == 500
     assert response.json()["code"] == "configuration_error"
-
-
-class _FailingResolver:
-    async def resolve(self, references: Any, /) -> Any:
-        raise RuntimeError("resolver exploded with content that must not leak")
-
-
-def test_an_unresolvable_input_is_a_configuration_failure(
-    client_factory: Any,
-    adapter: FakeAdapter,
-) -> None:
-    client = client_factory(adapter=adapter, resolver=_FailingResolver())
-
-    response = client.post("/internal/v1/capabilities", json=capability_body())
-
-    assert response.status_code == 500
-    payload = response.json()
-    assert payload["code"] == "configuration_error"
-    assert "exploded" not in payload["detail"]

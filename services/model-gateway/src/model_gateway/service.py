@@ -1,9 +1,10 @@
 """Capability routing, bounded retries, rate limiting, and usage accounting.
 
-The service resolves the pinned model, invokes the provider adapter, and builds
-the typed C-004 result. Every success and failure writes one usage record with
-the capability, model version, token counts, cost, latency, attempts, and typed
-code; prompt text, message content, and vectors are never recorded
+The service resolves the pinned model, forwards the caller-composed input to the
+provider adapter, and builds the typed C-004 result. Every success and failure
+writes one usage record with the capability, model version, token counts, cost,
+latency, attempts, and typed code; prompt text, message content, and vectors are
+never recorded
 (NFR-022, NFR-023, NFR-025).
 """
 
@@ -38,7 +39,6 @@ from model_gateway.contract import (
     Usage,
 )
 from model_gateway.errors import GatewayError
-from model_gateway.resolution import InputResolver, ResolvedInput
 
 usage_logger = logging.getLogger("model_gateway.usage")
 
@@ -111,13 +111,11 @@ class CapabilityService:
         *,
         settings: Settings,
         adapter: ProviderAdapter,
-        resolver: InputResolver,
         logger: logging.Logger = usage_logger,
         limiter: SlidingWindowRateLimiter | None = None,
     ) -> None:
         self._settings = settings
         self._adapter = adapter
-        self._resolver = resolver
         self._logger = logger
         self._limiter = limiter or SlidingWindowRateLimiter()
 
@@ -137,11 +135,10 @@ class CapabilityService:
             if retry_after is not None:
                 raise GatewayError.rate_limited(retry_after)
 
-            resolved = await self._resolve(request)
             while True:
                 attempts += 1
                 try:
-                    output, provider_usage = await self._call(request, pin, resolved)
+                    output, provider_usage = await self._call(request, pin)
                     break
                 except ProviderError as failure:
                     if failure.retryable and attempts <= pin.max_retries:
@@ -181,13 +178,12 @@ class CapabilityService:
         self,
         request: CapabilityRequest,
         pin: CapabilityPin,
-        resolved: ResolvedInput,
     ) -> tuple[GenerationOutput | ClassificationOutput | EmbeddingOutput, ProviderUsage]:
         try:
             if request.capability == "generation":
                 result: GenerationResult = await self._adapter.generate(
                     model=pin.model_version,
-                    content=resolved.text,
+                    content=request.input,
                     parameters=request.parameters,
                     timeout_seconds=pin.timeout_seconds,
                 )
@@ -203,7 +199,7 @@ class CapabilityService:
             if request.capability == "classification":
                 classified: ClassificationResult = await self._adapter.classify(
                     model=pin.model_version,
-                    content=resolved.text,
+                    content=request.input,
                     timeout_seconds=pin.timeout_seconds,
                 )
                 return (
@@ -217,7 +213,7 @@ class CapabilityService:
 
             embedded: EmbeddingResult = await self._adapter.embed(
                 model=pin.model_version,
-                content=resolved.text,
+                content=request.input,
                 timeout_seconds=pin.timeout_seconds,
             )
             return (
@@ -230,19 +226,6 @@ class CapabilityService:
             )
         except ValidationError as exc:
             raise ProviderError(ProviderFailure.MALFORMED_OUTPUT) from exc
-
-    async def _resolve(self, request: CapabilityRequest) -> ResolvedInput:
-        try:
-            resolved = await self._resolver.resolve(request.input_references)
-        except GatewayError:
-            raise
-        except Exception as exc:
-            raise GatewayError.configuration(
-                "The input references could not be resolved."
-            ) from exc
-        if not isinstance(resolved, ResolvedInput) or not resolved.text.strip():
-            raise GatewayError.configuration("The input references resolved to no content.")
-        return resolved
 
     def _pin_for(self, request: CapabilityRequest) -> CapabilityPin:
         pin = self._settings.capability_pins.get(request.capability)
