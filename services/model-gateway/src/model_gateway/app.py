@@ -46,6 +46,7 @@ async def read_health() -> HealthStatus:
 
 @capability_router.post(
     "/internal/v1/capabilities",
+    operation_id="invokeCapability",
     response_model=CapabilityResponse,
     tags=["Capability"],
     summary="Invoke one pinned-model capability.",
