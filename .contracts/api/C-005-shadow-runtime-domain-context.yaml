@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: C-005 Shadow Runtime Domain Context
-  version: 1.1.0
+  version: 1.2.0
   summary: Shadow Runtime to the API domain services.
   description: |
     Internal HTTP/JSON boundary between the Shadow Runtime and the API domain services it reads and
@@ -20,6 +20,11 @@ info:
     scope, both participant display names, the identity, name, and tone of the shadow that runs the
     turn, the first-shadow-message state, and the thread's disclosure state.
 
+    The thread context also carries the relationship and group scope a policy decision for the turn
+    needs: the friendship the thread runs under and every owner friend group that contains the other
+    participant. The policy-decision request carries that scope back, so relationship- and
+    group-scoped rules apply through this boundary rather than only account-wide and category rules.
+
     Transport is HTTPS over the private service network with mutual TLS; the boundary is never
     exposed through the API gateway. Requests and responses are `application/json`, failures are
     RFC 9457 `application/problem+json`, and timestamps are ISO-8601 UTC. Identifiers are opaque.
@@ -32,8 +37,8 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-005
-x-contract-status: frozen-revision-1
-x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, User]
+x-contract-status: frozen-revision-2
+x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, FriendGroup, FriendGroupMember, User]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
   requestMediaType: application/json
@@ -45,8 +50,9 @@ x-contract-transport:
 x-contract-guarantees:
   - Thread context returns only records the caller may read for the named thread.
   - Thread context carries the friendship consent scope and both participant display names for a shadow_shadow thread, the running shadow's identity, name, and tone, the first-shadow-message state, and the thread's disclosure state, so a disclosure turn never invents an owner label.
+  - Thread context carries the friendship identifier and the owner's friend-group identifiers for a shadow_shadow thread, so the runtime can pass the relationship and group scope on a policy decision.
   - Memory retrieval returns only active memories for the named shadow, ranked for the turn.
-  - A policy decision is evaluated against the current rule set and carries the matched rule when one applies.
+  - A policy decision is evaluated against the current rule set and the scope the request names; relationship scope is more specific than group scope, group than category, and category than global, and the matched rule is carried when one applies.
   - A safety check never returns allow when its classifier is unavailable; it returns a typed failure instead.
   - The runtime writes no domain record through this boundary.
 servers:
@@ -74,7 +80,9 @@ paths:
         runtime appends the triggering message to a stable history. The context carries the
         friendship consent scope and both participant display names for a `shadow_shadow` thread,
         the identity, name, and tone of the shadow that runs the turn, the first-shadow-message
-        state, and the thread's disclosure state.
+        state, and the thread's disclosure state. It also carries the friendship identifier and the
+        owner's friend groups that contain the other participant, so the runtime can pass the
+        relationship and group scope on a policy decision.
       tags: [Thread context]
       requestBody:
         required: true
@@ -131,7 +139,14 @@ paths:
       description: |
         Evaluates one proposed action for an owner against the current rule set. The result is
         allow, ask, or block with a reason and, when a rule matched, the rule identifier and its
-        approval window. The engine is side-effect free and creates no Approval.
+        approval window. The request's scope names the friendship the action belongs to and every
+        owner friend group that contains the other participant. A relationship-scoped rule matches
+        when its `scopeId` is the request's `friendshipId`; a group-scoped rule matches when its
+        `scopeId` is one of the request's `groupIds`. The most specific matching rule wins —
+        relationship, then group, then category, then global — and two rules at the same scope level
+        resolve to the stricter decision, then the most recently updated rule. With no scope, only
+        category- and global-scoped rules can match; the engine never infers a scope the caller did
+        not pass. The engine is side-effect free and creates no Approval.
       tags: [Policy decision]
       requestBody:
         required: true
@@ -236,10 +251,11 @@ components:
       type: object
       additionalProperties: false
       description: |
-        The thread, its participants, recent messages, and the disclosure context for one turn.
-        The Thread record carries disclosureState; firstShadowMessage is derived from the thread's
-        full message history, not the returned page.
-      required: [thread, participants, messages, ownerDisplayName, recipientDisplayName, shadowConsent, shadowId, shadowName, shadowTone, firstShadowMessage, generatedAt]
+        The thread, its participants, recent messages, and the disclosure and policy scope for one
+        turn. The Thread record carries disclosureState; firstShadowMessage is derived from the
+        thread's full message history, not the returned page. friendshipId and groupIds carry the
+        scope the runtime passes on a policy decision.
+      required: [thread, participants, messages, ownerDisplayName, recipientDisplayName, shadowConsent, friendshipId, groupIds, shadowId, shadowName, shadowTone, firstShadowMessage, generatedAt]
       properties:
         thread:
           $ref: '../schemas/Thread.json'
@@ -269,6 +285,20 @@ components:
             - $ref: '../schemas/Friendship.json#/properties/shadowConsent'
             - type: 'null'
           description: Consent the friendship grants for shadow contact in this thread. Null for an owner_shadow thread, which has no friendship.
+        friendshipId:
+          oneOf:
+            - $ref: '../schemas/Friendship.json#/properties/id'
+            - type: 'null'
+          description: Identifier of the Friendship this thread runs under, so the runtime can pass the relationship scope on a policy decision. Null for an owner_shadow thread, which has no friendship.
+        groupIds:
+          type: array
+          description: |
+            Transport-only list of FriendGroup identifiers the owner has that contain the other
+            participant, so the runtime can pass the group scope on a policy decision. Each item is
+            a FriendGroup.id; the list is empty for an owner_shadow thread, which has one human
+            participant.
+          items:
+            $ref: '../schemas/FriendGroup.json#/properties/id'
         shadowId:
           $ref: '../schemas/Shadow.json#/properties/id'
           description: Identifier of the Shadow that runs this turn.
@@ -350,8 +380,30 @@ components:
           $ref: '../schemas/Action.json#/properties/actorShadowId'
         threadId:
           $ref: '../schemas/Thread.json#/properties/id'
+        scope:
+          $ref: '#/components/schemas/PolicyDecisionScope'
         proposedAction:
           $ref: '#/components/schemas/ProposedAction'
+    PolicyDecisionScope:
+      type: object
+      additionalProperties: false
+      description: |
+        The relationship and group scope a proposed action is evaluated within. The runtime passes
+        the friendship identifier and the friend-group identifiers the thread context returned. An
+        absent scope means only category- and global-scoped rules can match, and the engine never
+        infers a scope the context did not carry.
+      properties:
+        friendshipId:
+          $ref: '../schemas/Friendship.json#/properties/id'
+          description: The Friendship the action belongs to; a relationship-scoped rule matches when its scopeId is this identifier. Omit for an owner_shadow thread, which has no friendship.
+        groupIds:
+          type: array
+          description: |
+            Transport-only list of FriendGroup identifiers whose group-scoped rules participate in
+            resolution. Each item is a FriendGroup.id; omit or leave empty when the owner has no
+            group that contains the other participant.
+          items:
+            $ref: '../schemas/FriendGroup.json#/properties/id'
     ProposedAction:
       type: object
       additionalProperties: false
