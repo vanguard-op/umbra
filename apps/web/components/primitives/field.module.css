@@ -1,0 +1,55 @@
+/*
+ * Field chrome from the generated input state tokens. Tailwind supplies the structural border and
+ * layout; this module supplies colour, radius, and the input height from the token layer.
+ */
+.control {
+  width: 100%;
+  min-height: var(--umbra-input-height);
+  border-radius: var(--umbra-input-radius);
+  border-color: var(--umbra-input-default-border-color);
+  background: var(--umbra-input-default-background);
+  color: var(--umbra-input-default-foreground);
+  font-family: var(--umbra-type-body-family);
+  font-size: var(--umbra-type-body-size);
+  font-weight: var(--umbra-type-body-weight);
+  line-height: var(--umbra-type-body-line-height);
+  padding-inline: var(--umbra-space-3);
+  padding-block: var(--umbra-space-2);
+}
+
+.control::placeholder {
+  color: var(--umbra-text-secondary);
+}
+
+.control:hover:not(:disabled):not(:focus) {
+  border-color: var(--umbra-input-focus-border-color);
+}
+
+.control:focus {
+  border-color: var(--umbra-input-focus-border-color);
+  outline: var(--umbra-focus-width) solid var(--umbra-focus-color);
+  outline-offset: var(--umbra-focus-offset);
+}
+
+.control[aria-invalid="true"] {
+  border-color: var(--umbra-input-error-border-color);
+  background: var(--umbra-input-error-background);
+}
+
+.control[aria-invalid="true"]:focus {
+  outline: var(--umbra-focus-width) solid var(--umbra-focus-color);
+  outline-offset: var(--umbra-focus-offset);
+}
+
+.control:disabled {
+  border-color: var(--umbra-input-disabled-border-color);
+  background: var(--umbra-input-disabled-background);
+  color: var(--umbra-input-disabled-foreground);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "https://umbra.app/problems/refusal",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "detail": "The model declined the request.",
+  "correlationId": "fixture-correlation",
+  "code": "refusal"
+}

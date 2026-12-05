@@ -100,11 +100,149 @@ abstract class AppLocalizations {
   /// **'Umbra'**
   String get appName;
 
-  /// The line shown on the app shell's home route.
+  /// The line shown on the signed-out entry point and app shell.
   ///
   /// In en, this message translates to:
   /// **'Plans, handled quietly.'**
   String get homeTagline;
+
+  /// Label for the Home tab in the signed-in shell.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get tabHome;
+
+  /// Label for the Conversations tab in the signed-in shell.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations'**
+  String get tabConversations;
+
+  /// Label for the Friends tab in the signed-in shell.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get tabFriends;
+
+  /// Label for the Activity tab in the signed-in shell.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get tabActivity;
+
+  /// Headline for the Activity tab's Phase 1 empty state (Screen 15, FEAT-008).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been acted on yet.'**
+  String get activityEmptyHeadline;
+
+  /// Supporting line for the Activity tab's Phase 1 empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'When your shadow proposes, completes, or reverses something, it will appear here.'**
+  String get activityEmptyBody;
+
+  /// Action that leaves the empty Activity tab and returns to Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get activityEmptyAction;
+
+  /// Headline used when the Home tab has no decision, thread, or digest to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needs you yet.'**
+  String get homeEmptyHeadline;
+
+  /// Supporting line for the Home tab's empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'When a friend connects or your shadow has a question, it will appear here.'**
+  String get homeEmptyBody;
+
+  /// Headline for the Conversations tab's empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations yet.'**
+  String get conversationsEmptyHeadline;
+
+  /// Supporting line for the Conversations tab's empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite a friend and your shadows will take it from there.'**
+  String get conversationsEmptyBody;
+
+  /// Action that opens the Friends tab from the empty Conversations state.
+  ///
+  /// In en, this message translates to:
+  /// **'Find friends'**
+  String get conversationsEmptyAction;
+
+  /// Headline for the Friends tab's empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'No friends yet.'**
+  String get friendsEmptyHeadline;
+
+  /// Supporting line for the Friends tab's empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite someone you trust so your shadows can coordinate.'**
+  String get friendsEmptyBody;
+
+  /// Label for retrying a failed section.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get retryLabel;
+
+  /// Semantics label announced while a screen or section is loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get loadingLabel;
+
+  /// Notice shown above cached content while the device is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the last saved view.'**
+  String get offlineNotice;
+
+  /// Notice shown on a queued offline write.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to send.'**
+  String get pendingNotice;
+
+  /// Action on the signed-out entry point that opens Age Attestation.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get getStartedLabel;
+
+  /// Headline when a deep link does not match a route.
+  ///
+  /// In en, this message translates to:
+  /// **'This page isn\'t available.'**
+  String get routeErrorHeadline;
+
+  /// Supporting line for an unmatched deep link.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the link, or head back to where you were.'**
+  String get routeErrorBody;
+
+  /// Accessible label for content that is not available in this build.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get unavailableLabel;
+
+  /// Action that leaves an unmatched deep link and opens Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home'**
+  String get routeErrorAction;
 }
 
 class _AppLocalizationsDelegate

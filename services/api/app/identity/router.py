@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.gateway.principal import Principal, bearer_scheme, require_roles
-from app.identity.dependencies import IdentityServiceDep
+from app.identity.dependencies import IdentityServiceDep, OptionalPrincipalDep
 from app.identity.rate_limit import public_rate_limit
 from app.identity.schemas import (
     AgeAttestation,
@@ -59,9 +59,16 @@ _refresh_limit = public_rate_limit("refresh", limit=20, window_seconds=60)
 async def create_age_attestation(
     payload: AgeAttestationRequest,
     service: IdentityServiceDep,
+    principal: OptionalPrincipalDep,
 ) -> AgeAttestation:
-    """Record an adult statement and return the single-use registration token."""
-    return await service.create_age_attestation(is_adult=payload.is_adult)
+    """Record an adult statement and return the single-use registration token.
+
+    A signed-in pending account records the attestation here and becomes active
+    in the same session (FEAT-001, Screen 2).
+    """
+    return await service.create_age_attestation(
+        is_adult=payload.is_adult, principal=principal
+    )
 
 
 @router.post(
@@ -99,6 +106,7 @@ async def register_account(
         attestation_token=payload.attestation_token,
         challenge_id=payload.challenge_id,
         credential=payload.credential,
+        time_zone=payload.time_zone,
     )
 
 
@@ -220,12 +228,13 @@ async def update_current_user(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
 ) -> UserRead:
-    """Update the display name or locale; email, role, and status stay server-owned."""
+    """Update the display name, locale, or time zone; email, role, and status stay server-owned."""
     user = await service.update_me(
         user_id=principal.userId,
         session_id=principal.sessionId,
         display_name=payload.display_name,
         locale=payload.locale,
+        time_zone=payload.time_zone,
     )
     return UserRead.model_validate(user)
 

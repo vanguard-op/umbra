@@ -1,0 +1,8 @@
+{
+  "type": "https://umbra.app/problems/rate-limited",
+  "title": "Too Many Requests",
+  "status": 429,
+  "detail": "The provider rate limit was exceeded.",
+  "correlationId": "fixture-correlation",
+  "code": "rate_limited"
+}

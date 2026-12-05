@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"memories\":[{\"kind\":\"preference\",\"content\":\"Prefers morning meetings\",\"confidence\":0.9,\"sourceMessageId\":\"msg_1\"}]}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 108,
+    "outputTokens": 26,
+    "totalTokens": 134
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 230
+  },
+  "latencyMs": 590
+}

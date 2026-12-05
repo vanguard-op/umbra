@@ -1,0 +1,95 @@
+"""Composition for the conversation routes.
+
+The public router depends on the service; the service owns the transaction. The
+Shadow Runtime turn client and the approvals port are read from the application
+state so a test or a later module can replace them without touching the module.
+
+The projections a thread view needs come from the modules that own them: the
+identity service for accounts, the shadows service for the running shadow, and the
+friend graph for the friendship, group, and block facts that gate contact. The
+conversation service receives those reads as ports, so it never queries another
+module's tables (C-001, C-005; services/api/AGENTS.md).
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from app.actions.service import (
+    ActionApprovalReader,
+    ActionProposalRecorder,
+    ActionService,
+)
+from app.conversations.approvals import PendingApprovalReader
+from app.conversations.directories import (
+    IdentityCounterparts,
+    ServiceFriends,
+    ServiceShadows,
+)
+from app.conversations.proposals import ActionProposalWriter
+from app.conversations.runtime_client import (
+    HttpTurnClient,
+    RuntimeConnection,
+    TurnClient,
+)
+from app.conversations.service import ConversationService
+from app.friends.router import get_friend_graph_service
+from app.friends.service import FriendGraphService
+from app.gateway.dependencies import get_database
+from app.identity.dependencies import IdentityServiceDep
+from app.persistence.database import Database
+from app.shadows.dependencies import ShadowServiceDep
+
+
+def get_turn_client(request: Request) -> TurnClient:
+    """Return the injected turn client or the one the C-003 boundary needs."""
+    injected = getattr(request.app.state, "turn_client", None)
+    if injected is not None:
+        return injected
+    return HttpTurnClient(RuntimeConnection.from_environment())
+
+
+def get_pending_approvals(
+    request: Request, database: Annotated[Database, Depends(get_database)]
+) -> PendingApprovalReader:
+    """Return the injected reader or the actions module's pending query."""
+    injected = getattr(request.app.state, "pending_approval_reader", None)
+    if injected is not None:
+        return injected
+    return ActionApprovalReader(database)
+
+
+def get_action_proposal_writer(
+    request: Request, database: Annotated[Database, Depends(get_database)]
+) -> ActionProposalWriter:
+    """Return the injected writer or the actions module's proposal recorder."""
+    injected = getattr(request.app.state, "action_proposal_writer", None)
+    if injected is not None:
+        return injected
+    return ActionProposalRecorder(ActionService(database=database))
+
+
+def get_conversation_service(
+    database: Annotated[Database, Depends(get_database)],
+    turns: Annotated[TurnClient, Depends(get_turn_client)],
+    approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
+    proposals: Annotated[ActionProposalWriter, Depends(get_action_proposal_writer)],
+    identity: IdentityServiceDep,
+    shadows: ShadowServiceDep,
+    friends: Annotated[FriendGraphService, Depends(get_friend_graph_service)],
+) -> ConversationService:
+    """Build the module service around the process database and its read ports."""
+    return ConversationService(
+        database=database,
+        turns=turns,
+        approvals=approvals,
+        proposals=proposals,
+        counterparts=IdentityCounterparts(identity),
+        shadows=ServiceShadows(shadows),
+        friends=ServiceFriends(friends),
+    )
+
+
+ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]

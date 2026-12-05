@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/tools/purchase.charge/v1",
+  "title": "purchase.charge@v1",
+  "description": "Make one purchase inside the owner's spend limit (FEAT-005, FEAT-006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["targetService", "description", "riskLevel", "reversible", "costCents"],
+  "properties": {
+    "targetService": {
+      "type": "string",
+      "enum": ["none"]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "riskLevel": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "costCents": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

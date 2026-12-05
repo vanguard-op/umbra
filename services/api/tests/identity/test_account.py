@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+from app.identity.passkeys import StoredCredential
 from app.persistence.models.enums import UserRole, UserStatus
 
 
@@ -24,6 +25,7 @@ def test_get_me_returns_the_contract_projection(client, harness):
         "email": "dana@example.com",
         "photoUrl": "/v1/users/me/photo",
         "locale": "en-US",
+        "timeZone": "Etc/UTC",
         "role": "user",
         "ageAttestedAt": payload["ageAttestedAt"],
         "status": "active",
@@ -68,6 +70,59 @@ def test_update_accepts_one_field(client, harness):
 
     assert response.status_code == 200
     assert response.json()["locale"] == "en-US"
+
+
+def test_update_records_the_time_zone_alone(client, harness):
+    """FEAT-005, FEAT-012: Settings can change the zone without other edits."""
+    user = harness.add_user()
+
+    response = client.patch(
+        "/v1/users/me",
+        headers=_auth(harness, user),
+        json={"timeZone": "Europe/Berlin"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["timeZone"] == "Europe/Berlin"
+    assert harness.users.rows[user.id].time_zone == "Europe/Berlin"
+
+
+def test_every_valid_iana_time_zone_is_accepted(client, harness):
+    user = harness.add_user()
+    headers = _auth(harness, user)
+
+    for zone in ("Etc/UTC", "America/Argentina/Buenos_Aires", "Etc/GMT+5"):
+        response = client.patch(
+            "/v1/users/me", headers=headers, json={"timeZone": zone}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["timeZone"] == zone
+
+
+def test_unknown_time_zone_is_rejected(client, harness, problem):
+    """A syntactically valid key the IANA database does not resolve is a 422."""
+    user = harness.add_user()
+
+    response = client.patch(
+        "/v1/users/me",
+        headers=_auth(harness, user),
+        json={"timeZone": "Mars/Olympus"},
+    )
+
+    problem(response, 422)
+    assert harness.users.rows[user.id].time_zone == "Etc/UTC"
+
+
+def test_malformed_time_zone_is_rejected(client, harness, problem):
+    user = harness.add_user()
+
+    response = client.patch(
+        "/v1/users/me",
+        headers=_auth(harness, user),
+        json={"timeZone": "../../etc/passwd"},
+    )
+
+    problem(response, 422)
 
 
 def test_empty_update_is_rejected(client, harness, problem):
@@ -131,6 +186,27 @@ def test_deletion_revokes_every_refresh_credential(client, harness, problem):
     assert accepted.status_code == 202
 
     problem(client.post("/v1/auth/refresh", json={"refreshToken": refresh}), 401)
+
+
+def test_deletion_removes_every_registered_passkey(client, harness):
+    user = harness.add_user()
+    asyncio.run(
+        harness.passkey_store.save(
+            StoredCredential(
+                credential_id="credential-1",
+                user_id=user.id,
+                public_key=b"cose-key",
+                sign_count=2,
+                transports=("internal",),
+            )
+        )
+    )
+
+    accepted = client.delete("/v1/users/me", headers=_auth(harness, user))
+
+    assert accepted.status_code == 202
+    assert harness.passkey_store.rows == {}
+    assert harness.passkey_store.deleted_for_user == [user.id]
 
 
 def test_suspended_account_is_blocked(client, harness, problem):

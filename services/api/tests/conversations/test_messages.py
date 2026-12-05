@@ -1,0 +1,468 @@
+"""Message send, ordered history, turn dispatch, and fallbacks (FEAT-004; C-001, C-003)."""
+
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+
+import httpx
+from conversation_helpers import (
+    NOW,
+    action_result,
+    add_message,
+    build_service,
+    create_friendship,
+    create_thread,
+    create_user,
+    get_shadow,
+    handoff_result,
+    reply_result,
+)
+from sqlalchemy import select
+
+from app.conversations.runtime_client import TurnUnavailable
+from app.friends.schemas import FriendshipModel
+from app.persistence.models.conversations import Message, Thread
+from app.persistence.models.enums import (
+    SenderType,
+    ShadowConsent,
+    ThreadKind,
+    ThreadStatus,
+)
+from app.persistence.models.social import Friendship
+
+
+async def _thread(database):
+    dana = await create_user(database, display_name="Dana Whitfield")
+    jonas = await create_user(database, display_name="Jonas Weber")
+    await create_friendship(database, requester_id=dana.id, addressee_id=jonas.id)
+    thread = await create_thread(
+        database,
+        kind=ThreadKind.SHADOW_SHADOW,
+        participant_ids=[dana.id, jonas.id],
+        last_message_at=NOW,
+    )
+    return dana, jonas, thread
+
+
+async def test_send_stores_a_human_message_and_dispatches_one_turn(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Can you find us a table Thursday?"},
+        headers={**headers, "Idempotency-Key": "send-1"},
+    )
+
+    assert response.status_code == 201
+    message = response.json()
+    assert message["senderType"] == "human"
+    assert message["senderUserId"] == dana.id
+    assert message["body"] == "Can you find us a table Thursday?"
+    assert len(turn_client.requests) == 1
+    request = turn_client.requests[0]
+    assert request.capability == "conversation"
+    assert request.threadId == thread.id
+    assert request.triggeringMessageId == message["id"]
+    assert request.senderType == "human"
+    assert request.idempotencyKey == f"{thread.id}:{message['id']}"
+
+
+async def test_the_shadow_reply_is_delivered_to_both_owners(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, jonas, thread = await _thread(database)
+    shadow = await get_shadow(database, dana.id)
+    dana_headers = await auth(dana.id)
+    jonas_headers = await auth(jonas.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Thursday works?"},
+        headers={**dana_headers, "Idempotency-Key": "send-2"},
+    )
+    for_owner = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=dana_headers
+    )
+    for_recipient = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=jonas_headers
+    )
+
+    assert for_owner.status_code == 200
+    items = for_owner.json()["items"]
+    assert [item["senderType"] for item in items] == ["shadow", "human"]
+    assert items[0]["disclosureLabel"]
+    assert items[0]["senderShadowId"] == shadow.id
+    assert for_recipient.json()["items"] == items
+
+
+async def test_a_replayed_send_returns_the_first_message(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    headers = await auth(dana.id)
+
+    first = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Same payload"},
+        headers={**headers, "Idempotency-Key": "replay"},
+    )
+    second = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Same payload"},
+        headers={**headers, "Idempotency-Key": "replay"},
+    )
+
+    assert second.status_code == 201
+    assert second.json()["id"] == first.json()["id"]
+    assert len(turn_client.requests) == 1
+    listed = await client.get(f"/v1/threads/{thread.id}/messages", headers=headers)
+    human = [item for item in listed.json()["items"] if item["senderType"] == "human"]
+    assert len(human) == 1
+
+
+async def test_reusing_a_key_with_a_new_payload_conflicts(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    headers = await auth(dana.id)
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "First"},
+        headers={**headers, "Idempotency-Key": "conflict"},
+    )
+
+    second = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Second"},
+        headers={**headers, "Idempotency-Key": "conflict"},
+    )
+
+    assert second.status_code == 409
+
+
+async def test_a_paused_thread_refuses_a_send(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    async with database.session() as session:
+        row = await session.get(Thread, thread.id)
+        row.status = ThreadStatus.PAUSED
+        await session.commit()
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Hello?"},
+        headers={**headers, "Idempotency-Key": "paused"},
+    )
+
+    assert response.status_code == 409
+
+
+async def test_a_closed_thread_refuses_a_send(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    async with database.session() as session:
+        row = await session.get(Thread, thread.id)
+        row.status = ThreadStatus.CLOSED
+        await session.commit()
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Hello?"},
+        headers={**headers, "Idempotency-Key": "closed"},
+    )
+
+    assert response.status_code == 403
+
+
+async def test_withdrawn_consent_makes_the_thread_read_only(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    jonas = await create_user(database, display_name="Jonas Weber")
+    await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        shadow_consent=ShadowConsent.NONE,
+    )
+    thread = await create_thread(
+        database,
+        kind=ThreadKind.SHADOW_SHADOW,
+        participant_ids=[dana.id, jonas.id],
+        last_message_at=NOW,
+    )
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Still there?"},
+        headers={**headers, "Idempotency-Key": "no-consent"},
+    )
+
+    assert response.status_code == 403
+
+
+async def test_takeover_stops_the_shadow_from_replying(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    headers = await auth(dana.id)
+    taken = await client.post(f"/v1/threads/{thread.id}/takeover", headers=headers)
+    assert taken.status_code == 200
+    turn_client.requests.clear()
+
+    sent = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "I'll take it from here."},
+        headers={**headers, "Idempotency-Key": "after-takeover"},
+    )
+
+    assert sent.status_code == 201
+    assert turn_client.requests == []
+
+
+async def test_a_paused_thread_holds_shadow_delivery(
+    database, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    async with database.session() as session:
+        row = await session.get(Thread, thread.id)
+        row.status = ThreadStatus.PAUSED
+        await session.commit()
+    shadow = await get_shadow(database, dana.id)
+    service = build_service(database, turn_client)
+
+    await service._apply_result(
+        thread.id,
+        reply_result(),
+        owner_shadow_id=shadow.id,
+        owner_user_id=dana.id,
+        turn_key=f"{thread.id}:message-1",
+    )
+
+    async with database.session() as session:
+        messages = await session.scalars(select(Message))
+        assert list(messages) == []
+
+
+async def test_consent_withdrawal_stops_an_in_flight_shadow_message(
+    database, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    shadow = await get_shadow(database, dana.id)
+    async with database.session() as session:
+        friendship = await session.scalar(select(Friendship))
+        assert friendship is not None
+        friendship.shadow_consent = ShadowConsent.NONE
+        await session.commit()
+        withdrawn = FriendshipModel(
+            id=friendship.id,
+            requesterId=friendship.requester_id,
+            addresseeId=friendship.addressee_id,
+            status=friendship.status,
+            shadowConsent=friendship.shadow_consent,
+            createdAt=friendship.created_at,
+        )
+    service = build_service(database, turn_client, friendship=withdrawn)
+
+    await service._apply_result(
+        thread.id,
+        reply_result(),
+        owner_shadow_id=shadow.id,
+        owner_user_id=dana.id,
+        turn_key=f"{thread.id}:message-1",
+    )
+
+    async with database.session() as session:
+        detail = await session.get(Thread, thread.id)
+        messages = list(await session.scalars(select(Message)))
+    assert detail.status is ThreadStatus.PAUSED
+    assert messages == []
+
+
+async def test_model_unavailable_posts_a_notice_and_pauses(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    turn_client.error = TurnUnavailable("down")
+    headers = await auth(dana.id)
+
+    sent = await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Thursday?"},
+        headers={**headers, "Idempotency-Key": "unavailable"},
+    )
+    detail = await client.get(f"/v1/threads/{thread.id}", headers=headers)
+    messages = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=headers
+    )
+
+    assert sent.status_code == 201
+    assert detail.json()["thread"]["status"] == "paused"
+    items = messages.json()["items"]
+    assert [item["senderType"] for item in items] == ["system", "human"]
+    assert all(item["senderType"] != "shadow" for item in items)
+
+
+async def test_a_handoff_pauses_without_a_fabricated_reply(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    turn_client.result = handoff_result()
+    headers = await auth(dana.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Can you decide for me?"},
+        headers={**headers, "Idempotency-Key": "handoff"},
+    )
+    detail = await client.get(f"/v1/threads/{thread.id}", headers=headers)
+    messages = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=headers
+    )
+
+    assert detail.json()["thread"]["status"] == "paused"
+    assert all(item["senderType"] != "shadow" for item in messages.json()["items"])
+
+
+async def test_low_confidence_pauses_without_a_reply(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    turn_client.result = reply_result(confidence=0.2)
+    headers = await auth(dana.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Thursday?"},
+        headers={**headers, "Idempotency-Key": "low-confidence"},
+    )
+    messages = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=headers
+    )
+
+    assert all(item["senderType"] != "shadow" for item in messages.json()["items"])
+
+
+async def test_a_shadow_message_without_a_label_is_never_delivered(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    turn_client.result = reply_result(label="   ")
+    headers = await auth(dana.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Thursday?"},
+        headers={**headers, "Idempotency-Key": "no-label"},
+    )
+    messages = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=headers
+    )
+
+    assert all(item["senderType"] != "shadow" for item in messages.json()["items"])
+
+
+async def test_a_confirmation_closes_the_thread_and_emits_the_resolved_event(
+    database, client: httpx.AsyncClient, auth, turn_client, caplog
+) -> None:
+    dana, jonas, thread = await _thread(database)
+    turn_client.result = reply_result(
+        body="Confirmed: Thursday at 7:00 at the Blue Door, no cost.",
+        intent="confirmation",
+    )
+    headers = await auth(dana.id)
+    caplog.set_level(logging.INFO, logger="app.conversations.analytics")
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Book it."},
+        headers={**headers, "Idempotency-Key": "confirm"},
+    )
+    detail = await client.get(f"/v1/threads/{thread.id}", headers=headers)
+
+    assert detail.json()["thread"]["status"] == "closed"
+    resolved = [
+        record
+        for record in caplog.records
+        if getattr(record, "eventId", None) == "EVT-011"
+    ]
+    assert {record.userId for record in resolved} == {dana.id, jonas.id}
+
+
+async def test_an_action_proposal_pauses_for_the_approval(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    turn_client.result = action_result()
+    headers = await auth(dana.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Book the table."},
+        headers={**headers, "Idempotency-Key": "proposal"},
+    )
+    detail = await client.get(f"/v1/threads/{thread.id}", headers=headers)
+
+    assert detail.json()["thread"]["status"] == "paused"
+
+
+async def test_a_repeated_question_is_flagged_for_the_owner(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    shadow = await get_shadow(database, dana.id)
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.SHADOW,
+        body="What time works for Thursday?",
+        disclosure_label="Dana's shadow, an AI agent",
+        sender_shadow_id=shadow.id,
+        created_at=NOW - timedelta(minutes=5),
+    )
+    turn_client.result = reply_result(body="What time works for Thursday?")
+    headers = await auth(dana.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Not sure yet."},
+        headers={**headers, "Idempotency-Key": "repeat"},
+    )
+    messages = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=headers
+    )
+
+    labels = [item["disclosureLabel"] for item in messages.json()["items"]]
+    assert "Repeat question" in labels
+
+
+async def test_the_shadow_message_event_carries_the_kind(
+    database, client: httpx.AsyncClient, auth, caplog
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    headers = await auth(dana.id)
+    caplog.set_level(logging.INFO, logger="app.conversations.analytics")
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Thursday?"},
+        headers={**headers, "Idempotency-Key": "event"},
+    )
+
+    sent = [
+        record
+        for record in caplog.records
+        if getattr(record, "eventId", None) == "EVT-010"
+    ]
+    assert len(sent) == 1
+    assert sent[0].kind == "shadow_shadow"
+    assert sent[0].userId == dana.id

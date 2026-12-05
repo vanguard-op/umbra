@@ -1,4 +1,33 @@
 {
   "schemaVersion": "v1",
-  "tools": []
+  "tools": [
+    {
+      "name": "calendar.book_event",
+      "schemaVersion": "v1",
+      "policyCategory": "scheduling",
+      "connectorService": "connectors",
+      "handler": "calendar_book_event"
+    },
+    {
+      "name": "email.send_message",
+      "schemaVersion": "v1",
+      "policyCategory": "messaging",
+      "connectorService": "connectors",
+      "handler": "email_send_message"
+    },
+    {
+      "name": "purchase.charge",
+      "schemaVersion": "v1",
+      "policyCategory": "purchases",
+      "connectorService": "connectors",
+      "handler": "purchase_charge"
+    },
+    {
+      "name": "data.share",
+      "schemaVersion": "v1",
+      "policyCategory": "data_sharing",
+      "connectorService": "connectors",
+      "handler": "data_share"
+    }
+  ]
 }
