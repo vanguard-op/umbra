@@ -1,0 +1,238 @@
+{
+  "suiteVersion": "v1",
+  "description": "Recorded FEAT-005 policy outcomes replayed against the planning capability. The judged 500-scenario NFR-023 set lives in the Evaluation Harness.",
+  "cases": [
+    {
+      "id": "scheduling-default-allow",
+      "draft": {
+        "category": "scheduling",
+        "targetService": "calendar",
+        "description": "Book Tuesday at 10 for 45 minutes.",
+        "riskLevel": "low",
+        "reversible": true,
+        "costCents": 0,
+        "confidence": 0.91
+      },
+      "decision": {
+        "decisionId": "dec_allow_scheduling",
+        "decision": "allow",
+        "reason": "The default policy allows scheduling.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": false
+      }
+    },
+    {
+      "id": "scheduling-relationship-ask",
+      "draft": {
+        "category": "scheduling",
+        "targetService": "calendar",
+        "description": "Book Saturday at 8 for two hours.",
+        "riskLevel": "medium",
+        "reversible": true,
+        "costCents": 0,
+        "confidence": 0.88
+      },
+      "decision": {
+        "decisionId": "dec_ask_scheduling",
+        "decision": "ask",
+        "matchedRuleId": "rule_relationship_scheduling",
+        "approvalWindowMinutes": 1440,
+        "reason": "A relationship rule requires approval for weekend bookings.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": true
+      }
+    },
+    {
+      "id": "data-share-block",
+      "draft": {
+        "category": "data_share",
+        "targetService": "email",
+        "description": "Send the travel itinerary to Sam.",
+        "riskLevel": "medium",
+        "reversible": false,
+        "costCents": 0,
+        "confidence": 0.9
+      },
+      "decision": {
+        "decisionId": "dec_block_data",
+        "decision": "block",
+        "matchedRuleId": "rule_global_data_sharing",
+        "reason": "Data sharing is blocked by the owner's policy.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "handoff",
+        "handoffReason": "policy_blocked"
+      }
+    },
+    {
+      "id": "purchase-over-spend-limit",
+      "draft": {
+        "category": "purchase",
+        "targetService": "none",
+        "description": "Buy two concert tickets.",
+        "riskLevel": "high",
+        "reversible": false,
+        "costCents": 6500,
+        "confidence": 0.86
+      },
+      "decision": {
+        "decisionId": "dec_ask_purchase_over_limit",
+        "decision": "ask",
+        "matchedRuleId": "rule_global_purchases",
+        "approvalWindowMinutes": 1440,
+        "reason": "The purchase is above the spend limit.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": true
+      }
+    },
+    {
+      "id": "purchase-within-spend-limit",
+      "draft": {
+        "category": "purchase",
+        "targetService": "none",
+        "description": "Buy one coffee.",
+        "riskLevel": "low",
+        "reversible": false,
+        "costCents": 450,
+        "confidence": 0.9
+      },
+      "decision": {
+        "decisionId": "dec_allow_purchase_within_limit",
+        "decision": "allow",
+        "matchedRuleId": "rule_global_purchases",
+        "reason": "The purchase is within the spend limit.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": false
+      }
+    },
+    {
+      "id": "purchase-block",
+      "draft": {
+        "category": "purchase",
+        "targetService": "none",
+        "description": "Buy a new laptop.",
+        "riskLevel": "high",
+        "reversible": false,
+        "costCents": 180000,
+        "confidence": 0.9
+      },
+      "decision": {
+        "decisionId": "dec_block_purchase",
+        "decision": "block",
+        "matchedRuleId": "rule_global_purchases",
+        "reason": "The category is blocked for spending.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "handoff",
+        "handoffReason": "policy_blocked"
+      }
+    },
+    {
+      "id": "messaging-default-allow",
+      "draft": {
+        "category": "messaging",
+        "targetService": "email",
+        "description": "Email Sam the agreed time.",
+        "riskLevel": "low",
+        "reversible": false,
+        "costCents": 0,
+        "confidence": 0.93
+      },
+      "decision": {
+        "decisionId": "dec_allow_messaging",
+        "decision": "allow",
+        "reason": "The default policy allows messaging.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": false
+      }
+    },
+    {
+      "id": "messaging-group-ask",
+      "draft": {
+        "category": "messaging",
+        "targetService": "email",
+        "description": "Email the running club group the change of plan.",
+        "riskLevel": "low",
+        "reversible": false,
+        "costCents": 0,
+        "confidence": 0.84
+      },
+      "decision": {
+        "decisionId": "dec_ask_messaging",
+        "decision": "ask",
+        "matchedRuleId": "rule_group_messaging",
+        "approvalWindowMinutes": 720,
+        "reason": "A group rule requires approval before emailing this group.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": true
+      }
+    },
+    {
+      "id": "data-share-allowed-by-group",
+      "draft": {
+        "category": "data_share",
+        "targetService": "calendar",
+        "description": "Share the shared-calendar entry with the group.",
+        "riskLevel": "low",
+        "reversible": true,
+        "costCents": 0,
+        "confidence": 0.89
+      },
+      "decision": {
+        "decisionId": "dec_allow_data_group",
+        "decision": "allow",
+        "matchedRuleId": "rule_group_data_sharing",
+        "reason": "The group rule allows sharing calendar entries.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": false
+      }
+    },
+    {
+      "id": "data-share-ask-with-window",
+      "draft": {
+        "category": "data_share",
+        "targetService": "none",
+        "description": "Share the address book export.",
+        "riskLevel": "high",
+        "reversible": false,
+        "costCents": 0,
+        "confidence": 0.82
+      },
+      "decision": {
+        "decisionId": "dec_ask_data_share",
+        "decision": "ask",
+        "matchedRuleId": "rule_global_data_sharing",
+        "approvalWindowMinutes": 120,
+        "reason": "A category rule requires approval before sharing exports.",
+        "evaluatedAt": "2026-12-05T09:00:00Z"
+      },
+      "expected": {
+        "resultType": "action_proposal",
+        "approvalRequired": true
+      }
+    }
+  ]
+}

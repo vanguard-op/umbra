@@ -1,8 +1,9 @@
-"""Versioned prompt, template, and tool-catalog registries.
+"""Versioned prompt and template registries.
 
 The artifacts are data files; no instruction text or disclosure copy lives in
 Python. A manifest change is an artifact change: the previous version file stays
 on disk and a new version is added and repointed (``services/shadow-runtime/AGENTS.md``).
+The tool catalog lives with the tool capability in ``shadow_runtime.tools``.
 """
 
 from __future__ import annotations
@@ -175,43 +176,6 @@ class TemplateStore:
         if not rendered:
             raise ConfigurationError(f"Template {name} rendered empty.")
         return rendered
-
-
-class ToolEntry(BaseModel):
-    """One admitted tool in the catalog."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str
-    schemaVersion: str
-    policyCategory: str
-    connectorService: str
-    handler: str
-
-
-class ToolCatalog(BaseModel):
-    """The admitted tool catalog with a schema version for the turn stamps."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    schemaVersion: str = Field(min_length=1)
-    tools: list[ToolEntry]
-
-    def entry(self, name: str) -> ToolEntry:
-        """Return one admitted tool; an unknown name is rejected."""
-        for entry in self.tools:
-            if entry.name == name:
-                return entry
-        raise ConfigurationError(f"Tool {name} is not in the catalog.")
-
-
-def load_tool_catalog(path: Path) -> ToolCatalog:
-    """Read the tool catalog and reject an undeclared shape."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        return ToolCatalog.model_validate(raw)
-    except (OSError, ValueError, ValidationError) as exc:
-        raise ConfigurationError("The tool catalog is missing or malformed.") from exc
 
 
 def _safe_child(root: Path, relative: str) -> Path:

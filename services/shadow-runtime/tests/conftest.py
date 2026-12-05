@@ -64,10 +64,10 @@ from shadow_runtime.models.entities import (  # noqa: E402
 )
 from shadow_runtime.sessions.store import SessionStore  # noqa: E402
 from shadow_runtime.telemetry.events import Telemetry  # noqa: E402
+from shadow_runtime.tools import load_tool_catalog  # noqa: E402
 from shadow_runtime.turns.artifacts import (  # noqa: E402
     PromptRegistry,
     TemplateStore,
-    load_tool_catalog,
 )
 from shadow_runtime.turns.pipeline import TurnPipeline  # noqa: E402
 

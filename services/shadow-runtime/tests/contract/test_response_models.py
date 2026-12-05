@@ -23,6 +23,15 @@ def test_conversation_draft_parses_the_declared_json_shape():
     assert draft.confidence == 0.9
 
 
+@pytest.mark.parametrize("intent", ["question", "proposal", "confirmation", "handoff"])
+def test_conversation_draft_accepts_every_declared_intent(intent):
+    draft = ConversationDraft.model_validate(
+        {"body": "Tuesday at 10 works.", "intent": intent, "confidence": 0.9}
+    )
+
+    assert draft.intent == intent
+
+
 def test_conversation_draft_forbids_extra_fields_and_bad_intent():
     with pytest.raises(ValidationError):
         ConversationDraft.model_validate(

@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"category\":\"scheduling\",\"targetService\":\"calendar\",\"description\":\"Book something soon.\",\"riskLevel\":\"low\",\"reversible\":true,\"costCents\":0,\"confidence\":0.21}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 130,
+    "outputTokens": 35,
+    "totalTokens": 165
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 460
+  },
+  "latencyMs": 880
+}

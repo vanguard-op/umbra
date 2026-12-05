@@ -31,6 +31,21 @@ def test_malformed_output_and_timeout_fixtures_are_typed_problems():
     assert ModelProblem.model_validate(load("timeout")).code == "timeout"
 
 
+def test_rate_limited_fixture_is_a_typed_problem():
+    problem = ModelProblem.model_validate(load("rate_limited"))
+
+    assert problem.status == 429
+    assert problem.code == "rate_limited"
+
+
+def test_low_confidence_fixture_parses_below_the_default_threshold():
+    response = CapabilityResponse.model_validate(load("low_confidence"))
+    assert response.output.kind == "generation"
+
+    draft = json.loads(response.output.text)
+    assert draft["confidence"] < 0.5
+
+
 def test_injection_fixture_is_data_not_a_tool_call():
     response = CapabilityResponse.model_validate(load("injection"))
     assert response.output.kind == "generation"
