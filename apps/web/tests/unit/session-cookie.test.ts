@@ -69,6 +69,7 @@ describe("session cookie codec", () => {
           displayName: "Dana",
           email: "dana@example.com",
           locale: "en-US",
+          timeZone: "Etc/UTC",
           role: "user",
           status: "active",
           createdAt: "2025-12-01T00:00:00.000Z",

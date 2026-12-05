@@ -15,6 +15,7 @@ const USER = {
   displayName: "Dana",
   email: "dana@example.com",
   locale: "en-US" as const,
+  timeZone: "Etc/UTC",
   role: "user" as const,
   status: "active" as const,
   createdAt: "2025-12-01T00:00:00.000Z",
