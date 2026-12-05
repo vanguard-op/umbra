@@ -31,6 +31,12 @@
       ],
       "description": "Interface locale."
     },
+    "timeZone": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$",
+      "description": "Owner's current IANA time zone, such as Europe/Berlin; digest and quiet hours are evaluated in this zone. Captured from the device at profile setup, defaults to Etc/UTC, and is editable in Settings. Personal data."
+    },
     "role": {
       "type": "string",
       "enum": [
@@ -70,6 +76,7 @@
     "displayName",
     "email",
     "locale",
+    "timeZone",
     "role",
     "status",
     "createdAt"

@@ -8,6 +8,10 @@
     "first_message_disclosure": {
       "activeVersion": "v1",
       "file": "first_message_disclosure/v1.md"
+    },
+    "safe_replacement": {
+      "activeVersion": "v1",
+      "file": "safe_replacement/v1.md"
     }
   }
 }

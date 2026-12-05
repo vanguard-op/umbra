@@ -30,7 +30,8 @@ from app.identity.events import (
     EVENT_SHADOW_CREATED,
     AnalyticsEmitter,
 )
-from app.identity.models import User
+from app.identity.models import DEFAULT_TIME_ZONE, User
+from app.identity.pagination import decode_cursor, encode_cursor
 from app.identity.passkeys import (
     AssertionResult,
     Challenge,
@@ -39,7 +40,13 @@ from app.identity.passkeys import (
     VerifiedCredential,
 )
 from app.identity.repository import IdentityStores, SqlUserStore, new_user
-from app.identity.schemas import AgeAttestation, Session, UserRead
+from app.identity.schemas import (
+    AgeAttestation,
+    PasskeyCredentialPage,
+    PasskeyCredentialView,
+    Session,
+    UserRead,
+)
 from app.identity.storage import PhotoStore, PhotoStoreError
 from app.identity.tokens import AttestationStore, EmailCodeStore, RefreshTokenStore
 from app.persistence.database import Database
@@ -282,13 +289,19 @@ class IdentityService:
         self,
         *,
         email: str,
-        attestation_token: str,
+        attestation_token: str | None,
         challenge_id: str,
         credential: dict,
+        time_zone: str | None = None,
     ) -> Session:
         if await self._stores.users.get_by_email(email) is not None:
             raise _duplicate_account()
-        if not await self._attestations.consume(attestation_token):
+        # C-001 revision 4, FEAT-001 path C: a registration without an
+        # attestation starts pending instead of failing; a supplied token that
+        # cannot be recorded is still rejected so an expired proof never passes.
+        if attestation_token is not None and not await self._attestations.consume(
+            attestation_token
+        ):
             raise ProblemException(
                 status=400,
                 detail="The age attestation is missing or has expired. Confirm your age again.",
@@ -303,6 +316,8 @@ class IdentityService:
             email=email,
             tone=ShadowTone.PLAIN,
             credential=verified,
+            time_zone=time_zone,
+            attested=attestation_token is not None,
         )
 
     async def sign_in_options(self, *, email: str) -> Challenge:
@@ -353,17 +368,21 @@ class IdentityService:
         if purpose == "registration":
             if existing is not None:
                 raise _duplicate_account()
-            if attestation_token is None:
-                raise ProblemException(
-                    status=400,
-                    detail="Confirm your age before creating the account.",
-                )
-            if not await self._attestations.consume(attestation_token):
+            # C-001 revision 4: the email-code registration follows the same
+            # pending fallback as the passkey path (FEAT-001 path C).
+            if attestation_token is not None and not await self._attestations.consume(
+                attestation_token
+            ):
                 raise ProblemException(
                     status=400,
                     detail="The age attestation is missing or has expired. Confirm your age again.",
                 )
-            return await self._create_account(email=email, tone=ShadowTone.PLAIN, credential=None)
+            return await self._create_account(
+                email=email,
+                tone=ShadowTone.PLAIN,
+                credential=None,
+                attested=attestation_token is not None,
+            )
 
         if existing is None:
             raise ProblemException(status=401, detail="The code is incorrect or has expired.")
@@ -388,6 +407,42 @@ class IdentityService:
         await self._refresh_tokens.revoke_for_session(principal.sessionId)
         await self._sessions.revoke(access_token)
 
+    # -- Registered devices ------------------------------------------------
+
+    async def list_passkeys(
+        self, *, user_id: str, cursor: str | None, limit: int
+    ) -> PasskeyCredentialPage:
+        """Return the owner's registered passkeys without any credential secret."""
+        await self._load_owner(user_id)
+        if cursor is not None:
+            try:
+                decode_cursor(cursor)
+            except ValueError as exc:
+                raise ProblemException(
+                    status=400, detail="The cursor is not valid."
+                ) from exc
+        rows = await self._stores.passkeys.list_for_user(
+            user_id, cursor=cursor, limit=limit
+        )
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_cursor = None
+        if has_more and page_rows:
+            last = page_rows[-1]
+            next_cursor = encode_cursor(last.created_at, last.id)
+        return PasskeyCredentialPage(
+            items=[PasskeyCredentialView.model_validate(row) for row in page_rows],
+            next_cursor=next_cursor,
+        )
+
+    async def remove_passkey(self, *, user_id: str, passkey_id: str) -> None:
+        """Revoke one credential the caller owns (FEAT-001, NFR-013)."""
+        await self._load_owner(user_id)
+        removed = await self._stores.passkeys.delete_owned(user_id, passkey_id)
+        if not removed:
+            raise ProblemException(status=404, detail="The passkey was not found.")
+        await self._commit()
+
     # -- Owner profile ------------------------------------------------------
 
     async def get_me(self, *, user_id: str) -> User:
@@ -400,12 +455,17 @@ class IdentityService:
         session_id: str,
         display_name: str | None,
         locale: UserLocale | None,
+        time_zone: str | None = None,
     ) -> User:
         user = await self._load_owner(user_id)
         if display_name is not None:
             user.display_name = display_name
         if locale is not None:
             user.locale = locale
+        if time_zone is not None:
+            # FEAT-005, FEAT-012: the next digest and the next quiet window not
+            # yet started use the new zone; an in-progress window is untouched.
+            user.time_zone = time_zone
         await self._commit()
         if display_name is not None:
             self._analytics.emit(
@@ -528,13 +588,16 @@ class IdentityService:
         email: str,
         tone: ShadowTone,
         credential: VerifiedCredential | None,
+        time_zone: str | None = None,
+        attested: bool = True,
     ) -> Session:
         user = new_user(
             email=email,
             display_name=DEFAULT_DISPLAY_NAME,
             locale=UserLocale.EN_US,
-            age_attested_at=self._clock(),
-            status=UserStatus.ACTIVE,
+            time_zone=time_zone or DEFAULT_TIME_ZONE,
+            age_attested_at=self._clock() if attested else None,
+            status=UserStatus.ACTIVE if attested else UserStatus.PENDING,
         )
         try:
             await self._stores.users.add(user)

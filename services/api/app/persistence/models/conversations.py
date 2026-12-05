@@ -12,6 +12,7 @@ from datetime import datetime
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     String,
@@ -23,6 +24,8 @@ from app.persistence.base import Base
 from app.persistence.models._common import enum_type, new_identifier, utcnow
 from app.persistence.models.enums import (
     DisclosureState,
+    MessageHoldCategory,
+    MessageHoldStatus,
     MessageStatus,
     ParticipantRole,
     SenderType,
@@ -114,6 +117,48 @@ class Message(Base):
     disclosure_label: Mapped[str] = mapped_column(String(120), nullable=False)
     status: Mapped[MessageStatus] = mapped_column(
         enum_type(MessageStatus, "message_status"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class MessageHold(Base):
+    """One safety hold on a message the delivery gate withheld (FEAT-011).
+
+    The hold is the review record a Trust and Safety reviewer clears or blocks
+    by identifier; the message it names stays visible to its sender with the
+    category, score, and reason the hold carries.
+    """
+
+    __tablename__ = "message_holds"
+    __table_args__ = (
+        CheckConstraint(
+            "severity IS NULL OR (severity >= 0 AND severity <= 1)",
+            name="severity_in_range",
+        ),
+        UniqueConstraint("message_id", name="uq_message_holds_message_id"),
+        Index("ix_message_holds_status", "status"),
+        Index("ix_message_holds_reviewed_by_user_id", "reviewed_by_user_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    message_id: Mapped[str] = mapped_column(
+        ForeignKey("messages.id", ondelete="CASCADE"), nullable=False
+    )
+    category: Mapped[MessageHoldCategory] = mapped_column(
+        enum_type(MessageHoldCategory, "message_hold_category"), nullable=False
+    )
+    severity: Mapped[float | None] = mapped_column(Float(), nullable=True)
+    reason: Mapped[str] = mapped_column(String(300), nullable=False)
+    status: Mapped[MessageHoldStatus] = mapped_column(
+        enum_type(MessageHoldStatus, "message_hold_status"), nullable=False
+    )
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow

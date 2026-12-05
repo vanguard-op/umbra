@@ -14,7 +14,12 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 from pydantic.alias_generators import to_camel
 
-from app.persistence.models.enums import ReportCategory, ReportStatus, SenderType
+from app.persistence.models.enums import (
+    ReportCategory,
+    ReportSource,
+    ReportStatus,
+    SenderType,
+)
 
 _REPORT_DETAIL_MAX_LENGTH = 2000
 _MESSAGE_BODY_MAX_LENGTH = 4000
@@ -49,10 +54,18 @@ class ReadModel(BaseModel):
 
 
 class ReportRead(ReadModel):
-    """One ``Report`` as C-001 returns it to its reporter."""
+    """One ``Report`` as C-001 returns it to its reporter.
+
+    ``reporterUserId`` is absent after the reporter's account is deleted; the
+    pseudonymous ``reporterRef`` stays so the case keeps a stable reference
+    without identity (FEAT-010, NFR-036).
+    """
 
     id: str
-    reporter_user_id: str
+    reporter_user_id: str | None = None
+    reporter_ref: str | None = None
+    source: ReportSource
+    hold_id: str | None = None
     thread_id: str | None = None
     message_id: str | None = None
     category: ReportCategory

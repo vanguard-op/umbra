@@ -34,6 +34,7 @@ async def create_user(
     display_name: str = "Dana Whitfield",
     email: str | None = None,
     status: UserStatus = UserStatus.ACTIVE,
+    photo_url: str | None = None,
 ) -> User:
     user_id = str(uuid4())
     user = User(
@@ -45,6 +46,7 @@ async def create_user(
         age_attested_at=NOW,
         status=status,
         created_at=NOW,
+        photo_url=photo_url,
     )
     async with database.session() as session:
         session.add(user)

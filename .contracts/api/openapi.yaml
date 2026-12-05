@@ -62,7 +62,7 @@ tags:
   - name: Admin Cases
     description: The Trust and Safety report queue and case detail.
   - name: Admin Enforcement
-    description: Audited suspension, warning, resolution, and hold-clearance decisions.
+    description: Audited suspension, warning, resolution, and hold decisions.
   - name: Admin Audit
     description: The append-only privileged-action log and its JSON export.
   - name: Admin Metrics
@@ -100,6 +100,10 @@ paths:
     $ref: './paths/users-me.yaml'
   /v1/users/me/photo:
     $ref: './paths/users-me-photo.yaml'
+  /v1/users/me/passkeys:
+    $ref: './paths/users-me-passkeys.yaml'
+  /v1/users/me/passkeys/{passkeyId}:
+    $ref: './paths/users-me-passkeys-passkeyId.yaml'
   /v1/shadows/me:
     $ref: './paths/shadows-me.yaml'
   /v1/shadows/me/preview:
@@ -180,8 +184,8 @@ paths:
     $ref: './paths/admin-reports-reportId.yaml'
   /v1/admin/reports/{reportId}/resolution:
     $ref: './paths/admin-reports-reportId-resolution.yaml'
-  /v1/admin/reports/{reportId}/hold-clearance:
-    $ref: './paths/admin-reports-reportId-hold-clearance.yaml'
+  /v1/admin/holds/{holdId}/decision:
+    $ref: './paths/admin-holds-holdId-decision.yaml'
   /v1/admin/shadows/{shadowId}/suspension:
     $ref: './paths/admin-shadows-shadowId-suspension.yaml'
   /v1/admin/users/{userId}/suspension:

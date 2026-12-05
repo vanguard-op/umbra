@@ -131,6 +131,23 @@ async def test_public_invite_context_resumes_a_signed_out_recipient(
     assert unknown.status_code == 404
 
 
+async def test_invite_context_never_exposes_a_photo_key(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    photo_key = "users/dana/photo/secret.jpg"
+    dana = await create_user(database, display_name="Dana", photo_url=photo_key)
+    created = await client.post("/v1/invites", headers=await auth(dana.id))
+    token = created.json()["token"]
+
+    context = await client.get(f"/v1/invites/{token}")
+
+    assert context.status_code == 200
+    # C-001 revision 2: the inviter projection carries no owner photo reference.
+    assert context.json()["inviter"] == {"id": dana.id, "displayName": "Dana"}
+    assert photo_key not in context.text
+    assert "/v1/users/me/photo" not in context.text
+
+
 async def test_resolve_invite_creates_a_pending_friendship_and_is_single_use(
     database, client: httpx.AsyncClient, auth, caplog
 ) -> None:

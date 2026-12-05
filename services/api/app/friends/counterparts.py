@@ -41,7 +41,6 @@ class IdentityCounterparts:
         return UserSummary(
             id=user.id,
             displayName=user.display_name,
-            photoUrl=user.photo_url,
         )
 
     async def get_many(self, user_ids: set[str]) -> dict[str, UserSummary]:

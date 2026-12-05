@@ -37,7 +37,11 @@ async def test_counterpart_is_projected_from_the_identity_service() -> None:
     assert summary is not None
     assert summary.id == "dana"
     assert summary.displayName == "Dana Whitfield"
-    assert summary.photoUrl == "users/dana/photo.jpg"
+    # C-001 revision 2: UserSummary.photoUrl is withdrawn because the photo read
+    # is owner-scoped; the identity row's object key must never be projected.
+    assert summary.model_dump() == {"id": "dana", "displayName": "Dana Whitfield"}
+    assert "photo" not in summary.model_dump_json().lower()
+    assert "users/dana/photo.jpg" not in summary.model_dump_json()
 
 
 async def test_closed_accounts_have_no_counterpart_summary() -> None:

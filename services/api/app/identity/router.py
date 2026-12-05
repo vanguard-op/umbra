@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 
@@ -23,6 +23,7 @@ from app.identity.schemas import (
     AuthChallenge,
     EmailCodeRequest,
     EmailCodeSessionRequest,
+    PasskeyCredentialPage,
     RefreshRequest,
     RegistrationOptionsRequest,
     RegistrationRequest,
@@ -106,6 +107,7 @@ async def register_account(
         attestation_token=payload.attestation_token,
         challenge_id=payload.challenge_id,
         credential=payload.credential,
+        time_zone=payload.time_zone,
     )
 
 
@@ -227,12 +229,13 @@ async def update_current_user(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
 ) -> UserRead:
-    """Update the display name or locale; email, role, and status stay server-owned."""
+    """Update the display name, locale, or time zone; email, role, and status stay server-owned."""
     user = await service.update_me(
         user_id=principal.userId,
         session_id=principal.sessionId,
         display_name=payload.display_name,
         locale=payload.locale,
+        time_zone=payload.time_zone,
     )
     return UserRead.model_validate(user)
 
@@ -327,4 +330,39 @@ async def remove_current_user_photo(
 ) -> Response:
     """Remove the profile photo; removing one that is absent is a no-op."""
     await service.remove_photo(user_id=principal.userId)
+    return Response(status_code=204)
+
+
+# -- Registered devices ----------------------------------------------------
+
+
+@router.get(
+    "/users/me/passkeys",
+    response_model=PasskeyCredentialPage,
+    operation_id="listPasskeys",
+)
+async def list_passkeys(
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> PasskeyCredentialPage:
+    """List the owner's registered passkeys and their last-used time (NFR-019)."""
+    return await service.list_passkeys(
+        user_id=principal.userId, cursor=cursor, limit=limit
+    )
+
+
+@router.delete(
+    "/users/me/passkeys/{passkeyId}",
+    status_code=204,
+    operation_id="removePasskey",
+)
+async def remove_passkey(
+    passkey_id: Annotated[str, Path(alias="passkeyId")],
+    principal: Annotated[Principal, Depends(_owner)],
+    service: IdentityServiceDep,
+) -> Response:
+    """Revoke one registered passkey; another owner's id is reported as absent."""
+    await service.remove_passkey(user_id=principal.userId, passkey_id=passkey_id)
     return Response(status_code=204)
