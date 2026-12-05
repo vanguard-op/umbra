@@ -191,15 +191,48 @@ def test_a_scoped_rule_without_an_id_is_unprocessable(policy_client: TestClient)
     assert response.json()["status"] == 422
 
 
-def test_quiet_hours_must_advance(policy_client: TestClient) -> None:
+def test_quiet_hours_accept_an_overnight_window(policy_client: TestClient) -> None:
     response = policy_client.post(
         "/v1/policy-rules",
         json={
             "scopeType": "global",
             "actionCategory": "messaging",
             "decision": "allow",
-            "quietStart": "18:00",
-            "quietEnd": "09:00",
+            "quietStart": "22:00",
+            "quietEnd": "07:00",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["quietStart"] == "22:00"
+    assert response.json()["quietEnd"] == "07:00"
+
+
+def test_quiet_hours_accept_equal_bounds_as_no_window(policy_client: TestClient) -> None:
+    response = policy_client.post(
+        "/v1/policy-rules",
+        json={
+            "scopeType": "global",
+            "actionCategory": "messaging",
+            "decision": "allow",
+            "quietStart": "22:00",
+            "quietEnd": "22:00",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["quietStart"] == response.json()["quietEnd"] == "22:00"
+
+
+def test_malformed_quiet_hours_remain_unprocessable(policy_client: TestClient) -> None:
+    response = policy_client.post(
+        "/v1/policy-rules",
+        json={
+            "scopeType": "global",
+            "actionCategory": "messaging",
+            "decision": "allow",
+            "quietStart": "25:00",
+            "quietEnd": "07:00",
         },
     )
 
