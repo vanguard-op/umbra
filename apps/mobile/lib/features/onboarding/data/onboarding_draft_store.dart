@@ -6,8 +6,9 @@ import '../../../core/storage/preferences.dart';
 ///
 /// The one-time attestation token and email are held in memory only; they are
 /// credentials or personal data and never enter preferences. The selected time
-/// zone is kept locally because C-001 revision 2 does not yet return or accept
-/// `User.timeZone` (`docs/Umbra/schema.md` declares the field).
+/// zone is cached locally so Profile Setup can restore it before the signed-in
+/// owner is re-read; `PATCH /v1/users/me` is the durable C-001 copy
+/// (`docs/Umbra/schema.md` User.timeZone).
 abstract class OnboardingDraftStore {
   Future<String?> readTimeZone(String userId);
 

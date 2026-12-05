@@ -118,6 +118,7 @@ class FakeOnboardingApi implements OnboardingApi {
   String? lastAttestationToken;
   String? lastDisplayName;
   String? lastLocale;
+  String? lastTimeZone;
   PickedProfilePhoto? lastPhoto;
   String? lastTone;
   String? lastShadowName;
@@ -238,17 +239,23 @@ class FakeOnboardingApi implements OnboardingApi {
   Future<User> updateProfile({
     required String displayName,
     required String locale,
+    required String timeZone,
   }) async {
     updateProfileCalls++;
     lastDisplayName = displayName;
     lastLocale = locale;
+    lastTimeZone = timeZone;
     if (updateProfileGate != null) {
       return updateProfileGate!.future;
     }
     if (updateProfileError != null) {
       throw updateProfileError!;
     }
-    updatedUser = user.copyWith(displayName: displayName, locale: locale);
+    updatedUser = user.copyWith(
+      displayName: displayName,
+      locale: locale,
+      timeZone: timeZone,
+    );
     return updatedUser!;
   }
 

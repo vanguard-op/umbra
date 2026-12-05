@@ -101,7 +101,13 @@ class ProfileSetupController extends Notifier<ProfileSetupState> {
       final stored = user == null
           ? null
           : await ref.read(onboardingDraftStoreProvider).readTimeZone(user.id);
-      final device = stored ?? await service.deviceTimeZone();
+      // The server value wins over the device once the owner has confirmed a
+      // zone; the default Etc/UTC is indistinguishable from "not chosen yet",
+      // so it falls through to the device the same way a fresh account does.
+      final recorded =
+          stored ??
+          (user?.timeZone == DeviceTimeZoneService.utc ? null : user?.timeZone);
+      final device = recorded ?? await service.deviceTimeZone();
       if (!ref.mounted) {
         return;
       }
@@ -119,7 +125,7 @@ class ProfileSetupController extends Notifier<ProfileSetupState> {
       state = state.copyWith(
         loadingDefaults: false,
         locale: user?.locale ?? state.locale,
-        timeZone: DeviceTimeZoneService.utc,
+        timeZone: user?.timeZone ?? DeviceTimeZoneService.utc,
         timeZoneDefaulted: true,
         zones: const [DeviceTimeZoneService.utc],
       );
@@ -254,6 +260,7 @@ class ProfileSetupController extends Notifier<ProfileSetupState> {
       final updated = await api.updateProfile(
         displayName: displayName.trim(),
         locale: state.locale,
+        timeZone: state.timeZone,
       );
       await ref
           .read(onboardingDraftStoreProvider)

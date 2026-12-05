@@ -12,6 +12,7 @@ _User _$UserFromJson(Map<String, dynamic> json) => _User(
   email: json['email'] as String,
   photoUrl: json['photoUrl'] as String?,
   locale: json['locale'] as String,
+  timeZone: json['timeZone'] as String? ?? 'Etc/UTC',
   role: json['role'] as String,
   ageAttestedAt: json['ageAttestedAt'] == null
       ? null
@@ -26,6 +27,7 @@ Map<String, dynamic> _$UserToJson(_User instance) => <String, dynamic>{
   'email': instance.email,
   'photoUrl': instance.photoUrl,
   'locale': instance.locale,
+  'timeZone': instance.timeZone,
   'role': instance.role,
   'ageAttestedAt': instance.ageAttestedAt?.toIso8601String(),
   'status': instance.status,

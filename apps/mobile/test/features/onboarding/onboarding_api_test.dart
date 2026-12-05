@@ -127,6 +127,37 @@ void main() {
     expect(captured.url.path, '/v1/users/me/photo');
   });
 
+  test('updateProfile patches the name, locale, and time zone', () async {
+    late http.Request captured;
+    final api = apiWith(
+      MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            ...testUserJson(timeZone: 'America/New_York'),
+            'displayName': 'Ama M.',
+          }),
+          200,
+        );
+      }),
+    );
+
+    final user = await api.updateProfile(
+      displayName: 'Ama M.',
+      locale: 'en-US',
+      timeZone: 'America/New_York',
+    );
+
+    expect(user.timeZone, 'America/New_York');
+    expect(captured.method, 'PATCH');
+    expect(captured.url.path, '/v1/users/me');
+    expect(jsonDecode(captured.body), {
+      'displayName': 'Ama M.',
+      'locale': 'en-US',
+      'timeZone': 'America/New_York',
+    });
+  });
+
   test('previewShadow decodes the generated flag', () async {
     final api = apiWith(
       MockClient((request) async {

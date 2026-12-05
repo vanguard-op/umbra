@@ -123,10 +123,15 @@ class OnboardingApi {
   Future<User> updateProfile({
     required String displayName,
     required String locale,
+    required String timeZone,
   }) async {
     final decoded = await _client.patchJson(
       '/v1/users/me',
-      body: {'displayName': displayName, 'locale': locale},
+      body: {
+        'displayName': displayName,
+        'locale': locale,
+        'timeZone': timeZone,
+      },
     );
     return User.fromJson(decoded);
   }
