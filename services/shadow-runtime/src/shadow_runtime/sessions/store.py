@@ -7,6 +7,7 @@ values carry identifiers, counters, and version stamps only.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Protocol
 
 from pydantic import ValidationError
@@ -36,8 +37,13 @@ def session_key(thread_id: str) -> str:
 
 
 def turn_key(idempotency_key: str) -> str:
-    """Return the Redis key for one turn's recorded result."""
-    return f"{TURN_PREFIX}{idempotency_key}"
+    """Return the Redis key for one turn's recorded result.
+
+    The caller's key is hashed so a malformed key can never put message text in a
+    Redis key; the same key still replays the same recorded result.
+    """
+    digest = hashlib.sha256(idempotency_key.encode("utf-8")).hexdigest()
+    return f"{TURN_PREFIX}{digest}"
 
 
 class SessionStore:

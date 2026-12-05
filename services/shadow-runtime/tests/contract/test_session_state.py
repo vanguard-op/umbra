@@ -82,7 +82,10 @@ def test_unsupported_state_version_is_refused_on_load():
 
 
 def test_redis_keys_name_one_thread_or_one_turn_without_content():
-    assert session_key("thread_1") == f"{SESSION_PREFIX}thread_1"
-    assert turn_key("thread_1:msg_1") == f"{TURN_PREFIX}thread_1:msg_1"
-    assert " " not in session_key("thread_1")
-    assert " " not in turn_key("thread_1:msg_1")
+    session = session_key("thread_1")
+    turn = turn_key("thread_1:msg_1")
+    assert session == f"{SESSION_PREFIX}thread_1"
+    assert turn.startswith(TURN_PREFIX)
+    assert "thread_1:msg_1" not in turn
+    assert " " not in session
+    assert " " not in turn
