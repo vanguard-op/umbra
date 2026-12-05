@@ -1,0 +1,252 @@
+"""Invitation creation, resolution, expiry, and consent resume (FEAT-003; Flow 2)."""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import httpx
+from helpers import create_friendship, create_invite, create_user
+
+from app.persistence.models.enums import FriendshipStatus, InviteStatus, ShadowConsent
+from app.persistence.models.social import Friendship, Invite
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _parse(value: str) -> datetime:
+    return datetime.fromisoformat(value)
+
+
+async def test_create_invite_issues_one_link_and_lists_it_pending(
+    database, client: httpx.AsyncClient, auth, caplog
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+
+    with caplog.at_level(logging.INFO, logger="app.friends.analytics"):
+        created = await client.post(
+            "/v1/invites",
+            json={"invitedEmail": "jonas@example.test"},
+            headers=await auth(dana.id),
+        )
+
+    assert created.status_code == 201
+    body = created.json()
+    assert body["invite"]["status"] == "pending"
+    assert body["invite"]["invitedEmail"] == "jonas@example.test"
+    assert body["token"]
+    assert "tokenHash" not in created.text
+    lifetime = _parse(body["invite"]["expiresAt"]) - _parse(body["invite"]["createdAt"])
+    assert lifetime == timedelta(days=7)
+    assert "invite_sent" in [getattr(record, "event", None) for record in caplog.records]
+
+    listing = await client.get("/v1/invites", headers=await auth(dana.id))
+    assert listing.status_code == 200
+    items = listing.json()["items"]
+    assert len(items) == 1
+    assert items[0]["status"] == "pending"
+    assert "tokenHash" not in listing.text
+    assert "token" not in items[0]
+
+
+async def test_public_invite_context_resumes_a_signed_out_recipient(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    created = await client.post("/v1/invites", headers=await auth(dana.id))
+    token = created.json()["token"]
+
+    context = await client.get(f"/v1/invites/{token}")
+
+    assert context.status_code == 200
+    body = context.json()
+    assert body["inviter"]["id"] == dana.id
+    assert body["inviter"]["displayName"] == "Dana"
+    assert body["invite"]["status"] == "pending"
+    assert "invitedEmail" not in body["invite"]
+    assert "tokenHash" not in context.text
+
+    unknown = await client.get(f"/v1/invites/{'x' * 40}")
+    assert unknown.status_code == 404
+
+
+async def test_resolve_invite_creates_a_pending_friendship_and_is_single_use(
+    database, client: httpx.AsyncClient, auth, caplog
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    created = await client.post("/v1/invites", headers=await auth(dana.id))
+    token = created.json()["token"]
+    key = str(uuid4())
+
+    with caplog.at_level(logging.INFO, logger="app.friends.analytics"):
+        resolved = await client.post(
+            f"/v1/invites/{token}/resolution",
+            json={"shadowConsent": "one_time"},
+            headers={**(await auth(jonas.id)), "Idempotency-Key": key},
+        )
+
+        replay = await client.post(
+            f"/v1/invites/{token}/resolution",
+            json={"shadowConsent": "one_time"},
+            headers={**(await auth(jonas.id)), "Idempotency-Key": key},
+        )
+
+    assert resolved.status_code == 200
+    body = resolved.json()
+    assert body["status"] == "pending"
+    assert body["shadowConsent"] == "one_time"
+    assert body["requesterId"] == dana.id
+    assert body["addresseeId"] == jonas.id
+    assert replay.status_code == 200
+    assert replay.json() == body
+
+    listing = await client.get("/v1/invites", headers=await auth(dana.id))
+    invite = listing.json()["items"][0]
+    assert invite["status"] == "resolved"
+    assert invite["friendshipId"] == body["id"]
+
+    second_key = str(uuid4())
+    reused = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers={**(await auth(jonas.id)), "Idempotency-Key": second_key},
+    )
+    assert reused.status_code == 409
+
+    async with database.session() as session:
+        rows = (await session.scalars(Friendship.__table__.select())).all()
+    assert len(rows) == 1
+
+    events = [getattr(record, "event", None) for record in caplog.records]
+    assert events.count("friend_request_received") == 1
+    assert events.count("shadow_consent_granted") == 1
+
+
+async def test_invite_resolution_requires_an_idempotency_key(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+
+    response = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers=await auth(jonas.id),
+    )
+
+    assert response.status_code == 422
+
+
+async def test_owner_cannot_resolve_their_own_invite(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+
+    response = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers={**(await auth(dana.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert response.status_code == 403
+
+
+async def test_expired_invite_is_rejected_without_a_friendship(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = "expired-token-value"
+    invite = await create_invite(
+        database,
+        owner_id=dana.id,
+        token_hash=_hash(token),
+        expires_at=datetime.now(UTC) - timedelta(hours=1),
+    )
+
+    context = await client.get(f"/v1/invites/{token}")
+    assert context.status_code == 404
+
+    async with database.session() as session:
+        stored = await session.get(Invite, invite.id)
+        assert stored.status == InviteStatus.EXPIRED
+
+    resolved = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+    assert resolved.status_code == 409
+
+    async with database.session() as session:
+        assert (await session.scalars(Friendship.__table__.select())).all() == []
+
+
+async def test_revoked_invite_cannot_resolve(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    token = "revoked-token-value"
+    await create_invite(
+        database,
+        owner_id=dana.id,
+        token_hash=_hash(token),
+        status=InviteStatus.REVOKED,
+    )
+
+    response = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert response.status_code == 409
+
+
+async def test_resolution_resumes_an_existing_pending_friendship(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    existing = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.PENDING,
+    )
+    token = (await client.post("/v1/invites", headers=await auth(dana.id))).json()["token"]
+
+    resolved = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert resolved.status_code == 200
+    assert resolved.json()["id"] == existing.id
+    assert resolved.json()["shadowConsent"] == ShadowConsent.PERSISTENT.value
+
+    async with database.session() as session:
+        assert len((await session.scalars(Friendship.__table__.select())).all()) == 1
+
+
+async def test_invite_email_must_be_an_address(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+
+    response = await client.post(
+        "/v1/invites",
+        json={"invitedEmail": "not-an-address"},
+        headers=await auth(dana.id),
+    )
+
+    assert response.status_code == 422

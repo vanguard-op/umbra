@@ -1,0 +1,694 @@
+"""Friend graph domain rules (C-001; FEAT-003, FEAT-010).
+
+The service owns the transaction boundary. A friendship is a consent record: the
+addressee's scope governs whether either shadow may open a thread, a block
+supersedes that consent, and an invitation resolves at most once into a pending
+friendship. Analytics events fire only after the unit of work commits.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from app.errors import ProblemException
+from app.friends import repository
+from app.friends.events import FriendAnalytics
+from app.friends.pagination import decode_cursor, encode_cursor
+from app.friends.schemas import (
+    AddFriendGroupMemberRequest,
+    BlockModel,
+    BlockPage,
+    CreateBlockRequest,
+    CreateFriendGroupRequest,
+    CreateFriendshipRequest,
+    CreateInviteRequest,
+    DecideFriendshipRequest,
+    FriendGroupMemberModel,
+    FriendGroupMemberPage,
+    FriendGroupModel,
+    FriendGroupPage,
+    FriendshipListItem,
+    FriendshipModel,
+    FriendshipPage,
+    InviteContext,
+    InviteLink,
+    InvitePage,
+    InviteSummary,
+    InviteView,
+    ResolveInviteRequest,
+    UpdateFriendGroupRequest,
+    UpdateFriendshipRequest,
+    UserSummary,
+)
+from app.persistence.database import Database
+from app.persistence.models.enums import FriendshipStatus, InviteStatus, ShadowConsent, UserStatus
+from app.persistence.models.identity import User
+from app.persistence.models.social import (
+    Block,
+    FriendGroup,
+    FriendGroupMember,
+    Friendship,
+    Invite,
+)
+
+_INVITE_LIFETIME = timedelta(days=7)
+_TOKEN_BYTES = 32
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Normalize a database timestamp to UTC (SQLite returns naive values)."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _user_summary(user: User) -> UserSummary:
+    return UserSummary(
+        id=user.id,
+        displayName=user.display_name,
+        photoUrl=user.photo_url,
+    )
+
+
+def _friendship_model(friendship: Friendship) -> FriendshipModel:
+    return FriendshipModel(
+        id=friendship.id,
+        requesterId=friendship.requester_id,
+        addresseeId=friendship.addressee_id,
+        status=friendship.status,
+        shadowConsent=friendship.shadow_consent,
+        createdAt=_as_utc(friendship.created_at),
+        respondedAt=None
+        if friendship.responded_at is None
+        else _as_utc(friendship.responded_at),
+    )
+
+
+def _invite_view(invite: Invite) -> InviteView:
+    return InviteView(
+        id=invite.id,
+        ownerId=invite.owner_id,
+        invitedEmail=invite.invited_email,
+        status=invite.status,
+        friendshipId=invite.friendship_id,
+        createdAt=_as_utc(invite.created_at),
+        expiresAt=_as_utc(invite.expires_at),
+        resolvedAt=None if invite.resolved_at is None else _as_utc(invite.resolved_at),
+    )
+
+
+def _group_model(group: FriendGroup) -> FriendGroupModel:
+    return FriendGroupModel(
+        id=group.id,
+        ownerId=group.owner_id,
+        name=group.name,
+        createdAt=_as_utc(group.created_at),
+    )
+
+
+def _group_member_model(member: FriendGroupMember) -> FriendGroupMemberModel:
+    return FriendGroupMemberModel(
+        id=member.id,
+        groupId=member.group_id,
+        userId=member.user_id,
+        addedAt=_as_utc(member.added_at),
+    )
+
+
+def _block_model(block: Block) -> BlockModel:
+    return BlockModel(
+        id=block.id,
+        userId=block.user_id,
+        blockedUserId=block.blocked_user_id,
+        createdAt=_as_utc(block.created_at),
+    )
+
+
+def _other_party(friendship: Friendship, user_id: str) -> str:
+    return (
+        friendship.addressee_id
+        if friendship.requester_id == user_id
+        else friendship.requester_id
+    )
+
+
+def _not_found(detail: str = "The requested resource was not found.") -> ProblemException:
+    return ProblemException(status=404, detail=detail)
+
+
+def _cursor_or_bad_request(cursor: str | None) -> None:
+    # Decoding happens in the repository; an invalid cursor is a client error.
+    if cursor is not None:
+        try:
+            decode_cursor(cursor)
+        except ValueError as exc:
+            raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+
+
+class FriendGraphService:
+    """Domain rules for friendships, invites, groups, and blocks."""
+
+    def __init__(self, database: Database, analytics: FriendAnalytics | None = None) -> None:
+        self._database = database
+        self._analytics = analytics or FriendAnalytics()
+
+    async def list_friendships(
+        self,
+        *,
+        user_id: str,
+        status: FriendshipStatus | None,
+        cursor: str | None,
+        limit: int,
+    ) -> FriendshipPage:
+        _cursor_or_bad_request(cursor)
+        async with self._database.unit_of_work() as uow:
+            rows = await repository.list_friendships(
+                uow.session,
+                user_id=user_id,
+                status=status,
+                cursor=cursor,
+                limit=limit,
+            )
+            has_more = len(rows) > limit
+            page_rows = rows[:limit]
+            users = await repository.get_users(
+                uow.session, {_other_party(row, user_id) for row in page_rows}
+            )
+            items: list[FriendshipListItem] = []
+            for friendship in page_rows:
+                counterpart = users.get(_other_party(friendship, user_id))
+                if counterpart is None or counterpart.status == UserStatus.DELETED:
+                    # A deleted account closes the contact for the other side.
+                    continue
+                items.append(
+                    FriendshipListItem(
+                        friendship=_friendship_model(friendship),
+                        counterpart=_user_summary(counterpart),
+                    )
+                )
+            next_cursor = None
+            if has_more and page_rows:
+                last = page_rows[-1]
+                next_cursor = encode_cursor(last.created_at, last.id)
+        return FriendshipPage(items=items, nextCursor=next_cursor)
+
+    async def create_friendship(
+        self, *, requester_id: str, payload: CreateFriendshipRequest
+    ) -> FriendshipModel:
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            addressee = await repository.get_active_user(uow.session, payload.addresseeId)
+            if addressee is None:
+                raise _not_found("The account was not found.")
+            if addressee.id == requester_id:
+                raise ProblemException(
+                    status=422, detail="A friendship request needs another account."
+                )
+            if await repository.get_block_between(
+                uow.session, user_id=requester_id, blocked_user_id=addressee.id
+            ) or await repository.get_block_between(
+                uow.session, user_id=addressee.id, blocked_user_id=requester_id
+            ):
+                # Block supersedes consent and the blocker is never notified.
+                raise ProblemException(
+                    status=403, detail="Friend requests are not available for this account."
+                )
+
+            same_direction = await repository.find_friendship_direction(
+                uow.session, requester_id, addressee.id
+            )
+            if same_direction is not None:
+                if same_direction.status == FriendshipStatus.PENDING:
+                    raise ProblemException(
+                        status=409,
+                        detail="A pending friend request already exists between the accounts.",
+                    )
+                raise ProblemException(
+                    status=409,
+                    detail="A friendship already exists between the accounts.",
+                )
+
+            reverse = await repository.find_friendship_direction(
+                uow.session, addressee.id, requester_id
+            )
+            if reverse is not None:
+                if reverse.status == FriendshipStatus.PENDING:
+                    # Both people sent a request; the two merge into one pending entry.
+                    return _friendship_model(reverse)
+                raise ProblemException(
+                    status=409,
+                    detail="A friendship already exists between the accounts.",
+                )
+
+            friendship = await repository.add_friendship(
+                uow.session,
+                requester_id=requester_id,
+                addressee_id=addressee.id,
+                status=FriendshipStatus.PENDING,
+                shadow_consent=ShadowConsent.NONE,
+                created_at=now,
+            )
+            result = _friendship_model(friendship)
+        return result
+
+    async def decide_friendship(
+        self,
+        *,
+        user_id: str,
+        friendship_id: str,
+        payload: DecideFriendshipRequest,
+    ) -> FriendshipModel:
+        now = datetime.now(UTC)
+        accepted = payload.status == "accepted"
+        async with self._database.unit_of_work() as uow:
+            friendship = await repository.get_friendship_for_participant(
+                uow.session, friendship_id=friendship_id, user_id=user_id
+            )
+            if friendship is None:
+                raise _not_found()
+            if user_id != friendship.addressee_id:
+                raise ProblemException(
+                    status=403, detail="Only the addressee can decide this request."
+                )
+            if friendship.status != FriendshipStatus.PENDING:
+                raise ProblemException(status=409, detail="The request was already decided.")
+            requester = await repository.get_active_user(
+                uow.session, friendship.requester_id
+            )
+            if requester is None:
+                raise _not_found()
+            if await repository.get_block_between(
+                uow.session,
+                user_id=friendship.requester_id,
+                blocked_user_id=friendship.addressee_id,
+            ) or await repository.get_block_between(
+                uow.session,
+                user_id=friendship.addressee_id,
+                blocked_user_id=friendship.requester_id,
+            ):
+                raise ProblemException(
+                    status=403, detail="This request is not available."
+                )
+
+            if accepted:
+                if payload.shadowConsent is None:  # guarded by the request model
+                    raise ProblemException(status=422, detail="Consent is required.")
+                friendship.status = FriendshipStatus.ACCEPTED
+                friendship.shadow_consent = payload.shadowConsent
+            else:
+                # A decline records no reason; the requester only sees it close.
+                friendship.status = FriendshipStatus.DECLINED
+                friendship.shadow_consent = ShadowConsent.NONE
+            friendship.responded_at = now
+            result = _friendship_model(friendship)
+        if accepted and payload.shadowConsent is not None:
+            consent = payload.shadowConsent.value
+            self._analytics.friend_request_accepted(
+                user_id=user_id, shadow_consent=consent
+            )
+            if payload.shadowConsent != ShadowConsent.NONE:
+                self._analytics.shadow_consent_granted(
+                    user_id=user_id, shadow_consent=consent
+                )
+        return result
+
+    async def update_friendship(
+        self,
+        *,
+        user_id: str,
+        friendship_id: str,
+        payload: UpdateFriendshipRequest,
+    ) -> FriendshipModel:
+        async with self._database.unit_of_work() as uow:
+            friendship = await repository.get_friendship_for_participant(
+                uow.session, friendship_id=friendship_id, user_id=user_id
+            )
+            if friendship is None:
+                raise _not_found()
+            other_id = _other_party(friendship, user_id)
+            if await repository.get_active_user(uow.session, other_id) is None:
+                raise _not_found()
+            if await repository.get_block_between(
+                uow.session, user_id=user_id, blocked_user_id=other_id
+            ) or await repository.get_block_between(
+                uow.session, user_id=other_id, blocked_user_id=user_id
+            ):
+                raise ProblemException(status=403, detail="This friendship is not available.")
+            if friendship.status != FriendshipStatus.ACCEPTED:
+                raise ProblemException(
+                    status=409, detail="Consent can change on an accepted friendship only."
+                )
+            changed = friendship.shadow_consent != payload.shadowConsent
+            friendship.shadow_consent = payload.shadowConsent
+            result = _friendship_model(friendship)
+        if changed and payload.shadowConsent != ShadowConsent.NONE:
+            self._analytics.shadow_consent_granted(
+                user_id=user_id, shadow_consent=payload.shadowConsent.value
+            )
+        return result
+
+    async def revoke_friendship(self, *, user_id: str, friendship_id: str) -> None:
+        async with self._database.unit_of_work() as uow:
+            friendship = await repository.get_friendship_for_participant(
+                uow.session, friendship_id=friendship_id, user_id=user_id
+            )
+            if friendship is None:
+                raise _not_found()
+            if friendship.status not in (
+                FriendshipStatus.PENDING,
+                FriendshipStatus.ACCEPTED,
+            ):
+                raise ProblemException(
+                    status=409, detail="This friendship is already closed."
+                )
+            friendship.status = FriendshipStatus.REVOKED
+            friendship.responded_at = datetime.now(UTC)
+
+    async def list_invites(
+        self,
+        *,
+        owner_id: str,
+        status: InviteStatus | None,
+        cursor: str | None,
+        limit: int,
+    ) -> InvitePage:
+        _cursor_or_bad_request(cursor)
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            await repository.expire_invites(uow.session, now=now, owner_id=owner_id)
+            rows = await repository.list_invites(
+                uow.session,
+                owner_id=owner_id,
+                status=status,
+                cursor=cursor,
+                limit=limit,
+            )
+            has_more = len(rows) > limit
+            page_rows = rows[:limit]
+            items = [_invite_view(row) for row in page_rows]
+            next_cursor = None
+            if has_more and page_rows:
+                next_cursor = encode_cursor(page_rows[-1].created_at, page_rows[-1].id)
+        return InvitePage(items=items, nextCursor=next_cursor)
+
+    async def create_invite(self, *, owner_id: str, payload: CreateInviteRequest) -> InviteLink:
+        token = secrets.token_urlsafe(_TOKEN_BYTES)
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            if await repository.get_active_user(uow.session, owner_id) is None:
+                raise _not_found("The account was not found.")
+            invite = await repository.add_invite(
+                uow.session,
+                owner_id=owner_id,
+                token_hash=token_hash,
+                invited_email=payload.invitedEmail,
+                created_at=now,
+                expires_at=now + _INVITE_LIFETIME,
+            )
+            result = InviteLink(invite=_invite_view(invite), token=token)
+        self._analytics.invite_sent(user_id=owner_id, status=InviteStatus.PENDING.value)
+        return result
+
+    async def get_invite_context(self, *, token: str) -> InviteContext:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            invite = await repository.get_invite_by_hash(uow.session, token_hash)
+            if invite is None:
+                raise _not_found("The invitation is not available.")
+            if invite.status == InviteStatus.PENDING and _as_utc(invite.expires_at) <= now:
+                invite.status = InviteStatus.EXPIRED
+                await uow.commit()
+                raise _not_found("The invitation is not available.")
+            if invite.status != InviteStatus.PENDING:
+                raise _not_found("The invitation is not available.")
+            inviter = await repository.get_active_user(uow.session, invite.owner_id)
+            if inviter is None:
+                raise _not_found("The invitation is not available.")
+            result = InviteContext(
+                invite=InviteSummary(
+                    id=invite.id,
+                    status=invite.status,
+                    expiresAt=_as_utc(invite.expires_at),
+                ),
+                inviter=_user_summary(inviter),
+            )
+        return result
+
+    async def resolve_invite(
+        self, *, recipient_id: str, token: str, payload: ResolveInviteRequest
+    ) -> FriendshipModel:
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            invite = await repository.get_invite_by_hash(
+                uow.session, token_hash, for_update=True
+            )
+            if invite is None:
+                raise _not_found("The invitation is not available.")
+            if invite.status == InviteStatus.PENDING and _as_utc(invite.expires_at) <= now:
+                invite.status = InviteStatus.EXPIRED
+                await uow.commit()
+                raise ProblemException(
+                    status=409,
+                    detail="The invitation has expired. Ask the owner for a new one.",
+                )
+            if invite.status != InviteStatus.PENDING:
+                raise ProblemException(
+                    status=409,
+                    detail="The invitation was already used or withdrawn.",
+                )
+            if invite.owner_id == recipient_id:
+                raise ProblemException(
+                    status=403, detail="The owner cannot resolve their own invitation."
+                )
+            owner = await repository.get_active_user(uow.session, invite.owner_id)
+            if owner is None:
+                raise ProblemException(
+                    status=409, detail="The invitation is no longer available."
+                )
+            if await repository.get_block_between(
+                uow.session, user_id=owner.id, blocked_user_id=recipient_id
+            ) or await repository.get_block_between(
+                uow.session, user_id=recipient_id, blocked_user_id=owner.id
+            ):
+                raise ProblemException(
+                    status=403, detail="The invitation is not available for this account."
+                )
+
+            friendship = await repository.find_friendship_between(
+                uow.session, owner.id, recipient_id
+            )
+            if friendship is not None:
+                if friendship.status != FriendshipStatus.PENDING:
+                    raise ProblemException(
+                        status=409,
+                        detail="A friendship already exists between the accounts.",
+                    )
+                friendship.shadow_consent = payload.shadowConsent
+            else:
+                friendship = await repository.add_friendship(
+                    uow.session,
+                    requester_id=owner.id,
+                    addressee_id=recipient_id,
+                    status=FriendshipStatus.PENDING,
+                    shadow_consent=payload.shadowConsent,
+                    created_at=now,
+                )
+            invite.status = InviteStatus.RESOLVED
+            invite.friendship_id = friendship.id
+            invite.resolved_at = now
+            result = _friendship_model(friendship)
+        consent = payload.shadowConsent.value
+        self._analytics.friend_request_received(
+            user_id=recipient_id, status=FriendshipStatus.PENDING.value
+        )
+        if payload.shadowConsent != ShadowConsent.NONE:
+            self._analytics.shadow_consent_granted(
+                user_id=recipient_id, shadow_consent=consent
+            )
+        return result
+
+    async def list_groups(
+        self, *, owner_id: str, cursor: str | None, limit: int
+    ) -> FriendGroupPage:
+        _cursor_or_bad_request(cursor)
+        async with self._database.unit_of_work() as uow:
+            rows = await repository.list_groups(
+                uow.session, owner_id=owner_id, cursor=cursor, limit=limit
+            )
+            has_more = len(rows) > limit
+            page_rows = rows[:limit]
+            items = [_group_model(row) for row in page_rows]
+            next_cursor = None
+            if has_more and page_rows:
+                next_cursor = encode_cursor(page_rows[-1].created_at, page_rows[-1].id)
+        return FriendGroupPage(items=items, nextCursor=next_cursor)
+
+    async def create_group(
+        self, *, owner_id: str, payload: CreateFriendGroupRequest
+    ) -> FriendGroupModel:
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            group = await repository.add_group(
+                uow.session, owner_id=owner_id, name=payload.name, created_at=now
+            )
+            result = _group_model(group)
+        return result
+
+    async def update_group(
+        self, *, owner_id: str, group_id: str, payload: UpdateFriendGroupRequest
+    ) -> FriendGroupModel:
+        async with self._database.unit_of_work() as uow:
+            group = await repository.get_group_for_owner(
+                uow.session, group_id=group_id, owner_id=owner_id
+            )
+            if group is None:
+                raise _not_found()
+            group.name = payload.name
+            result = _group_model(group)
+        return result
+
+    async def delete_group(self, *, owner_id: str, group_id: str) -> None:
+        async with self._database.unit_of_work() as uow:
+            group = await repository.get_group_for_owner(
+                uow.session, group_id=group_id, owner_id=owner_id
+            )
+            if group is None:
+                raise _not_found()
+            if await repository.policy_rules_using_group(uow.session, group_id):
+                raise ProblemException(
+                    status=409,
+                    detail="Re-scope the policy rules that use this group first.",
+                )
+            await repository.delete_group(uow.session, group)
+
+    async def list_group_members(
+        self, *, owner_id: str, group_id: str, cursor: str | None, limit: int
+    ) -> FriendGroupMemberPage:
+        _cursor_or_bad_request(cursor)
+        async with self._database.unit_of_work() as uow:
+            group = await repository.get_group_for_owner(
+                uow.session, group_id=group_id, owner_id=owner_id
+            )
+            if group is None:
+                raise _not_found()
+            rows = await repository.list_group_members(
+                uow.session, group_id=group_id, cursor=cursor, limit=limit
+            )
+            has_more = len(rows) > limit
+            page_rows = rows[:limit]
+            items = [_group_member_model(row) for row in page_rows]
+            next_cursor = None
+            if has_more and page_rows:
+                next_cursor = encode_cursor(page_rows[-1].added_at, page_rows[-1].id)
+        return FriendGroupMemberPage(items=items, nextCursor=next_cursor)
+
+    async def add_group_member(
+        self,
+        *,
+        owner_id: str,
+        group_id: str,
+        payload: AddFriendGroupMemberRequest,
+    ) -> FriendGroupMemberModel:
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            group = await repository.get_group_for_owner(
+                uow.session, group_id=group_id, owner_id=owner_id
+            )
+            if group is None:
+                raise _not_found()
+            member_user = await repository.get_active_user(uow.session, payload.userId)
+            if member_user is None:
+                raise _not_found("The account was not found.")
+            if member_user.id == owner_id:
+                raise ProblemException(
+                    status=422, detail="The owner is not a member of their own group."
+                )
+            existing = await repository.get_group_member(
+                uow.session, group_id=group_id, user_id=member_user.id
+            )
+            if existing is not None:
+                raise ProblemException(
+                    status=409, detail="The user is already a member of this group."
+                )
+            member = await repository.add_group_member(
+                uow.session, group_id=group_id, user_id=member_user.id, added_at=now
+            )
+            result = _group_member_model(member)
+        return result
+
+    async def remove_group_member(
+        self, *, owner_id: str, group_id: str, user_id: str
+    ) -> None:
+        async with self._database.unit_of_work() as uow:
+            group = await repository.get_group_for_owner(
+                uow.session, group_id=group_id, owner_id=owner_id
+            )
+            if group is None:
+                raise _not_found()
+            member = await repository.get_group_member(
+                uow.session, group_id=group_id, user_id=user_id
+            )
+            if member is None:
+                raise _not_found()
+            await repository.delete_group_member(uow.session, member)
+
+    async def list_blocks(
+        self, *, user_id: str, cursor: str | None, limit: int
+    ) -> BlockPage:
+        _cursor_or_bad_request(cursor)
+        async with self._database.unit_of_work() as uow:
+            rows = await repository.list_blocks(
+                uow.session, user_id=user_id, cursor=cursor, limit=limit
+            )
+            has_more = len(rows) > limit
+            page_rows = rows[:limit]
+            items = [_block_model(row) for row in page_rows]
+            next_cursor = None
+            if has_more and page_rows:
+                next_cursor = encode_cursor(page_rows[-1].created_at, page_rows[-1].id)
+        return BlockPage(items=items, nextCursor=next_cursor)
+
+    async def create_block(
+        self, *, user_id: str, payload: CreateBlockRequest
+    ) -> BlockModel:
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            blocked = await repository.get_active_user(uow.session, payload.blockedUserId)
+            if blocked is None:
+                raise _not_found("The account was not found.")
+            if blocked.id == user_id:
+                raise ProblemException(status=422, detail="An account cannot block itself.")
+            existing = await repository.get_block_between(
+                uow.session, user_id=user_id, blocked_user_id=blocked.id
+            )
+            if existing is not None:
+                raise ProblemException(
+                    status=409, detail="This person is already blocked."
+                )
+            block = await repository.add_block(
+                uow.session,
+                user_id=user_id,
+                blocked_user_id=blocked.id,
+                created_at=now,
+            )
+            # A block supersedes consent but keeps the friendship readable as a
+            # closed contact; unblocking leaves consent at none (FEAT-010).
+            await repository.clear_friendship_consent(
+                uow.session, first_user_id=user_id, second_user_id=blocked.id
+            )
+            result = _block_model(block)
+        return result
+
+    async def delete_block(self, *, user_id: str, block_id: str) -> None:
+        async with self._database.unit_of_work() as uow:
+            block = await repository.get_block_for_owner(
+                uow.session, block_id=block_id, user_id=user_id
+            )
+            if block is None:
+                raise _not_found()
+            await repository.delete_block(uow.session, block)
