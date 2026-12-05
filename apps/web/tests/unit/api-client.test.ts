@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createC001Client } from "../../lib/api/client";
+import type { components } from "../../lib/api/schema";
 
 interface Captured {
   url: URL;
@@ -98,6 +99,37 @@ describe("C-001 client", () => {
     const headers = new Headers(init?.headers);
     expect(headers.get("Content-Type")).toBe("application/json");
     expect(headers.get("Idempotency-Key")).toBe("key-1");
+  });
+
+  it("accepts a typed body for an operation whose request body is optional", async () => {
+    const calls: Captured[] = [];
+    const fetchImpl = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {
+      calls.push({ url: new URL(String(url)), init: init ?? {} });
+      return jsonResponse({ invite: { id: "invite-1" }, token: "one-time" }, 201);
+    }) as unknown as typeof globalThis.fetch;
+
+    const body: components["schemas"]["CreateInviteRequest"] = {
+      invitedEmail: "friend@example.com",
+    };
+    await client(fetchImpl).call("createInvite", { body });
+
+    const init = calls[0]?.init;
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe(JSON.stringify(body));
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+  });
+
+  it("omits the body when an optional request body is not supplied", async () => {
+    const calls: Captured[] = [];
+    const fetchImpl = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {
+      calls.push({ url: new URL(String(url)), init: init ?? {} });
+      return jsonResponse({ invite: { id: "invite-1" }, token: "one-time" }, 201);
+    }) as unknown as typeof globalThis.fetch;
+
+    await client(fetchImpl).call("createInvite");
+
+    expect(calls[0]?.init.body).toBeUndefined();
+    expect(new Headers(calls[0]?.init.headers).get("Content-Type")).toBeNull();
   });
 
   it("maps an RFC 9457 problem to a typed failure", async () => {

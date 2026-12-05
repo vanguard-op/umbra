@@ -98,4 +98,11 @@ describe("Dialog", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("centres itself so a call site needs no margin workaround", () => {
+    render(<Dialog open onClose={vi.fn()} title="Withdraw consent" />);
+
+    const dialog = screen.getByRole("dialog", { name: "Withdraw consent" });
+    expect(dialog.className.split(" ")).toContain("m-auto");
+  });
 });

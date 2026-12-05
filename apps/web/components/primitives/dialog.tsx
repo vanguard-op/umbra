@@ -41,7 +41,9 @@ export function Dialog({ open, onClose, title, children, footer, className }: Di
       ref={dialogRef}
       aria-labelledby={titleId}
       className={cx(
-        "w-full max-w-xl rounded-lg border border-border bg-surface p-5 text-text-primary shadow-3 backdrop:bg-ink-900/40",
+        // Tailwind preflight zeroes the `margin` the native dialog uses to centre itself, so restore
+        // it in the primitive; callers must never need an `m-auto` workaround of their own.
+        "m-auto w-full max-w-xl rounded-lg border border-border bg-surface p-5 text-text-primary shadow-3 backdrop:bg-ink-900/40",
         className,
       )}
       onCancel={(event) => {
