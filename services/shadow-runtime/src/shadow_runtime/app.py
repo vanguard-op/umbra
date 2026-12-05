@@ -74,6 +74,7 @@ async def read_health(
 
 @turn_router.post(
     "/internal/v1/turns",
+    operation_id="submitTurn",
     response_model=TurnResult,
     response_model_exclude_none=True,
     tags=["Turn"],

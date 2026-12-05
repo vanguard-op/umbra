@@ -21,7 +21,11 @@ router = APIRouter(tags=["Shadows"])
 _owner = require_roles(UserRole.USER)
 
 
-@router.get("/shadows/me", response_model=ShadowRead)
+@router.get(
+    "/shadows/me",
+    operation_id="getCurrentShadow",
+    response_model=ShadowRead,
+)
 async def get_current_shadow(
     principal: Annotated[Principal, Depends(_owner)],
     service: ShadowServiceDep,
@@ -31,7 +35,11 @@ async def get_current_shadow(
     return ShadowRead.model_validate(shadow)
 
 
-@router.patch("/shadows/me", response_model=ShadowRead)
+@router.patch(
+    "/shadows/me",
+    operation_id="updateCurrentShadow",
+    response_model=ShadowRead,
+)
 async def update_current_shadow(
     payload: UpdateCurrentShadowRequest,
     principal: Annotated[Principal, Depends(_owner)],
@@ -46,6 +54,7 @@ async def update_current_shadow(
 
 @router.post(
     "/shadows/me/preview",
+    operation_id="previewShadowReply",
     response_model=PreviewShadowResponse,
     response_model_exclude_none=True,
 )

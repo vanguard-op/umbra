@@ -53,6 +53,7 @@ _refresh_limit = public_rate_limit("refresh", limit=20, window_seconds=60)
 
 @router.post(
     "/auth/age-attestations",
+    operation_id="createAgeAttestation",
     response_model=AgeAttestation,
     status_code=201,
     dependencies=[Depends(_age_limit)],
@@ -74,6 +75,7 @@ async def create_age_attestation(
 
 @router.post(
     "/auth/registration-options",
+    operation_id="createRegistrationOptions",
     response_model=AuthChallenge,
     dependencies=[Depends(_options_limit)],
 )
@@ -92,6 +94,7 @@ async def create_registration_options(
 
 @router.post(
     "/auth/registrations",
+    operation_id="registerAccount",
     response_model=Session,
     response_model_exclude_none=True,
     status_code=201,
@@ -113,6 +116,7 @@ async def register_account(
 
 @router.post(
     "/auth/sign-in-options",
+    operation_id="createSignInOptions",
     response_model=AuthChallenge,
     dependencies=[Depends(_options_limit)],
 )
@@ -131,6 +135,7 @@ async def create_sign_in_options(
 
 @router.post(
     "/auth/sessions",
+    operation_id="createSession",
     response_model=Session,
     response_model_exclude_none=True,
     status_code=201,
@@ -148,6 +153,7 @@ async def create_session(
 
 @router.post(
     "/auth/email-codes",
+    operation_id="sendEmailCode",
     status_code=202,
     dependencies=[Depends(_email_code_limit)],
 )
@@ -162,6 +168,7 @@ async def send_email_code(
 
 @router.post(
     "/auth/email-code-sessions",
+    operation_id="createEmailCodeSession",
     response_model=Session,
     response_model_exclude_none=True,
     status_code=201,
@@ -181,6 +188,7 @@ async def create_email_code_session(
 
 @router.post(
     "/auth/refresh",
+    operation_id="refreshSession",
     response_model=Session,
     response_model_exclude_none=True,
     dependencies=[Depends(_refresh_limit)],
@@ -193,7 +201,11 @@ async def refresh_session(
     return await service.refresh(refresh_token=payload.refresh_token)
 
 
-@router.post("/auth/sign-out", status_code=204)
+@router.post(
+    "/auth/sign-out",
+    operation_id="signOut",
+    status_code=204,
+)
 async def sign_out(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
@@ -209,7 +221,12 @@ async def sign_out(
 # -- Owner profile ---------------------------------------------------------
 
 
-@router.get("/users/me", response_model=UserRead, response_model_exclude_none=True)
+@router.get(
+    "/users/me",
+    operation_id="getCurrentUser",
+    response_model=UserRead,
+    response_model_exclude_none=True,
+)
 async def get_current_user(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
@@ -221,6 +238,7 @@ async def get_current_user(
 
 @router.patch(
     "/users/me",
+    operation_id="updateCurrentUser",
     response_model=UserRead,
     response_model_exclude_none=True,
 )
@@ -240,7 +258,11 @@ async def update_current_user(
     return UserRead.model_validate(user)
 
 
-@router.delete("/users/me", status_code=202)
+@router.delete(
+    "/users/me",
+    operation_id="deleteCurrentUser",
+    status_code=202,
+)
 async def delete_current_user(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
@@ -252,6 +274,7 @@ async def delete_current_user(
 
 @router.get(
     "/users/me/photo",
+    operation_id="getCurrentUserPhoto",
     response_class=Response,
     responses={
         200: {
@@ -280,6 +303,7 @@ async def get_current_user_photo(
 
 @router.post(
     "/users/me/photo",
+    operation_id="uploadCurrentUserPhoto",
     response_model=UserRead,
     response_model_exclude_none=True,
     status_code=201,
@@ -303,6 +327,7 @@ async def upload_current_user_photo(
 
 @router.put(
     "/users/me/photo",
+    operation_id="replaceCurrentUserPhoto",
     response_model=UserRead,
     response_model_exclude_none=True,
 )
@@ -323,7 +348,11 @@ async def replace_current_user_photo(
     return UserRead.model_validate(user)
 
 
-@router.delete("/users/me/photo", status_code=204)
+@router.delete(
+    "/users/me/photo",
+    operation_id="removeCurrentUserPhoto",
+    status_code=204,
+)
 async def remove_current_user_photo(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
