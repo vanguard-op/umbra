@@ -2006,5 +2006,760 @@
   "inviteActionError": "The invitation could not be created. Try again.",
   "@inviteActionError": {
     "description": "Generic Screen 11 failure copy."
+  },
+  "policyTitle": "Policy",
+  "@policyTitle": {
+    "description": "Screen 12 app bar title."
+  },
+  "policyIntro": "What your shadow may do, and the rules that narrow it.",
+  "@policyIntro": {
+    "description": "Screen 12 supporting line."
+  },
+  "policyDefaultsHeading": "When no rule matches",
+  "@policyDefaultsHeading": {
+    "description": "Screen 12 default-policy card heading and visual focus."
+  },
+  "policyDefaultsBody": "These decisions apply wherever you have not set a rule. When two rules match, the more specific one wins.",
+  "@policyDefaultsBody": {
+    "description": "Screen 12 default-policy card explanation of scope precedence."
+  },
+  "policyAddRule": "Add rule",
+  "@policyAddRule": {
+    "description": "Screen 12 action that opens a new rule."
+  },
+  "policyFilterLabel": "Filter rules by action",
+  "@policyFilterLabel": {
+    "description": "Accessible label for the Screen 12 category filter."
+  },
+  "policyFilterAll": "All",
+  "@policyFilterAll": {
+    "description": "Screen 12 filter option that shows every rule."
+  },
+  "policyRulesHeading": "Your rules",
+  "@policyRulesHeading": {
+    "description": "Screen 12 rules section heading."
+  },
+  "policyEmptyTitle": "No rules yet.",
+  "@policyEmptyTitle": {
+    "description": "Screen 12 Empty state headline."
+  },
+  "policyEmptyBody": "Only the defaults above apply. Add a rule to narrow one action or one relationship.",
+  "@policyEmptyBody": {
+    "description": "Screen 12 Empty state supporting line."
+  },
+  "policyEmptyAction": "Add rule",
+  "@policyEmptyAction": {
+    "description": "Screen 12 Empty state action."
+  },
+  "policyFilteredEmptyTitle": "No rules for this action.",
+  "@policyFilteredEmptyTitle": {
+    "description": "Screen 12 state when the selected category has no rule."
+  },
+  "policyFilteredEmptyBody": "Try another action, or add a rule for this one.",
+  "@policyFilteredEmptyBody": {
+    "description": "Screen 12 filtered-empty supporting line."
+  },
+  "policyFilteredEmptyAction": "Show all rules",
+  "@policyFilteredEmptyAction": {
+    "description": "Screen 12 action that clears the category filter."
+  },
+  "policyLoadError": "Policy could not load. Check your connection and try again.",
+  "@policyLoadError": {
+    "description": "Screen 12 Error state message."
+  },
+  "policyLoading": "Loading policy",
+  "@policyLoading": {
+    "description": "Screen 12 loading semantics label."
+  },
+  "policyOfflineTitle": "You're offline",
+  "@policyOfflineTitle": {
+    "description": "Screen 12 Offline notice title."
+  },
+  "policyOfflineBody": "Showing the rules from your last visit. Editing resumes when you reconnect.",
+  "@policyOfflineBody": {
+    "description": "Screen 12 Offline notice body."
+  },
+  "policyRowSpend": "Up to {amount}",
+  "@policyRowSpend": {
+    "description": "Screen 12 rule row spend-limit summary.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "policyRowQuiet": "Quiet hours {window}",
+  "@policyRowQuiet": {
+    "description": "Screen 12 rule row quiet-window summary.",
+    "placeholders": {
+      "window": {
+        "type": "String"
+      }
+    }
+  },
+  "policyRowNoQuiet": "No quiet hours",
+  "@policyRowNoQuiet": {
+    "description": "Screen 12 rule row when no quiet window applies."
+  },
+  "policyRowOpen": "Edit rule: {summary}",
+  "@policyRowOpen": {
+    "description": "Accessible label for a Screen 12 rule row that opens the editor.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "policyCategoryMessaging": "Messaging",
+  "@policyCategoryMessaging": {
+    "description": "Action category label for messaging."
+  },
+  "policyCategoryScheduling": "Scheduling",
+  "@policyCategoryScheduling": {
+    "description": "Action category label for scheduling."
+  },
+  "policyCategoryPurchases": "Purchases",
+  "@policyCategoryPurchases": {
+    "description": "Action category label for purchases."
+  },
+  "policyCategoryDataSharing": "Data sharing",
+  "@policyCategoryDataSharing": {
+    "description": "Action category label for data sharing."
+  },
+  "policyDecisionAllow": "Allow",
+  "@policyDecisionAllow": {
+    "description": "Decision label for allow."
+  },
+  "policyDecisionAsk": "Ask first",
+  "@policyDecisionAsk": {
+    "description": "Decision label for ask."
+  },
+  "policyDecisionBlock": "Block",
+  "@policyDecisionBlock": {
+    "description": "Decision label for block."
+  },
+  "policyScopeEveryone": "Everyone",
+  "@policyScopeEveryone": {
+    "description": "Scope label for an account-wide rule."
+  },
+  "policyScopeCategory": "This action only",
+  "@policyScopeCategory": {
+    "description": "Scope label for a category-scoped rule."
+  },
+  "policyScopeGroup": "Group {name}",
+  "@policyScopeGroup": {
+    "description": "Scope label for a friend-group rule.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "policyScopeRemoved": "Removed friend or group",
+  "@policyScopeRemoved": {
+    "description": "Scope label when the friendship or group is gone."
+  },
+  "ruleEditorNewTitle": "New rule",
+  "@ruleEditorNewTitle": {
+    "description": "Screen 13 app bar title for a new rule."
+  },
+  "ruleEditorEditTitle": "Edit rule",
+  "@ruleEditorEditTitle": {
+    "description": "Screen 13 app bar title for an existing rule."
+  },
+  "ruleEditorBackPolicy": "Back to policy",
+  "@ruleEditorBackPolicy": {
+    "description": "Screen 13 back action."
+  },
+  "ruleEditorIntro": "Choose who the rule applies to, the action it covers, and what your shadow may do.",
+  "@ruleEditorIntro": {
+    "description": "Screen 13 supporting line."
+  },
+  "ruleEditorScopeLabel": "Applies to",
+  "@ruleEditorScopeLabel": {
+    "description": "Screen 13 scope select label."
+  },
+  "ruleEditorScopeGlobal": "Everyone",
+  "@ruleEditorScopeGlobal": {
+    "description": "Screen 13 scope option for the whole account."
+  },
+  "ruleEditorScopeCategory": "This action only",
+  "@ruleEditorScopeCategory": {
+    "description": "Screen 13 scope option for an existing category-scoped rule."
+  },
+  "ruleEditorScopeFriend": "Friend — {name}",
+  "@ruleEditorScopeFriend": {
+    "description": "Screen 13 scope option for one friendship.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorScopeGroup": "Group — {name}",
+  "@ruleEditorScopeGroup": {
+    "description": "Screen 13 scope option for one friend group.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorScopeRemoved": "Removed friend or group",
+  "@ruleEditorScopeRemoved": {
+    "description": "Screen 13 scope option when the friendship or group is gone."
+  },
+  "ruleEditorCategoryLabel": "Action",
+  "@ruleEditorCategoryLabel": {
+    "description": "Screen 13 category select label."
+  },
+  "ruleEditorCategoryPlaceholder": "Choose an action",
+  "@ruleEditorCategoryPlaceholder": {
+    "description": "Screen 13 category select placeholder."
+  },
+  "ruleEditorDecisionLegend": "Decision",
+  "@ruleEditorDecisionLegend": {
+    "description": "Screen 13 decision control legend."
+  },
+  "ruleEditorDecisionAllow": "Allow",
+  "@ruleEditorDecisionAllow": {
+    "description": "Screen 13 allow decision label."
+  },
+  "ruleEditorDecisionAllowBody": "Act without asking you.",
+  "@ruleEditorDecisionAllowBody": {
+    "description": "Screen 13 allow decision explanation."
+  },
+  "ruleEditorDecisionAsk": "Ask me first",
+  "@ruleEditorDecisionAsk": {
+    "description": "Screen 13 ask decision label."
+  },
+  "ruleEditorDecisionAskBody": "Create an approval before anything happens.",
+  "@ruleEditorDecisionAskBody": {
+    "description": "Screen 13 ask decision explanation."
+  },
+  "ruleEditorDecisionBlock": "Block",
+  "@ruleEditorDecisionBlock": {
+    "description": "Screen 13 block decision label."
+  },
+  "ruleEditorDecisionBlockBody": "Refuse the action and explain the boundary.",
+  "@ruleEditorDecisionBlockBody": {
+    "description": "Screen 13 block decision explanation."
+  },
+  "ruleEditorSummaryLabel": "Rule summary",
+  "@ruleEditorSummaryLabel": {
+    "description": "Screen 13 live summary label."
+  },
+  "ruleEditorSummaryScopeGlobal": "Everyone",
+  "@ruleEditorSummaryScopeGlobal": {
+    "description": "Screen 13 summary for an account-wide rule."
+  },
+  "ruleEditorSummaryScopeCategory": "{category} everywhere",
+  "@ruleEditorSummaryScopeCategory": {
+    "description": "Screen 13 summary for a category-scoped rule.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorSummaryScopeFriend": "Your friend {name}",
+  "@ruleEditorSummaryScopeFriend": {
+    "description": "Screen 13 summary for a friendship rule.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorSummaryScopeGroup": "The group {name}",
+  "@ruleEditorSummaryScopeGroup": {
+    "description": "Screen 13 summary for a group rule.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorSummaryChoose": "Choose an action to see the rule.",
+  "@ruleEditorSummaryChoose": {
+    "description": "Screen 13 summary before a category is chosen."
+  },
+  "ruleEditorSummaryDecision": "{decision} for {category}",
+  "@ruleEditorSummaryDecision": {
+    "description": "Screen 13 summary of the selected decision and category.",
+    "placeholders": {
+      "decision": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorSummarySpend": "up to {amount}",
+  "@ruleEditorSummarySpend": {
+    "description": "Screen 13 summary of the spend limit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorSummaryQuiet": "Quiet hours {window}",
+  "@ruleEditorSummaryQuiet": {
+    "description": "Screen 13 summary of the quiet window.",
+    "placeholders": {
+      "window": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorSummaryQuietInvalid": "Quiet hours incomplete",
+  "@ruleEditorSummaryQuietInvalid": {
+    "description": "Screen 13 summary when the quiet fields are invalid."
+  },
+  "ruleEditorSummaryNoQuiet": "No quiet hours",
+  "@ruleEditorSummaryNoQuiet": {
+    "description": "Screen 13 summary when no quiet window applies."
+  },
+  "ruleEditorSpendLabel": "Spend limit (cents)",
+  "@ruleEditorSpendLabel": {
+    "description": "Screen 13 spend limit field label."
+  },
+  "ruleEditorSpendHint": "Applies to purchases. Leave blank for no limit.",
+  "@ruleEditorSpendHint": {
+    "description": "Screen 13 spend limit helper."
+  },
+  "ruleEditorSpendRemoveHint": "Saving with this blank removes the spend limit.",
+  "@ruleEditorSpendRemoveHint": {
+    "description": "Screen 13 spend helper when a saved limit can be cleared."
+  },
+  "ruleEditorSpendError": "Enter a whole number of cents, or leave it blank.",
+  "@ruleEditorSpendError": {
+    "description": "Screen 13 spend validation message."
+  },
+  "ruleEditorQuietHeading": "Quiet hours",
+  "@ruleEditorQuietHeading": {
+    "description": "Screen 13 quiet hours heading."
+  },
+  "ruleEditorQuietIntro": "Shadow contact with you is held during this window.",
+  "@ruleEditorQuietIntro": {
+    "description": "Screen 13 quiet hours explanation."
+  },
+  "ruleEditorQuietTimeZone": "Times use your time zone ({zone}).",
+  "@ruleEditorQuietTimeZone": {
+    "description": "Screen 13 quiet hours zone note.",
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorQuietStart": "Start",
+  "@ruleEditorQuietStart": {
+    "description": "Screen 13 quiet start field label."
+  },
+  "ruleEditorQuietEnd": "End",
+  "@ruleEditorQuietEnd": {
+    "description": "Screen 13 quiet end field label."
+  },
+  "ruleEditorQuietHint": "HH:MM",
+  "@ruleEditorQuietHint": {
+    "description": "Screen 13 quiet time field format hint."
+  },
+  "ruleEditorQuietNotSet": "No quiet window applies.",
+  "@ruleEditorQuietNotSet": {
+    "description": "Screen 13 Quiet hours Not set state."
+  },
+  "ruleEditorQuietEqual": "Start and end match, so no quiet window applies.",
+  "@ruleEditorQuietEqual": {
+    "description": "Screen 13 Quiet hours Equal state."
+  },
+  "ruleEditorQuietOvernight": "This window runs overnight and ends the next day.",
+  "@ruleEditorQuietOvernight": {
+    "description": "Screen 13 Quiet hours Overnight state."
+  },
+  "ruleEditorQuietDaytime": "This window starts and ends on the same day.",
+  "@ruleEditorQuietDaytime": {
+    "description": "Screen 13 quiet window within one day."
+  },
+  "ruleEditorQuietInvalid": "Enter both times, or leave both empty.",
+  "@ruleEditorQuietInvalid": {
+    "description": "Screen 13 Quiet hours Invalid state."
+  },
+  "ruleEditorSave": "Save rule",
+  "@ruleEditorSave": {
+    "description": "Screen 13 primary action."
+  },
+  "ruleEditorSaveError": "The rule could not be saved. Check your connection and try again.",
+  "@ruleEditorSaveError": {
+    "description": "Screen 13 Error state message."
+  },
+  "ruleEditorDelete": "Delete rule",
+  "@ruleEditorDelete": {
+    "description": "Screen 13 delete action."
+  },
+  "ruleEditorDeleteTitle": "Delete this rule?",
+  "@ruleEditorDeleteTitle": {
+    "description": "Screen 13 delete confirmation title."
+  },
+  "ruleEditorDeleteBody": "The broader rule or the default takes over for {category} at {scope}.",
+  "@ruleEditorDeleteBody": {
+    "description": "Screen 13 delete confirmation explanation.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorDeleteCancel": "Keep rule",
+  "@ruleEditorDeleteCancel": {
+    "description": "Screen 13 delete confirmation cancel action."
+  },
+  "ruleEditorDeleteConfirm": "Delete rule",
+  "@ruleEditorDeleteConfirm": {
+    "description": "Screen 13 delete confirmation action."
+  },
+  "ruleEditorDeleteError": "The rule could not be deleted.",
+  "@ruleEditorDeleteError": {
+    "description": "Screen 13 delete failure message."
+  },
+  "ruleEditorConflictTitle": "A more specific rule wins.",
+  "@ruleEditorConflictTitle": {
+    "description": "Screen 13 Conflict state title."
+  },
+  "ruleEditorConflictBody": "{scope} is more specific for {category}. This rule still applies everywhere that one does not.",
+  "@ruleEditorConflictBody": {
+    "description": "Screen 13 Conflict state explanation.",
+    "placeholders": {
+      "scope": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleEditorConflictOnSaveTitle": "A rule already covers this scope.",
+  "@ruleEditorConflictOnSaveTitle": {
+    "description": "Screen 13 notice when a duplicate scope is rejected."
+  },
+  "ruleEditorConflictOnSaveBody": "Change the action or the scope, then save again.",
+  "@ruleEditorConflictOnSaveBody": {
+    "description": "Screen 13 duplicate-scope guidance."
+  },
+  "ruleEditorLoadError": "This rule could not load. Go back to Policy and try again.",
+  "@ruleEditorLoadError": {
+    "description": "Screen 13 load failure message."
+  },
+  "ruleEditorMissingTitle": "This rule no longer exists.",
+  "@ruleEditorMissingTitle": {
+    "description": "Screen 13 state when the rule identifier is gone."
+  },
+  "ruleEditorMissingBody": "It may have been deleted from another device.",
+  "@ruleEditorMissingBody": {
+    "description": "Screen 13 missing-rule supporting line."
+  },
+  "ruleEditorLoading": "Loading rule",
+  "@ruleEditorLoading": {
+    "description": "Screen 13 loading semantics label."
+  },
+  "memoryTitle": "Shadow memory",
+  "@memoryTitle": {
+    "description": "Screen 17 app bar title."
+  },
+  "memoryIntro": "What your shadow carries between conversations. Correct anything that is wrong, or remove what you no longer want it to use.",
+  "@memoryIntro": {
+    "description": "Screen 17 supporting line."
+  },
+  "memoryAdd": "Add memory",
+  "@memoryAdd": {
+    "description": "Screen 17 add action."
+  },
+  "memoryAddTitle": "Add a memory",
+  "@memoryAddTitle": {
+    "description": "Screen 17 add sheet title."
+  },
+  "memoryEditTitle": "Edit memory",
+  "@memoryEditTitle": {
+    "description": "Screen 17 edit sheet title."
+  },
+  "memoryRowOpen": "Edit memory: {kind}",
+  "@memoryRowOpen": {
+    "description": "Accessible label for a Screen 17 memory row.",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "memorySource": "From a conversation",
+  "@memorySource": {
+    "description": "Screen 17 row marker for a memory with a source thread."
+  },
+  "memorySourceOpen": "Open conversation",
+  "@memorySourceOpen": {
+    "description": "Screen 17 action that opens the source thread."
+  },
+  "memorySourceRemoved": "No source conversation is linked.",
+  "@memorySourceRemoved": {
+    "description": "Screen 17 Source removed state."
+  },
+  "memoryUpdated": "Updated {when}",
+  "@memoryUpdated": {
+    "description": "Screen 17 last-change line.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryKindLabel": "Kind",
+  "@memoryKindLabel": {
+    "description": "Screen 17 memory kind label."
+  },
+  "memoryKindPreference": "Preference",
+  "@memoryKindPreference": {
+    "description": "Memory kind label for preference."
+  },
+  "memoryKindBoundary": "Boundary",
+  "@memoryKindBoundary": {
+    "description": "Memory kind label for boundary."
+  },
+  "memoryKindRelationship": "Relationship",
+  "@memoryKindRelationship": {
+    "description": "Memory kind label for relationship."
+  },
+  "memoryKindFact": "Fact",
+  "@memoryKindFact": {
+    "description": "Memory kind label for fact."
+  },
+  "memoryStatusProposed": "Proposed",
+  "@memoryStatusProposed": {
+    "description": "Memory status badge for proposed."
+  },
+  "memoryStatusCorrected": "Corrected",
+  "@memoryStatusCorrected": {
+    "description": "Memory status badge for corrected."
+  },
+  "memoryContentLabel": "Memory",
+  "@memoryContentLabel": {
+    "description": "Screen 17 memory statement field label."
+  },
+  "memoryContentHint": "A short statement your shadow can use later.",
+  "@memoryContentHint": {
+    "description": "Screen 17 memory statement hint."
+  },
+  "memoryLongError": "Shorten this to 500 characters or fewer.",
+  "@memoryLongError": {
+    "description": "Screen 17 Long content state."
+  },
+  "memoryCount": "{length} of 500 characters",
+  "@memoryCount": {
+    "description": "Screen 17 character count.",
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "memorySave": "Save memory",
+  "@memorySave": {
+    "description": "Screen 17 save action."
+  },
+  "memoryConfirm": "Confirm memory",
+  "@memoryConfirm": {
+    "description": "Screen 17 action that confirms a proposed memory."
+  },
+  "memoryProposedNote": "Proposed — saving confirms it and your shadow can use it.",
+  "@memoryProposedNote": {
+    "description": "Screen 17 note on a proposed memory."
+  },
+  "memorySaved": "Memory saved.",
+  "@memorySaved": {
+    "description": "Screen 17 confirmation after a save."
+  },
+  "memoryDeleted": "Memory deleted.",
+  "@memoryDeleted": {
+    "description": "Screen 17 confirmation after a delete."
+  },
+  "memoryCancel": "Cancel",
+  "@memoryCancel": {
+    "description": "Screen 17 sheet cancel action."
+  },
+  "memoryDelete": "Delete memory",
+  "@memoryDelete": {
+    "description": "Screen 17 delete action."
+  },
+  "memoryDeleteTitle": "Delete this memory?",
+  "@memoryDeleteTitle": {
+    "description": "Screen 17 delete confirmation title."
+  },
+  "memoryDeleteBody": "Your shadow stops using it right away, and it leaves retrieval within seven days.",
+  "@memoryDeleteBody": {
+    "description": "Screen 17 delete confirmation explanation."
+  },
+  "memoryDeleteCancel": "Keep memory",
+  "@memoryDeleteCancel": {
+    "description": "Screen 17 delete confirmation cancel action."
+  },
+  "memoryDeleteConfirm": "Delete memory",
+  "@memoryDeleteConfirm": {
+    "description": "Screen 17 delete confirmation action."
+  },
+  "memoryEmptyTitle": "Your shadow has no memory yet.",
+  "@memoryEmptyTitle": {
+    "description": "Screen 17 Empty state headline."
+  },
+  "memoryEmptyBody": "When you tell it something worth keeping, it will appear here for you to review.",
+  "@memoryEmptyBody": {
+    "description": "Screen 17 Empty state supporting line."
+  },
+  "memoryEmptyAction": "Add a memory",
+  "@memoryEmptyAction": {
+    "description": "Screen 17 Empty state action."
+  },
+  "memoryLoadError": "Memory could not load. Check your connection and try again.",
+  "@memoryLoadError": {
+    "description": "Screen 17 load failure message."
+  },
+  "memorySaveError": "The memory could not be saved.",
+  "@memorySaveError": {
+    "description": "Screen 17 save failure message."
+  },
+  "memoryDeleteError": "The memory could not be deleted.",
+  "@memoryDeleteError": {
+    "description": "Screen 17 delete failure message."
+  },
+  "memoryLoading": "Loading memory",
+  "@memoryLoading": {
+    "description": "Screen 17 loading semantics label."
+  },
+  "memoryOfflineTitle": "You're offline",
+  "@memoryOfflineTitle": {
+    "description": "Screen 17 Offline notice title."
+  },
+  "memoryOfflineBody": "Showing the memories from your last visit. Editing resumes when you reconnect.",
+  "@memoryOfflineBody": {
+    "description": "Screen 17 Offline notice body."
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Screen 18 app bar title."
+  },
+  "settingsBackHome": "Back to home",
+  "@settingsBackHome": {
+    "description": "Screen 18 back action."
+  },
+  "settingsIntro": "Your name, your language, and the controls around your shadow.",
+  "@settingsIntro": {
+    "description": "Screen 18 supporting line."
+  },
+  "settingsProfileHeading": "Your profile",
+  "@settingsProfileHeading": {
+    "description": "Screen 18 profile section heading and visual focus."
+  },
+  "settingsProfileIntro": "Friends see your name. Your shadow follows your language and time zone.",
+  "@settingsProfileIntro": {
+    "description": "Screen 18 profile section explanation."
+  },
+  "settingsEmailLabel": "Email",
+  "@settingsEmailLabel": {
+    "description": "Screen 18 email label."
+  },
+  "settingsEmailHint": "Used to sign in. Contact support to change it.",
+  "@settingsEmailHint": {
+    "description": "Screen 18 email helper."
+  },
+  "settingsSaveProfile": "Save profile",
+  "@settingsSaveProfile": {
+    "description": "Screen 18 primary action."
+  },
+  "settingsProfileSaved": "Profile saved.",
+  "@settingsProfileSaved": {
+    "description": "Screen 18 confirmation after a save."
+  },
+  "settingsProfileError": "Your profile could not be saved.",
+  "@settingsProfileError": {
+    "description": "Screen 18 save failure message."
+  },
+  "settingsControlsHeading": "Controls",
+  "@settingsControlsHeading": {
+    "description": "Screen 18 controls section heading."
+  },
+  "settingsPolicyTitle": "Policy",
+  "@settingsPolicyTitle": {
+    "description": "Screen 18 Policy path title."
+  },
+  "settingsPolicyAction": "Set what your shadow may decide, for everyone or one relationship.",
+  "@settingsPolicyAction": {
+    "description": "Screen 18 Policy path caption."
+  },
+  "settingsMemoryTitle": "Shadow memory",
+  "@settingsMemoryTitle": {
+    "description": "Screen 18 Shadow memory path title."
+  },
+  "settingsMemoryAction": "Read, correct, and remove what your shadow remembers about you.",
+  "@settingsMemoryAction": {
+    "description": "Screen 18 Shadow memory path caption."
+  },
+  "settingsPrivacyTitle": "Privacy and data",
+  "@settingsPrivacyTitle": {
+    "description": "Screen 18 privacy link title."
+  },
+  "settingsPrivacyAction": "Review your data controls",
+  "@settingsPrivacyAction": {
+    "description": "Screen 18 privacy link caption."
+  },
+  "settingsPrivacyHeading": "Privacy and data",
+  "@settingsPrivacyHeading": {
+    "description": "Privacy sheet heading."
+  },
+  "settingsPrivacyIntro": "Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory.",
+  "@settingsPrivacyIntro": {
+    "description": "Privacy sheet explanation."
+  },
+  "settingsPrivacyAnalyticsLabel": "Share anonymous product analytics",
+  "@settingsPrivacyAnalyticsLabel": {
+    "description": "Privacy sheet analytics switch label."
+  },
+  "settingsPrivacyAnalyticsBody": "Usage counts show us which screens fail. They never include your name, email, messages, or memories.",
+  "@settingsPrivacyAnalyticsBody": {
+    "description": "Privacy sheet analytics switch explanation."
+  },
+  "settingsPrivacyAnalyticsSaved": "Analytics preference saved on this device.",
+  "@settingsPrivacyAnalyticsSaved": {
+    "description": "Privacy sheet confirmation after a change."
+  },
+  "settingsPrivacyClose": "Close",
+  "@settingsPrivacyClose": {
+    "description": "Privacy sheet close action."
+  },
+  "settingsSignOut": "Sign out",
+  "@settingsSignOut": {
+    "description": "Screen 18 sign-out action."
+  },
+  "settingsSignOutHint": "You will need your passkey or a one-time email code to sign back in.",
+  "@settingsSignOutHint": {
+    "description": "Screen 18 sign-out helper."
+  },
+  "settingsLoading": "Loading settings",
+  "@settingsLoading": {
+    "description": "Screen 18 loading semantics label."
+  },
+  "settingsOfflineTitle": "You're offline",
+  "@settingsOfflineTitle": {
+    "description": "Screen 18 Offline notice title."
+  },
+  "settingsOfflineBody": "Showing the values from your last visit. Changes cannot save until you reconnect.",
+  "@settingsOfflineBody": {
+    "description": "Screen 18 Offline notice body."
+  },
+  "settingsLoadError": "Settings could not load. Check your connection and try again.",
+  "@settingsLoadError": {
+    "description": "Screen 18 Error state message."
   }
 }
