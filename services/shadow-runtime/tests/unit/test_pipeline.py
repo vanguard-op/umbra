@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from shadow_runtime.config import RuntimeCapability
 from shadow_runtime.errors import (
     ConsentWithdrawn,
     InactiveThread,
@@ -192,13 +193,13 @@ async def test_session_state_and_logs_hold_no_message_or_memory_content(
     assert "Can we do Tuesday at 10?" not in caplog.text
 
 
-async def test_turn_records_the_versions_needed_to_reproduce_it(pipeline):
+async def test_turn_records_the_versions_needed_to_reproduce_it(pipeline, prompts):
     result = await pipeline.run(make_request())
 
     stamps = result.versionStamps
     assert stamps.runtimeVersion
     assert stamps.adkVersion.startswith("2.15")
-    assert stamps.promptVersion == "v1"
+    assert stamps.promptVersion == prompts.entry(RuntimeCapability.CONVERSATION).activeVersion
     assert stamps.templateVersion == "v1"
     assert stamps.toolSchemaVersion == "v1"
     assert stamps.modelVersion == "gemini-2.5-pro-001"
@@ -493,7 +494,7 @@ async def test_action_planning_policy_unavailable_is_a_typed_dependency_failure(
     assert failure.value.status == 503
 
 
-async def test_capability_selector_runs_tone_preview(pipeline, model_gateway):
+async def test_capability_selector_runs_tone_preview(pipeline, model_gateway, prompts):
     model_gateway.text = json.dumps({"body": "Sounds good to me.", "confidence": 0.88})
 
     result = await pipeline.run(make_request(capability="tone_preview"))
@@ -501,14 +502,14 @@ async def test_capability_selector_runs_tone_preview(pipeline, model_gateway):
     assert result.resultType == "reply"
     assert result.reply is not None
     assert result.reply.body.endswith("Sounds good to me.")
-    assert result.versionStamps.promptVersion == "v1"
+    assert result.versionStamps.promptVersion == prompts.entry(RuntimeCapability.TONE).activeVersion
 
 
 # --- C-004 composed input (revision 1) ---------------------------------------
 
 
 async def test_model_request_composes_prompt_and_content_without_references(
-    pipeline, model_gateway
+    pipeline, model_gateway, prompts
 ):
     await pipeline.run(make_request(memory_ids=["mem_1"]))
 
@@ -516,7 +517,8 @@ async def test_model_request_composes_prompt_and_content_without_references(
     assert request is not None
     roles = [item.role for item in request.input]
     assert roles[0] == "system"
-    assert "conversation@v1" in request.input[0].text
+    active = prompts.entry(RuntimeCapability.CONVERSATION).activeVersion
+    assert f"conversation@{active}" in request.input[0].text
     assert all(item.kind == "text" for item in request.input)
     assert any("Can we do Tuesday at 10?" == item.text for item in request.input)
     assert any("Prefers morning meetings." in item.text for item in request.input)

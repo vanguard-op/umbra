@@ -19,6 +19,7 @@ from shadow_runtime.errors import ConfigurationError
 from shadow_runtime.models.capabilities import RESPONSE_MODELS
 
 _FEATURE_ANCHOR = re.compile(r"^FEAT-\d{3}$")
+_PROMPT_VERSION = re.compile(r"^v\d+$")
 _SLOT = re.compile(r"\{\{([a-zA-Z0-9_]+)\}\}")
 
 
@@ -64,8 +65,9 @@ class PromptRegistry:
         if missing or extra:
             raise ConfigurationError("The prompt manifest does not cover every capability.")
 
-        listed: set[Path] = set()
         for capability, entry in manifest.capabilities.items():
+            if not _PROMPT_VERSION.match(entry.activeVersion):
+                raise ConfigurationError(f"{capability.value} has a malformed active version.")
             if not _FEATURE_ANCHOR.match(entry.feature):
                 raise ConfigurationError(f"{capability.value} has no owning FEAT anchor.")
             if entry.responseModel not in RESPONSE_MODELS:
@@ -73,11 +75,22 @@ class PromptRegistry:
             path = _safe_child(root, entry.file)
             if not path.is_file() or path.suffix != ".md":
                 raise ConfigurationError(f"{capability.value} prompt file is missing.")
-            listed.add(path.resolve())
+            expected = (root / capability.value / f"{entry.activeVersion}.md").resolve()
+            if path != expected:
+                raise ConfigurationError(
+                    f"{capability.value} prompt file is not its active version."
+                )
 
-        on_disk = {path.resolve() for path in root.rglob("*.md")}
-        if on_disk != listed:
-            raise ConfigurationError("The prompt directory has an unlisted version file.")
+        # A shipped prompt version stays on disk when the manifest repoints, so the
+        # directory accepts older ``<capability>/v<N>.md`` files. Anything outside a
+        # capability directory, malformed, or newer than the active version is unlisted.
+        capability_dirs = {capability.value for capability in RuntimeCapability}
+        for path in root.rglob("*.md"):
+            if path.parent.name not in capability_dirs or not _PROMPT_VERSION.match(path.stem):
+                raise ConfigurationError("The prompt directory has an unlisted version file.")
+            active = manifest.capabilities[RuntimeCapability(path.parent.name)].activeVersion
+            if path.stem != active and int(path.stem[1:]) >= int(active[1:]):
+                raise ConfigurationError("The prompt directory has an unlisted version file.")
         return cls(root, manifest)
 
     def entry(self, capability: RuntimeCapability) -> PromptEntry:
