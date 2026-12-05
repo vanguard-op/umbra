@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import httpx
 import redis.asyncio as redis
 
+from shadow_runtime.agents import RedisAgentSessionService
 from shadow_runtime.clients import (
     ConversationClient,
     MemoryClient,
@@ -79,6 +80,9 @@ async def build_services(settings: Settings) -> RuntimeServices:
         session_ttl_seconds=settings.session_ttl_seconds,
         idempotency_ttl_seconds=settings.idempotency_ttl_seconds,
     )
+    agent_sessions = RedisAgentSessionService(
+        redis_client, ttl_seconds=settings.session_ttl_seconds
+    )
     pipeline = TurnPipeline(
         settings=settings,
         conversation=conversation,
@@ -91,5 +95,6 @@ async def build_services(settings: Settings) -> RuntimeServices:
         templates=templates,
         tool_catalog=tool_catalog,
         telemetry=Telemetry(),
+        agent_sessions=agent_sessions,
     )
     return RuntimeServices(pipeline=pipeline, redis=redis_client, http=http)
