@@ -1,0 +1,33 @@
+# iOS sweep environment (issue #292)
+
+Host:
+Linux fedora 7.2.11-200.fc44.x86_64 #1 SMP PREEMPT_DYNAMIC Thu Oct 15 15:58:58 UTC 2026 x86_64 GNU/Linux
+
+Toolchain:
+Flutter 3.47.9 • channel [user-branch] • https://github.com/flutter/flutter.git
+Framework • revision c197ca5199 (5 weeks ago) • 2026-10-29 10:10:20 -0400
+Engine • hash 9e025265bef30b838c0c1b68cad19decf97048f2 (revision 89c39edfdf) (1 months ago) • 2026-10-27 19:51:20.000Z
+Tools • Dart 3.13.7 • DevTools 2.60.0
+
+Connected devices:
+Found 2 connected devices:
+  Linux (desktop) • linux  • linux-x64      • Fedora Linux 44 (Workstation Edition) 7.2.11-200.fc44.x86_64
+  Chrome (web)    • chrome • web-javascript • Google Chrome 158.0.8127.88
+
+Run "flutter emulators" to list and start any available device emulators.
+
+If you expected another device to be detected, please run "flutter doctor" to diagnose potential issues. You may also try increasing the time to wait for connected devices with the "--device-timeout" flag. Visit https://flutter.dev/setup/ for troubleshooting tips.
+
+Apple toolchain:
+xcrun        not-found
+xcodebuild   not-found
+simctl       not-found
+idevice_id   not-found
+
+Flutter build targets on this host:
+  aar         Build a repository containing an AAR and a POM file.
+  apk         Build an Android APK file from your app.
+  appbundle   Build an Android App Bundle file from your app.
+  bundle      Build the Flutter assets directory from your app.
+  linux       Build a Linux desktop application.
+  web         Build a web application bundle.
