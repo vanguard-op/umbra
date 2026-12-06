@@ -34,9 +34,10 @@ concurrency:
 env:
   # Pinned to the root AGENTS.md Stack table (Flutter 3.47.9 / Dart 3.13.7).
   FLUTTER_VERSION: 3.47.9
-  # Pinned Apple toolchain. Flutter 3.47.9 requires Xcode 15 or newer; 16.4 is
-  # the image's stable build and the newest Xcode this sweep was written for.
-  XCODE_VERSION: "16.4"
+  # Pinned Apple toolchain. Flutter 3.47.9 and the passkeys_doctor ->
+  # device_info_plus 13.3.0 plugin build against the iOS 26 SDK, so the sweep
+  # needs Xcode 26; a patch release within the 26.0 line is accepted.
+  XCODE_VERSION: "26.0"
 
 jobs:
   simulator-sweep:
@@ -63,8 +64,8 @@ jobs:
       - name: Select Xcode ${{ env.XCODE_VERSION }}
         run: |
           set -euo pipefail
-          DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app"
-          if [ ! -d "${DEVELOPER_DIR}" ]; then
+          DEVELOPER_DIR="$(ls -d /Applications/Xcode_${XCODE_VERSION}*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "${DEVELOPER_DIR}" ] || [ ! -d "${DEVELOPER_DIR}" ]; then
             echo "::error::Xcode ${XCODE_VERSION} is not installed on this runner."
             ls -d /Applications/Xcode*.app || true
             exit 1
