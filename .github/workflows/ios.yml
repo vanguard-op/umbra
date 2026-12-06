@@ -77,6 +77,12 @@ jobs:
           fi
           sudo xcode-select -s "${DEVELOPER_DIR}"
           xcodebuild -version
+      # The macOS 26 image ships newer simulator runtimes but not the iOS 26.1
+      # platform that the pinned Xcode 26.1 compiles storyboards against, so
+      # xcodebuild reports "iOS 26.1 Platform Not Installed". Fetch it; when it
+      # is already present, the command is a no-op.
+      - name: Install the Xcode's iOS simulator platform
+        run: sudo xcodebuild -downloadPlatform iOS
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
