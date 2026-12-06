@@ -109,6 +109,13 @@ class ThreadKind(StrEnum):
     OWNER_SHADOW = "owner_shadow"
 
 
+class MemoryKind(StrEnum):
+    PREFERENCE = "preference"
+    BOUNDARY = "boundary"
+    RELATIONSHIP = "relationship"
+    FACT = "fact"
+
+
 class ActionCategory(StrEnum):
     MESSAGING = "messaging"
     SCHEDULING = "scheduling"
@@ -203,7 +210,7 @@ class EventName(StrEnum):
     POLICY_RULE_CHANGED = "policy_rule_changed"
     DISCLOSURE_RENDERED = "disclosure_rendered"
     MODEL_CALL_COMPLETED = "model_call_completed"
-    QUALITY_FEEDBACK_SUBMITTED = "quality_feedback_submitted"
+    MEMORY_CORRECTED = "memory_corrected"
     DIGEST_VIEWED = "digest_viewed"
     ADMIN_CASE_OPENED = "admin_case_opened"
 
@@ -348,8 +355,8 @@ class ModelCallCompletedPayload(_Payload):
     model_version: Value
 
 
-class QualityFeedbackSubmittedPayload(_Payload):
-    status: Value
+class MemoryCorrectedPayload(_Payload):
+    kind: MemoryKind
 
 
 class DigestViewedPayload(_Payload):
@@ -391,7 +398,7 @@ PAYLOAD_MODELS: Mapping[EventName, type[_Payload]] = {
     EventName.POLICY_RULE_CHANGED: PolicyRuleChangedPayload,
     EventName.DISCLOSURE_RENDERED: DisclosureRenderedPayload,
     EventName.MODEL_CALL_COMPLETED: ModelCallCompletedPayload,
-    EventName.QUALITY_FEEDBACK_SUBMITTED: QualityFeedbackSubmittedPayload,
+    EventName.MEMORY_CORRECTED: MemoryCorrectedPayload,
     EventName.DIGEST_VIEWED: DigestViewedPayload,
     EventName.ADMIN_CASE_OPENED: AdminCaseOpenedPayload,
 }
@@ -399,7 +406,7 @@ PAYLOAD_MODELS: Mapping[EventName, type[_Payload]] = {
 _EVENTS_REQUIRING_CORRELATION = frozenset(
     {
         EventName.MODEL_CALL_COMPLETED,
-        EventName.QUALITY_FEEDBACK_SUBMITTED,
+        EventName.MEMORY_CORRECTED,
     }
 )
 

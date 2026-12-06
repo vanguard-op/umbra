@@ -8,9 +8,8 @@ properties through the structured logger. This module validates both shapes
 against ``packages/core/src/telemetry/schema.json`` and checks that events fired
 by the flows carry no personal data.
 
-EVT-030 (``quality_feedback_submitted``) is declared by the taxonomy but no
-Phase 1 screen or feature declares a surface that rates or corrects a reply; the
-gate records that as a specification gap rather than inventing a test.
+EVT-030 (``memory_corrected``) fires from the memory correction route and
+carries the memory kind only, never the statement or its source text.
 """
 
 from __future__ import annotations
@@ -64,7 +63,7 @@ EVENT_NAMES = {
     "EVT-027": "policy_rule_changed",
     "EVT-028": "disclosure_rendered",
     "EVT-029": "model_call_completed",
-    "EVT-030": "quality_feedback_submitted",
+    "EVT-030": "memory_corrected",
     "EVT-031": "digest_viewed",
     "EVT-032": "admin_case_opened",
 }
@@ -94,7 +93,7 @@ PAYLOAD_FIELDS = {
     "EVT-027": {"actionCategory", "decision", "scopeType"},
     "EVT-028": {"kind"},
     "EVT-029": {"status", "modelVersion"},
-    "EVT-030": {"status"},
+    "EVT-030": {"kind"},
     "EVT-032": {"status", "category"},
 }
 
@@ -113,7 +112,7 @@ def _envelope(record: dict[str, Any]) -> dict[str, Any]:
     assert event_id in PAYLOAD_FIELDS, record
     fields = PAYLOAD_FIELDS[event_id]
     payload = {field: record[field] for field in fields if field in record}
-    return {
+    envelope = {
         "event_id": event_id,
         "name": EVENT_NAMES[event_id],
         "occurred_at": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
@@ -125,6 +124,10 @@ def _envelope(record: dict[str, Any]) -> dict[str, Any]:
         "locale": "en-US",
         "payload": payload,
     }
+    correlation_id = record.get("correlationId")
+    if isinstance(correlation_id, str) and correlation_id:
+        envelope["correlation_id"] = correlation_id
+    return envelope
 
 
 def test_the_taxonomy_matches_the_analytics_specification() -> None:
@@ -211,6 +214,19 @@ async def test_server_events_fire_with_the_declared_properties(
         headers=dana.headers,
     )
     assert rule.status_code == 201, rule.text
+    memory = (
+        await gate_http.post(
+            "/v1/shadow-memories",
+            json={"kind": "preference", "content": "I prefer morning meetings."},
+            headers=dana.headers,
+        )
+    ).json()
+    corrected = await gate_http.patch(
+        f"/v1/shadow-memories/{memory['id']}",
+        json={"content": "I prefer afternoon meetings."},
+        headers=dana.headers,
+    )
+    assert corrected.status_code == 200, corrected.text
 
     staff_email = gate.unique_email("events-reviewer")
     owned_emails.append(staff_email)
@@ -240,6 +256,7 @@ async def test_server_events_fire_with_the_declared_properties(
         "EVT-012",
         "EVT-023",
         "EVT-027",
+        "EVT-030",
         "EVT-032",
     }
     present = {

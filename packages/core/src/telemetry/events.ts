@@ -11,6 +11,7 @@
 export type Tone = "plain" | "warm" | "formal";
 export type ShadowConsent = "none" | "one_time" | "persistent";
 export type ThreadKind = "shadow_shadow" | "owner_shadow";
+export type MemoryKind = "preference" | "boundary" | "relationship" | "fact";
 export type ActionCategory = "messaging" | "scheduling" | "purchase" | "data_share";
 export type ActionStatus =
   | "proposed"
@@ -84,7 +85,7 @@ export interface EventPayloads {
   };
   disclosure_rendered: { kind: string };
   model_call_completed: { status: string; modelVersion: string };
-  quality_feedback_submitted: { status: string };
+  memory_corrected: { kind: MemoryKind };
   digest_viewed: { digestHour: number };
   admin_case_opened: { status: ReportStatus; category: ReportCategory };
 }
@@ -126,7 +127,7 @@ export const EVENT_IDS = Object.freeze({
   policy_rule_changed: "EVT-027",
   disclosure_rendered: "EVT-028",
   model_call_completed: "EVT-029",
-  quality_feedback_submitted: "EVT-030",
+  memory_corrected: "EVT-030",
   digest_viewed: "EVT-031",
   admin_case_opened: "EVT-032",
 } as const satisfies Record<EventName, `EVT-${string}`>);
@@ -139,7 +140,7 @@ export type EventId = (typeof EVENT_IDS)[EventName];
  */
 export const EVENTS_REQUIRING_CORRELATION: ReadonlySet<EventName> = new Set<EventName>([
   "model_call_completed",
-  "quality_feedback_submitted",
+  "memory_corrected",
 ]);
 
 /** The fully formed event handed to the transport. */

@@ -204,6 +204,40 @@ async def test_a_model_event_needs_its_correlation_id(
     assert len(warehouse.events) == 1
 
 
+async def test_a_memory_correction_carries_only_the_kind(
+    make_analytics_jobs, warehouse: FakeWarehouse
+) -> None:
+    """EVT-030: the correction event needs a correlation id and carries no text."""
+    jobs = make_analytics_jobs()
+
+    uncorrelated = telemetry_event(
+        "memory_corrected", {"kind": "preference"}, event_id="correction-0"
+    )
+    with pytest.raises(TerminalJobError):
+        await jobs.handle_ingest(analytics_envelope(uncorrelated))
+
+    with_text = telemetry_event(
+        "memory_corrected",
+        {"kind": "preference", "content": "I prefer morning meetings."},
+        event_id="correction-1",
+        correlation_id="correlation-9",
+    )
+    with pytest.raises(TerminalJobError):
+        await jobs.handle_ingest(analytics_envelope(with_text))
+
+    corrected = telemetry_event(
+        "memory_corrected",
+        {"kind": "preference"},
+        event_id="correction-2",
+        correlation_id="correlation-9",
+    )
+    await jobs.handle_ingest(analytics_envelope(corrected))
+
+    assert len(warehouse.events) == 1
+    assert warehouse.events[0].name is EventName.MEMORY_CORRECTED
+    assert warehouse.events[0].payload == {"kind": "preference"}
+
+
 # -- Consent gating and suppressed surfaces ----------------------------------
 
 

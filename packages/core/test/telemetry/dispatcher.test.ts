@@ -219,8 +219,8 @@ describe("telemetry dispatcher", () => {
     const correlated: TelemetryContext = { ...context, correlation_id: "corr_42" };
 
     dispatcher.dispatch(
-      "quality_feedback_submitted",
-      { status: "helpful" },
+      "memory_corrected",
+      { kind: "preference" },
       correlated,
     );
     await dispatcher.flush();
@@ -235,6 +235,24 @@ describe("telemetry dispatcher", () => {
     expect(result.reason).toBe("missing_correlation_id");
     expect(result.path).toBe("/correlation_id");
     expect(sent).toHaveLength(1);
+  });
+
+  it("keeps memory and message text out of the correction event", () => {
+    const { dispatcher, send } = harness();
+    const content = "I prefer morning meetings.";
+
+    const result = rejected(
+      dispatcher.dispatch(
+        "memory_corrected",
+        { kind: "preference", content } as unknown as EventPayloads["memory_corrected"],
+        { ...context, correlation_id: "corr_42" },
+      ),
+    );
+
+    expect(result.reason).toBe("personal_data");
+    expect(result.path).toBe("/payload/content");
+    expect(JSON.stringify(result)).not.toContain(content);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("drops a failed delivery without throwing and keeps delivering later events", async () => {

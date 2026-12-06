@@ -54,7 +54,7 @@ const samplePayloads: { [K in EventName]: EventPayloads[K] } = {
   },
   disclosure_rendered: { kind: "labeled" },
   model_call_completed: { status: "success", modelVersion: "model-1" },
-  quality_feedback_submitted: { status: "helpful" },
+  memory_corrected: { kind: "preference" },
   digest_viewed: { digestHour: 9 },
   admin_case_opened: { status: "open", category: "spam" },
 };
