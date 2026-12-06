@@ -4,11 +4,13 @@ import { Alert } from "../../../../components/primitives";
 
 import { OfflineNotice, RetryButton } from "../../home/notices";
 import { ThreadApproval } from "./thread-approval";
+import { ThreadBlockNotice } from "./thread-block-notice";
 import { ThreadComposer } from "./thread-composer";
 import { ThreadHeader } from "./thread-header";
 import { ThreadLatest } from "./thread-latest";
 import { ThreadMessages } from "./thread-messages";
 import { ThreadOptions } from "./thread-options";
+import { ThreadReportNotice } from "./thread-report-notice";
 import { ThreadTelemetry } from "./thread-telemetry";
 import { threadCopy } from "./thread-copy";
 import { conversationHeader } from "./thread-format";
@@ -34,6 +36,10 @@ export function ThreadScreen({
   timeZone,
   initialNow,
   heldMessages = [],
+  report = null,
+  reportsError = false,
+  block = null,
+  contactUnavailable = false,
   messagesError,
   approvalsError,
   friendshipError,
@@ -45,7 +51,9 @@ export function ThreadScreen({
   const friendName = header.counterpart?.displayName ?? threadCopy.header.unknownFriend;
   const shadowName = thread.shadows[0]?.name ?? threadCopy.header.yourShadow;
   const isOwnerShadow = thread.thread.kind === "owner_shadow";
-  const consentEnded = friendship?.shadowConsent === "none";
+  // A block on either side is the stronger read-only state; the consent-ended notice would repeat it.
+  const locked = contactUnavailable || block !== null;
+  const consentEnded = friendship?.shadowConsent === "none" && !locked;
   const paused = thread.thread.status === "paused";
   const closed = thread.thread.status === "closed";
   const hasHold = heldMessages.length > 0;
@@ -81,6 +89,10 @@ export function ThreadScreen({
             status={thread.thread.status}
             friendshipId={friendship?.id ?? null}
             isOwnerShadow={isOwnerShadow}
+            counterpartUserId={header.counterpart?.id ?? null}
+            counterpartName={friendName}
+            block={block}
+            contactUnavailable={contactUnavailable}
           />
         }
       />
@@ -91,7 +103,14 @@ export function ThreadScreen({
         {disclosureBody}
       </Alert>
 
-      {paused ? (
+      <ThreadBlockNotice
+        threadId={thread.thread.id}
+        counterpartName={friendName}
+        block={block}
+        unavailable={contactUnavailable}
+      />
+
+      {paused && !locked ? (
         <Alert tone="warning" title={threadCopy.paused.title}>
           <div className="flex flex-col gap-1">
             <p>{threadCopy.paused.body}</p>
@@ -105,6 +124,13 @@ export function ThreadScreen({
           {threadCopy.consentEnded.body}
         </Alert>
       ) : null}
+
+      <ThreadReportNotice
+        report={report}
+        locale={locale}
+        timeZone={timeZone}
+        failed={reportsError}
+      />
 
       {messagesError ? (
         <Alert
@@ -126,7 +152,7 @@ export function ThreadScreen({
         />
       )}
 
-      {approvalsError ? (
+      {locked ? null : approvalsError ? (
         <Alert
           tone="error"
           title={threadCopy.approval.errorTitle}
@@ -152,7 +178,9 @@ export function ThreadScreen({
         </p>
       ) : null}
 
-      <ThreadComposer threadId={thread.thread.id} readOnlyReason={readOnlyReason} />
+      {locked ? null : (
+        <ThreadComposer threadId={thread.thread.id} readOnlyReason={readOnlyReason} />
+      )}
     </article>
   );
 }

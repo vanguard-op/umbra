@@ -34,6 +34,8 @@ export interface SettingsViewProps {
   readonly onDeleteAccount: () => Promise<ActionResult>;
   /** Server-rendered Device section, streamed behind its own skeleton. */
   readonly devices?: ReactNode;
+  /** Server-rendered Reports section, streamed behind its own skeleton. */
+  readonly reports?: ReactNode;
 }
 
 interface PathRowProps {
@@ -125,6 +127,7 @@ export function SettingsView({
   onSignOut,
   onDeleteAccount,
   devices,
+  reports,
 }: SettingsViewProps) {
   const online = useOnline();
   const controlsHeadingId = useId();
@@ -207,6 +210,8 @@ export function SettingsView({
       </section>
 
       {devices}
+
+      {reports}
 
       <section className="flex flex-col gap-3 border-t border-border pt-6">
         <p className="text-caption text-text-secondary">{settingsCopy.signOut.hint}</p>

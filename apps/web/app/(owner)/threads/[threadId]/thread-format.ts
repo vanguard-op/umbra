@@ -12,6 +12,7 @@ import type {
   HoldStatus,
   Message,
   ReportCategory,
+  ReportStatus,
   SafeFailure,
   Shadow,
   ThreadDetail,
@@ -180,6 +181,47 @@ export function holdStatusLabel(status: HoldStatus): string {
  */
 export function reportCategoryLabel(category: ReportCategory): string {
   return threadCopy.report.categories[category];
+}
+
+export interface ReportStatusText {
+  title: string;
+  outcome: string;
+  /** A closed case shows its resolution date; an open or triaged case does not (Screen 8). */
+  closed: boolean;
+}
+
+/**
+ * The outcome the reporter may see for each case state (FEAT-010, Screen 8 → Report status notice).
+ * Wording matches the Settings reports section so one case reads the same in both places, and no
+ * state exposes review detail or the other party's personal data.
+ */
+export function reportStatusText(status: ReportStatus): ReportStatusText {
+  switch (status) {
+    case "open":
+      return {
+        title: threadCopy.reportStatus.openTitle,
+        outcome: threadCopy.reportStatus.openBody,
+        closed: false,
+      };
+    case "triaged":
+      return {
+        title: threadCopy.reportStatus.triagedTitle,
+        outcome: threadCopy.reportStatus.triagedBody,
+        closed: false,
+      };
+    case "resolved":
+      return {
+        title: threadCopy.reportStatus.resolvedTitle,
+        outcome: threadCopy.reportStatus.resolvedBody,
+        closed: true,
+      };
+    case "dismissed":
+      return {
+        title: threadCopy.reportStatus.dismissedTitle,
+        outcome: threadCopy.reportStatus.dismissedBody,
+        closed: true,
+      };
+  }
 }
 
 /** The analytics taxonomy carries a subset of hold classes; a class outside it emits no event. */

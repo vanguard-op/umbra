@@ -29,6 +29,8 @@ export type Approval = components["schemas"]["Approval"];
 export type ApprovalListItem = components["schemas"]["ApprovalListItem"];
 export type Friendship = components["schemas"]["Friendship"];
 export type Report = components["schemas"]["Report"];
+export type ReportStatus = Report["status"];
+export type Block = components["schemas"]["Block"];
 /**
  * `schema.md` and C-001 declare `Report.category` `safety` for a case the safety check opens
  * (FEAT-011), but the committed generated client predates that revision. Re-state the union so a
@@ -100,6 +102,14 @@ export interface ThreadScreenProps {
   initialNow: string;
   /** Holds projected alongside the thread history by C-001 revision 8. */
   heldMessages?: readonly HeldMessage[];
+  /** The viewer's latest report on this thread, if one was filed (FEAT-010, Screen 8). */
+  report?: Report | null;
+  /** The read of the viewer's reports failed; the notice offers its own retry. */
+  reportsError?: boolean;
+  /** The viewer's block of the other person, if one exists (FEAT-010, Screen 8). */
+  block?: Block | null;
+  /** The other person blocked the viewer: the thread is read-only with no block label. */
+  contactUnavailable?: boolean;
 }
 
 /** Narrows a select value to the report classes a person may file. */

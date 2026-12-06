@@ -1,5 +1,7 @@
 import type { components } from "../../../lib/api/schema";
 
+import { settingsCopy } from "./copy";
+
 export type PolicyRule = components["schemas"]["PolicyRule"];
 export type PolicyScopeType = PolicyRule["scopeType"];
 export type PolicyActionCategory = PolicyRule["actionCategory"];
@@ -7,6 +9,8 @@ export type PolicyDecision = PolicyRule["decision"];
 export type ShadowMemory = components["schemas"]["ShadowMemory"];
 export type MemoryKind = ShadowMemory["kind"];
 export type MemoryStatus = ShadowMemory["status"];
+export type Report = components["schemas"]["Report"];
+export type ReportStatus = Report["status"];
 
 export const POLICY_CATEGORIES: readonly PolicyActionCategory[] = [
   "messaging",
@@ -58,6 +62,16 @@ const MEMORY_KIND_LABELS: Readonly<Record<MemoryKind, string>> = {
 const MEMORY_STATUS_LABELS: Readonly<Record<Exclude<MemoryStatus, "active" | "deleted">, string>> = {
   proposed: "Proposed",
   corrected: "Corrected",
+};
+
+const REPORT_CATEGORY_LABELS: Readonly<Record<Report["category"], string>> = {
+  harassment: "Harassment",
+  impersonation: "Impersonation",
+  sexual: "Sexual content",
+  self_harm: "Self-harm",
+  spam: "Spam",
+  privacy: "Privacy",
+  safety: "Safety review",
 };
 
 export interface ScopeNames {
@@ -219,6 +233,34 @@ export function memoryStatusLabel(
 ): string | undefined {
   if (status === "active" || status === "deleted") return undefined;
   return MEMORY_STATUS_LABELS[status];
+}
+
+export function reportCategoryLabel(category: Report["category"]): string {
+  return REPORT_CATEGORY_LABELS[category];
+}
+
+export function reportStatusLabel(status: ReportStatus): string {
+  return settingsCopy.reports.status[status];
+}
+
+/** The reporter-facing outcome text for one case state (Screen 18 → Report row). */
+export function reportOutcome(status: ReportStatus): string {
+  return settingsCopy.reports.outcome[status];
+}
+
+export function reportStatusTone(
+  status: ReportStatus,
+): "neutral" | "accent" | "warning" | "success" {
+  switch (status) {
+    case "open":
+      return "accent";
+    case "triaged":
+      return "warning";
+    case "resolved":
+      return "success";
+    case "dismissed":
+      return "neutral";
+  }
 }
 
 export function memorySource(memory: ShadowMemory): {
