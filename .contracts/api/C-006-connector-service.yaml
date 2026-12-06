@@ -29,8 +29,12 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-006
-x-contract-status: frozen
+x-contract-status: frozen-revision-1
 x-contract-entities: [User, Connection, Action]
+x-contract-revisions:
+  - revision: 1
+    settledBy: '#338'
+    summary: Name the native provider webhook verification. Google Pub/Sub uses the OIDC JWT in the Authorization header; Microsoft Graph compares clientState in the notification body. The generic raw-body signature wording is withdrawn (FEAT-006, NFR-035).
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
   requestMediaType: application/json
@@ -49,7 +53,7 @@ x-contract-guarantees:
   - A challenged payment returns authenticating with a Stripe-hosted handoff and no captured charge; the connector reports executed only after Stripe confirms success (NFR-040).
   - An abandoned or expired authentication step reports failed with no charge; a retry cannot capture the payment without a new authentication step (NFR-040).
   - An undo refunds a purchase in full to the original payment method and reports undone only after Stripe confirms it; a rejected refund reports failed and leaves the charge in place (FEAT-006).
-  - A provider webhook is accepted only after the provider signature is verified over the raw body; a repeated provider event is a no-op and returns duplicate true.
+  - A provider webhook is accepted only after the connector verifies it with the provider's native mechanism, so the gateway is never trusted as the author. For Google Pub/Sub, the connector validates the OIDC JWT in the Authorization header against Google's published signing keys for signature, issuer, audience, and expiry. For Microsoft Graph, the connector compares the clientState in every notification with the configured subscription secret in constant time. A repeated provider event is a no-op and returns duplicate true.
   - Every failure is an RFC 9457 problem with a typed code the caller maps to its stated fallback, or a typed execution result for a provider decline.
   - The connector never writes an Action, Approval, Thread, or Message; the API Gateway and Action Executor own those records.
 servers:
@@ -763,14 +767,14 @@ components:
       type: object
       additionalProperties: false
       required: [rawBody, receivedAt]
-      description: The provider webhook relayed by the API Gateway. The connector verifies the signature over rawBody before parsing it.
+      description: The provider webhook relayed by the API Gateway. The connector verifies it with the provider's native mechanism before parsing it.
       properties:
         rawBody:
           type: string
-          description: Transport-only exact request body the provider sent. The signature is verified over these bytes.
+          description: Transport-only exact request body the provider sent. The connector parses it only after native verification succeeds.
         signature:
           type: [string, 'null']
-          description: Transport-only provider signature header, or null when the provider sends none.
+          description: Transport-only authentication value the provider sent. The Google Pub/Sub OIDC bearer token, with or without the Bearer prefix, or null when the provider authenticates through a body field such as Microsoft Graph clientState.
         contentType:
           type: string
           maxLength: 120
