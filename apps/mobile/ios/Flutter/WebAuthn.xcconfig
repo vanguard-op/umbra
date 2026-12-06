@@ -1,0 +1,6 @@
+// The WebAuthn relying-party host, mirroring the API's WEBAUTHN_RP_ID.
+// The associated-domains entitlement and the apple-app-site-association the
+// API serves must name the same host. A development-tunnel build sets its host
+// here (or passes WEBAUTHN_RP_ID=<host> to xcodebuild); a provisioned build
+// uses the deployed host.
+WEBAUTHN_RP_ID = localhost

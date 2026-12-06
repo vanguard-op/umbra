@@ -52,6 +52,28 @@ class Settings(BaseSettings):
     android_assetlink_package: str | None = Field(default=None, min_length=1, max_length=255)
     android_assetlink_sha256: str | None = Field(default=None, min_length=1, max_length=255)
 
+    # iOS passkey association (FEAT-001, NFR-013). The API serves the Apple App
+    # Site Association document at the WebAuthn RP ID origin and the app's
+    # entitlement names the same host. The team id is deployment configuration
+    # because it belongs to the signing account, not the repository; the bundle
+    # id mirrors the Xcode target. Absent team id leaves the route not found.
+    apple_team_id: str | None = Field(
+        default=None, min_length=10, max_length=10, pattern=r"^[A-Z0-9]+$"
+    )
+    apple_bundle_id: str = Field(
+        default="app.umbra.umbra",
+        min_length=1,
+        max_length=255,
+        pattern=r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$",
+    )
+
+    @property
+    def apple_app_identifier(self) -> str | None:
+        """The ``TeamID.BundleID`` value the association document lists."""
+        if self.apple_team_id is None:
+            return None
+        return f"{self.apple_team_id}.{self.apple_bundle_id}"
+
     @field_validator("database_url")
     @classmethod
     def _validate_database_url(cls, value: SecretStr) -> SecretStr:
