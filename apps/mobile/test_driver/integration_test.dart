@@ -1,6 +1,6 @@
 // Receives every screenshot the iOS sweep takes in
 // integration_test/ios_sweep_test.dart and writes it to disk for the workflow
-// to upload (issue #325, NFR-030).
+// to upload (issue 325, NFR-030).
 import 'dart:io';
 
 import 'package:integration_test/integration_test_driver_extended.dart';
