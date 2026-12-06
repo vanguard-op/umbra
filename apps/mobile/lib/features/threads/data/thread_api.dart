@@ -150,6 +150,41 @@ class ThreadApi {
     return ThreadReportEntity.fromJson(decoded);
   }
 
+  /// Lists the viewer's own blocks so the thread knows whether it is blocked
+  /// by them or unavailable because the other person blocked them
+  /// (`GET /v1/blocks`; FEAT-010).
+  Future<ThreadBlockPage> listBlocks({int limit = 100}) async {
+    final decoded = await _client.getJson(
+      '/v1/blocks',
+      query: {'limit': '$limit'},
+    );
+    return ThreadBlockPage.fromJson(decoded);
+  }
+
+  /// Blocks the other person (`POST /v1/blocks`; Screen 8, FEAT-010).
+  Future<ThreadBlockEntity> createBlock(String blockedUserId) async {
+    final decoded = await _client.postJson(
+      '/v1/blocks',
+      body: {'blockedUserId': blockedUserId},
+    );
+    return ThreadBlockEntity.fromJson(decoded);
+  }
+
+  /// Removes the viewer's block (`DELETE /v1/blocks/{blockId}`; FEAT-010).
+  /// Consent stays none until it is granted again.
+  Future<void> deleteBlock(String blockId) =>
+      _client.delete('/v1/blocks/${Uri.encodeComponent(blockId)}');
+
+  /// Lists the viewer's filed reports newest first (`GET /v1/reports`;
+  /// Screen 8 Report status notice, FEAT-010).
+  Future<ThreadReportPage> listReports({int limit = 100}) async {
+    final decoded = await _client.getJson(
+      '/v1/reports',
+      query: {'limit': '$limit'},
+    );
+    return ThreadReportPage.fromJson(decoded);
+  }
+
   String _threadPath(String threadId) =>
       '/v1/threads/${Uri.encodeComponent(threadId)}';
 }

@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../../../l10n/app_localizations.dart';
+
 /// The quiet-window shapes Screen 18 declares for the notification preference
 /// (`NotificationPreference`, FEAT-012).
 enum NotificationQuietState { notSet, equal, overnight, daytime, invalid }
@@ -60,5 +62,43 @@ String formatDigestHour(int hour) => '${hour.toString().padLeft(2, '0')}:00';
 
 /// Formats a passkey registration or last-used time for its row (Screen 18).
 String formatPasskeyTimestamp(DateTime value, String locale) {
+  return DateFormat.yMMMd(locale).add_jm().format(value.toLocal());
+}
+
+/// The case-state label on a report row (Screen 18 Report row).
+String reportStatusLabel(AppLocalizations l10n, String status) {
+  return switch (status) {
+    'triaged' => l10n.settingsReportsStatusTriaged,
+    'resolved' => l10n.settingsReportsStatusResolved,
+    'dismissed' => l10n.settingsReportsStatusDismissed,
+    _ => l10n.settingsReportsStatusOpen,
+  };
+}
+
+/// The reporter-facing outcome text for one case state (Screen 18).
+String reportOutcome(AppLocalizations l10n, String status) {
+  return switch (status) {
+    'triaged' => l10n.settingsReportsOutcomeTriaged,
+    'resolved' => l10n.settingsReportsOutcomeResolved,
+    'dismissed' => l10n.settingsReportsOutcomeDismissed,
+    _ => l10n.settingsReportsOutcomeOpen,
+  };
+}
+
+/// The category label on a report row (Screen 18).
+String reportCategoryLabel(AppLocalizations l10n, String category) {
+  return switch (category) {
+    'harassment' => l10n.threadReportHarassment,
+    'impersonation' => l10n.threadReportImpersonation,
+    'sexual' => l10n.threadReportSexual,
+    'self_harm' => l10n.threadReportSelfHarm,
+    'spam' => l10n.threadReportSpam,
+    'privacy' => l10n.threadReportPrivacy,
+    _ => l10n.threadReportSafety,
+  };
+}
+
+/// The filed or resolved time on a report row (Screen 18).
+String formatReportTimestamp(DateTime value, String locale) {
   return DateFormat.yMMMd(locale).add_jm().format(value.toLocal());
 }

@@ -66,6 +66,54 @@ class FriendConsentBadge extends StatelessWidget {
   }
 }
 
+/// The blocked badge that replaces consent on a friend the viewer blocked
+/// (Screen 9, FEAT-010). It ellipsizes like the consent badge so a narrow
+/// mobile row never overflows beside Unblock.
+class FriendBlockedBadge extends StatelessWidget {
+  const FriendBlockedBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.crimson100,
+        borderRadius: BorderRadius.circular(UmbraRadii.sm),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: spacing.space3,
+          vertical: spacing.space2,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.block_outlined,
+              size: sizing.iconSm,
+              color: colors.crimson700,
+            ),
+            SizedBox(width: spacing.space1),
+            Flexible(
+              child: Text(
+                l10n.friendsBlockedBadge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.bodyLg.copyWith(color: colors.crimson700),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The quiet initials mark beside a friend or a request.
 ///
 /// The current C-001 UserSummary omits another person's photo, so a local
@@ -102,56 +150,125 @@ class InitialsAvatar extends StatelessWidget {
   }
 }
 
-/// One accepted friend with the consent scope beside them (Screen 9).
+/// One accepted or blocked friend with the consent or block state beside
+/// them (Screen 9; FEAT-010).
+///
+/// A friend the viewer blocked shows the blocked badge and Unblock in place of
+/// consent; a friend who blocked the viewer shows consent none with a quiet
+/// unavailable note and no block label.
 class FriendRow extends StatelessWidget {
-  const FriendRow({super.key, required this.item, this.showDivider = false});
+  const FriendRow({
+    super.key,
+    required this.item,
+    this.block,
+    this.unavailable = false,
+    this.blockedAtLabel,
+    this.busy = false,
+    this.onBlock,
+    this.onUnblock,
+    this.showDivider = false,
+  });
 
   final FriendshipListItem item;
+  final BlockEntity? block;
+  final bool unavailable;
+  final String? blockedAtLabel;
+  final bool busy;
+  final VoidCallback? onBlock;
+  final VoidCallback? onUnblock;
   final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
     final sizing = context.umbraSize;
     final type = context.umbraType;
     final name = item.counterpart.displayName;
+    final blocked = block != null;
 
-    final row = MergeSemantics(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: sizing.buttonHeight),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: spacing.space4,
-            vertical: spacing.space3,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              InitialsAvatar(name: name),
-              SizedBox(width: spacing.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.body.copyWith(color: colors.textPrimary),
+    final detail = blocked
+        ? (blockedAtLabel ?? '')
+        : unavailable
+        ? l10n.friendsUnavailableNote
+        : '';
+
+    final row = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: spacing.space4,
+          vertical: spacing.space3,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            InitialsAvatar(name: name),
+            SizedBox(width: spacing.space3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.body.copyWith(color: colors.textPrimary),
+                        ),
+                        SizedBox(height: spacing.space2),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: blocked
+                              ? const FriendBlockedBadge()
+                              : FriendConsentBadge(
+                                  consent: item.friendship.shadowConsent,
+                                ),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: spacing.space2),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FriendConsentBadge(
-                        consent: item.friendship.shadowConsent,
-                      ),
+                  ),
+                  if (detail.isNotEmpty) ...[
+                    SizedBox(height: spacing.space1),
+                    Text(
+                      detail,
+                      style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+            if (blocked)
+              TextButton(
+                onPressed: busy ? null : onUnblock,
+                child: Text(l10n.friendsUnblock),
+              ),
+            if (!unavailable)
+              PopupMenuButton<String>(
+                tooltip: l10n.friendsBlockMenuLabel(name),
+                icon: const Icon(Icons.more_vert),
+                enabled: !busy,
+                onSelected: (value) {
+                  if (value == 'block') {
+                    onBlock?.call();
+                  } else if (value == 'unblock') {
+                    onUnblock?.call();
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: blocked ? 'unblock' : 'block',
+                    child: Text(
+                      blocked ? l10n.friendsUnblock : l10n.friendsBlock,
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
       ),
     );

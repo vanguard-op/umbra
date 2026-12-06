@@ -16,39 +16,71 @@ import '../data/friends_providers.dart';
 class FriendsData {
   const FriendsData({
     required this.accepted,
+    required this.blocked,
     required this.pending,
     required this.groups,
+    required this.blocks,
     required this.friendsError,
     required this.groupsError,
+    required this.blocksError,
     required this.offline,
     required this.loadedAt,
   });
 
   final List<FriendshipListItem> accepted;
+
+  /// Friendships the graph reports as blocked; the viewer may have placed the
+  /// block or received it (Screen 9 Friend row Blocked and Unavailable).
+  final List<FriendshipListItem> blocked;
   final List<FriendshipListItem> pending;
   final List<FriendGroupEntity> groups;
+  final List<BlockEntity> blocks;
   final bool friendsError;
   final bool groupsError;
+  final bool blocksError;
   final bool offline;
   final DateTime loadedAt;
 
   int get pendingCount => pending.length;
 
+  /// Accepted and blocked contacts in one list so a blocked friend still
+  /// appears with its badge (Screen 9).
+  List<FriendshipListItem> get contacts => [...accepted, ...blocked];
+
+  BlockEntity? blockFor(String userId) {
+    for (final block in blocks) {
+      if (block.blockedUserId == userId) {
+        return block;
+      }
+    }
+    return null;
+  }
+
+  bool contactUnavailable(FriendshipListItem item) =>
+      item.friendship.status == 'blocked' &&
+      blockFor(item.counterpart.id) == null;
+
   FriendsData copyWith({
     List<FriendshipListItem>? accepted,
+    List<FriendshipListItem>? blocked,
     List<FriendshipListItem>? pending,
     List<FriendGroupEntity>? groups,
+    List<BlockEntity>? blocks,
     bool? friendsError,
     bool? groupsError,
+    bool? blocksError,
     bool? offline,
     DateTime? loadedAt,
   }) {
     return FriendsData(
       accepted: accepted ?? this.accepted,
+      blocked: blocked ?? this.blocked,
       pending: pending ?? this.pending,
       groups: groups ?? this.groups,
+      blocks: blocks ?? this.blocks,
       friendsError: friendsError ?? this.friendsError,
       groupsError: groupsError ?? this.groupsError,
+      blocksError: blocksError ?? this.blocksError,
       offline: offline ?? this.offline,
       loadedAt: loadedAt ?? this.loadedAt,
     );
@@ -71,14 +103,19 @@ class FriendsController extends AsyncNotifier<FriendsData> {
 
     if (!online) {
       final accepted = await cache.readFriendships('accepted');
+      final blocked = await cache.readFriendships('blocked');
       final pending = await cache.readFriendships('pending');
       final groups = await cache.readGroups();
+      final blocks = await cache.readBlocks();
       return FriendsData(
         accepted: accepted?.items ?? const [],
+        blocked: blocked?.items ?? const [],
         pending: pending?.items ?? const [],
         groups: groups?.items ?? const [],
+        blocks: blocks?.items ?? const [],
         friendsError: false,
         groupsError: false,
+        blocksError: false,
         offline: true,
         loadedAt: now,
       );
@@ -86,18 +123,25 @@ class FriendsController extends AsyncNotifier<FriendsData> {
 
     final api = ref.read(friendsApiProvider);
     final acceptedFuture = _readFriendships(api, cache, 'accepted');
+    final blockedFuture = _readFriendships(api, cache, 'blocked');
     final pendingFuture = _readFriendships(api, cache, 'pending');
     final groupsFuture = _readGroups(api, cache);
+    final blocksFuture = _readBlocks(api, cache);
     final accepted = await acceptedFuture;
+    final blocked = await blockedFuture;
     final pending = await pendingFuture;
     final groups = await groupsFuture;
+    final blocks = await blocksFuture;
 
     return FriendsData(
       accepted: accepted.value?.items ?? const [],
+      blocked: blocked.value?.items ?? const [],
       pending: pending.value?.items ?? const [],
       groups: groups.value?.items ?? const [],
-      friendsError: accepted.failed || pending.failed,
+      blocks: blocks.value?.items ?? const [],
+      friendsError: accepted.failed || blocked.failed,
       groupsError: groups.failed,
+      blocksError: blocks.failed,
       offline: false,
       loadedAt: now,
     );
@@ -114,6 +158,19 @@ class FriendsController extends AsyncNotifier<FriendsData> {
       return _Section(value: page, failed: false);
     } on ApiException {
       return _Section(value: await cache.readFriendships(status), failed: true);
+    }
+  }
+
+  Future<_Section<BlockPage>> _readBlocks(
+    FriendsApi api,
+    FriendsCache cache,
+  ) async {
+    try {
+      final page = await api.listBlocks();
+      await cache.writeBlocks(page);
+      return _Section(value: page, failed: false);
+    } on ApiException {
+      return _Section(value: await cache.readBlocks(), failed: true);
     }
   }
 
@@ -139,15 +196,20 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     final cache = ref.read(friendsCacheProvider);
     if (ref.read(isOnlineProvider) == false) {
       final accepted = await cache.readFriendships('accepted');
+      final blocked = await cache.readFriendships('blocked');
       final pending = await cache.readFriendships('pending');
+      final blocks = await cache.readBlocks();
       if (!ref.mounted) {
         return;
       }
       state = AsyncData(
         current.copyWith(
           accepted: accepted?.items ?? current.accepted,
+          blocked: blocked?.items ?? current.blocked,
           pending: pending?.items ?? current.pending,
+          blocks: blocks?.items ?? current.blocks,
           friendsError: false,
+          blocksError: false,
           offline: true,
         ),
       );
@@ -155,15 +217,20 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     }
     final api = ref.read(friendsApiProvider);
     final accepted = await _readFriendships(api, cache, 'accepted');
+    final blocked = await _readFriendships(api, cache, 'blocked');
     final pending = await _readFriendships(api, cache, 'pending');
+    final blocks = await _readBlocks(api, cache);
     if (!ref.mounted) {
       return;
     }
     state = AsyncData(
       current.copyWith(
         accepted: accepted.value?.items ?? current.accepted,
+        blocked: blocked.value?.items ?? current.blocked,
         pending: pending.value?.items ?? current.pending,
-        friendsError: accepted.failed || pending.failed,
+        blocks: blocks.value?.items ?? current.blocks,
+        friendsError: accepted.failed || blocked.failed,
+        blocksError: blocks.failed,
         offline: false,
       ),
     );
@@ -202,6 +269,161 @@ class FriendsController extends AsyncNotifier<FriendsData> {
       ),
     );
   }
+
+  /// Blocks one person (Screen 9 Block confirmation, FEAT-010). The block
+  /// supersedes consent, so the row reads as blocked and any open thread
+  /// becomes read-only.
+  Future<FriendsWriteResult> blockFriend({required String userId}) async {
+    final current = state.value;
+    if (current == null) {
+      return FriendsWriteResult.failure(
+        const ServerFailure(detail: 'Friends are still loading.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return FriendsWriteResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final block = await ref.read(friendsApiProvider).createBlock(userId);
+      final latest = state.value;
+      if (latest != null) {
+        final blockedItem = _moveToBlocked(latest, userId);
+        final next = latest.copyWith(
+          accepted: [
+            for (final item in latest.accepted)
+              if (item.counterpart.id != userId) item,
+          ],
+          blocked: blockedItem == null
+              ? latest.blocked
+              : [...latest.blocked, blockedItem],
+          blocks: [...latest.blocks, block],
+          friendsError: false,
+        );
+        state = AsyncData(next);
+        await _writeCaches(next);
+      }
+      return FriendsWriteResult.success();
+    } on ApiException catch (error) {
+      return FriendsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Removes the viewer's block. The friendship returns with consent none and
+  /// the thread stays read-only until consent is granted again (FEAT-010).
+  Future<FriendsWriteResult> unblockFriend({required String blockId}) async {
+    final current = state.value;
+    if (current == null) {
+      return FriendsWriteResult.failure(
+        const ServerFailure(detail: 'Friends are still loading.'),
+      );
+    }
+    BlockEntity? block;
+    for (final item in current.blocks) {
+      if (item.id == blockId) {
+        block = item;
+      }
+    }
+    if (block == null) {
+      return FriendsWriteResult.failure(
+        const NotFoundFailure(detail: 'No block matches that friend.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return FriendsWriteResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    final blockedUserId = block.blockedUserId;
+    try {
+      await ref.read(friendsApiProvider).deleteBlock(blockId);
+      final latest = state.value;
+      if (latest != null) {
+        final restored = _restoreFromBlocked(latest, blockedUserId);
+        final next = latest.copyWith(
+          blocked: [
+            for (final item in latest.blocked)
+              if (item.counterpart.id != blockedUserId) item,
+          ],
+          accepted: restored == null
+              ? latest.accepted
+              : [...latest.accepted, restored],
+          blocks: [
+            for (final item in latest.blocks)
+              if (item.id != blockId) item,
+          ],
+          friendsError: false,
+        );
+        state = AsyncData(next);
+        await _writeCaches(next);
+      }
+      return FriendsWriteResult.success();
+    } on ApiException catch (error) {
+      return FriendsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Finds the accepted row for a person and returns it as a blocked row with
+  /// consent none and status blocked.
+  FriendshipListItem? _moveToBlocked(FriendsData data, String userId) {
+    for (final item in data.accepted) {
+      if (item.counterpart.id == userId) {
+        return item.copyWith(
+          friendship: item.friendship.copyWith(
+            status: 'blocked',
+            shadowConsent: 'none',
+          ),
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Finds the blocked row for a person and returns it as accepted with
+  /// consent none so the thread stays read-only until consent is granted.
+  FriendshipListItem? _restoreFromBlocked(FriendsData data, String userId) {
+    for (final item in data.blocked) {
+      if (item.counterpart.id == userId) {
+        return item.copyWith(
+          friendship: item.friendship.copyWith(
+            status: 'accepted',
+            shadowConsent: 'none',
+          ),
+        );
+      }
+    }
+    return null;
+  }
+
+  Future<void> _writeCaches(FriendsData data) async {
+    final cache = ref.read(friendsCacheProvider);
+    await cache.writeFriendships(
+      'accepted',
+      FriendshipPage(items: data.accepted, nextCursor: null),
+    );
+    await cache.writeFriendships(
+      'blocked',
+      FriendshipPage(items: data.blocked, nextCursor: null),
+    );
+    await cache.writeBlocks(BlockPage(items: data.blocks, nextCursor: null));
+  }
+}
+
+/// The outcome of a friend-row write, mapped to the row or dialog state.
+enum FriendsWriteStatus { success, failure }
+
+class FriendsWriteResult {
+  const FriendsWriteResult._(this.status, {this.failure});
+
+  factory FriendsWriteResult.success() =>
+      const FriendsWriteResult._(FriendsWriteStatus.success);
+
+  factory FriendsWriteResult.failure(ApiFailure failure) =>
+      FriendsWriteResult._(FriendsWriteStatus.failure, failure: failure);
+
+  final FriendsWriteStatus status;
+  final ApiFailure? failure;
 }
 
 class _Section<T> {

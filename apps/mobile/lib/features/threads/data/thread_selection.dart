@@ -130,7 +130,8 @@ ThreadFriendship? friendshipForCounterpart(
   final counterpart = counterparts.first;
   for (final item in friendships) {
     if (item.counterpart.id == counterpart.id &&
-        item.friendship.status == 'accepted') {
+        (item.friendship.status == 'accepted' ||
+            item.friendship.status == 'blocked')) {
       return item.friendship;
     }
   }
@@ -155,8 +156,52 @@ String? reportCategoryForHold(String category) {
   }
 }
 
+/// The viewer's own block of the other participant, when one exists
+/// (FEAT-010). A block covers the person and their shadow.
+ThreadBlockEntity? blockForCounterpart(
+  ThreadDetailEntity detail,
+  String currentUserId,
+  Iterable<ThreadBlockEntity> blocks,
+) {
+  final counterpart = counterpartFor(detail, currentUserId);
+  if (counterpart == null) {
+    return null;
+  }
+  for (final block in blocks) {
+    if (block.blockedUserId == counterpart.id) {
+      return block;
+    }
+  }
+  return null;
+}
+
+/// The other participant of a two-person thread (Screen 8).
+ThreadUserSummary? counterpartFor(
+  ThreadDetailEntity detail,
+  String currentUserId,
+) {
+  for (final user in detail.users) {
+    if (user.id != currentUserId) {
+      return user;
+    }
+  }
+  return null;
+}
+
+/// True when a blocked friendship carries no block the viewer placed, so the
+/// other person blocked the viewer (Screen 8 Unavailable; FEAT-010).
+bool contactUnavailableFor({
+  required ThreadUserSummary? counterpart,
+  required ThreadBlockEntity? block,
+  required ThreadFriendship? friendship,
+}) {
+  return counterpart != null &&
+      block == null &&
+      friendship?.status == 'blocked';
+}
+
 ThreadComposerState composerStateFor(ThreadData data) {
-  if (data.thread.status == 'closed' || data.consentEnded) {
+  if (data.readOnly) {
     return ThreadComposerState.readOnly;
   }
   if (data.thread.status == 'paused') {

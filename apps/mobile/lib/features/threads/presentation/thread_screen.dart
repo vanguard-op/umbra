@@ -9,6 +9,7 @@ import '../../../core/connectivity/connectivity_monitor.dart';
 import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/settings_routes.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/thread_controller.dart';
 import '../data/thread_models.dart';
@@ -20,8 +21,11 @@ import 'widgets/approval_sheet.dart';
 import 'widgets/thread_composer.dart';
 import 'widgets/thread_disclosure.dart';
 import 'widgets/thread_message_list.dart';
+import 'widgets/thread_block_dialog.dart';
+import 'widgets/thread_block_notice.dart';
 import 'widgets/thread_notices.dart';
 import 'widgets/thread_report_dialog.dart';
+import 'widgets/thread_report_notice.dart';
 
 /// Screen 8: the exchange between two shadows.
 ///
@@ -78,6 +82,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ),
           _ThreadMenu(
             data: data,
+            currentUserId: currentUserId,
             onSelected: (action) => _onMenu(action, data),
           ),
         ],
@@ -170,11 +175,13 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     final selfHarm = selfHarmHold(data.messages);
     final composer = composerStateFor(data);
     final pendingApproval =
-        data.approval != null && data.approval!.approval.status == 'pending'
+        !data.readOnly &&
+            data.approval != null &&
+            data.approval!.approval.status == 'pending'
         ? data.approval
         : null;
     final footer = <Widget>[
-      ..._notices(context, data, l10n),
+      ..._notices(context, data, currentUserId, l10n),
       if (selfHarm != null)
         ThreadCrisisNotice(
           onOpenLink: _openCrisisLink,
@@ -235,6 +242,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   List<Widget> _notices(
     BuildContext context,
     ThreadData data,
+    String currentUserId,
     AppLocalizations l10n,
   ) {
     final notices = <Widget>[];
@@ -250,7 +258,23 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         ),
       );
     }
-    if (data.consentEnded) {
+    if (data.block != null) {
+      notices.add(
+        ThreadBlockNotice(
+          name: threadFriendName(data, currentUserId, l10n),
+          unavailable: false,
+          onUnblock: () => _unblock(data, l10n),
+        ),
+      );
+    } else if (data.contactUnavailable) {
+      notices.add(
+        ThreadBlockNotice(
+          name: threadFriendName(data, currentUserId, l10n),
+          unavailable: true,
+          onUnblock: () => Future<bool>.value(false),
+        ),
+      );
+    } else if (data.consentEnded) {
       notices.add(
         ThreadBanner(
           title: l10n.threadConsentEndedTitle,
@@ -294,6 +318,16 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         ),
       );
     }
+    notices.add(
+      ThreadReportNotice(
+        report: data.report,
+        failed: data.reportFailed,
+        onRetry: () => ref
+            .read(threadControllerProvider(widget.threadId).notifier)
+            .retryReportStatus(),
+        onOpenSettings: () => _go(context, SettingsRoutes.settings),
+      ),
+    );
     final decision = data.decision;
     if (decision != null) {
       final edited = decision.previousAction != null;
@@ -445,6 +479,26 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
       case _ThreadMenuAction.report:
         await ThreadReportDialog.show(context, threadId: widget.threadId);
         break;
+      case _ThreadMenuAction.block:
+        final block = data.block;
+        if (block != null) {
+          final saved = await _unblock(data, l10n);
+          if (!saved && mounted) {
+            setState(
+              () => _notice = _ActionNotice(
+                message: l10n.threadUnblockError,
+                tone: UmbraNoticeTone.danger,
+              ),
+            );
+          }
+          break;
+        }
+        await ThreadBlockDialog.show(
+          context,
+          threadId: widget.threadId,
+          name: threadFriendName(data, _currentUserIdValue(), l10n),
+        );
+        break;
       case _ThreadMenuAction.withdraw:
         final confirmed = await UmbraDialog.show(
           context,
@@ -510,6 +564,30 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     }
   }
 
+  /// Removes the viewer's block and reports the outcome inline (FEAT-010).
+  Future<bool> _unblock(ThreadData data, AppLocalizations l10n) async {
+    final result = await ref
+        .read(threadControllerProvider(widget.threadId).notifier)
+        .unblockPerson();
+    if (!mounted) {
+      return false;
+    }
+    if (result.failure != null) {
+      return false;
+    }
+    final name = threadFriendName(data, _currentUserIdValue(), l10n);
+    setState(
+      () => _notice = _ActionNotice(
+        message: l10n.threadUnblocked(name),
+        tone: UmbraNoticeTone.success,
+      ),
+    );
+    return true;
+  }
+
+  String _currentUserIdValue() =>
+      ref.read(sessionStateProvider).value?.user?.id ?? '';
+
   Future<void> _contactSupport() async {
     final l10n = AppLocalizations.of(context);
     final opened = await launchUrl(
@@ -541,22 +619,37 @@ void _go(BuildContext context, String location) {
   GoRouter.maybeOf(context)?.go(location);
 }
 
-enum _ThreadMenuAction { pause, report, withdraw, takeOver, actionLog }
+enum _ThreadMenuAction { pause, report, block, withdraw, takeOver, actionLog }
 
 class _ThreadMenu extends StatelessWidget {
-  const _ThreadMenu({required this.data, required this.onSelected});
+  const _ThreadMenu({
+    required this.data,
+    required this.currentUserId,
+    required this.onSelected,
+  });
 
   final ThreadData? data;
+  final String currentUserId;
   final ValueChanged<_ThreadMenuAction> onSelected;
+
+  String _nameFor(BuildContext context, ThreadData data) =>
+      threadFriendName(data, currentUserId, AppLocalizations.of(context));
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final paused = data?.thread.status == 'paused';
-    final closed = data?.thread.status == 'closed';
-    final consentEnded = data?.consentEnded ?? false;
-    final canWithdraw = data?.friendship != null && !consentEnded;
-    final canTakeOver = data != null && !closed && !consentEnded;
+    final current = data;
+    final paused = current?.thread.status == 'paused';
+    final closed = current?.thread.status == 'closed';
+    final consentEnded = current?.consentEnded ?? false;
+    final locked =
+        current != null && (current.readOnly || current.contactUnavailable);
+    final canWithdraw = current?.friendship != null && !consentEnded && !locked;
+    final canTakeOver = current != null && !closed && !consentEnded && !locked;
+    final showBlock =
+        current != null &&
+        current.thread.kind != 'owner_shadow' &&
+        !current.contactUnavailable;
 
     return PopupMenuButton<_ThreadMenuAction>(
       tooltip: l10n.threadOptions,
@@ -565,14 +658,23 @@ class _ThreadMenu extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: _ThreadMenuAction.pause,
-          enabled: data != null && !closed && !consentEnded,
+          enabled: current != null && !closed && !consentEnded && !locked,
           child: Text(paused ? l10n.threadResume : l10n.threadPause),
         ),
         PopupMenuItem(
           value: _ThreadMenuAction.report,
-          enabled: data != null,
+          enabled: current != null,
           child: Text(l10n.threadReport),
         ),
+        if (showBlock)
+          PopupMenuItem(
+            value: _ThreadMenuAction.block,
+            child: Text(
+              current.block == null
+                  ? l10n.threadBlockMenu(_nameFor(context, current))
+                  : l10n.threadUnblockMenu(_nameFor(context, current)),
+            ),
+          ),
         PopupMenuItem(
           value: _ThreadMenuAction.withdraw,
           enabled: canWithdraw,

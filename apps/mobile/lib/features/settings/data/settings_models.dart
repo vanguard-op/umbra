@@ -33,6 +33,136 @@ String? _optionalString(Object? value, String field) {
   throw FormatException('$field is not a string.');
 }
 
+/// One thread's identifier and the counterpart name a report row shows
+/// (C-001 ThreadListItem, Screen 18).
+class ThreadNameView {
+  const ThreadNameView({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory ThreadNameView.fromJson(Map<String, Object?> json) {
+    return ThreadNameView(
+      id: _requireString(json['id'], 'id'),
+      name: _requireString(json['name'], 'name'),
+    );
+  }
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name};
+}
+
+/// A cursor page of thread-name projections (C-001 ThreadPage).
+class ThreadNamePage {
+  const ThreadNamePage({required this.items, this.nextCursor});
+
+  final List<ThreadNameView> items;
+  final String? nextCursor;
+
+  factory ThreadNamePage.fromJson(Map<String, Object?> json) {
+    final items = json['items'];
+    if (items is! List) {
+      throw const FormatException('items is not a list.');
+    }
+    final nextCursor = json['nextCursor'];
+    return ThreadNamePage(
+      items: [
+        for (final item in items)
+          if (item is Map)
+            ThreadNameView.fromJson(_threadName(item))
+          else
+            throw const FormatException('a thread item is not an object.'),
+      ],
+      nextCursor: nextCursor is String ? nextCursor : null,
+    );
+  }
+
+  /// Flattens one ThreadListItem into the id and display name the report row
+  /// needs without importing another feature's model.
+  static Map<String, Object?> _threadName(Map<Object?, Object?> item) {
+    final thread = item['thread'];
+    final counterpart = item['counterpart'];
+    final id = thread is Map ? thread['id'] : null;
+    final name = counterpart is Map ? counterpart['displayName'] : null;
+    if (id is! String || name is! String) {
+      throw const FormatException('a thread item is missing its counterpart.');
+    }
+    return {'id': id, 'name': name};
+  }
+}
+
+/// One report the viewer filed, with its case state and outcome
+/// (`Report`, C-001; FEAT-010, Screen 18).
+class ReportView {
+  const ReportView({
+    required this.id,
+    required this.category,
+    required this.status,
+    required this.createdAt,
+    this.threadId,
+    this.resolvedAt,
+  });
+
+  final String id;
+  final String? threadId;
+  final String category;
+  final String status;
+  final DateTime createdAt;
+  final DateTime? resolvedAt;
+
+  bool get closed => status == 'resolved' || status == 'dismissed';
+
+  factory ReportView.fromJson(Map<String, Object?> json) {
+    final resolvedAt = json['resolvedAt'];
+    return ReportView(
+      id: _requireString(json['id'], 'id'),
+      threadId: _optionalString(json['threadId'], 'threadId'),
+      category: _requireString(json['category'], 'category'),
+      status: _requireString(json['status'], 'status'),
+      createdAt: _requireDate(json['createdAt'], 'createdAt'),
+      resolvedAt: resolvedAt == null
+          ? null
+          : _requireDate(resolvedAt, 'resolvedAt'),
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    if (threadId != null) 'threadId': threadId,
+    'category': category,
+    'status': status,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    if (resolvedAt != null) 'resolvedAt': resolvedAt!.toUtc().toIso8601String(),
+  };
+}
+
+/// A cursor page of the viewer's reports (C-001 ReportPage).
+class ReportPage {
+  const ReportPage({required this.items, this.nextCursor});
+
+  final List<ReportView> items;
+  final String? nextCursor;
+
+  factory ReportPage.fromJson(Map<String, Object?> json) {
+    final items = json['items'];
+    if (items is! List) {
+      throw const FormatException('items is not a list.');
+    }
+    final nextCursor = json['nextCursor'];
+    return ReportPage(
+      items: [
+        for (final item in items)
+          if (item is Map)
+            ReportView.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            )
+          else
+            throw const FormatException('a report item is not an object.'),
+      ],
+      nextCursor: nextCursor is String ? nextCursor : null,
+    );
+  }
+}
+
 /// One owner's digest and quiet-hours settings
 /// (`NotificationPreference`, C-001).
 ///

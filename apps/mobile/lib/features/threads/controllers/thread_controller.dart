@@ -121,6 +121,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
           NetworkFailure(detail: 'The thread is not cached on this device.'),
         );
       }
+      final counterpart = counterpartFor(snapshot.detail, _currentUserId);
       final data = ThreadData(
         detail: snapshot.detail,
         messages: [...snapshot.messages, ...queued],
@@ -131,6 +132,13 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         consentEnded: snapshot.friendship?.shadowConsent == 'none',
         takenOver: false,
         queuedMessageIds: {for (final item in queued) item.message.id},
+        report: snapshot.report,
+        block: snapshot.block,
+        contactUnavailable: contactUnavailableFor(
+          counterpart: counterpart,
+          block: snapshot.block,
+          friendship: snapshot.friendship,
+        ),
       );
       _emitFirstView(data);
       return data;
@@ -148,12 +156,18 @@ class ThreadController extends AsyncNotifier<ThreadData> {
           .listFriendships()
           .then<ThreadFriendshipPage?>((page) => page)
           .catchError((Object _) => null),
+      _read(() => api.listBlocks()),
+      _read(() => api.listReports()),
     ]);
 
     final detail = results[0]! as ThreadDetailEntity;
     final messages = results[1]! as ThreadMessagePage;
     final approvalPage = results[2] as ThreadApprovalPage?;
     final friendshipPage = results[3] as ThreadFriendshipPage?;
+    final blocks =
+        (results[4]! as _Read<ThreadBlockPage>).value?.items ??
+        const <ThreadBlockEntity>[];
+    final reports = results[5]! as _Read<ThreadReportPage>;
 
     final approval = approvalPage == null
         ? null
@@ -168,6 +182,18 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       );
     }
 
+    final counterpart = counterpartFor(detail, _currentUserId);
+    final block = blockForCounterpart(detail, _currentUserId, blocks);
+    final contactUnavailable = contactUnavailableFor(
+      counterpart: counterpart,
+      block: block,
+      friendship: friendship,
+    );
+    final report = latestReportForThread(
+      reports.value?.items ?? const [],
+      threadId,
+    );
+
     final data = ThreadData(
       detail: detail,
       messages: [...messages.items, ...queued],
@@ -178,6 +204,10 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       consentEnded: friendship?.shadowConsent == 'none',
       takenOver: false,
       queuedMessageIds: {for (final item in queued) item.message.id},
+      report: report,
+      reportFailed: reports.failed,
+      block: block,
+      contactUnavailable: contactUnavailable,
     );
     await cache.write(
       threadId,
@@ -186,6 +216,8 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         messages: messages.items,
         approval: approval,
         friendship: friendship,
+        block: block,
+        report: report,
       ),
     );
     _emitFirstView(data);
@@ -194,6 +226,32 @@ class ThreadController extends AsyncNotifier<ThreadData> {
 
   String get _currentUserId =>
       ref.read(sessionStateProvider).value?.user?.id ?? '';
+
+  Future<_Read<T>> _read<T>(Future<T> Function() call) async {
+    try {
+      return _Read(value: await call());
+    } on ApiException {
+      return const _Read(failed: true);
+    }
+  }
+
+  /// Keeps the Offline copy current after a write that changes block, consent,
+  /// or report state, so the next launch renders the same notices.
+  Future<void> _writeSnapshot(ThreadData data) {
+    return ref
+        .read(threadCacheProvider)
+        .write(
+          threadId,
+          ThreadSnapshot(
+            detail: data.detail,
+            messages: data.messages,
+            approval: data.approval,
+            friendship: data.friendship,
+            block: data.block,
+            report: data.report,
+          ),
+        );
+  }
 
   /// Rebuilds the read after a replay, a pause, or a retry.
   void refresh() {
@@ -450,6 +508,10 @@ class ThreadController extends AsyncNotifier<ThreadData> {
             detail: detail,
             messageId: messageId,
           );
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(report: report, reportFailed: false));
+      }
       ref
           .read(telemetryClientProvider)
           .track(
@@ -460,6 +522,96 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     } on ApiException catch (error) {
       return ThreadActionResult.failure(error.failure);
     }
+  }
+
+  /// Blocks the other person and closes the thread to new contact (Screen 8
+  /// Block confirmation, FEAT-010). A failed save leaves the thread open.
+  Future<ThreadActionResult<ThreadBlockEntity>> blockPerson() async {
+    final current = state.value;
+    if (current == null) {
+      return ThreadActionResult.failure(
+        const ServerFailure(detail: 'The thread is still loading.'),
+      );
+    }
+    final counterpart = counterpartFor(current.detail, _currentUserId);
+    if (counterpart == null) {
+      return ThreadActionResult.failure(
+        const ForbiddenFailure(detail: 'No other person is in this thread.'),
+      );
+    }
+    try {
+      final block = await ref
+          .read(threadApiProvider)
+          .createBlock(counterpart.id);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          block: block,
+          contactUnavailable: false,
+          friendship: latest.friendship?.copyWith(status: 'blocked'),
+          detail: latest.detail.copyWith(
+            thread: latest.thread.copyWith(status: 'closed'),
+          ),
+        );
+        state = AsyncData(next);
+        await _writeSnapshot(next);
+      }
+      return ThreadActionResult.success(block);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Removes the viewer's block; consent stays none and the thread stays
+  /// read-only until it is granted again (Screen 8 Unblock; FEAT-010).
+  Future<ThreadActionResult<ThreadBlockEntity>> unblockPerson() async {
+    final current = state.value;
+    final block = current?.block;
+    if (current == null || block == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'No block applies to this thread.'),
+      );
+    }
+    try {
+      await ref.read(threadApiProvider).deleteBlock(block.id);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          block: null,
+          consentEnded: true,
+          friendship: latest.friendship?.copyWith(
+            status: 'accepted',
+            shadowConsent: 'none',
+          ),
+        );
+        state = AsyncData(next);
+        await _writeSnapshot(next);
+      }
+      return ThreadActionResult.success(block);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Retries only the report status read, leaving the conversation usable
+  /// (Screen 8 Report status notice Error).
+  Future<void> retryReportStatus() async {
+    final section = await _read(
+      () => ref.read(threadApiProvider).listReports(),
+    );
+    final latest = state.value;
+    if (!ref.mounted || latest == null) {
+      return;
+    }
+    state = AsyncData(
+      latest.copyWith(
+        report: latestReportForThread(
+          section.value?.items ?? const [],
+          threadId,
+        ),
+        reportFailed: section.failed,
+      ),
+    );
   }
 
   /// Records the owner's approval decision with any edit (FEAT-007; EVT-015,
@@ -664,6 +816,29 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       );
     }
   }
+}
+
+/// The latest report the viewer filed on this thread (Screen 8).
+ThreadReportEntity? latestReportForThread(
+  Iterable<ThreadReportEntity> reports,
+  String threadId,
+) {
+  final matched = [
+    for (final report in reports)
+      if (report.threadId == threadId) report,
+  ];
+  if (matched.isEmpty) {
+    return null;
+  }
+  matched.sort((first, second) => second.createdAt.compareTo(first.createdAt));
+  return matched.first;
+}
+
+class _Read<T> {
+  const _Read({this.value, this.failed = false});
+
+  final T? value;
+  final bool failed;
 }
 
 /// The Screen 8 controller, one instance per thread route.

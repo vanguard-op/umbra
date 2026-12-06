@@ -39,11 +39,19 @@ class PreferencesThreadCache implements ThreadCache {
       final friendship = value['friendship'] == null
           ? null
           : ThreadFriendship.fromJson(asObjectMap(value['friendship']));
+      final block = value['block'] == null
+          ? null
+          : ThreadBlockEntity.fromJson(asObjectMap(value['block']));
+      final report = value['report'] == null
+          ? null
+          : ThreadReportEntity.fromJson(asObjectMap(value['report']));
       return ThreadSnapshot(
         detail: detail,
         messages: messages,
         approval: approval,
         friendship: friendship,
+        block: block,
+        report: report,
       );
     } catch (_) {
       // A snapshot that no longer matches the contract is not worth replaying.

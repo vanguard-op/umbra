@@ -97,6 +97,34 @@ class FriendsApi {
     return InviteLinkEntity.fromJson(decoded);
   }
 
+  /// Lists the owner's own blocks so each friend row can tell a block the
+  /// viewer placed from one placed on them (`GET /v1/blocks`; FEAT-010).
+  Future<BlockPage> listBlocks({String? cursor, int limit = 100}) async {
+    final decoded = await _client.getJson(
+      '/v1/blocks',
+      query: {
+        'limit': '$limit',
+        'cursor': ?(cursor == null || cursor.isEmpty ? null : cursor),
+      },
+    );
+    return BlockPage.fromJson(decoded);
+  }
+
+  /// Blocks one person; the block supersedes consent and closes any open
+  /// thread (`POST /v1/blocks`; Screen 9 Block confirmation, FEAT-010).
+  Future<BlockEntity> createBlock(String blockedUserId) async {
+    final decoded = await _client.postJson(
+      '/v1/blocks',
+      body: {'blockedUserId': blockedUserId},
+    );
+    return BlockEntity.fromJson(decoded);
+  }
+
+  /// Removes one block; consent stays none until it is granted again
+  /// (`DELETE /v1/blocks/{blockId}`; FEAT-010).
+  Future<void> deleteBlock(String blockId) =>
+      _client.delete('/v1/blocks/${Uri.encodeComponent(blockId)}');
+
   String _friendshipPath(String friendshipId) =>
       '/v1/friendships/${Uri.encodeComponent(friendshipId)}/decision';
 }

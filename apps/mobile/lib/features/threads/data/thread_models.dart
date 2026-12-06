@@ -302,6 +302,116 @@ abstract class ThreadReportEntity with _$ThreadReportEntity {
       _$ThreadReportEntityFromJson(json);
 }
 
+/// A cursor page of the viewer's filed reports (C-001 ReportPage).
+@immutable
+class ThreadReportPage {
+  const ThreadReportPage({required this.items, this.nextCursor});
+
+  final List<ThreadReportEntity> items;
+  final String? nextCursor;
+
+  factory ThreadReportPage.fromJson(Map<String, Object?> json) {
+    final items = json['items'];
+    if (items is! List) {
+      throw const FormatException('items is not a list.');
+    }
+    final nextCursor = json['nextCursor'];
+    return ThreadReportPage(
+      items: [
+        for (final item in items)
+          if (item is Map)
+            ThreadReportEntity.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            )
+          else
+            throw const FormatException('a report item is not an object.'),
+      ],
+      nextCursor: nextCursor is String ? nextCursor : null,
+    );
+  }
+}
+
+/// One person's block against another person, covering both the person and
+/// their shadow (C-001 Block, FEAT-010).
+@immutable
+class ThreadBlockEntity {
+  const ThreadBlockEntity({
+    required this.id,
+    required this.userId,
+    required this.blockedUserId,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String blockedUserId;
+  final DateTime createdAt;
+
+  factory ThreadBlockEntity.fromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    final userId = json['userId'];
+    final blockedUserId = json['blockedUserId'];
+    final createdAt = json['createdAt'];
+    if (id is! String ||
+        userId is! String ||
+        blockedUserId is! String ||
+        createdAt is! String) {
+      throw const FormatException('A block is missing a required field.');
+    }
+    final parsed = DateTime.tryParse(createdAt);
+    if (parsed == null) {
+      throw const FormatException('createdAt is not a valid date-time.');
+    }
+    return ThreadBlockEntity(
+      id: id,
+      userId: userId,
+      blockedUserId: blockedUserId,
+      createdAt: parsed,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'userId': userId,
+    'blockedUserId': blockedUserId,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+  };
+}
+
+/// A cursor page of the owner's blocks (C-001 BlockPage).
+@immutable
+class ThreadBlockPage {
+  const ThreadBlockPage({required this.items, this.nextCursor});
+
+  final List<ThreadBlockEntity> items;
+  final String? nextCursor;
+
+  Map<String, Object?> toJson() => {
+    'items': [for (final block in items) block.toJson()],
+    'nextCursor': nextCursor,
+  };
+
+  factory ThreadBlockPage.fromJson(Map<String, Object?> json) {
+    final items = json['items'];
+    if (items is! List) {
+      throw const FormatException('items is not a list.');
+    }
+    final nextCursor = json['nextCursor'];
+    return ThreadBlockPage(
+      items: [
+        for (final item in items)
+          if (item is Map)
+            ThreadBlockEntity.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            )
+          else
+            throw const FormatException('a block item is not an object.'),
+      ],
+      nextCursor: nextCursor is String ? nextCursor : null,
+    );
+  }
+}
+
 /// The read the Thread screen renders, including the offline copy and the
 /// locally optimistic state (Screen 8).
 @immutable
@@ -319,6 +429,10 @@ class ThreadData {
     this.queuedMessageIds = const {},
     this.approvalQueued = false,
     this.replayFailure,
+    this.report,
+    this.reportFailed = false,
+    this.block,
+    this.contactUnavailable = false,
   });
 
   final ThreadDetailEntity detail;
@@ -337,7 +451,27 @@ class ThreadData {
   /// where the owner made the change.
   final ApiFailure? replayFailure;
 
+  /// The latest report this viewer filed on this thread (C-001 Report).
+  final ThreadReportEntity? report;
+
+  /// The report status read failed; the notice retries without taking the
+  /// conversation away (Screen 8 Report status notice Error).
+  final bool reportFailed;
+
+  /// The viewer's own block of the other person, when one exists (FEAT-010).
+  final ThreadBlockEntity? block;
+
+  /// The other person blocked the viewer: the thread is read-only with no
+  /// block label (Screen 8 Unavailable, FEAT-010).
+  final bool contactUnavailable;
+
   ThreadEntity get thread => detail.thread;
+
+  bool get readOnly =>
+      thread.status == 'closed' ||
+      consentEnded ||
+      block != null ||
+      contactUnavailable;
 
   ThreadData copyWith({
     ThreadDetailEntity? detail,
@@ -352,6 +486,10 @@ class ThreadData {
     Set<String>? queuedMessageIds,
     bool? approvalQueued,
     ApiFailure? replayFailure,
+    Object? report = _unset,
+    bool? reportFailed,
+    Object? block = _unset,
+    bool? contactUnavailable,
   }) {
     return ThreadData(
       detail: detail ?? this.detail,
@@ -366,6 +504,14 @@ class ThreadData {
       queuedMessageIds: queuedMessageIds ?? this.queuedMessageIds,
       approvalQueued: approvalQueued ?? this.approvalQueued,
       replayFailure: replayFailure ?? this.replayFailure,
+      report: identical(report, _unset)
+          ? this.report
+          : report as ThreadReportEntity?,
+      reportFailed: reportFailed ?? this.reportFailed,
+      block: identical(block, _unset)
+          ? this.block
+          : block as ThreadBlockEntity?,
+      contactUnavailable: contactUnavailable ?? this.contactUnavailable,
     );
   }
 }
@@ -378,17 +524,26 @@ class ThreadSnapshot {
     required this.messages,
     this.approval,
     this.friendship,
+    this.block,
+    this.report,
   });
 
   final ThreadDetailEntity detail;
   final List<ThreadMessageItem> messages;
   final ThreadApprovalListItem? approval;
   final ThreadFriendship? friendship;
+  final ThreadBlockEntity? block;
+  final ThreadReportEntity? report;
 
   Map<String, Object?> toJson() => {
     'detail': detail.toJson(),
     'messages': [for (final item in messages) item.toJson()],
     if (approval != null) 'approval': approval!.toJson(),
     if (friendship != null) 'friendship': friendship!.toJson(),
+    if (block != null) 'block': block!.toJson(),
+    if (report != null) 'report': report!.toJson(),
   };
 }
+
+/// Distinguishes an omitted copyWith argument from an explicit null.
+const Object _unset = Object();

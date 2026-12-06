@@ -3586,5 +3586,315 @@
   "homeDigestActionsError": "Today's actions couldn't load. Check your connection and try again.",
   "@homeDigestActionsError": {
     "description": "Screen 6 inline error when the digest summary action read fails."
+  },
+  "threadReportStatusOpenTitle": "Report received",
+  "@threadReportStatusOpenTitle": {
+    "description": "Screen 8 report status notice title after submission and while the case is open (FEAT-010)."
+  },
+  "threadReportStatusTriagedTitle": "A reviewer is looking into this",
+  "@threadReportStatusTriagedTitle": {
+    "description": "Screen 8 report status notice title while a reviewer investigates (FEAT-010)."
+  },
+  "threadReportStatusResolvedTitle": "Report resolved",
+  "@threadReportStatusResolvedTitle": {
+    "description": "Screen 8 report status notice title when the case closed after action (FEAT-010)."
+  },
+  "threadReportStatusDismissedTitle": "Report closed",
+  "@threadReportStatusDismissedTitle": {
+    "description": "Screen 8 report status notice title when the case closed with no violation (FEAT-010)."
+  },
+  "threadReportStatusOpenBody": "We received your report and will review it.",
+  "@threadReportStatusOpenBody": {
+    "description": "Screen 8 report status notice outcome while the case is open (FEAT-010)."
+  },
+  "threadReportStatusTriagedBody": "A reviewer is looking into your report.",
+  "@threadReportStatusTriagedBody": {
+    "description": "Screen 8 report status notice outcome while the case is triaged (FEAT-010)."
+  },
+  "threadReportStatusResolvedBody": "We reviewed your report and took action.",
+  "@threadReportStatusResolvedBody": {
+    "description": "Screen 8 report status notice outcome when the case is resolved (FEAT-010)."
+  },
+  "threadReportStatusDismissedBody": "We reviewed your report and found no violation.",
+  "@threadReportStatusDismissedBody": {
+    "description": "Screen 8 report status notice outcome when the case is dismissed (FEAT-010)."
+  },
+  "threadReportStatusCategory": "Category",
+  "@threadReportStatusCategory": {
+    "description": "Label for the report category in the Screen 8 notice (FEAT-010)."
+  },
+  "threadReportStatusFiled": "Filed",
+  "@threadReportStatusFiled": {
+    "description": "Label for the report filed time in the Screen 8 notice (FEAT-010)."
+  },
+  "threadReportStatusResolvedOn": "Resolved",
+  "@threadReportStatusResolvedOn": {
+    "description": "Label for the resolution date in the Screen 8 notice (FEAT-010)."
+  },
+  "threadReportStatusSettingsLink": "See reports in Settings",
+  "@threadReportStatusSettingsLink": {
+    "description": "Link from the Screen 8 report status notice to the reports section in Settings (FEAT-010)."
+  },
+  "threadReportStatusErrorTitle": "Your report status could not load.",
+  "@threadReportStatusErrorTitle": {
+    "description": "Screen 8 report status notice error title (FEAT-010)."
+  },
+  "threadReportStatusErrorBody": "The rest of this conversation still works. Try again when you reconnect.",
+  "@threadReportStatusErrorBody": {
+    "description": "Screen 8 report status notice error body (FEAT-010)."
+  },
+  "threadReportStatusRetry": "Try again",
+  "@threadReportStatusRetry": {
+    "description": "Retry action for the Screen 8 report status notice (FEAT-010)."
+  },
+  "threadBlockMenu": "Block {name}",
+  "@threadBlockMenu": {
+    "description": "Thread menu item that blocks the other person (Screen 8, FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadUnblockMenu": "Unblock {name}",
+  "@threadUnblockMenu": {
+    "description": "Thread menu item that removes the viewer's block (Screen 8, FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadBlockTitle": "Block {name}?",
+  "@threadBlockTitle": {
+    "description": "Block confirmation dialog title on Screen 8 (FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadBlockBody": "Their shadow will stop contacting you and this thread becomes read-only. You can unblock them later; consent stays off until you grant it again.",
+  "@threadBlockBody": {
+    "description": "Block confirmation dialog body on Screen 8 (FEAT-010)."
+  },
+  "threadBlockConfirm": "Block",
+  "@threadBlockConfirm": {
+    "description": "Block confirmation action on Screen 8 (FEAT-010)."
+  },
+  "threadBlockCancel": "Cancel",
+  "@threadBlockCancel": {
+    "description": "Block confirmation cancel action on Screen 8 (FEAT-010)."
+  },
+  "threadBlockedTitle": "You blocked {name}",
+  "@threadBlockedTitle": {
+    "description": "Blocked notice title on Screen 8 (FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadBlockedBody": "Their shadow can't reach you and this thread is read-only. You can unblock them at any time.",
+  "@threadBlockedBody": {
+    "description": "Blocked notice body on Screen 8 (FEAT-010)."
+  },
+  "threadUnblock": "Unblock",
+  "@threadUnblock": {
+    "description": "Unblock action in the Screen 8 blocked notice (FEAT-010)."
+  },
+  "threadUnblocking": "Unblocking",
+  "@threadUnblocking": {
+    "description": "Busy label while the Screen 8 unblock saves (FEAT-010)."
+  },
+  "threadUnblocked": "You unblocked {name}. Consent stays off until you grant it again.",
+  "@threadUnblocked": {
+    "description": "Confirmation after unblocking from the thread (FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadUnavailableTitle": "This contact is unavailable",
+  "@threadUnavailableTitle": {
+    "description": "Screen 8 Unavailable state title when the other person blocked the viewer (FEAT-010)."
+  },
+  "threadUnavailableBody": "You can't reach this person right now. This thread is read-only.",
+  "@threadUnavailableBody": {
+    "description": "Screen 8 Unavailable state body (FEAT-010)."
+  },
+  "threadBlockError": "The block could not be saved. Nothing changed.",
+  "@threadBlockError": {
+    "description": "Screen 8 Block confirmation error (FEAT-010)."
+  },
+  "threadUnblockError": "The unblock could not be saved. Try again.",
+  "@threadUnblockError": {
+    "description": "Screen 8 blocked notice error when the unblock fails (FEAT-010)."
+  },
+  "friendsBlockedBadge": "Blocked",
+  "@friendsBlockedBadge": {
+    "description": "Badge shown in place of consent for a friend the viewer blocked (Screen 9, FEAT-010)."
+  },
+  "friendsBlockedOn": "Blocked {date}",
+  "@friendsBlockedOn": {
+    "description": "Quiet detail under the blocked badge with the block date (Screen 9).",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsUnavailableNote": "This contact is unavailable.",
+  "@friendsUnavailableNote": {
+    "description": "Friend row note when the other person blocked the viewer (Screen 9, FEAT-010)."
+  },
+  "friendsBlockMenuLabel": "Options for {name}",
+  "@friendsBlockMenuLabel": {
+    "description": "Accessible label for a friend row's options menu (Screen 9).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsBlock": "Block",
+  "@friendsBlock": {
+    "description": "Friend menu item that blocks the person (Screen 9, FEAT-010)."
+  },
+  "friendsUnblock": "Unblock",
+  "@friendsUnblock": {
+    "description": "Friend row action that removes the viewer's block (Screen 9, FEAT-010)."
+  },
+  "friendsBlockTitle": "Block {name}?",
+  "@friendsBlockTitle": {
+    "description": "Block confirmation dialog title on Screen 9 (FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsBlockBody": "Their shadow will stop contacting you and any open conversation becomes read-only. You can unblock them later.",
+  "@friendsBlockBody": {
+    "description": "Block confirmation dialog body on Screen 9 (FEAT-010)."
+  },
+  "friendsBlockConfirm": "Block",
+  "@friendsBlockConfirm": {
+    "description": "Block confirmation action on Screen 9 (FEAT-010)."
+  },
+  "friendsBlockCancel": "Cancel",
+  "@friendsBlockCancel": {
+    "description": "Block confirmation cancel action on Screen 9 (FEAT-010)."
+  },
+  "friendsBlockSaved": "You blocked {name}.",
+  "@friendsBlockSaved": {
+    "description": "Confirmation after a block saves (Screen 9, FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsUnblockSaved": "You unblocked {name}. Consent stays off until you grant it again.",
+  "@friendsUnblockSaved": {
+    "description": "Confirmation after an unblock saves (Screen 9, FEAT-010).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsBlockError": "The block could not be saved. Nothing changed.",
+  "@friendsBlockError": {
+    "description": "Screen 9 Block confirmation error (FEAT-010)."
+  },
+  "friendsUnblockError": "The unblock could not be saved. Try again.",
+  "@friendsUnblockError": {
+    "description": "Screen 9 Unblock action error (FEAT-010)."
+  },
+  "settingsReportsHeading": "Your reports",
+  "@settingsReportsHeading": {
+    "description": "Reports section heading on Screen 18 (FEAT-010)."
+  },
+  "settingsReportsIntro": "Cases you filed from a conversation, and where each one stands.",
+  "@settingsReportsIntro": {
+    "description": "Reports section intro on Screen 18 (FEAT-010)."
+  },
+  "settingsReportsEmpty": "No reports yet. You can report a message from a conversation.",
+  "@settingsReportsEmpty": {
+    "description": "Screen 18 Reports section Empty state (FEAT-010)."
+  },
+  "settingsReportsErrorTitle": "Your reports could not load.",
+  "@settingsReportsErrorTitle": {
+    "description": "Screen 18 Reports section error title (FEAT-010)."
+  },
+  "settingsReportsErrorBody": "Check your connection and try again.",
+  "@settingsReportsErrorBody": {
+    "description": "Screen 18 Reports section error body (FEAT-010)."
+  },
+  "settingsReportsLoading": "Loading your reports",
+  "@settingsReportsLoading": {
+    "description": "Accessible label for the Screen 18 Reports section skeleton (FEAT-010)."
+  },
+  "settingsReportsOfflineBody": "Showing the reports from your last visit.",
+  "@settingsReportsOfflineBody": {
+    "description": "Screen 18 Reports section offline notice (FEAT-010)."
+  },
+  "settingsReportsThreadFallback": "Conversation",
+  "@settingsReportsThreadFallback": {
+    "description": "Fallback thread name on a Screen 18 report row (FEAT-010)."
+  },
+  "settingsReportsCategoryLabel": "Category",
+  "@settingsReportsCategoryLabel": {
+    "description": "Category label on a Screen 18 report row (FEAT-010)."
+  },
+  "settingsReportsFiledLabel": "Filed",
+  "@settingsReportsFiledLabel": {
+    "description": "Filed time label on a Screen 18 report row (FEAT-010)."
+  },
+  "settingsReportsResolvedLabel": "Resolved",
+  "@settingsReportsResolvedLabel": {
+    "description": "Resolution date label on a Screen 18 report row (FEAT-010)."
+  },
+  "settingsReportsStatusOpen": "Open",
+  "@settingsReportsStatusOpen": {
+    "description": "Status label for an open report (Screen 18, FEAT-010)."
+  },
+  "settingsReportsStatusTriaged": "In review",
+  "@settingsReportsStatusTriaged": {
+    "description": "Status label for a triaged report (Screen 18, FEAT-010)."
+  },
+  "settingsReportsStatusResolved": "Resolved",
+  "@settingsReportsStatusResolved": {
+    "description": "Status label for a resolved report (Screen 18, FEAT-010)."
+  },
+  "settingsReportsStatusDismissed": "Closed",
+  "@settingsReportsStatusDismissed": {
+    "description": "Status label for a dismissed report (Screen 18, FEAT-010)."
+  },
+  "settingsReportsOutcomeOpen": "We received your report and will review it.",
+  "@settingsReportsOutcomeOpen": {
+    "description": "Outcome line for an open report row (Screen 18, FEAT-010)."
+  },
+  "settingsReportsOutcomeTriaged": "A reviewer is looking into your report.",
+  "@settingsReportsOutcomeTriaged": {
+    "description": "Outcome line for a triaged report row (Screen 18, FEAT-010)."
+  },
+  "settingsReportsOutcomeResolved": "We reviewed your report and took action.",
+  "@settingsReportsOutcomeResolved": {
+    "description": "Outcome line for a resolved report row (Screen 18, FEAT-010)."
+  },
+  "settingsReportsOutcomeDismissed": "We reviewed your report and found no violation.",
+  "@settingsReportsOutcomeDismissed": {
+    "description": "Outcome line for a dismissed report row (Screen 18, FEAT-010)."
+  },
+  "settingsReportsRetry": "Try again",
+  "@settingsReportsRetry": {
+    "description": "Retry action for the Screen 18 Reports section (FEAT-010)."
+  },
+  "threadReportSafety": "Safety",
+  "@threadReportSafety": {
+    "description": "Report category label for a safety-check case shown in the report status notice and Settings."
   }
 }

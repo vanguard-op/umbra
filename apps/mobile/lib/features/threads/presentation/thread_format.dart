@@ -170,6 +170,49 @@ String messageStatusLabel(AppLocalizations l10n, String status) {
   };
 }
 
+/// The Reporter-facing title for a case state (Screen 8 Report status notice).
+String reportStatusTitle(AppLocalizations l10n, String status) {
+  return switch (status) {
+    'triaged' => l10n.threadReportStatusTriagedTitle,
+    'resolved' => l10n.threadReportStatusResolvedTitle,
+    'dismissed' => l10n.threadReportStatusDismissedTitle,
+    _ => l10n.threadReportStatusOpenTitle,
+  };
+}
+
+/// The Reporter-facing outcome for a case state (Screen 8 Report status
+/// notice; the same sentences the Settings reports section uses).
+String reportStatusOutcome(AppLocalizations l10n, String status) {
+  return switch (status) {
+    'triaged' => l10n.threadReportStatusTriagedBody,
+    'resolved' => l10n.threadReportStatusResolvedBody,
+    'dismissed' => l10n.threadReportStatusDismissedBody,
+    _ => l10n.threadReportStatusOpenBody,
+  };
+}
+
+/// A closed case carries its resolution date; open and triaged do not.
+bool reportStatusClosed(String status) =>
+    status == 'resolved' || status == 'dismissed';
+
+/// The report category label shared by the dialog, notice, and Settings row.
+String reportCategoryLabel(AppLocalizations l10n, String category) {
+  return switch (category) {
+    'harassment' => l10n.threadReportHarassment,
+    'impersonation' => l10n.threadReportImpersonation,
+    'sexual' => l10n.threadReportSexual,
+    'self_harm' => l10n.threadReportSelfHarm,
+    'spam' => l10n.threadReportSpam,
+    'privacy' => l10n.threadReportPrivacy,
+    _ => l10n.threadReportSafety,
+  };
+}
+
+/// One filed or resolved time for a report row, in the owner's locale.
+String formatReportTimestamp(AppLocalizations l10n, DateTime time) {
+  return DateFormat.yMMMd(l10n.localeName).add_jm().format(time.toLocal());
+}
+
 String actionCategoryLabel(AppLocalizations l10n, String category) {
   return switch (category) {
     'scheduling' => l10n.threadActionScheduling,

@@ -99,6 +99,34 @@ class SettingsApi {
     );
   }
 
+  /// Lists the reports the viewer filed newest first (`GET /v1/reports`;
+  /// Screen 18 Reports section, FEAT-010).
+  Future<ReportPage> listReports({String? cursor, int limit = 100}) async {
+    final decoded = await _client.getJson(
+      '/v1/reports',
+      query: {'limit': '$limit', 'cursor': ?cursor},
+    );
+    try {
+      return ReportPage.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
+  /// Lists the owner's threads so a report row can name its conversation
+  /// (`GET /v1/threads`; Screen 18 Report row).
+  Future<ThreadNamePage> listThreadNames({int limit = 100}) async {
+    final decoded = await _client.getJson(
+      '/v1/threads',
+      query: {'limit': '$limit'},
+    );
+    try {
+      return ThreadNamePage.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
   NotificationPreference _parsePreference(Map<String, Object?> decoded) {
     try {
       return NotificationPreference.fromJson(decoded);
