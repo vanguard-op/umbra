@@ -162,6 +162,47 @@ async def set_rule(
     return rule
 
 
+def default_target_service(category: ActionClass) -> TargetService:
+    """The service the category touches when a test does not name one."""
+    return {
+        ActionClass.MESSAGING: TargetService.EMAIL,
+        ActionClass.SCHEDULING: TargetService.CALENDAR,
+        ActionClass.PURCHASE: TargetService.STRIPE,
+        ActionClass.DATA_SHARE: TargetService.NONE,
+    }[category]
+
+
+def default_parameters(
+    category: ActionClass, *, cost_cents: int = 0
+) -> dict[str, object]:
+    """A complete category payload the persistence path accepts."""
+    if category is ActionClass.MESSAGING:
+        return {
+            "recipient": "friend@example.test",
+            "subject": "Dinner on Thursday",
+            "body": "Are you free at seven?",
+        }
+    if category is ActionClass.SCHEDULING:
+        return {
+            "title": "Dinner for two",
+            "startsAt": (NOW + timedelta(days=2)).isoformat(),
+            "endsAt": (NOW + timedelta(days=2, hours=2)).isoformat(),
+            "participants": ["friend@example.test"],
+            "location": "The Ivy",
+        }
+    if category is ActionClass.PURCHASE:
+        return {
+            "merchant": "The Ivy",
+            "amountCents": cost_cents or 1,
+            "currency": "USD",
+        }
+    return {
+        "recipient": "friend@example.test",
+        "dataDescription": "Dana's phone number",
+        "purpose": "So the dinner can be confirmed",
+    }
+
+
 async def propose(
     service: ActionService,
     database: Database,
@@ -169,28 +210,37 @@ async def propose(
     owner: User,
     thread: Thread,
     category: ActionClass = ActionClass.SCHEDULING,
-    target_service: TargetService = TargetService.CALENDAR,
+    target_service: TargetService | None = None,
     description: str = "Book a table for two on Thursday at seven.",
     risk_level: RiskLevel = RiskLevel.LOW,
     reversible: bool = True,
     cost_cents: int = 0,
     scope: ResolutionScope | None = None,
     idempotency_key: str | None = None,
+    parameters: dict[str, object] | None = None,
 ) -> ProposalResult:
     shadow = await get_shadow(database, owner.id)
+    if category is ActionClass.PURCHASE and cost_cents == 0:
+        # A purchase always charges at least one minor unit (Action schema).
+        cost_cents = 1
     return await service.propose(
         ActionProposalInput(
             thread_id=thread.id,
             owner_user_id=owner.id,
             actor_shadow_id=shadow.id,
             category=category,
-            target_service=target_service,
+            target_service=target_service or default_target_service(category),
             description=description,
             risk_level=risk_level,
             reversible=reversible,
             cost_cents=cost_cents,
             scope=scope,
             idempotency_key=idempotency_key,
+            parameters=(
+                default_parameters(category, cost_cents=cost_cents)
+                if parameters is None
+                else parameters
+            ),
         )
     )
 
