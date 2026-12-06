@@ -1,0 +1,10 @@
+# Terraform working directories, plans, and generated Lambda archives.
+.terraform/
+.terraform.lock.hcl.bak
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.json
+crash.log
+.build/
+backend_override.tf

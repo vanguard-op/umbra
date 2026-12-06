@@ -37,6 +37,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       api: ${{ steps.api-filter.outputs.api }}
+      infra: ${{ steps.infra-filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v7.0.1
       # The Compose-backed API suite is scoped to the surfaces it exercises:
@@ -51,6 +52,16 @@ jobs:
               - 'services/workers/**'
               - 'docker-compose.yml'
               - 'tests/api/**'
+              - '.github/workflows/ci.yml'
+      # Terraform changes run format, validate, module tests, and an offline
+      # plan for every environment. The filter also catches a workflow edit so
+      # a broken plan job cannot merge unnoticed.
+      - id: infra-filter
+        uses: dorny/paths-filter@v4.0.3
+        with:
+          filters: |
+            infra:
+              - 'infra/**'
               - '.github/workflows/ci.yml'
 
   javascript:
@@ -172,6 +183,107 @@ jobs:
       - name: Test
         run: flutter test
 
+  terraform:
+    name: Terraform format, validate, test, plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_CLI_ARGS: "-no-color"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Prepare the provider cache
+        run: |
+          echo "TF_PLUGIN_CACHE_DIR=${RUNNER_TEMP}/terraform-plugin-cache" >> "${GITHUB_ENV}"
+          mkdir -p "${RUNNER_TEMP}/terraform-plugin-cache"
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Check formatting
+        working-directory: infra
+        run: terraform fmt -check -recursive
+      - name: Validate and test every module
+        working-directory: infra
+        run: |
+          set -euo pipefail
+          for directory in modules/*; do
+            (
+              cd "${directory}"
+              terraform init -backend=false -input=false
+              # A module that declares configuration_aliases cannot be
+              # validated without its caller's provider, so its module tests
+              # (which supply mock providers) are the validation. The caller
+              # root validates the composition.
+              if ! grep -q configuration_aliases versions.tf; then
+                terraform validate
+              fi
+              terraform test
+            )
+          done
+      - name: Validate the bootstrap and account roots
+        working-directory: infra
+        run: |
+          set -euo pipefail
+          for directory in global/bootstrap global; do
+            (
+              cd "${directory}"
+              terraform init -backend=false -input=false
+              terraform validate
+            )
+          done
+      - name: Validate every environment root
+        working-directory: infra
+        run: |
+          set -euo pipefail
+          for environment in dev staging prod-us prod-eu; do
+            (
+              cd "envs/${environment}"
+              terraform init -backend=false -input=false
+              terraform validate
+            )
+          done
+      - name: Plan every environment without an AWS account
+        working-directory: infra
+        env:
+          # The provider is configured to skip credential discovery only when
+          # offline_plan is true; these values never reach a real apply.
+          AWS_ACCESS_KEY_ID: plan-only
+          AWS_SECRET_ACCESS_KEY: plan-only
+        run: |
+          set -euo pipefail
+          for environment in dev staging prod-us prod-eu; do
+            (
+              cd "envs/${environment}"
+              # A plan against the real S3 backend needs an AWS role. An
+              # override swaps in local empty state for this credential-free
+              # check; the committed backend stays in backend.tf.
+              printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+              trap 'rm -f backend_override.tf' EXIT
+              terraform init -reconfigure -input=false
+              terraform plan \
+                -input=false \
+                -refresh=false \
+                -lock=false \
+                -var-file="${environment}.tfvars" \
+                -var="offline_plan=true"
+            )
+          done
+      - name: Plan the remote-state bootstrap without an AWS account
+        working-directory: infra/global/bootstrap
+        env:
+          AWS_ACCESS_KEY_ID: plan-only
+          AWS_SECRET_ACCESS_KEY: plan-only
+        run: |
+          terraform init -backend=false -input=false
+          terraform plan \
+            -input=false \
+            -refresh=false \
+            -lock=false \
+            -var-file="bootstrap.tfvars" \
+            -var="offline_plan=true"
   contracts:
     name: Contract lint
     runs-on: ubuntu-latest
@@ -221,3 +333,131 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
           skip-dirs: .git,node_modules,.venv,.dart_tool,build,dist
+
+  supply-chain:
+    name: SBOM, signed build, provenance
+    # A pull request from a fork cannot receive an OIDC identity, and signing
+    # every pull request would produce an artifact nobody consumes. Main and
+    # tag pushes produce the signed release set (NFR-020).
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      ARTIFACT_NAME: umbra-build-${{ github.sha }}.tar.gz
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # The design-token build parses docs/Umbra/branding.md from the private
+      # specification submodule, exactly as the JavaScript job does.
+      - name: Check out the specification submodule
+        env:
+          DOCS_READ_TOKEN: ${{ secrets.DOCS_READ_TOKEN }}
+        run: |
+          if [ -z "${DOCS_READ_TOKEN}" ]; then
+            echo "::error::DOCS_READ_TOKEN is not configured. The release build reads docs/Umbra/branding.md from the private specification submodule."
+            exit 1
+          fi
+          git -c url."https://x-access-token:${DOCS_READ_TOKEN}@github.com/".insteadOf="https://github.com/" \
+            submodule update --init docs
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --all-packages --locked
+      - name: Build the web and admin bundles
+        run: pnpm build
+      - name: Build the Python distributions
+        run: uv build --all-packages --out-dir dist
+      - name: Generate the SPDX SBOM
+        uses: anchore/sbom-action@v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: release-artifacts/sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+          dependency-snapshot: false
+      - name: Verify the SBOM has components
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          document = json.loads(Path("release-artifacts/sbom.spdx.json").read_text())
+          packages = document.get("packages", [])
+          if len(packages) == 0:
+              raise SystemExit("SBOM contains no packages")
+          print(f"SBOM packages: {len(packages)}")
+          PY
+      - name: Assemble the release artifact
+        run: |
+          set -euo pipefail
+          mkdir -p release-artifacts
+          paths=()
+          for path in apps/web/.next apps/admin/.next packages/design/dist dist; do
+            if [ -e "${path}" ]; then
+              paths+=("${path}")
+            fi
+          done
+          if [ "${#paths[@]}" -eq 0 ]; then
+            echo "::error::No build outputs were produced."
+            exit 1
+          fi
+          tar -czf "release-artifacts/${ARTIFACT_NAME}" "${paths[@]}"
+      - uses: sigstore/cosign-installer@v4.1.4
+      - name: Sign the build artifact and SBOM
+        run: |
+          set -euo pipefail
+          cosign sign-blob --yes \
+            --bundle "release-artifacts/${ARTIFACT_NAME}.bundle" \
+            "release-artifacts/${ARTIFACT_NAME}"
+          cosign sign-blob --yes \
+            --bundle "release-artifacts/sbom.spdx.json.bundle" \
+            "release-artifacts/sbom.spdx.json"
+      - name: Verify the signatures against this workflow identity
+        run: |
+          set -euo pipefail
+          identity='^https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/(heads/main|tags/.*)$'
+          issuer="https://token.actions.githubusercontent.com"
+          cosign verify-blob \
+            --bundle "release-artifacts/${ARTIFACT_NAME}.bundle" \
+            --certificate-identity-regexp "${identity}" \
+            --certificate-oidc-issuer "${issuer}" \
+            "release-artifacts/${ARTIFACT_NAME}"
+          cosign verify-blob \
+            --bundle "release-artifacts/sbom.spdx.json.bundle" \
+            --certificate-identity-regexp "${identity}" \
+            --certificate-oidc-issuer "${issuer}" \
+            "release-artifacts/sbom.spdx.json"
+      - name: Attest build provenance and the SBOM
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: release-artifacts/${{ env.ARTIFACT_NAME }}
+      - uses: actions/attest-sbom@v4.1.0
+        with:
+          subject-path: release-artifacts/${{ env.ARTIFACT_NAME }}
+          sbom-path: release-artifacts/sbom.spdx.json
+      - name: Verify the provenance attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify "release-artifacts/${ARTIFACT_NAME}" --repo "${{ github.repository }}"
+      - name: Upload the signed release set
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: signed-build-${{ github.sha }}
+          path: release-artifacts/
+          if-no-files-found: error
