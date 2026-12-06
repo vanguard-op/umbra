@@ -46,11 +46,11 @@ async def _seed_approvals(owner_id: str, shadow_id: str, thread_id: str, count: 
                     text(
                         "INSERT INTO actions "
                         "(id, thread_id, actor_shadow_id, owner_user_id, category, "
-                        "target_service, description, risk_level, status, reversible, "
-                        "cost_cents, idempotency_key, created_at) "
-                        "VALUES (:id, :thread, :shadow, :owner, 'purchase', 'none', "
-                        "'Book the room', 'medium', 'proposed', true, 6500, :key, "
-                        "CURRENT_TIMESTAMP)"
+                        "target_service, description, parameters, versions, risk_level, "
+                        "status, reversible, cost_cents, idempotency_key, created_at) "
+                        "VALUES (:id, :thread, :shadow, :owner, 'purchase', 'stripe', "
+                        "'Book the room', CAST(:parameters AS json), CAST(:versions AS json), "
+                        "'medium', 'proposed', true, 6500, :key, CURRENT_TIMESTAMP)"
                     ),
                     {
                         "id": action_id,
@@ -58,6 +58,31 @@ async def _seed_approvals(owner_id: str, shadow_id: str, thread_id: str, count: 
                         "shadow": shadow_id,
                         "owner": owner_id,
                         "key": f"nfr-{action_id}",
+                        "parameters": json.dumps(
+                            {
+                                "merchant": "Gate Test",
+                                "amountCents": 6500,
+                                "currency": "USD",
+                                "description": "Book the room",
+                            }
+                        ),
+                        "versions": json.dumps(
+                            [
+                                {
+                                    "versionNumber": 1,
+                                    "source": "proposed",
+                                    "description": "Book the room",
+                                    "parameters": {
+                                        "merchant": "Gate Test",
+                                        "amountCents": 6500,
+                                        "currency": "USD",
+                                        "description": "Book the room",
+                                    },
+                                    "costCents": 6500,
+                                    "createdAt": "2026-12-06T00:00:00Z",
+                                }
+                            ]
+                        ),
                     },
                 )
                 await connection.execute(

@@ -156,6 +156,7 @@ class ActionClass(StrEnum):
 class TargetService(StrEnum):
     EMAIL = "email"
     CALENDAR = "calendar"
+    STRIPE = "stripe"
     NONE = "none"
 
 
@@ -168,6 +169,7 @@ class RiskLevel(StrEnum):
 class ActionStatus(StrEnum):
     PROPOSED = "proposed"
     APPROVED = "approved"
+    AUTHENTICATING = "authenticating"
     DENIED = "denied"
     EXECUTED = "executed"
     FAILED = "failed"

@@ -200,7 +200,7 @@ async def test_an_approved_edit_replaces_the_action_and_returns_both_versions(
             "note": "Moved it to Friday.",
             "edits": {
                 "description": edited_description,
-                "costCents": 3000,
+                "parameters": {"amountCents": 3000},
             },
         },
         headers={**headers, "Idempotency-Key": "edit-and-approve"},
@@ -212,9 +212,18 @@ async def test_an_approved_edit_replaces_the_action_and_returns_both_versions(
     assert body["approval"]["note"] == "Moved it to Friday."
     assert body["action"]["description"] == edited_description
     assert body["action"]["costCents"] == 3000
-    assert body["previousAction"]["description"] == proposed_description
-    assert body["previousAction"]["costCents"] == 2500
-    assert body["previousAction"]["id"] == body["action"]["id"]
+    assert body["action"]["parameters"]["amountCents"] == 3000
+    assert len(body["action"]["versions"]) == 2
+    proposed_version, approved_version = body["action"]["versions"]
+    assert proposed_version["versionNumber"] == 1
+    assert proposed_version["source"] == "proposed"
+    assert proposed_version["description"] == proposed_description
+    assert proposed_version["costCents"] == 2500
+    assert approved_version["versionNumber"] == 2
+    assert approved_version["source"] == "approved"
+    assert approved_version["description"] == edited_description
+    assert approved_version["costCents"] == 3000
+    assert "previousAction" not in body
 
     action = await client.get(f"/v1/actions/{result.action.id}", headers=headers)
     assert action.json()["description"] == edited_description
@@ -244,7 +253,7 @@ async def test_an_edit_may_change_only_the_amount(
 
     response = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "approved", "edits": {"costCents": 2400}},
+        json={"status": "approved", "edits": {"parameters": {"amountCents": 2400}}},
         headers={**headers, "Idempotency-Key": "edit-cost"},
     )
 
@@ -252,7 +261,10 @@ async def test_an_edit_may_change_only_the_amount(
     body = response.json()
     assert body["action"]["description"] == result.action.description
     assert body["action"]["costCents"] == 2400
-    assert body["previousAction"]["costCents"] == 2500
+    assert [version["costCents"] for version in body["action"]["versions"]] == [
+        2500,
+        2400,
+    ]
 
 
 async def test_an_edit_that_repeats_the_proposed_values_is_refused(
@@ -267,14 +279,14 @@ async def test_an_edit_that_repeats_the_proposed_values_is_refused(
             "status": "approved",
             "edits": {
                 "description": result.action.description,
-                "costCents": 2500,
+                "parameters": {"amountCents": 2500},
             },
         },
         headers={**headers, "Idempotency-Key": "repeated-both"},
     )
     repeated_one = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "approved", "edits": {"costCents": 2500}},
+        json={"status": "approved", "edits": {"parameters": {"amountCents": 2500}}},
         headers={**headers, "Idempotency-Key": "repeated-one"},
     )
 
@@ -310,7 +322,7 @@ async def test_a_denied_decision_cannot_carry_edits(
 
     response = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "denied", "edits": {"costCents": 2000}},
+        json={"status": "denied", "edits": {"parameters": {"amountCents": 2000}}},
         headers={**headers, "Idempotency-Key": "deny-with-edit"},
     )
 
@@ -328,7 +340,7 @@ async def test_an_edit_outside_the_action_schema_is_refused(
 
     response = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "approved", "edits": {"costCents": -1}},
+        json={"status": "approved", "edits": {"parameters": {"amountCents": -1}}},
         headers={**headers, "Idempotency-Key": "negative-cost"},
     )
 
@@ -354,7 +366,10 @@ async def test_a_block_after_an_edit_withdraws_without_applying_the_edit(
         f"/v1/approvals/{result.approval.id}/decision",
         json={
             "status": "approved",
-            "edits": {"description": "Book a cheaper table.", "costCents": 1000},
+            "edits": {
+                "description": "Book a cheaper table.",
+                "parameters": {"amountCents": 1000},
+            },
         },
         headers={**headers, "Idempotency-Key": "block-after-edit"},
     )
@@ -386,7 +401,7 @@ async def test_policy_re_evaluation_uses_the_edited_spend(
 
     response = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "approved", "edits": {"costCents": 1500}},
+        json={"status": "approved", "edits": {"parameters": {"amountCents": 1500}}},
         headers={**headers, "Idempotency-Key": "cheaper-edit"},
     )
 
@@ -404,12 +419,12 @@ async def test_the_idempotency_fingerprint_includes_the_edits(
 
     first = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "approved", "edits": {"costCents": 2000}},
+        json={"status": "approved", "edits": {"parameters": {"amountCents": 2000}}},
         headers=idempotent_headers,
     )
     second = await client.post(
         f"/v1/approvals/{result.approval.id}/decision",
-        json={"status": "approved", "edits": {"costCents": 2100}},
+        json={"status": "approved", "edits": {"parameters": {"amountCents": 2100}}},
         headers=idempotent_headers,
     )
 
