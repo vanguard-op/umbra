@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 from conftest import credentials
+from pydantic import SecretStr
 
 from app.providers.base import ProviderRuntime
 from app.providers.microsoft import MicrosoftAdapter
@@ -17,6 +16,7 @@ from app.providers.microsoft import MicrosoftAdapter
 def adapter(handler) -> MicrosoftAdapter:
     return MicrosoftAdapter(
         credentials("microsoft"),
+        client_state=SecretStr("microsoft-client-state"),
         runtime=ProviderRuntime(transport=httpx.MockTransport(handler)),
     )
 
@@ -142,11 +142,31 @@ def test_graph_deleted_notification_maps_to_grant_revoked():
     assert event.connection_id == "connection-1"
 
 
-def test_webhook_signature_is_verified_over_the_raw_body():
+async def test_client_state_is_compared_in_constant_time():
     provider = adapter(lambda request: httpx.Response(500))
-    raw = b'{"value":[]}'
-    secret = credentials("microsoft").webhook_secret.get_secret_value()
-    signature = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    valid = json.dumps(
+        {"value": [{"clientState": "microsoft-client-state", "changeType": "updated"}]}
+    ).encode()
 
-    assert provider.verify_webhook(raw_body=raw, signature=signature)
-    assert not provider.verify_webhook(raw_body=raw, signature="bad")
+    assert await provider.verify_webhook(raw_body=valid, signature=None)
+
+
+async def test_wrong_or_missing_client_state_is_rejected():
+    provider = adapter(lambda request: httpx.Response(500))
+    wrong = json.dumps({"value": [{"clientState": "other"}]}).encode()
+    missing = json.dumps({"value": [{"changeType": "updated"}]}).encode()
+
+    assert not await provider.verify_webhook(raw_body=wrong, signature=None)
+    assert not await provider.verify_webhook(raw_body=missing, signature=None)
+    assert not await provider.verify_webhook(raw_body=b"{}", signature=None)
+
+
+async def test_unconfigured_client_state_is_rejected():
+    provider = MicrosoftAdapter(
+        credentials("microsoft"),
+        client_state=None,
+        runtime=ProviderRuntime(transport=httpx.MockTransport(lambda request: httpx.Response(200))),
+    )
+    raw = json.dumps({"value": [{"clientState": "microsoft-client-state"}]}).encode()
+
+    assert not await provider.verify_webhook(raw_body=raw, signature=None)

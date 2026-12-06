@@ -13,6 +13,11 @@ dependencies = [
     "asyncpg>=0.32.0,<0.33",
     "redis>=8.2.0,<9",
     "httpx>=0.29.0,<1",
+    # Google Pub/Sub push requests are authenticated with an RS256 OIDC JWT.
+    # Verifying that token against Google's published keys imports cryptography
+    # directly, so the connector declares it rather than inheriting it from the
+    # API gateway.
+    "cryptography==51.0.0",
 ]
 
 [tool.uv]

@@ -67,7 +67,7 @@ class LifecycleWebhooks:
                 code="invalid_parameters",
                 detail="The provider is not supported.",
             )
-        if not adapter.verify_webhook(raw_body=raw_body, signature=signature):
+        if not await adapter.verify_webhook(raw_body=raw_body, signature=signature):
             raise ProblemError(
                 status=401,
                 code="invalid_signature",

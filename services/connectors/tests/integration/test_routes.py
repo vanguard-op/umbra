@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from conftest import signed_webhook, state_from_url
+from conftest import state_from_url, webhook_body, webhook_token
 
 CALLBACK = "http://localhost:3000/settings/connections"
 
@@ -202,10 +202,8 @@ def test_webhook_rejects_a_bad_signature(harness):
 def test_webhook_accepts_once_and_reports_the_duplicate(harness):
     body = _connect(harness)
     connection_id = body["connection"]["id"]
-    raw, signature = signed_webhook(
-        "google-webhook-secret",
-        {"kind": "grant_revoked", "connectionId": connection_id},
-    )
+    raw = webhook_body({"kind": "grant_revoked", "connectionId": connection_id})
+    signature = webhook_token("google")
     payload = {
         "rawBody": raw.decode(),
         "signature": signature,

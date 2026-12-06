@@ -1,15 +1,13 @@
 """Microsoft Graph mail and calendar adapter (C-006, FEAT-006).
 
 The adapter knows Microsoft's OAuth endpoints, Graph sendMail, event create and
-delete, and the HMAC signature the API Gateway forwards for a lifecycle
-notification. Microsoft has no token-revocation endpoint: deleting the vault
-reference is the revocation. The Graph API version is pinned in
-``MICROSOFT_API_VERSION``.
+delete, and the clientState the API Gateway relays for a lifecycle notification.
+Microsoft has no token-revocation endpoint: deleting the vault reference is the
+revocation. The Graph API version is pinned in ``MICROSOFT_API_VERSION``.
 """
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import json
 from collections.abc import Mapping
@@ -18,6 +16,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+from pydantic import SecretStr
 
 from app.config import ProviderCredentials
 from app.providers.base import (
@@ -80,10 +79,12 @@ class MicrosoftAdapter(HttpAdapter):
         self,
         credentials: ProviderCredentials | None,
         *,
+        client_state: SecretStr | None = None,
         runtime: ProviderRuntime | None = None,
     ) -> None:
         super().__init__(runtime)
         self._credentials = credentials
+        self._client_state = client_state
 
     def configured(self) -> bool:
         return self._credentials is not None
@@ -220,17 +221,31 @@ class MicrosoftAdapter(HttpAdapter):
             failure_reason="A sent message cannot be recalled.",
         )
 
-    def verify_webhook(self, *, raw_body: bytes, signature: str | None) -> bool:
-        credentials = self._credentials
-        if credentials is None or credentials.webhook_secret is None or not signature:
+    async def verify_webhook(self, *, raw_body: bytes, signature: str | None) -> bool:
+        """Verify Microsoft Graph's native clientState check.
+
+        Graph does not sign the notification body or send a signature header.
+        It echoes the subscription's clientState in every change notification;
+        the connector compares each value in constant time with the configured
+        secret. The gateway only relays the body (C-006 change request).
+        """
+        if self._client_state is None or not raw_body:
             return False
-        expected = hmac.new(
-            credentials.webhook_secret.get_secret_value().encode("utf-8"),
-            raw_body,
-            hashlib.sha256,
-        ).hexdigest()
-        supplied = signature.removeprefix("sha256=").strip().lower()
-        return hmac.compare_digest(expected, supplied)
+        try:
+            payload = _decode_body(raw_body)
+        except ValueError:
+            return False
+        values = payload.get("value")
+        if not isinstance(values, list) or not values:
+            return False
+        expected = self._client_state.get_secret_value()
+        for item in values:
+            if not isinstance(item, dict):
+                return False
+            state = item.get("clientState")
+            if not isinstance(state, str) or not hmac.compare_digest(state, expected):
+                return False
+        return True
 
     def parse_webhook(self, *, raw_body: bytes) -> ProviderEvent:
         payload = _decode_body(raw_body)

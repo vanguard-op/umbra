@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from conftest import connection_record, signed_webhook
+from conftest import connection_record, webhook_body, webhook_token
 
 from app.problems import ProblemError
 
@@ -26,10 +26,8 @@ async def test_unsigned_notification_is_rejected(harness):
 async def test_revocation_notification_revokes_the_grant(harness):
     record = connection_record()
     harness.connections.records[record.id] = record
-    raw, signature = signed_webhook(
-        "google-webhook-secret",
-        {"kind": "grant_revoked", "connectionId": record.id},
-    )
+    raw = webhook_body({"kind": "grant_revoked", "connectionId": record.id})
+    signature = webhook_token("google")
 
     ack = await harness.webhooks.receive(
         provider="google",
@@ -49,10 +47,8 @@ async def test_revocation_notification_revokes_the_grant(harness):
 async def test_a_repeated_notification_is_a_no_op(harness):
     record = connection_record()
     harness.connections.records[record.id] = record
-    raw, signature = signed_webhook(
-        "google-webhook-secret",
-        {"kind": "grant_revoked", "connectionId": record.id},
-    )
+    raw = webhook_body({"kind": "grant_revoked", "connectionId": record.id})
+    signature = webhook_token("google")
 
     first = await harness.webhooks.receive(
         provider="google",

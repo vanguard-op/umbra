@@ -7,7 +7,6 @@ database, Redis, vault, and provider HTTP are replaced by doubles.
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import json
 import os
@@ -39,13 +38,18 @@ os.environ.setdefault("CONNECTOR_GOOGLE_CLIENT_SECRET", "google-secret")
 os.environ.setdefault(
     "CONNECTOR_GOOGLE_REDIRECT_URI", "https://connector.internal/oauth/google/callback"
 )
-os.environ.setdefault("CONNECTOR_GOOGLE_WEBHOOK_SECRET", "google-webhook-secret")
+os.environ.setdefault(
+    "CONNECTOR_GOOGLE_WEBHOOK_AUDIENCE",
+    "https://connector.internal/internal/v1/provider-webhooks/google",
+)
 os.environ.setdefault("CONNECTOR_MICROSOFT_CLIENT_ID", "microsoft-client")
 os.environ.setdefault("CONNECTOR_MICROSOFT_CLIENT_SECRET", "microsoft-secret")
 os.environ.setdefault(
     "CONNECTOR_MICROSOFT_REDIRECT_URI", "https://connector.internal/oauth/microsoft/callback"
 )
-os.environ.setdefault("CONNECTOR_MICROSOFT_WEBHOOK_SECRET", "microsoft-webhook-secret")
+os.environ.setdefault(
+    "CONNECTOR_MICROSOFT_WEBHOOK_CLIENT_STATE", "microsoft-client-state"
+)
 os.environ.setdefault(
     "CONNECTOR_ALLOWED_RETURN_URLS",
     "http://localhost:3000,http://localhost:8080,umbra://connections",
@@ -207,11 +211,11 @@ class StubAdapter:
         self,
         *,
         provider: str = "google",
-        webhook_secret: str = "google-webhook-secret",
+        webhook_token: str = "google-push-token",
         token: TokenBundle | None = None,
     ) -> None:
         self.provider = provider
-        self.webhook_secret = webhook_secret
+        self.webhook_token = webhook_token
         self.token = token or TokenBundle(
             access_token="access-token",
             refresh_token="refresh-token",
@@ -277,13 +281,10 @@ class StubAdapter:
     ) -> ProviderUndo:
         return ProviderUndo(status="undone")
 
-    def verify_webhook(self, *, raw_body: bytes, signature: str | None) -> bool:
+    async def verify_webhook(self, *, raw_body: bytes, signature: str | None) -> bool:
         if signature is None:
             return False
-        expected = hmac.new(
-            self.webhook_secret.encode("utf-8"), raw_body, hashlib.sha256
-        ).hexdigest()
-        return hmac.compare_digest(expected, signature.removeprefix("sha256="))
+        return hmac.compare_digest(signature, self.webhook_token)
 
     def parse_webhook(self, *, raw_body: bytes) -> ProviderEvent:
         payload = json.loads(raw_body)
@@ -361,7 +362,7 @@ def harness(
     adapters = {
         "google": StubAdapter(provider="google"),
         "microsoft": StubAdapter(
-            provider="microsoft", webhook_secret="microsoft-webhook-secret"
+            provider="microsoft", webhook_token="microsoft-client-state"
         ),
     }
     registry = StubRegistry(adapters)
@@ -428,7 +429,6 @@ def credentials(provider: str = "google") -> ProviderCredentials:
         client_id=f"{provider}-client",
         client_secret=SecretStr(f"{provider}-secret"),
         redirect_uri=f"https://connector.internal/oauth/{provider}/callback",
-        webhook_secret=SecretStr(f"{provider}-webhook-secret"),
     )
 
 
@@ -452,10 +452,12 @@ def connection_record(
     )
 
 
-def signed_webhook(secret: str, payload: dict[str, Any]) -> tuple[bytes, str]:
-    raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    signature = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
-    return raw, signature
+def webhook_body(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, separators=(",", ":")).encode("utf-8")
+
+
+def webhook_token(provider: str) -> str:
+    return "google-push-token" if provider == "google" else "microsoft-client-state"
 
 
 def state_from_url(url: str) -> str:

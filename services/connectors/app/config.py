@@ -27,7 +27,6 @@ class ProviderCredentials:
     client_id: str
     client_secret: SecretStr
     redirect_uri: str
-    webhook_secret: SecretStr | None
 
 
 class Settings(BaseSettings):
@@ -74,12 +73,30 @@ class Settings(BaseSettings):
     google_client_id: str | None = Field(default=None, max_length=255)
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = Field(default=None, max_length=2048)
-    google_webhook_secret: SecretStr | None = None
 
     microsoft_client_id: str | None = Field(default=None, max_length=255)
     microsoft_client_secret: SecretStr | None = None
     microsoft_redirect_uri: str | None = Field(default=None, max_length=2048)
-    microsoft_webhook_secret: SecretStr | None = None
+
+    # Google Pub/Sub authenticates a push request with an OIDC JWT signed by a
+    # Google service account. The connector validates the token's issuer,
+    # audience, expiry, and signature against Google's published keys. The
+    # audience is the value configured on the push subscription.
+    google_webhook_audience: str | None = Field(default=None, max_length=2048)
+    google_webhook_issuer: str = Field(default="https://accounts.google.com", max_length=255)
+    google_jwks_url: str = Field(
+        default="https://www.googleapis.com/oauth2/v3/certs",
+        max_length=2048,
+    )
+    google_jwks_cache_seconds: int = Field(default=3600, ge=60, le=86_400)
+
+    # Microsoft Graph includes the subscription's clientState in every change
+    # notification. Verifying it is Microsoft's documented lifecycle check; the
+    # graph does not sign the body or send a signature header.
+    microsoft_webhook_client_state: SecretStr | None = None
+
+    # JWT expiry and not-before checks allow a small clock skew.
+    webhook_clock_skew_seconds: int = Field(default=60, ge=0, le=300)
 
     # A provider lifecycle notification is applied once. The replay window is
     # longer than any provider retry policy, so a late duplicate is still a no-op.
@@ -129,6 +146,18 @@ class Settings(BaseSettings):
             return None
         return _https_or_local(value, "provider redirect URI")
 
+    @field_validator("google_webhook_audience")
+    @classmethod
+    def _validate_webhook_audience(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _https_or_local(value, "CONNECTOR_GOOGLE_WEBHOOK_AUDIENCE")
+
+    @field_validator("google_jwks_url")
+    @classmethod
+    def _validate_jwks_url(cls, value: str) -> str:
+        return _https_or_local(value, "CONNECTOR_GOOGLE_JWKS_URL")
+
     @field_validator("oauth_state_secret")
     @classmethod
     def _validate_state_secret(cls, value: SecretStr) -> SecretStr:
@@ -161,7 +190,6 @@ class Settings(BaseSettings):
                 client_id=self.google_client_id,
                 client_secret=self.google_client_secret,
                 redirect_uri=self.google_redirect_uri,
-                webhook_secret=self.google_webhook_secret,
             )
         if provider == "microsoft":
             if not self.microsoft_client_id or not self.microsoft_client_secret:
@@ -172,7 +200,6 @@ class Settings(BaseSettings):
                 client_id=self.microsoft_client_id,
                 client_secret=self.microsoft_client_secret,
                 redirect_uri=self.microsoft_redirect_uri,
-                webhook_secret=self.microsoft_webhook_secret,
             )
         return None
 

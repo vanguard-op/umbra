@@ -35,10 +35,16 @@ class ProviderRegistry:
         self._adapters: dict[str, ProviderAdapter] = {
             ConnectionProvider.GOOGLE.value: GoogleAdapter(
                 settings.provider_credentials(ConnectionProvider.GOOGLE.value),
+                audience=settings.google_webhook_audience,
+                issuer=settings.google_webhook_issuer,
+                jwks_url=settings.google_jwks_url,
+                jwks_cache_seconds=settings.google_jwks_cache_seconds,
+                clock_skew_seconds=settings.webhook_clock_skew_seconds,
                 runtime=runtime,
             ),
             ConnectionProvider.MICROSOFT.value: MicrosoftAdapter(
                 settings.provider_credentials(ConnectionProvider.MICROSOFT.value),
+                client_state=settings.microsoft_webhook_client_state,
                 runtime=runtime,
             ),
         }
