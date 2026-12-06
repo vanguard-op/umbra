@@ -22,7 +22,8 @@ dependencies = [
 package = false
 
 [tool.pytest.ini_options]
-# Run from this directory (or with this directory as the argument) so `import app` resolves here.
+# Run from this directory so `import app` resolves here, and collect only this service's tests.
+testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

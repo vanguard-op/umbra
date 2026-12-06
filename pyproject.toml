@@ -36,4 +36,6 @@ testpaths = ["services", "tests"]
 pythonpath = ["services/workers/src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "--suppress-no-test-exit-code"
+# services/connectors ships its own top-level app package; the API conftest
+# imports app first, so the connector suite runs in its own process (CI job).
+addopts = "--suppress-no-test-exit-code --ignore=services/connectors"
