@@ -1,328 +1,299 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/core/connectivity/connectivity_monitor.dart';
-import 'package:umbra/features/friends/data/friends_format.dart';
-import 'package:umbra/features/friends/data/friends_models.dart';
-import 'package:umbra/features/friends/friends_routes.dart';
+import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/friends/presentation/invite_friend_screen.dart';
+import 'package:umbra/l10n/app_localizations.dart';
 
 import 'support/friends_fakes.dart';
-import 'support/friends_harness.dart';
+import 'support/friends_test_harness.dart';
 
 void main() {
-  const tall = Size(390, 5000);
+  AppLocalizations l10nFor(WidgetTester tester) =>
+      AppLocalizations.of(tester.element(find.byType(InviteFriendScreen)));
 
-  testWidgets('no invite yet explains the link and disables Copy', (
-    tester,
-  ) async {
-    await pumpFriends(
+  Future<void> pumpInvite(
+    WidgetTester tester,
+    FriendsTestRig rig, {
+    Brightness brightness = Brightness.light,
+    Size? size,
+  }) async {
+    await pumpFriendsApp(
       tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(),
-      size: tall,
-    );
-
-    expect(find.byType(InviteFriendScreen), findsOneWidget);
-    expect(find.text('Your invite link'), findsOneWidget);
-    expect(
-      find.text(
-        'Create a single-use link, then copy or share it. It works once and expires after seven days.',
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends/invite',
+        brightness: brightness,
       ),
-      findsOneWidget,
+      size: size,
     );
-    final copy = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Copy link'),
+    await tester.pumpAndSettle();
+  }
+
+  Finder linkText(String link) => find.byWidgetPredicate(
+    (widget) => widget is EditableText && widget.controller.text == link,
+  );
+
+  testWidgets('empty invite offers create and a disabled copy', (tester) async {
+    final rig = FriendsTestRig();
+    await pumpInvite(tester, rig);
+
+    final l10n = l10nFor(tester);
+    expect(find.text(l10n.inviteLinkHeading), findsOneWidget);
+    expect(find.text(l10n.inviteLinkEmpty), findsOneWidget);
+    expect(find.widgetWithText(UmbraButton, l10n.inviteCreate), findsOneWidget);
+    final copy = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteCopy),
     );
     expect(copy.onPressed, isNull);
-    expect(find.text('Create invite link'), findsOneWidget);
+    expect(find.text(l10n.inviteRecentEmpty), findsOneWidget);
   });
 
-  testWidgets('creating a link shows the single-use URL and copies it', (
+  testWidgets('creating a link makes it copyable and lists it as waiting', (
     tester,
   ) async {
-    final clipboard = <MethodCall>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.setData') {
-            clipboard.add(call);
-          }
-          return null;
-        });
-    addTearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null);
-    });
-
-    final api = FakeFriendsApi();
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: api,
-      size: tall,
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(createdInvite: inviteEntity('i1')),
     );
+    await pumpInvite(tester, rig);
 
-    await tester.tap(find.text('Create invite link'));
+    final l10n = l10nFor(tester);
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCreate));
     await tester.pumpAndSettle();
 
-    expect(api.createCalls, 1);
-    expect(
-      find.textContaining('https://umbra.test/invite/token-1'),
-      findsOneWidget,
+    const link = 'https://test.umbra.app/invite/token-1';
+    expect(linkText(link), findsOneWidget);
+    expect(find.text(l10n.inviteLinkReady), findsOneWidget);
+    final copy = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteCopy),
     );
-    expect(find.text('Share'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Copy link'));
-    await tester.pumpAndSettle();
-
-    expect(clipboard, hasLength(1));
-    expect(find.text('Link copied.'), findsOneWidget);
+    expect(copy.onPressed, isNotNull);
+    expect(find.text(l10n.inviteRecentFallback), findsOneWidget);
+    expect(find.text(l10n.inviteStatusPending), findsOneWidget);
   });
 
-  testWidgets('the share sheet opens with a copy fallback and closes', (
-    tester,
-  ) async {
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(),
-      size: tall,
+  testWidgets('copying a link confirms and records the text', (tester) async {
+    final probe = ClipboardProbe()..install();
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(createdInvite: inviteEntity('i1')),
     );
+    await pumpInvite(tester, rig);
 
-    await tester.tap(find.text('Create invite link'));
+    final l10n = l10nFor(tester);
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCreate));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Share'));
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCopy));
     await tester.pumpAndSettle();
 
-    expect(find.text('Share invite'), findsOneWidget);
-    expect(
-      find.text(
-        'Anyone with this link can connect with you once. It stops working after the connection or after seven days.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Share to another app'), findsOneWidget);
-
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-    expect(find.text('Share invite'), findsNothing);
+    const link = 'https://test.umbra.app/invite/token-1';
+    expect(probe.lastText, link);
+    expect(find.text(l10n.inviteCopied), findsOneWidget);
   });
 
-  testWidgets('link creation failure stays inline with a retry', (
+  testWidgets('a clipboard failure shows the manual-copy message', (
     tester,
   ) async {
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(createError: FriendActionFailure.offline),
-      size: tall,
+    final probe = ClipboardProbe()..install();
+    probe.fail = true;
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(createdInvite: inviteEntity('i1')),
     );
+    await pumpInvite(tester, rig);
 
-    await tester.tap(find.text('Create invite link'));
+    final l10n = l10nFor(tester);
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCreate));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCopy));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('You\'re offline. Try again when you reconnect.'),
-      findsOneWidget,
-    );
-    expect(find.text('Try again'), findsOneWidget);
-    expect(find.text('Create invite link'), findsOneWidget);
+    expect(find.text(l10n.inviteCopyError), findsOneWidget);
   });
 
-  testWidgets('an expired link shows the expired state and regenerate action', (
-    tester,
-  ) async {
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
+  testWidgets('an expired link shows expired and regenerate', (tester) async {
+    final rig = FriendsTestRig(
       api: FakeFriendsApi(
-        createdInvite: inviteEntity(
-          'invite-expired',
-          expiresAt: friendsTestNow.subtract(const Duration(hours: 1)),
-        ),
+        createdInvite: inviteEntity('i1', expiresAt: DateTime.utc(2026, 12, 1)),
       ),
-      size: tall,
     );
+    await pumpInvite(tester, rig);
 
-    await tester.tap(find.text('Create invite link'));
+    final l10n = l10nFor(tester);
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCreate));
     await tester.pumpAndSettle();
 
+    expect(find.text(l10n.inviteExpiredNotice), findsOneWidget);
     expect(
-      find.text('This link expired. Create a new one when you are ready.'),
+      find.widgetWithText(UmbraButton, l10n.inviteRegenerate),
       findsOneWidget,
     );
-    expect(find.text('Create a new link'), findsOneWidget);
-    final copy = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Copy link'),
+    final copy = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteCopy),
     );
     expect(copy.onPressed, isNull);
   });
 
-  testWidgets('an invalid email is marked before any request is sent', (
+  testWidgets('email validation blocks the send until the address is valid', (
     tester,
   ) async {
-    final api = FakeFriendsApi();
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: api,
-      size: tall,
-    );
+    final rig = FriendsTestRig();
+    await pumpInvite(tester, rig);
 
-    await tester.enterText(find.byType(TextField), 'not-an-email');
-    await tester.tap(find.text('Send email invite'));
+    final l10n = l10nFor(tester);
+    final emailField = find.byType(TextField).last;
+    await tester.enterText(emailField, 'not-an-email');
     await tester.pumpAndSettle();
 
-    expect(find.text('Enter a valid email address.'), findsOneWidget);
-    expect(api.createCalls, 0);
-  });
-
-  testWidgets('a valid email sends the invitation and confirms the address', (
-    tester,
-  ) async {
-    final api = FakeFriendsApi();
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: api,
-      size: tall,
+    expect(find.text(l10n.inviteEmailInvalid), findsOneWidget);
+    final invalidAction = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteEmailAction),
     );
+    expect(invalidAction.onPressed, isNull);
+    expect(rig.api.invitedEmails, isEmpty);
 
-    await tester.enterText(find.byType(TextField), 'friend@example.com');
-    await tester.tap(find.text('Send email invite'));
+    await tester.enterText(emailField, 'ravi@example.com');
+    await tester.pump();
+    expect(find.text(l10n.inviteEmailInvalid), findsNothing);
+    final validAction = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteEmailAction),
+    );
+    expect(validAction.onPressed, isNotNull);
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteEmailAction));
     await tester.pumpAndSettle();
 
-    expect(api.createCalls, 1);
-    expect(api.invitedEmails.single, 'friend@example.com');
-    expect(find.text('Invitation sent to friend@example.com.'), findsOneWidget);
-  });
-
-  testWidgets('recent invitations show their status and expiry', (
-    tester,
-  ) async {
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(
-        invites: [
-          inviteEntity('invite-1', email: 'ravi@example.com'),
-          inviteEntity(
-            'invite-2',
-            status: 'expired',
-            expiresAt: friendsTestNow.subtract(const Duration(days: 1)),
-          ),
-          inviteEntity('invite-3', status: 'resolved'),
-        ],
-      ),
-      size: tall,
-    );
-
-    expect(find.text('Recent invitations'), findsOneWidget);
-    expect(find.text('ravi@example.com'), findsOneWidget);
-    expect(find.text('Link invitation'), findsNWidgets(2));
-    expect(find.text('Waiting'), findsOneWidget);
-    expect(find.text('Expired'), findsOneWidget);
-    expect(find.text('Accepted'), findsOneWidget);
-    expect(find.textContaining('Expires '), findsOneWidget);
-    expect(find.textContaining('Expired '), findsOneWidget);
-  });
-
-  testWidgets('offline keeps the recent list and disables every write', (
-    tester,
-  ) async {
-    final api = FakeFriendsApi();
-    final cache = FakeFriendsCache(
-      invites: InvitePage(
-        items: [inviteEntity('invite-1', email: 'ravi@example.com')],
-        nextCursor: null,
-      ),
-    );
-
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: api,
-      cache: cache,
-      status: ConnectivityStatus.offline,
-      size: tall,
-    );
-
+    expect(rig.api.invitedEmails, contains('ravi@example.com'));
     expect(
-      find.text(
-        'Invitations need a connection. You can still copy a link you already created.',
-      ),
+      find.text(l10n.inviteEmailSuccess('ravi@example.com')),
       findsOneWidget,
     );
-    final create = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Create invite link'),
+  });
+
+  testWidgets('offline disables create and the email invitation', (
+    tester,
+  ) async {
+    final rig = FriendsTestRig(online: false);
+    await pumpInvite(tester, rig);
+
+    final l10n = l10nFor(tester);
+    expect(find.text(l10n.inviteOfflineNotice), findsOneWidget);
+    final create = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteCreate),
     );
     expect(create.onPressed, isNull);
-    final email = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Send email invite'),
+    final email = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, l10n.inviteEmailAction),
     );
     expect(email.onPressed, isNull);
-    expect(find.text('ravi@example.com'), findsOneWidget);
-    expect(api.inviteCalls, 0);
   });
 
-  testWidgets('a failed recent read stays inline above cached invitations', (
+  testWidgets('recent invitations show their lifecycle', (tester) async {
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(
+        invites: [
+          inviteEntity('i1', email: 'ravi@example.com'),
+          inviteEntity('i2', status: 'expired'),
+          inviteEntity('i3', status: 'resolved'),
+        ],
+      ),
+    );
+    await pumpInvite(tester, rig);
+
+    final l10n = l10nFor(tester);
+    expect(find.text('ravi@example.com'), findsOneWidget);
+    expect(find.text(l10n.inviteRecentFallback), findsNWidgets(2));
+    expect(find.text(l10n.inviteStatusPending), findsOneWidget);
+    expect(find.text(l10n.inviteStatusExpired), findsOneWidget);
+    expect(find.text(l10n.inviteStatusResolved), findsOneWidget);
+  });
+
+  testWidgets('a failed recent list keeps the link composer usable', (
     tester,
   ) async {
-    final cache = FakeFriendsCache(
-      invites: InvitePage(
-        items: [inviteEntity('invite-1', email: 'ravi@example.com')],
-        nextCursor: null,
-      ),
-    );
+    final api = FakeFriendsApi(invitesError: true);
+    final rig = FriendsTestRig(api: api);
+    await pumpInvite(tester, rig);
 
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(invitesError: true),
-      cache: cache,
-      size: tall,
-    );
+    final l10n = l10nFor(tester);
+    expect(find.text(l10n.inviteRecentError), findsOneWidget);
+    expect(find.text(l10n.inviteRecentEmpty), findsNothing);
+    expect(find.widgetWithText(UmbraButton, l10n.inviteCreate), findsOneWidget);
 
-    expect(
-      find.text(
-        'Recent invitations could not load. Check your connection and try again.',
-      ),
-      findsOneWidget,
-    );
+    api.invitesError = false;
+    api.invites = [inviteEntity('i1', email: 'ravi@example.com')];
+    await tester.tap(find.text(l10n.retryLabel));
+    await tester.pumpAndSettle();
+
     expect(find.text('ravi@example.com'), findsOneWidget);
   });
 
-  testWidgets('loading shows the link card skeleton', (tester) async {
-    final hold = Completer<void>();
-    await pumpFriends(
-      tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(hold: hold.future),
-      size: tall,
+  testWidgets('the share sheet reports a device with no share target', (
+    tester,
+  ) async {
+    final probe = ShareProbe()..install();
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(createdInvite: inviteEntity('i1')),
+    );
+    await pumpInvite(tester, rig);
+
+    final l10n = l10nFor(tester);
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteCreate));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.inviteShare));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.inviteShareSheetTitle), findsOneWidget);
+    expect(find.text(l10n.inviteShareSheetBody), findsOneWidget);
+    expect(
+      find.widgetWithText(UmbraButton, l10n.inviteShareSheetAction),
+      findsOneWidget,
     );
 
-    expect(find.bySemanticsLabel('Loading invitations'), findsOneWidget);
-    expect(find.text('Your invite link'), findsNothing);
+    await tester.tap(
+      find.widgetWithText(UmbraButton, l10n.inviteShareSheetAction),
+    );
+    await tester.pumpAndSettle();
+
+    expect(probe.lastText, 'https://test.umbra.app/invite/token-1');
+    expect(find.text(l10n.inviteShareUnsupported), findsOneWidget);
+  });
+
+  testWidgets('shows the invite skeleton while loading', (tester) async {
+    final hold = Completer<void>();
+    final rig = FriendsTestRig(api: FakeFriendsApi(hold: hold.future));
+
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends/invite',
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(UmbraSkeleton), findsWidgets);
 
     hold.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Your invite link'), findsOneWidget);
   });
 
-  testWidgets('the tablet layout keeps the link and email usable', (
-    tester,
-  ) async {
-    await pumpFriends(
+  testWidgets('tablet dark layout renders both invite columns', (tester) async {
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(
+        invites: [inviteEntity('i1', email: 'ravi@example.com')],
+      ),
+    );
+    await pumpInvite(
       tester,
-      location: FriendsRoutes.invite,
-      api: FakeFriendsApi(),
-      size: const Size(800, 1300),
+      rig,
+      brightness: Brightness.dark,
+      size: friendsTabletSize,
     );
 
-    expect(find.text('Your invite link'), findsOneWidget);
-    expect(find.text('Or send it by email'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    final l10n = l10nFor(tester);
+    expect(find.text(l10n.inviteLinkHeading), findsOneWidget);
+    expect(find.text(l10n.inviteEmailHeading), findsOneWidget);
+    expect(find.text(l10n.inviteRecentHeading), findsOneWidget);
+    expect(find.byType(ListView), findsNWidgets(2));
   });
 }

@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/api/api_client.dart';
+
 part 'home_models.freezed.dart';
 part 'home_models.g.dart';
 
@@ -141,4 +143,67 @@ abstract class ApprovalPage with _$ApprovalPage {
 
   factory ApprovalPage.fromJson(Map<String, Object?> json) =>
       _$ApprovalPageFromJson(json);
+}
+
+/// The digest hour Home caches and paints (Screen 6 Digest card).
+///
+/// This is the `NotificationPreference` projection Home needs, not a digest
+/// entity: the contract exposes only the hour, and a null hour is the saved
+/// "digest is off" answer (C-001 `GET /v1/notification-preference`).
+class HomeDigestPreference {
+  const HomeDigestPreference({this.digestHour});
+
+  final int? digestHour;
+
+  factory HomeDigestPreference.fromJson(Map<String, Object?> json) {
+    final raw = json['digestHour'];
+    if (raw == null) {
+      return const HomeDigestPreference();
+    }
+    if (raw is! num) {
+      throw const FormatException('digestHour is not a number.');
+    }
+    final hour = raw.toInt();
+    if (hour < 0 || hour > 23) {
+      throw const FormatException('digestHour is outside 0-23.');
+    }
+    return HomeDigestPreference(digestHour: hour);
+  }
+
+  Map<String, Object?> toJson() => {'digestHour': digestHour};
+}
+
+/// A cursor page of actions (C-001 `ActionPage`, Screens 15 and 16).
+///
+/// Home reads today's page for the digest summary and the activity feature
+/// reads the same shape for the log, so the page lives with the action model
+/// both share rather than being redefined per screen.
+class ActionPage {
+  const ActionPage({required this.items, this.nextCursor});
+
+  final List<ActionEntity> items;
+  final String? nextCursor;
+
+  factory ActionPage.fromJson(Map<String, Object?> json) {
+    final items = json['items'];
+    if (items is! List) {
+      throw const FormatException('items is not a list.');
+    }
+    final nextCursor = json['nextCursor'];
+    return ActionPage(
+      items: [
+        for (final item in items)
+          if (item is Map)
+            ActionEntity.fromJson(asObjectMap(item))
+          else
+            throw const FormatException('an action item is not an object.'),
+      ],
+      nextCursor: nextCursor is String ? nextCursor : null,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'items': [for (final action in items) action.toJson()],
+    'nextCursor': nextCursor,
+  };
 }

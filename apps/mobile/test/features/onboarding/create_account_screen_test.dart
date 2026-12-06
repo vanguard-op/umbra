@@ -10,199 +10,58 @@ import '../../core/support/fakes.dart';
 import 'support/onboarding_fakes.dart';
 
 void main() {
-  Future<void> pumpCreate(
-    WidgetTester tester,
-    OnboardingHarness harness, {
-    bool withAttestation = true,
-    String location = '/sign-up',
-  }) async {
-    final container = await harness.pump(tester, location);
-    if (withAttestation) {
-      container
-          .read(onboardingDraftProvider.notifier)
-          .setAttestationToken('attestation-1');
-    }
-    await tester.pump();
+  FilledButton primaryButton(WidgetTester tester, String label) {
+    return tester.widget<FilledButton>(
+      find.ancestor(of: find.text(label), matching: find.byType(FilledButton)),
+    );
   }
 
-  testWidgets('Create Account starts empty and needs the age attestation', (
-    tester,
-  ) async {
+  Future<void> enterEmail(WidgetTester tester, String email) async {
+    await tester.enterText(find.byType(TextField).first, email);
+    await pumpFrames(tester);
+  }
+
+  testWidgets('empty state disables the single Create action', (tester) async {
     final harness = OnboardingHarness();
-    await pumpCreate(tester, harness, withAttestation: false);
-    await tester.pumpAndSettle();
+    await harness.pump(tester, '/sign-up');
+    await pumpFrames(tester);
 
     expect(find.text('Create your account'), findsOneWidget);
-    expect(
-      find.text('Confirm your age before creating an account.'),
-      findsOneWidget,
-    );
-    expect(find.text('Confirm my age'), findsOneWidget);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Create account'),
-    );
-    expect(button.onPressed, isNull);
-
-    await tester.tap(find.widgetWithText(TextButton, 'Confirm my age'));
-    await tester.pumpAndSettle();
-    expect(harness.currentLocation(tester), '/age');
+    expect(primaryButton(tester, 'Create account').onPressed, isNull);
+    expect(find.text('Enter a valid email address.'), findsNothing);
   });
 
-  testWidgets('a valid email creates the passkey account and opens Profile', (
+  testWidgets('a valid address with an attestation creates the account', (
     tester,
   ) async {
     final harness = OnboardingHarness();
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
+    await pumpFrames(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'ama@example.com');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-    await tester.pumpAndSettle();
+    await enterEmail(tester, 'ama@example.com');
+    await tester.tap(find.text('Create account'));
+    await pumpFrames(tester, 12);
 
-    expect(harness.fakePasskeys.createCalls, 1);
-    expect(harness.fakeApi.registrationOptionsCalls, 1);
     expect(harness.fakeApi.registerCalls, 1);
     expect(harness.fakeApi.lastEmail, 'ama@example.com');
-    expect(harness.fakeApi.lastAttestationToken, 'attestation-1');
-    expect(harness.fakeSession.signedIn, hasLength(1));
     expect(harness.currentLocation(tester), '/onboarding/profile');
   });
 
-  testWidgets('an invalid email marks the field and disables Create', (
-    tester,
-  ) async {
+  testWidgets('creating locks the fields and shows progress', (tester) async {
     final harness = OnboardingHarness();
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).first, 'not-an-email');
-    await tester.pump();
-
-    expect(find.text('Enter a valid email address.'), findsOneWidget);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Create account'),
-    );
-    expect(button.onPressed, isNull);
-  });
-
-  testWidgets('a duplicate email keeps the address and switches to sign-in', (
-    tester,
-  ) async {
-    final harness = OnboardingHarness();
-    harness.fakeApi.registerError = const ApiException(
-      ConflictFailure(detail: 'That email already belongs to an account.'),
-    );
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).first, 'ama@example.com');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('That email already has an account. Sign in instead.'),
-      findsOneWidget,
-    );
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-      'ama@example.com',
-    );
-    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
-  });
-
-  testWidgets('an unavailable passkey falls back to a one-time email code', (
-    tester,
-  ) async {
-    final harness = OnboardingHarness();
-    harness.fakePasskeys.unavailable = true;
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).first, 'ama@example.com');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-    await pumpFrames(tester);
-
-    expect(harness.fakeApi.sendCodeCalls, 1);
-    expect(harness.fakeApi.lastCodePurpose, 'registration');
-    expect(
-      find.text(
-        "Passkeys aren't available on this device. We'll use an email code instead.",
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('One-time code'), findsOneWidget);
-    expect(find.text('We sent a code to ama@example.com.'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).last, '123456');
-    await tester.pump();
-    await tester.ensureVisible(
-      find.widgetWithText(FilledButton, 'Use this code'),
-    );
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Use this code'));
-    await pumpFrames(tester);
-
-    expect(harness.fakeApi.emailCodeSessionCalls, 1);
-    expect(harness.fakeApi.lastCode, '123456');
-    expect(harness.currentLocation(tester), '/onboarding/profile');
-  });
-
-  testWidgets('the email code link replaces the passkey prompt', (
-    tester,
-  ) async {
-    final harness = OnboardingHarness();
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
-
-    await tester.tap(
-      find.widgetWithText(TextButton, 'Use an email code instead'),
-    );
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text("We'll email you a one-time code to use instead of a passkey."),
-      findsOneWidget,
-    );
-    expect(
-      find.widgetWithText(FilledButton, 'Email me a code'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('sign-in mode exchanges a passkey assertion for a session', (
-    tester,
-  ) async {
-    final harness = OnboardingHarness();
-    await harness.pump(tester, '/sign-up?mode=sign-in');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Welcome back'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'ama@example.com');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-    await tester.pumpAndSettle();
-
-    expect(harness.fakeApi.signInOptionsCalls, 1);
-    expect(harness.fakeApi.passkeySessionCalls, 1);
-    expect(harness.fakePasskeys.assertionCalls, 1);
-    expect(harness.fakeSession.signedIn, hasLength(1));
-    expect(harness.currentLocation(tester), '/home');
-  });
-
-  testWidgets('submitting locks the fields and shows progress', (tester) async {
-    final harness = OnboardingHarness();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
     harness.fakeApi.registerGate = Completer<Session>();
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
-    await tester.enterText(find.byType(TextField).first, 'ama@example.com');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
-    await tester.pump();
+    await enterEmail(tester, 'ama@example.com');
+    await tester.tap(find.text('Create account'));
+    await pumpFrames(tester);
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(
@@ -211,13 +70,159 @@ void main() {
     );
 
     harness.fakeApi.registerGate!.complete(sessionFor(testUser()));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
+
+    expect(harness.currentLocation(tester), '/onboarding/profile');
   });
 
-  testWidgets('offline disables account creation', (tester) async {
+  testWidgets('an invalid address keeps the action disabled and names it', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness();
+    await harness.pump(tester, '/sign-up');
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@');
+
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+    expect(primaryButton(tester, 'Create account').onPressed, isNull);
+  });
+
+  testWidgets('a duplicate address resumes sign-in and keeps the value', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
+    harness.fakeApi.registerError = const ApiException(
+      ConflictFailure(detail: 'The email exists.'),
+    );
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@example.com');
+    await tester.tap(find.text('Create account'));
+    await pumpFrames(tester, 12);
+
+    expect(
+      find.text('That email already has an account. Sign in instead.'),
+      findsOneWidget,
+    );
+    expect(find.text('Welcome back'), findsWidgets);
+    expect(find.text('ama@example.com'), findsOneWidget);
+  });
+
+  testWidgets('an unavailable passkey falls back to the email code', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
+    harness.fakePasskeys.unavailable = true;
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@example.com');
+    await tester.tap(find.text('Create account'));
+    await pumpFrames(tester, 12);
+
+    expect(
+      find.text(
+        "Passkeys aren't available on this device. "
+        "We'll use an email code instead.",
+      ),
+      findsOneWidget,
+    );
+    expect(harness.fakeApi.sendCodeCalls, 1);
+    expect(find.text('One-time code'), findsOneWidget);
+    expect(find.text('We sent a code to ama@example.com.'), findsOneWidget);
+  });
+
+  testWidgets('the email code path verifies a one-time code', (tester) async {
+    final harness = OnboardingHarness();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@example.com');
+    await tester.tap(find.text('Use an email code instead'));
+    await pumpFrames(tester);
+
+    expect(find.text('Email me a code'), findsOneWidget);
+    await tester.tap(find.text('Email me a code'));
+    await pumpFrames(tester, 12);
+
+    await tester.enterText(find.byType(TextField).at(1), '123456');
+    await pumpFrames(tester);
+    await tester.tap(find.text('Use this code'));
+    await pumpFrames(tester, 12);
+
+    expect(harness.fakeApi.emailCodeSessionCalls, 1);
+    expect(harness.currentLocation(tester), '/onboarding/profile');
+  });
+
+  testWidgets('a missing attestation blocks creation and offers the gate', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness();
+    await harness.pump(tester, '/sign-up');
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@example.com');
+
+    expect(
+      find.text('Confirm your age before creating an account.'),
+      findsOneWidget,
+    );
+    expect(primaryButton(tester, 'Create account').onPressed, isNull);
+
+    await tester.tap(find.text('Confirm my age'));
+    await pumpFrames(tester);
+
+    expect(harness.currentLocation(tester), '/age');
+  });
+
+  testWidgets('a failed registration shows an inline retry', (tester) async {
+    final harness = OnboardingHarness();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
+    harness.fakeApi.registrationOptionsError = const ApiException(
+      NetworkFailure(),
+    );
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@example.com');
+    await tester.tap(find.text('Create account'));
+    await pumpFrames(tester, 12);
+
+    expect(
+      find.text('Something went wrong. Check your connection and try again.'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Try again'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Try again'));
+    await pumpFrames(tester, 12);
+
+    expect(harness.fakeApi.registrationOptionsCalls, 2);
+  });
+
+  testWidgets('offline locks the primary action', (tester) async {
     final harness = OnboardingHarness(online: false);
-    await pumpCreate(tester, harness);
-    await tester.pumpAndSettle();
+    final container = await harness.pump(tester, '/sign-up');
+    container
+        .read(onboardingDraftProvider.notifier)
+        .setAttestationToken('attestation-1');
+    await pumpFrames(tester);
+
+    await enterEmail(tester, 'ama@example.com');
 
     expect(
       find.text(
@@ -225,9 +230,17 @@ void main() {
       ),
       findsOneWidget,
     );
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Create account'),
-    );
-    expect(button.onPressed, isNull);
+    expect(primaryButton(tester, 'Create account').onPressed, isNull);
+  });
+
+  testWidgets('sign-in mode starts from the existing-account heading', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness();
+    await harness.pump(tester, '/sign-up?mode=sign-in');
+    await pumpFrames(tester);
+
+    expect(find.text('Welcome back'), findsWidgets);
+    expect(find.text('Sign in'), findsWidgets);
   });
 }

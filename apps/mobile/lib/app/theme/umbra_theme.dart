@@ -19,6 +19,7 @@ class UmbraThemeTokens extends ThemeExtension<UmbraThemeTokens> {
     required this.inputs,
     required this.focus,
     required this.deviceClass,
+    required this.mono,
   });
 
   final UmbraColorTokens colors;
@@ -31,6 +32,12 @@ class UmbraThemeTokens extends ThemeExtension<UmbraThemeTokens> {
   final UmbraFocusTokens focus;
   final UmbraDeviceClass deviceClass;
 
+  /// Metadata style for identifiers, timestamps, and machine values.
+  ///
+  /// The specification names JetBrains Mono but declares no mono type role;
+  /// metadata uses the caption metrics with the declared mono family.
+  final TextStyle mono;
+
   @override
   UmbraThemeTokens copyWith({
     UmbraColorTokens? colors,
@@ -42,6 +49,7 @@ class UmbraThemeTokens extends ThemeExtension<UmbraThemeTokens> {
     UmbraInputTokens? inputs,
     UmbraFocusTokens? focus,
     UmbraDeviceClass? deviceClass,
+    TextStyle? mono,
   }) {
     return UmbraThemeTokens(
       colors: colors ?? this.colors,
@@ -53,6 +61,7 @@ class UmbraThemeTokens extends ThemeExtension<UmbraThemeTokens> {
       inputs: inputs ?? this.inputs,
       focus: focus ?? this.focus,
       deviceClass: deviceClass ?? this.deviceClass,
+      mono: mono ?? this.mono,
     );
   }
 
@@ -78,6 +87,8 @@ extension UmbraThemeContext on BuildContext {
   UmbraSizing get umbraSize => umbra.sizing;
 
   UmbraButtonTokens get umbraButtons => umbra.buttons;
+
+  TextStyle get umbraMono => umbra.mono;
 }
 
 /// Assembles both app themes from the generated token layer.
@@ -153,10 +164,10 @@ abstract final class UmbraTheme {
       onPrimary: colors.ink100,
       primaryContainer: colors.dusk100,
       onPrimaryContainer: colors.dusk900,
-      secondary: colors.amber500,
-      onSecondary: colors.ink900,
-      secondaryContainer: colors.amber100,
-      onSecondaryContainer: colors.amber900,
+      secondary: colors.ink700,
+      onSecondary: colors.ink100,
+      secondaryContainer: colors.ink200,
+      onSecondaryContainer: colors.ink900,
       tertiary: colors.sage500,
       onTertiary: colors.ink900,
       tertiaryContainer: colors.sage100,
@@ -188,6 +199,10 @@ abstract final class UmbraTheme {
       inputs: inputs,
       focus: focus,
       deviceClass: deviceClass,
+      mono: type.caption.copyWith(
+        fontFamily: 'JetBrains Mono',
+        fontFamilyFallback: const ['ui-monospace', 'monospace'],
+      ),
     );
 
     return ThemeData(
@@ -206,6 +221,24 @@ abstract final class UmbraTheme {
         inputs,
         focus,
       ],
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? colors.dusk700 : null,
+        ),
+        checkColor: WidgetStatePropertyAll(colors.ink100),
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.disabled)
+                ? colors.ink300
+                : colors.textSecondary,
+          ),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UmbraRadii.sm),
+        ),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: colors.surface,
         foregroundColor: colors.textPrimary,

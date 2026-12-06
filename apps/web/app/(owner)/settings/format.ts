@@ -143,6 +143,17 @@ export function formatDateTime(iso: string, locale: string, timeZone: string): s
   }
 }
 
+/** A digest hour as the locale writes a wall-clock time, with no date attached. */
+export function formatHour(hour: number, locale: string): string {
+  const normalized = ((hour % 24) + 24) % 24;
+  const moment = new Date(Date.UTC(2020, 0, 1, normalized));
+  return new Intl.DateTimeFormat(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(moment);
+}
+
 const CLOCK_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/u;
 
 export function isValidClock(value: string): boolean {

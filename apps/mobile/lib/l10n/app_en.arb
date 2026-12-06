@@ -659,6 +659,31 @@
   "@homeGenericError": {
     "description": "Screen 6 Error state when the screen itself fails to compose."
   },
+  "homeDigestHeading": "Daily digest",
+  "@homeDigestHeading": {
+    "description": "Screen 6 digest section heading."
+  },
+  "homeDigestArrives": "Your digest arrives around {time}.",
+  "@homeDigestArrives": {
+    "description": "Screen 6 digest body when a digest hour is saved.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDigestOff": "Your digest is off. Notification settings can turn it back on.",
+  "@homeDigestOff": {
+    "description": "Screen 6 digest body when no preference is saved (404)."
+  },
+  "homeDigestSettings": "Notification settings",
+  "@homeDigestSettings": {
+    "description": "Screen 6 link to the notification choice in Settings."
+  },
+  "homeDigestError": "The digest schedule could not load. Check your connection and try again.",
+  "@homeDigestError": {
+    "description": "Screen 6 inline error when the digest section fails."
+  },
   "conversationsTitle": "Conversations",
   "@conversationsTitle": {
     "description": "Screen 7 app bar title."
@@ -2761,5 +2786,784 @@
   "settingsLoadError": "Settings could not load. Check your connection and try again.",
   "@settingsLoadError": {
     "description": "Screen 18 Error state message."
+  },
+  "settingsNotificationHeading": "Notifications",
+  "@settingsNotificationHeading": {
+    "description": "Screen 18 notification section heading and visual focus."
+  },
+  "settingsNotificationIntro": "Choose when your digest arrives and when non-urgent messages should wait.",
+  "@settingsNotificationIntro": {
+    "description": "Screen 18 notification section explanation."
+  },
+  "settingsNotificationLoading": "Loading notification settings",
+  "@settingsNotificationLoading": {
+    "description": "Screen 18 notification loading semantics label."
+  },
+  "settingsNotificationLoadError": "Notification settings could not load.",
+  "@settingsNotificationLoadError": {
+    "description": "Screen 18 notification read failure message."
+  },
+  "settingsNotificationMissing": "You haven't set a digest yet. These defaults apply until you save.",
+  "@settingsNotificationMissing": {
+    "description": "Screen 18 notification Empty state showing defaults."
+  },
+  "settingsDigestHourLabel": "Digest hour",
+  "@settingsDigestHourLabel": {
+    "description": "Screen 18 digest hour select label."
+  },
+  "settingsDigestHourZone": "Evaluated in {zone}.",
+  "@settingsDigestHourZone": {
+    "description": "Screen 18 digest hour helper naming the profile time zone.",
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsChannelsLabel": "Delivery channels",
+  "@settingsChannelsLabel": {
+    "description": "Screen 18 notification channels label."
+  },
+  "settingsChannelsHint": "The digest can arrive as a push, an email, both, or not at all.",
+  "@settingsChannelsHint": {
+    "description": "Screen 18 notification channels helper."
+  },
+  "settingsChannelPush": "Push",
+  "@settingsChannelPush": {
+    "description": "Screen 18 notification channel option."
+  },
+  "settingsChannelEmail": "Email",
+  "@settingsChannelEmail": {
+    "description": "Screen 18 notification channel option."
+  },
+  "settingsChannelBoth": "Push and email",
+  "@settingsChannelBoth": {
+    "description": "Screen 18 notification channel option."
+  },
+  "settingsChannelNone": "Off",
+  "@settingsChannelNone": {
+    "description": "Screen 18 notification channel option."
+  },
+  "settingsQuietHeading": "Quiet hours",
+  "@settingsQuietHeading": {
+    "description": "Screen 18 quiet hours heading."
+  },
+  "settingsQuietIntro": "Non-urgent notifications wait until the window ends.",
+  "@settingsQuietIntro": {
+    "description": "Screen 18 quiet hours explanation."
+  },
+  "settingsQuietStartLabel": "Starts",
+  "@settingsQuietStartLabel": {
+    "description": "Screen 18 quiet window start field label."
+  },
+  "settingsQuietEndLabel": "Ends",
+  "@settingsQuietEndLabel": {
+    "description": "Screen 18 quiet window end field label."
+  },
+  "settingsQuietHint": "Use 24-hour time, like 22:30.",
+  "@settingsQuietHint": {
+    "description": "Screen 18 quiet time field format hint."
+  },
+  "settingsQuietNotSet": "No quiet window applies.",
+  "@settingsQuietNotSet": {
+    "description": "Screen 18 quiet hours Not set state."
+  },
+  "settingsQuietEqual": "Start and end match, so no quiet window applies.",
+  "@settingsQuietEqual": {
+    "description": "Screen 18 quiet hours Equal state."
+  },
+  "settingsQuietOvernight": "Quiet hours run overnight and end the next day.",
+  "@settingsQuietOvernight": {
+    "description": "Screen 18 quiet hours Overnight state."
+  },
+  "settingsQuietDaytime": "Quiet hours run from {start} to {end}.",
+  "@settingsQuietDaytime": {
+    "description": "Screen 18 quiet hours in-range summary.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsQuietInvalid": "Enter a time like 22:30.",
+  "@settingsQuietInvalid": {
+    "description": "Screen 18 quiet time malformed validation message."
+  },
+  "settingsQuietInvalidOne": "Set both times or leave both empty.",
+  "@settingsQuietInvalidOne": {
+    "description": "Screen 18 quiet time single-field validation message."
+  },
+  "settingsSaveNotification": "Save notifications",
+  "@settingsSaveNotification": {
+    "description": "Screen 18 notification save action."
+  },
+  "settingsNotificationSaved": "Notification settings saved.",
+  "@settingsNotificationSaved": {
+    "description": "Screen 18 confirmation after a notification save."
+  },
+  "settingsNotificationError": "Your notification settings could not be saved.",
+  "@settingsNotificationError": {
+    "description": "Screen 18 notification save failure message."
+  },
+  "settingsDevicesHeading": "Registered devices",
+  "@settingsDevicesHeading": {
+    "description": "Screen 18 device section heading."
+  },
+  "settingsDevicesIntro": "Passkeys that can sign in to your account.",
+  "@settingsDevicesIntro": {
+    "description": "Screen 18 device section explanation."
+  },
+  "settingsDevicesLoading": "Loading registered devices",
+  "@settingsDevicesLoading": {
+    "description": "Screen 18 device loading semantics label."
+  },
+  "settingsDevicesLoadError": "Registered devices could not load.",
+  "@settingsDevicesLoadError": {
+    "description": "Screen 18 device read failure message."
+  },
+  "settingsDevicesOffline": "Registered devices can't be checked while you're offline.",
+  "@settingsDevicesOffline": {
+    "description": "Screen 18 device Offline state with no cached list."
+  },
+  "settingsDevicesEmptyTitle": "No device registered",
+  "@settingsDevicesEmptyTitle": {
+    "description": "Screen 18 device Empty state headline."
+  },
+  "settingsDevicesEmptyBody": "Sign-in uses a one-time email code until you add a passkey.",
+  "@settingsDevicesEmptyBody": {
+    "description": "Screen 18 device Empty state body."
+  },
+  "settingsDeviceUnknownTransport": "Transport not reported",
+  "@settingsDeviceUnknownTransport": {
+    "description": "Screen 18 device row when transports are empty."
+  },
+  "settingsTransportInternal": "This device",
+  "@settingsTransportInternal": {
+    "description": "Screen 18 device row for the internal authenticator transport."
+  },
+  "settingsTransportHybrid": "Phone or tablet",
+  "@settingsTransportHybrid": {
+    "description": "Screen 18 device row for the hybrid authenticator transport."
+  },
+  "settingsTransportUsb": "USB security key",
+  "@settingsTransportUsb": {
+    "description": "Screen 18 device row for the USB authenticator transport."
+  },
+  "settingsTransportNfc": "NFC security key",
+  "@settingsTransportNfc": {
+    "description": "Screen 18 device row for the NFC authenticator transport."
+  },
+  "settingsTransportBle": "Bluetooth security key",
+  "@settingsTransportBle": {
+    "description": "Screen 18 device row for the Bluetooth authenticator transport."
+  },
+  "settingsTransportSmartCard": "Smart card",
+  "@settingsTransportSmartCard": {
+    "description": "Screen 18 device row for the smart-card authenticator transport."
+  },
+  "settingsDeviceLastUsedDetail": "Last used {date}.",
+  "@settingsDeviceLastUsedDetail": {
+    "description": "Screen 18 device row last-used detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDeviceNeverUsedDetail": "Never used. Registered {date}.",
+  "@settingsDeviceNeverUsedDetail": {
+    "description": "Screen 18 device row Never used state, showing registration time.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDeviceRemove": "Remove device",
+  "@settingsDeviceRemove": {
+    "description": "Screen 18 device row remove action."
+  },
+  "settingsDeviceRemoveTitle": "Remove this device?",
+  "@settingsDeviceRemoveTitle": {
+    "description": "Screen 18 remove-device confirmation title."
+  },
+  "settingsDeviceRemoveBody": "This passkey will stop signing in. Your other passkeys and the one-time email code stay available.",
+  "@settingsDeviceRemoveBody": {
+    "description": "Screen 18 remove-device confirmation body."
+  },
+  "settingsDeviceRemoveConfirm": "Remove device",
+  "@settingsDeviceRemoveConfirm": {
+    "description": "Screen 18 remove-device confirmation action."
+  },
+  "settingsDeviceRemoveCancel": "Keep device",
+  "@settingsDeviceRemoveCancel": {
+    "description": "Screen 18 remove-device cancel action."
+  },
+  "settingsDeviceRemoved": "Device removed.",
+  "@settingsDeviceRemoved": {
+    "description": "Screen 18 confirmation after a device is removed."
+  },
+  "settingsDeviceRemoveError": "The device could not be removed.",
+  "@settingsDeviceRemoveError": {
+    "description": "Screen 18 device removal failure message."
+  },
+  "settingsConnectionsTitle": "Connections",
+  "@settingsConnectionsTitle": {
+    "description": "Screen 18 control path that opens Screen 14."
+  },
+  "settingsConnectionsAction": "Email and calendar accounts",
+  "@settingsConnectionsAction": {
+    "description": "Screen 18 supporting line for the Connections path."
+  },
+  "activityTitle": "Activity",
+  "@activityTitle": {
+    "description": "Screen 15 app bar title and Activity tab destination label."
+  },
+  "activitySubtitle": "Every action your shadow proposed, completed, or reversed.",
+  "@activitySubtitle": {
+    "description": "Screen 15 supporting line under the app bar title."
+  },
+  "activitySearchLabel": "Search activity",
+  "@activitySearchLabel": {
+    "description": "Screen 15 app bar search action and field label."
+  },
+  "activitySearchHint": "Search actions",
+  "@activitySearchHint": {
+    "description": "Screen 15 search field placeholder."
+  },
+  "activitySearchClose": "Close search",
+  "@activitySearchClose": {
+    "description": "Screen 15 action that closes the search field."
+  },
+  "activityFilterStatusLabel": "Status",
+  "@activityFilterStatusLabel": {
+    "description": "Screen 15 status filter group label."
+  },
+  "activityFilterCategoryLabel": "Category",
+  "@activityFilterCategoryLabel": {
+    "description": "Screen 15 category filter group label."
+  },
+  "activityFilterAll": "All",
+  "@activityFilterAll": {
+    "description": "Screen 15 filter value that clears the status or category selection."
+  },
+  "activityStatusPending": "Pending",
+  "@activityStatusPending": {
+    "description": "Screen 15 badge and filter label for proposed or approved actions."
+  },
+  "activityStatusExecuted": "Executed",
+  "@activityStatusExecuted": {
+    "description": "Screen 15 badge and filter label for executed actions."
+  },
+  "activityStatusFailed": "Failed",
+  "@activityStatusFailed": {
+    "description": "Screen 15 badge and filter label for failed or cancelled actions."
+  },
+  "activityStatusUndone": "Undone",
+  "@activityStatusUndone": {
+    "description": "Screen 15 badge and filter label for undone actions."
+  },
+  "activityStatusDenied": "Denied",
+  "@activityStatusDenied": {
+    "description": "Screen 15 badge label for an action the owner denied."
+  },
+  "activityLatestLabel": "Most recent",
+  "@activityLatestLabel": {
+    "description": "Screen 15 label on the most recent action that owns the list."
+  },
+  "activityLoadError": "Activity couldn't load. Check your connection and try again.",
+  "@activityLoadError": {
+    "description": "Screen 15 inline error headline when the action list fails."
+  },
+  "activityOffline": "You're offline. Showing the last saved activity.",
+  "@activityOffline": {
+    "description": "Screen 15 stale notice above the cached action list."
+  },
+  "activityEmptyHeadline": "No action recorded yet.",
+  "@activityEmptyHeadline": {
+    "description": "Screen 15 empty-state headline when no action exists."
+  },
+  "activityEmptyBody": "When your shadow proposes, completes, or reverses something, it will appear here.",
+  "@activityEmptyBody": {
+    "description": "Screen 15 empty-state supporting line."
+  },
+  "activityNoMatchHeadline": "No action matches these filters.",
+  "@activityNoMatchHeadline": {
+    "description": "Screen 15 no-match headline when the status, category, or search returns nothing."
+  },
+  "activityNoMatchBody": "Try a different status, category, or search.",
+  "@activityNoMatchBody": {
+    "description": "Screen 15 no-match supporting line."
+  },
+  "activityNoMatchClear": "Clear filters",
+  "@activityNoMatchClear": {
+    "description": "Screen 15 action that clears every filter and the search."
+  },
+  "activityLoadMore": "Load more",
+  "@activityLoadMore": {
+    "description": "Screen 15 action that fetches the next page of actions."
+  },
+  "activityLoadMoreError": "Older actions couldn't load. Try again.",
+  "@activityLoadMoreError": {
+    "description": "Screen 15 inline notice when a later page fails."
+  },
+  "activityEarlierHeading": "Earlier activity",
+  "@activityEarlierHeading": {
+    "description": "Screen 15 heading above the rows after the most recent action."
+  },
+  "actionDetailTitle": "Action detail",
+  "@actionDetailTitle": {
+    "description": "Screen 16 app bar title."
+  },
+  "actionDetailSummaryHeading": "What happened",
+  "@actionDetailSummaryHeading": {
+    "description": "Screen 16 summary card heading."
+  },
+  "actionDetailPolicyHeading": "Why it ran",
+  "@actionDetailPolicyHeading": {
+    "description": "Screen 16 policy card heading."
+  },
+  "actionDetailApprovalHeading": "Approval history",
+  "@actionDetailApprovalHeading": {
+    "description": "Screen 16 approval history heading."
+  },
+  "actionDetailNoApproval": "No approval was needed. Your policy allowed this action.",
+  "@actionDetailNoApproval": {
+    "description": "Screen 16 policy card when the action required no owner decision."
+  },
+  "actionDetailApprovalsError": "The approval history couldn't load.",
+  "@actionDetailApprovalsError": {
+    "description": "Screen 16 inline error when the approval read fails."
+  },
+  "actionDetailLoadError": "This action couldn't load. Check your connection and try again.",
+  "@actionDetailLoadError": {
+    "description": "Screen 16 inline error when the action read fails."
+  },
+  "actionDetailNotFound": "This action isn't available.",
+  "@actionDetailNotFound": {
+    "description": "Screen 16 empty-state headline when the action record is missing."
+  },
+  "actionDetailNotFoundBody": "It may have been removed. Open your activity log to find another.",
+  "@actionDetailNotFoundBody": {
+    "description": "Screen 16 empty-state supporting line."
+  },
+  "actionDetailOpenLog": "Open activity",
+  "@actionDetailOpenLog": {
+    "description": "Screen 16 empty-state action that returns to Screen 15."
+  },
+  "actionDetailLoading": "Loading action",
+  "@actionDetailLoading": {
+    "description": "Screen 16 loading semantics label."
+  },
+  "actionDetailService": "Service",
+  "@actionDetailService": {
+    "description": "Screen 16 summary fact label for the target service."
+  },
+  "actionDetailServiceEmail": "Email",
+  "@actionDetailServiceEmail": {
+    "description": "Screen 16 target service value for email."
+  },
+  "actionDetailServiceCalendar": "Calendar",
+  "@actionDetailServiceCalendar": {
+    "description": "Screen 16 target service value for calendar."
+  },
+  "actionDetailServiceNone": "No external service",
+  "@actionDetailServiceNone": {
+    "description": "Screen 16 target service value when the action touched no provider."
+  },
+  "actionDetailRisk": "Risk",
+  "@actionDetailRisk": {
+    "description": "Screen 16 summary fact label for the risk level."
+  },
+  "actionDetailCost": "Cost",
+  "@actionDetailCost": {
+    "description": "Screen 16 summary fact label for the cost."
+  },
+  "actionDetailReference": "Reference",
+  "@actionDetailReference": {
+    "description": "Screen 16 summary fact label for the provider reference."
+  },
+  "actionDetailCompleted": "Completed",
+  "@actionDetailCompleted": {
+    "description": "Screen 16 summary fact label for the execution time."
+  },
+  "actionDetailProposed": "Proposed",
+  "@actionDetailProposed": {
+    "description": "Screen 16 summary fact label for the creation time."
+  },
+  "actionDetailUndoHeading": "Undo",
+  "@actionDetailUndoHeading": {
+    "description": "Screen 16 undo section heading."
+  },
+  "actionDetailUndo": "Undo this action",
+  "@actionDetailUndo": {
+    "description": "Screen 16 primary undo action."
+  },
+  "actionDetailUndoTitle": "Undo this action?",
+  "@actionDetailUndoTitle": {
+    "description": "Screen 16 undo confirmation dialog title."
+  },
+  "actionDetailUndoBody": "This reverses the change in {service}. If the service has already changed, the undo may fail.",
+  "@actionDetailUndoBody": {
+    "description": "Screen 16 undo confirmation dialog body.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailUndoConfirm": "Undo",
+  "@actionDetailUndoConfirm": {
+    "description": "Screen 16 undo confirmation action."
+  },
+  "actionDetailUndoCancel": "Keep it",
+  "@actionDetailUndoCancel": {
+    "description": "Screen 16 undo confirmation cancel action."
+  },
+  "actionDetailUndoing": "Undoing…",
+  "@actionDetailUndoing": {
+    "description": "Screen 16 undo action while the request is in flight."
+  },
+  "actionDetailUndoSucceeded": "The action was undone.",
+  "@actionDetailUndoSucceeded": {
+    "description": "Screen 16 success notice after an undo."
+  },
+  "actionDetailUndoFailed": "The undo didn't go through. The action is still in place.",
+  "@actionDetailUndoFailed": {
+    "description": "Screen 16 failure notice when the provider rejects the undo."
+  },
+  "actionDetailUndoRecovery": "You can correct it directly in {service}.",
+  "@actionDetailUndoRecovery": {
+    "description": "Screen 16 recovery note after a failed undo.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailUndoBodyNoService": "This reverses the change. If the source has already changed, the undo may fail.",
+  "@actionDetailUndoBodyNoService": {
+    "description": "Screen 16 undo confirmation body when the action touched no provider."
+  },
+  "actionDetailUndoRecoveryNoService": "You can correct it directly in the conversation.",
+  "@actionDetailUndoRecoveryNoService": {
+    "description": "Screen 16 recovery note after a failed undo when no provider is involved."
+  },
+  "actionDetailUndoUnavailable": "This action can't be undone here.",
+  "@actionDetailUndoUnavailable": {
+    "description": "Screen 16 non-reversible state headline."
+  },
+  "actionDetailManualPath": "Change it yourself in {service}.",
+  "@actionDetailManualPath": {
+    "description": "Screen 16 manual recovery path when the provider does not allow undo.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailManualPathNoService": "Correct it yourself in the conversation.",
+  "@actionDetailManualPathNoService": {
+    "description": "Screen 16 manual recovery path when the action touched no provider."
+  },
+  "actionDetailAlreadyUndone": "This action was undone.",
+  "@actionDetailAlreadyUndone": {
+    "description": "Screen 16 undo section when the action is already undone."
+  },
+  "actionDetailOnlyExecuted": "Only completed actions can be undone.",
+  "@actionDetailOnlyExecuted": {
+    "description": "Screen 16 undo section when the action has not completed."
+  },
+  "actionDetailOpenThread": "Open the conversation",
+  "@actionDetailOpenThread": {
+    "description": "Screen 16 secondary action that returns to the thread."
+  },
+  "actionDetailNoteLabel": "Note",
+  "@actionDetailNoteLabel": {
+    "description": "Screen 16 approval history label for the owner note."
+  },
+  "actionDetailDecided": "Decided {time}",
+  "@actionDetailDecided": {
+    "description": "Screen 16 approval history line for a decision time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailWaiting": "Still waiting for you",
+  "@actionDetailWaiting": {
+    "description": "Screen 16 approval history line for a pending decision."
+  },
+  "approvalStatusPending": "Waiting for you",
+  "@approvalStatusPending": {
+    "description": "Approval status label for pending."
+  },
+  "approvalStatusApproved": "Approved",
+  "@approvalStatusApproved": {
+    "description": "Approval status label for approved."
+  },
+  "approvalStatusDenied": "Denied",
+  "@approvalStatusDenied": {
+    "description": "Approval status label for denied."
+  },
+  "approvalStatusExpired": "Expired",
+  "@approvalStatusExpired": {
+    "description": "Approval status label for expired."
+  },
+  "connectionsTitle": "Connections",
+  "@connectionsTitle": {
+    "description": "Screen 14 app bar title."
+  },
+  "connectionsIntro": "Email and calendar accounts your shadow may act in.",
+  "@connectionsIntro": {
+    "description": "Screen 14 supporting line under the app bar title."
+  },
+  "connectionsLoading": "Loading connections",
+  "@connectionsLoading": {
+    "description": "Screen 14 loading semantics label."
+  },
+  "connectionsLoadError": "Connections couldn't load. Check your connection and try again.",
+  "@connectionsLoadError": {
+    "description": "Screen 14 inline error headline when the grant read fails."
+  },
+  "connectionsOffline": "You're offline. Showing the last saved connections.",
+  "@connectionsOffline": {
+    "description": "Screen 14 stale notice above the cached provider cards."
+  },
+  "connectionsEmptyHeadline": "No account is connected.",
+  "@connectionsEmptyHeadline": {
+    "description": "Screen 14 empty-state headline when no grant exists."
+  },
+  "connectionsEmptyBody": "Connect Google or Microsoft so your shadow can send email and manage your calendar.",
+  "@connectionsEmptyBody": {
+    "description": "Screen 14 empty-state supporting line."
+  },
+  "connectionsProviderGoogle": "Google",
+  "@connectionsProviderGoogle": {
+    "description": "Screen 14 Google provider name."
+  },
+  "connectionsProviderMicrosoft": "Microsoft",
+  "@connectionsProviderMicrosoft": {
+    "description": "Screen 14 Microsoft provider name."
+  },
+  "connectionsStatusActive": "Connected",
+  "@connectionsStatusActive": {
+    "description": "Screen 14 grant status for an active connection."
+  },
+  "connectionsStatusReconnect": "Reconnect needed",
+  "@connectionsStatusReconnect": {
+    "description": "Screen 14 grant status for an expired or revoked connection."
+  },
+  "connectionsStatusDisconnected": "Not connected",
+  "@connectionsStatusDisconnected": {
+    "description": "Screen 14 grant status when no connection exists for a provider."
+  },
+  "connectionsScopesLabel": "Access",
+  "@connectionsScopesLabel": {
+    "description": "Screen 14 scope list label."
+  },
+  "connectionsScopeMail": "Read and send email",
+  "@connectionsScopeMail": {
+    "description": "Screen 14 scope label for email scopes."
+  },
+  "connectionsScopeCalendar": "Create and change calendar events",
+  "@connectionsScopeCalendar": {
+    "description": "Screen 14 scope label for calendar scopes."
+  },
+  "connectionsConnectedSince": "Connected {date}",
+  "@connectionsConnectedSince": {
+    "description": "Screen 14 last-good time for an active grant.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsLastConnected": "Last connected {date}",
+  "@connectionsLastConnected": {
+    "description": "Screen 14 last-good time for a connection that needs reconnecting.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsConnect": "Connect {provider}",
+  "@connectionsConnect": {
+    "description": "Screen 14 action that starts the provider consent flow.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsReconnect": "Reconnect {provider}",
+  "@connectionsReconnect": {
+    "description": "Screen 14 action that restarts an expired consent flow.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnect": "Disconnect {provider}",
+  "@connectionsDisconnect": {
+    "description": "Screen 14 action that revokes a grant.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsOpening": "Opening {provider}…",
+  "@connectionsOpening": {
+    "description": "Screen 14 connect action while the consent URL is requested and opened.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsConnectError": "Couldn't start the {provider} connection. Try again.",
+  "@connectionsConnectError": {
+    "description": "Screen 14 inline failure when the authorization request fails.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsLaunchError": "The browser couldn't open. Try again.",
+  "@connectionsLaunchError": {
+    "description": "Screen 14 inline failure when the provider URL cannot open in the system browser."
+  },
+  "connectionsAwaiting": "Finish connecting {provider} in your browser, then refresh.",
+  "@connectionsAwaiting": {
+    "description": "Screen 14 notice after the consent URL opens.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsRefresh": "Refresh",
+  "@connectionsRefresh": {
+    "description": "Screen 14 action that reloads the grant list after browser consent."
+  },
+  "connectionsDisconnectTitle": "Disconnect {provider}?",
+  "@connectionsDisconnectTitle": {
+    "description": "Screen 14 disconnect confirmation title.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnectStopBoth": "{provider} will stop sending email and changing your calendar.",
+  "@connectionsDisconnectStopBoth": {
+    "description": "Screen 14 disconnect confirmation for email and calendar scopes.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnectStopCalendar": "{provider} will stop creating and changing calendar events.",
+  "@connectionsDisconnectStopCalendar": {
+    "description": "Screen 14 disconnect confirmation for calendar scopes.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnectStopMail": "{provider} will stop sending email.",
+  "@connectionsDisconnectStopMail": {
+    "description": "Screen 14 disconnect confirmation for email scopes.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnectStopGeneric": "{provider} will stop carrying out actions in this account.",
+  "@connectionsDisconnectStopGeneric": {
+    "description": "Screen 14 disconnect confirmation when the granted scopes are unknown.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnectStopNote": "Actions that rely on this account will be cancelled. Anything already done stays in your activity log.",
+  "@connectionsDisconnectStopNote": {
+    "description": "Screen 14 disconnect confirmation note about cancelled and completed actions."
+  },
+  "connectionsDisconnectConfirm": "Disconnect",
+  "@connectionsDisconnectConfirm": {
+    "description": "Screen 14 disconnect confirmation action."
+  },
+  "connectionsDisconnectCancel": "Keep connected",
+  "@connectionsDisconnectCancel": {
+    "description": "Screen 14 disconnect confirmation cancel action."
+  },
+  "connectionsRevoked": "{provider} is disconnected.",
+  "@connectionsRevoked": {
+    "description": "Screen 14 success notice after revoking a grant.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnecting": "Disconnecting {provider}…",
+  "@connectionsDisconnecting": {
+    "description": "Screen 14 disconnect action while the revocation is in flight.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsRevokeError": "{provider} couldn't be disconnected. Try again.",
+  "@connectionsRevokeError": {
+    "description": "Screen 14 failure notice when revocation fails.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsScopeUnknown": "Additional access",
+  "@connectionsScopeUnknown": {
+    "description": "Screen 14 scope chip for a scope the client does not recognise."
+  },
+  "homeDigestActionsLabel": "Actions completed",
+  "@homeDigestActionsLabel": {
+    "description": "Screen 6 digest summary label for today's executed actions."
+  },
+  "homeDigestResolvedLabel": "Conversations resolved",
+  "@homeDigestResolvedLabel": {
+    "description": "Screen 6 digest summary label for today's closed threads."
+  },
+  "homeDigestApprovalsLabel": "Approvals waiting",
+  "@homeDigestApprovalsLabel": {
+    "description": "Screen 6 digest summary label for pending approvals."
+  },
+  "homeDigestNothingToday": "Nothing has happened yet today.",
+  "@homeDigestNothingToday": {
+    "description": "Screen 6 digest summary line when the day has no action, resolved thread, or approval."
+  },
+  "homeDigestOpenActivity": "Open activity",
+  "@homeDigestOpenActivity": {
+    "description": "Screen 6 digest action that opens Screen 15."
+  },
+  "homeDigestActionsError": "Today's actions couldn't load. Check your connection and try again.",
+  "@homeDigestActionsError": {
+    "description": "Screen 6 inline error when the digest summary action read fails."
   }
 }

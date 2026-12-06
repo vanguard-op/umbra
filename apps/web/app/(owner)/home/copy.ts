@@ -6,22 +6,52 @@
  * text-expansion allowance and the locale fallback keep one home per screen.
  */
 export const homeCopy = {
+  title: "Home",
+  noCost: "No cost",
   greeting: (name: string | undefined) =>
     name === undefined ? "Welcome back" : `Welcome back, ${name}`,
   subtitle: "Here is what needs you now.",
   invite: "Invite a friend",
   decision: {
     label: "Needs your decision",
+    count: (count: number) =>
+      count === 1 ? "One request waiting" : `${count} requests waiting`,
     expires: (when: string) => `Expires ${when}`,
     review: (count: number) =>
       count > 1 ? `Review approvals (${count})` : "Review approvals",
     detail: "Open the conversation to review the details.",
+    none: "Nothing needs your decision right now.",
+    noneBody: "Your shadow will bring anything above your policy to you here.",
   },
   threads: {
     heading: "Active threads",
     all: "All conversations",
     empty: "No conversation in the last seven days.",
     friends: "See your friends",
+  },
+  digest: {
+    label: "Daily digest",
+    title: "The day, summarised",
+    body: (time: string) => `Your digest arrives around ${time}.`,
+    disabled: "Your digest is off. Notification settings can turn it back on.",
+    scheduleUnknown: "Your digest schedule could not load.",
+    settings: "Notification settings",
+    actionLog: "View action log",
+    completed: "Completed actions",
+    completedEmpty: "Nothing has completed yet today.",
+    completedError: "Completed actions could not load.",
+    completedMore: (count: number) =>
+      count === 1 ? "View the action" : `View all ${count} actions`,
+    resolved: "Resolved conversations",
+    resolvedEmpty: "No conversation was resolved today.",
+    waiting: "Waiting on you",
+    waitingEmpty: "No decision is waiting.",
+    waitingLink: (count: number) =>
+      count === 1 ? "One approval is waiting" : `${count} approvals are waiting`,
+    nothingYet:
+      "Nothing has happened yet today. Your shadow will add anything it completes here.",
+    grouped: (count: number) =>
+      `${count} actions today. Open the action log for the full list.`,
   },
   empty: {
     title: "Nothing needs you yet.",
@@ -31,6 +61,7 @@ export const homeCopy = {
   errors: {
     approvalsTitle: "Approvals could not load.",
     threadsTitle: "Active threads could not load.",
+    digestTitle: "The digest schedule could not load.",
     body: "Check your connection and try again.",
     retry: "Try again",
   },
@@ -41,6 +72,7 @@ export const homeCopy = {
   },
   rows: {
     fallbackName: "A friend",
+    ownShadow: "Your shadow",
     noMessage: "No messages yet.",
     unknownTime: "No activity yet",
     open: (name: string, action: string) =>
@@ -53,6 +85,17 @@ export const homeCopy = {
       active: "In progress",
     },
   },
+  risk: {
+    low: "Low risk",
+    medium: "Needs your check",
+    high: "High risk",
+  },
+  categories: {
+    messaging: "Messaging",
+    scheduling: "Scheduling",
+    purchase: "Purchase",
+    data_share: "Data sharing",
+  },
 } as const;
 
 export const conversationsCopy = {
@@ -60,13 +103,15 @@ export const conversationsCopy = {
   subtitle: "Every conversation your shadow is part of, in one place.",
   searchLabel: "Search conversations",
   searchPlaceholder: "Search by friend or message",
-  searchAction: "Search",
+  searchClear: "Clear search",
   filtersLabel: "Filter conversations",
   tabs: {
     active: "Active",
     waiting: "Waiting",
     closed: "Closed",
   },
+  count: (count: number) =>
+    count === 1 ? "One conversation" : `${count} conversations`,
   empty: {
     title: "No conversations yet.",
     body: "Your shadow will open one when a friend connects.",
@@ -91,6 +136,7 @@ export const conversationsCopy = {
   },
   rows: {
     fallbackName: "A friend",
+    ownShadow: "Your shadow",
     noMessage: "No messages yet.",
     unknownTime: "No activity yet",
     open: (name: string, action: string) =>

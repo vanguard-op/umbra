@@ -210,6 +210,30 @@ function mergeMatches(found: readonly LiteralMatch[]): LiteralMatch[] {
   return accepted.sort((first, second) => first.start - second.start);
 }
 
+function hasNumericLiteral(value: string): boolean {
+  return /(?<![\w.])\d+(?:\.\d+)?/u.test(value);
+}
+
+function insetMatches(line: string): LiteralMatch[] {
+  const found: LiteralMatch[] = [];
+  for (const match of line.matchAll(
+    /\bEdgeInsets(?:\.(?:all|symmetric|only|fromLTRB))?\(([^)]*)\)/gu,
+  )) {
+    const args = match[1] ?? "";
+    if (!hasNumericLiteral(args)) {
+      continue;
+    }
+    const index = match.index ?? 0;
+    found.push({
+      start: index,
+      end: index + match[0].length,
+      literal: match[0],
+      kind: "dart-insets",
+    });
+  }
+  return found;
+}
+
 function literalMatches(line: string): LiteralMatch[] {
   const found: LiteralMatch[] = [
     ...matches(line, /#[0-9A-Fa-f]{3,8}\b/gu, "raw-hex"),
@@ -217,11 +241,7 @@ function literalMatches(line: string): LiteralMatch[] {
     ...matches(line, /\b\d+(?:\.\d+)?(?:px|rem)\b/gu, "px-size"),
     ...matches(line, /\bColor\(\s*0x[0-9A-Fa-f]{6,8}\s*\)/gu, "dart-colour"),
     ...matches(line, /\bfontSize\s*:\s*\d+(?:\.\d+)?/gu, "dart-font-size"),
-    ...matches(
-      line,
-      /\bEdgeInsets(?:\.(?:all|symmetric|only|fromLTRB))?\(\s*[^)]*\d[^)]*\)/gu,
-      "dart-insets",
-    ),
+    ...insetMatches(line),
     ...matches(
       line,
       /\bSizedBox\(\s*(?:height|width)\s*:\s*\d+(?:\.\d+)?/gu,
@@ -242,7 +262,14 @@ function literalMatches(line: string): LiteralMatch[] {
       .replace(/^["'`]/u, "")
       .replace(/["'`,]+$/u, "")
       .trim();
-    if (value && !/^\[/u.test(value) && !value.includes("BoxShadow(")) {
+    if (
+      value &&
+      !/^\[/u.test(value) &&
+      !value.includes("BoxShadow(") &&
+      !value.includes("var(") &&
+      !value.includes("shadows.") &&
+      !/^(?:context|theme|tokens)\./u.test(value)
+    ) {
       const start = (match.index ?? 0) + match[0].indexOf(match[1] ?? value);
       found.push({
         start,

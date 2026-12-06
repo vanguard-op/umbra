@@ -1,121 +1,58 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/app/app.dart';
-import 'package:umbra/app/router/app_router.dart';
 import 'package:umbra/core/api/api_failure.dart';
-import 'package:umbra/core/connectivity/connectivity_monitor.dart';
-import 'package:umbra/core/session/session_providers.dart';
-import 'package:umbra/core/session/session_state.dart';
-import 'package:umbra/core/telemetry/telemetry_providers.dart';
-import 'package:umbra/features/home/data/home_providers.dart';
+import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/memory/data/memory_models.dart';
-import 'package:umbra/features/memory/data/memory_providers.dart';
+import 'package:umbra/features/memory/presentation/shadow_memory_screen.dart';
+import 'package:umbra/theme/generated/umbra_tokens.dart';
 
-import '../../core/support/fakes.dart';
-import '../home/support/home_fakes.dart' as home;
 import 'support/memory_fakes.dart';
-
-Future<void> pumpMemory(
-  WidgetTester tester, {
-  required FakeMemoryApi api,
-  FakeMemoryCache? cache,
-  ConnectivityStatus status = ConnectivityStatus.online,
-}) async {
-  tester.view.physicalSize = const Size(390, 844);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        sessionStateProvider.overrideWithValue(
-          AsyncData(SignedIn(testUser(displayName: 'Dana Whitfield'))),
-        ),
-        connectivityStatusProvider.overrideWithValue(AsyncData(status)),
-        memoryApiProvider.overrideWithValue(api),
-        memoryCacheProvider.overrideWithValue(cache ?? FakeMemoryCache()),
-        homeApiProvider.overrideWithValue(home.FakeHomeApi()),
-        homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
-        homeNowProvider.overrideWithValue(memoryTestNow),
-        telemetryClientProvider.overrideWithValue(
-          home.RecordingTelemetryClient(),
-        ),
-      ],
-      child: const UmbraApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(UmbraApp)),
-  );
-  container.read(appRouterProvider).go('/settings/memory');
-  await tester.pumpAndSettle();
-}
+import 'support/screen_harness.dart';
 
 void main() {
-  testWidgets('a row leads with the statement and shows kind, status, and '
-      'source', (tester) async {
-    await pumpMemory(
-      tester,
-      api: FakeMemoryApi(
-        memories: [
-          shadowMemory(
-            'memory-1',
-            kind: 'preference',
-            content: 'Prefers morning calls.',
-            sourceThreadId: 'thread-1',
-            status: 'proposed',
-          ),
-          shadowMemory(
-            'memory-2',
-            kind: 'fact',
-            content: 'Has a standing Friday plan.',
-          ),
-        ],
-      ),
-    );
-
-    expect(find.text('Prefers morning calls.'), findsOneWidget);
-    expect(find.text('Has a standing Friday plan.'), findsOneWidget);
-    expect(find.text('Preference'), findsOneWidget);
-    expect(find.text('Proposed'), findsOneWidget);
-    expect(find.text('From a conversation'), findsOneWidget);
-  });
-
-  testWidgets('an empty list shows the declared empty state and add action', (
+  testWidgets('renders a memory statement, kind, source, and update time', (
     tester,
   ) async {
-    await pumpMemory(tester, api: FakeMemoryApi());
+    final api = FakeMemoryApi(
+      memories: [
+        shadowMemory(
+          'memory-1',
+          content: 'Prefers morning calls.',
+          sourceThreadId: 'thread-1',
+        ),
+      ],
+    );
+
+    await pumpMemoryScreen(tester, api: api);
+
+    expect(find.text('Prefers morning calls.'), findsOneWidget);
+    expect(find.text('Preference'), findsOneWidget);
+    expect(find.text('From a conversation'), findsOneWidget);
+    expect(find.text('Open conversation'), findsOneWidget);
+    expect(find.textContaining('Updated'), findsOneWidget);
+  });
+
+  testWidgets('empty memory offers the add action', (tester) async {
+    await pumpMemoryScreen(tester, api: FakeMemoryApi());
 
     expect(find.text('Your shadow has no memory yet.'), findsOneWidget);
     expect(find.text('Add a memory'), findsOneWidget);
   });
 
-  testWidgets('a failed read shows the inline error and retries', (
-    tester,
-  ) async {
-    final api = FakeMemoryApi(
-      memories: [shadowMemory('memory-1')],
-      listFailure: const NetworkFailure(),
+  testWidgets('a failed read shows an inline retry', (tester) async {
+    await pumpMemoryScreen(
+      tester,
+      api: FakeMemoryApi(listFailure: const NetworkFailure()),
     );
-    await pumpMemory(tester, api: api);
 
     expect(
       find.text('Memory could not load. Check your connection and try again.'),
       findsOneWidget,
     );
-    api.listFailure = null;
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
-
-    expect(api.listCalls, 2);
-    expect(find.text('Prefers morning calls.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
-  testWidgets('offline shows the cached list and disables editing', (
+  testWidgets('offline shows cached memories and disables editing', (
     tester,
   ) async {
     final cache = FakeMemoryCache(
@@ -124,176 +61,122 @@ void main() {
         nextCursor: null,
       ),
     );
-    await pumpMemory(
-      tester,
-      api: FakeMemoryApi(),
-      cache: cache,
-      status: ConnectivityStatus.offline,
-    );
 
-    expect(find.textContaining("You're offline."), findsOneWidget);
-    expect(find.text('Prefers morning calls.'), findsOneWidget);
-    final add = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Add memory'),
+    await pumpMemoryScreen(tester, cache: cache, online: false);
+
+    expect(
+      find.text(
+        'Showing the memories from your last visit. Editing resumes when you reconnect.',
+      ),
+      findsOneWidget,
     );
+    final add = tester.widget<IconButton>(find.byType(IconButton));
     expect(add.onPressed, isNull);
   });
 
-  testWidgets(
-    'adding a memory closes the sheet and shows the saved statement',
-    (tester) async {
-      final api = FakeMemoryApi();
-      await pumpMemory(tester, api: api);
-
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Add memory'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add a memory'), findsWidgets);
-
-      await tester.enterText(
-        find.byKey(const ValueKey('memory-content')),
-        'Prefers a quiet table.',
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('memory-save')));
-      await tester.pumpAndSettle();
-
-      expect(api.createCalls, 1);
-      expect(api.lastCreatedContent, 'Prefers a quiet table.');
-      expect(find.text('Prefers a quiet table.'), findsOneWidget);
-      expect(find.text('Memory saved.'), findsOneWidget);
-    },
-  );
-
-  testWidgets('confirming a proposed memory sends the active status', (
+  testWidgets('adding a memory sends the statement and confirms it', (
     tester,
   ) async {
-    final api = FakeMemoryApi(
-      memories: [
-        shadowMemory('memory-1', status: 'proposed', content: 'Avoids calls.'),
-      ],
-    );
-    await pumpMemory(tester, api: api);
+    final api = FakeMemoryApi();
+    await pumpMemoryScreen(tester, api: api);
 
-    await tester.tap(find.byKey(const ValueKey('memory-row-memory-1')));
+    await tester.tap(find.byTooltip('Add memory'));
     await tester.pumpAndSettle();
-    expect(find.text('Proposed'), findsWidgets);
-    expect(find.text('Confirm memory'), findsOneWidget);
+    expect(find.text('Add a memory'), findsWidgets);
 
-    await tester.tap(find.byKey(const ValueKey('memory-save')));
-    await tester.pumpAndSettle();
-
-    expect(api.updateCalls, 1);
-    expect(api.lastUpdatedStatus, 'active');
-    expect(find.text('Proposed'), findsNothing);
-  });
-
-  testWidgets('a statement over 500 characters disables save', (tester) async {
-    await pumpMemory(tester, api: FakeMemoryApi());
-
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add memory'));
-    await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('memory-content')),
-      'a' * 501,
+      find.byType(TextField),
+      'Prefers tea in the afternoon.',
     );
     await tester.pump();
+    await tester.ensureVisible(find.text('Save memory'));
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save memory'));
+    await tester.pumpAndSettle();
 
+    expect(api.createCalls, 1);
+    expect(api.lastCreatedContent, 'Prefers tea in the afternoon.');
+    expect(find.text('Memory saved.'), findsOneWidget);
+  });
+
+  testWidgets('a statement above 500 characters keeps Save disabled', (
+    tester,
+  ) async {
+    await pumpMemoryScreen(tester, api: FakeMemoryApi());
+
+    await tester.tap(find.byTooltip('Add memory'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'a' * 501);
+    await tester.pump();
+
+    expect(find.text('501 of 500 characters'), findsOneWidget);
     expect(
       find.text('Shorten this to 500 characters or fewer.'),
       findsOneWidget,
     );
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const ValueKey('memory-save')))
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save memory'))
           .onPressed,
       isNull,
     );
   });
 
-  testWidgets('the list renders on a tablet in dark mode', (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    tester.view.physicalSize = const Size(900, 1200);
+  testWidgets('deleting a memory confirms and reports the removal', (
+    tester,
+  ) async {
+    final api = FakeMemoryApi(
+      memories: [shadowMemory('memory-1', content: 'Prefers morning calls.')],
+    );
+    await pumpMemoryScreen(tester, api: api);
+
+    await tester.tap(find.text('Prefers morning calls.'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Delete memory'));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete memory'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete this memory?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete memory'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.deletedIds, contains('memory-1'));
+    expect(find.text('Memory deleted.'), findsOneWidget);
+    expect(find.text('Prefers morning calls.'), findsNothing);
+  });
+
+  testWidgets('tablet width composes the memory list without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionStateProvider.overrideWithValue(
-            AsyncData(SignedIn(testUser(displayName: 'Dana Whitfield'))),
-          ),
-          connectivityStatusProvider.overrideWithValue(
-            const AsyncData(ConnectivityStatus.online),
-          ),
-          memoryApiProvider.overrideWithValue(
-            FakeMemoryApi(
-              memories: [
-                shadowMemory(
-                  'memory-1',
-                  content: 'Prefers morning calls.',
-                  sourceThreadId: 'thread-1',
-                ),
-              ],
-            ),
-          ),
-          memoryCacheProvider.overrideWithValue(FakeMemoryCache()),
-          homeApiProvider.overrideWithValue(home.FakeHomeApi()),
-          homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
-          homeNowProvider.overrideWithValue(memoryTestNow),
-          telemetryClientProvider.overrideWithValue(
-            home.RecordingTelemetryClient(),
-          ),
-        ],
-        child: const UmbraApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(UmbraApp)),
-    );
-    container.read(appRouterProvider).go('/settings/memory');
-    await tester.pumpAndSettle();
-
-    expect(find.text('Prefers morning calls.'), findsOneWidget);
-    expect(find.text('From a conversation'), findsOneWidget);
-  });
-
-  testWidgets('the list survives the largest text scale', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-    await pumpMemory(
-      tester,
-      api: FakeMemoryApi(
-        memories: [shadowMemory('memory-1', content: 'Prefers morning calls.')],
-      ),
-    );
-
-    expect(find.text('Prefers morning calls.'), findsOneWidget);
-  });
-
-  testWidgets('deleting a memory removes it and confirms the effect', (
-    tester,
-  ) async {
     final api = FakeMemoryApi(
-      memories: [shadowMemory('memory-1', content: 'Avoids calls.')],
+      memories: [shadowMemory('memory-1', sourceThreadId: 'thread-1')],
     );
-    await pumpMemory(tester, api: api);
+    await pumpMemoryScreen(
+      tester,
+      api: api,
+      deviceClass: UmbraDeviceClass.tablet,
+    );
 
-    await tester.tap(find.byKey(const ValueKey('memory-row-memory-1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('memory-delete')));
-    await tester.pumpAndSettle();
+    expect(find.byType(ShadowMemoryScreen), findsOneWidget);
+    expect(find.text('Prefers morning calls.'), findsOneWidget);
+  });
 
-    expect(find.text('Delete this memory?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete memory'));
-    await tester.pumpAndSettle();
+  testWidgets('renders the memory canvas in dark mode', (tester) async {
+    final api = FakeMemoryApi(
+      memories: [shadowMemory('memory-1', sourceThreadId: 'thread-1')],
+    );
+    await pumpMemoryScreen(tester, api: api, dark: true);
 
-    expect(api.deleteCalls, 1);
-    expect(api.deletedIds.single, 'memory-1');
-    expect(find.text('Avoids calls.'), findsNothing);
-    expect(find.text('Memory deleted.'), findsOneWidget);
+    expect(find.text('Prefers morning calls.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

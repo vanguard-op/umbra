@@ -1,231 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/app/app.dart';
-import 'package:umbra/app/router/app_router.dart';
 import 'package:umbra/core/api/api_failure.dart';
-import 'package:umbra/core/connectivity/connectivity_monitor.dart';
-import 'package:umbra/core/session/session_providers.dart';
-import 'package:umbra/core/session/session_state.dart';
-import 'package:umbra/core/telemetry/telemetry_providers.dart';
-import 'package:umbra/features/home/data/home_providers.dart';
-import 'package:umbra/features/policy/data/policy_providers.dart';
+import 'package:umbra/core/widgets/umbra_kit.dart';
+import 'package:umbra/theme/generated/umbra_tokens.dart';
 
-import '../../core/support/fakes.dart';
-import '../home/support/home_fakes.dart' as home;
+import 'support/editor_harness.dart';
 import 'support/policy_fakes.dart';
 
-Future<home.RecordingTelemetryClient> pumpEditor(
-  WidgetTester tester, {
-  required FakePolicyApi api,
-  required String location,
-  Size size = const Size(390, 844),
-}) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  final telemetry = home.RecordingTelemetryClient();
-
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        sessionStateProvider.overrideWithValue(
-          AsyncData(SignedIn(testUser(displayName: 'Dana Whitfield'))),
-        ),
-        connectivityStatusProvider.overrideWithValue(
-          const AsyncData(ConnectivityStatus.online),
-        ),
-        policyApiProvider.overrideWithValue(api),
-        policyCacheProvider.overrideWithValue(FakePolicyCache()),
-        homeApiProvider.overrideWithValue(home.FakeHomeApi()),
-        homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
-        homeNowProvider.overrideWithValue(policyTestNow),
-        telemetryClientProvider.overrideWithValue(telemetry),
-      ],
-      child: const UmbraApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(UmbraApp)),
-  );
-  container.read(appRouterProvider).go(location);
-  await tester.pumpAndSettle();
-  return telemetry;
-}
-
-Future<void> chooseCategory(WidgetTester tester, String label) async {
-  await tester.tap(find.byKey(const ValueKey('rule-editor-category')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(label).last);
-  await tester.pumpAndSettle();
-}
-
 void main() {
-  testWidgets('a new rule keeps Save disabled until a category is chosen, then '
-      'creates it and emits EVT-027', (tester) async {
-    final api = FakePolicyApi();
-    final telemetry = await pumpEditor(
-      tester,
-      api: api,
-      location: '/settings/policy/new',
-    );
-
-    expect(find.text('New rule'), findsOneWidget);
-    expect(find.text('No quiet window applies.'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('rule-editor-save')))
-          .onPressed,
-      isNull,
-    );
-
-    await chooseCategory(tester, 'Purchases');
-
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('rule-editor-save')))
-          .onPressed,
-      isNotNull,
-    );
-
-    final save = find.byKey(const ValueKey('rule-editor-save'));
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-
-    expect(api.createCalls, 1);
-    expect(api.createdDrafts.single.actionCategory, 'purchases');
-    expect(api.createdDrafts.single.decision, 'ask');
-    expect(api.createdDrafts.single.scopeType, 'global');
-    expect(telemetry.events, hasLength(1));
-    expect(telemetry.events.single.name, 'policy_rule_changed');
-    expect(telemetry.events.single.properties, {
-      'actionCategory': 'purchases',
-      'decision': 'ask',
-      'scopeType': 'global',
-    });
-    // Saving returns to Policy.
-    expect(find.text('When no rule matches'), findsOneWidget);
-  });
-
-  testWidgets('quiet hours classify overnight and equal, and an incomplete '
-      'pair disables Save', (tester) async {
-    await pumpEditor(
-      tester,
-      api: FakePolicyApi(),
-      location: '/settings/policy/new',
-    );
-    await chooseCategory(tester, 'Scheduling');
-
-    final start = find.byKey(const ValueKey('rule-editor-quiet-start'));
-    final end = find.byKey(const ValueKey('rule-editor-quiet-end'));
-
-    await tester.ensureVisible(start);
-    await tester.enterText(start, '22:00');
-    await tester.enterText(end, '07:00');
-    await tester.pump();
-    expect(
-      find.text('This window runs overnight and ends the next day.'),
-      findsOneWidget,
-    );
-
-    await tester.enterText(end, '22:00');
-    await tester.pump();
-    expect(
-      find.text('Start and end match, so no quiet window applies.'),
-      findsOneWidget,
-    );
-
-    await tester.enterText(end, '');
-    await tester.pump();
-    expect(find.text('Enter both times, or leave both empty.'), findsWidgets);
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('rule-editor-save')))
-          .onPressed,
-      isNull,
-    );
-  });
-
-  testWidgets('a narrower rule for the same action warns that it wins', (
+  testWidgets('loads an existing rule into the live summary and fields', (
     tester,
   ) async {
     final api = FakePolicyApi(
       rules: [
         policyRule(
-          'friend-scheduling',
+          'rule-1',
           scopeType: 'relationship',
           scopeId: 'friendship-1',
-          actionCategory: 'scheduling',
-          decision: 'ask',
-        ),
-      ],
-      scopes: policyScopes(friendships: {'friendship-1': 'Ravi Menon'}),
-    );
-
-    await pumpEditor(tester, api: api, location: '/settings/policy/new');
-    await chooseCategory(tester, 'Scheduling');
-
-    expect(find.text('A more specific rule wins.'), findsOneWidget);
-    expect(find.textContaining('Ravi Menon'), findsWidgets);
-  });
-
-  testWidgets('a duplicate scope on save keeps the editor open with the '
-      'conflict notice', (tester) async {
-    final api = FakePolicyApi(writeFailure: const ConflictFailure());
-
-    await pumpEditor(tester, api: api, location: '/settings/policy/new');
-    await chooseCategory(tester, 'Messaging');
-    final save = find.byKey(const ValueKey('rule-editor-save'));
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await tester.pumpAndSettle();
-
-    expect(api.createCalls, 1);
-    expect(find.text('A rule already covers this scope.'), findsOneWidget);
-    expect(find.text('Save rule'), findsOneWidget);
-  });
-
-  testWidgets('the editor renders on a tablet in dark mode', (tester) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-
-    await pumpEditor(
-      tester,
-      api: FakePolicyApi(),
-      location: '/settings/policy/new',
-      size: const Size(900, 1200),
-    );
-
-    expect(find.text('New rule'), findsOneWidget);
-    expect(find.text('Rule summary'), findsOneWidget);
-    expect(find.text('Quiet hours'), findsOneWidget);
-  });
-
-  testWidgets('a missing rule explains that it no longer exists', (
-    tester,
-  ) async {
-    await pumpEditor(
-      tester,
-      api: FakePolicyApi(getFailure: const NotFoundFailure()),
-      location: '/settings/policy/gone',
-    );
-
-    expect(find.text('This rule no longer exists.'), findsOneWidget);
-    expect(find.text('Back to policy'), findsWidgets);
-  });
-
-  testWidgets('editing a rule loads its fields and deletes it with EVT-027', (
-    tester,
-  ) async {
-    final api = FakePolicyApi(
-      rules: [
-        policyRule(
-          'global-purchases',
           actionCategory: 'purchases',
           decision: 'ask',
           spendLimitCents: 5000,
@@ -233,32 +24,225 @@ void main() {
           quietEnd: '07:00',
         ),
       ],
+      scopes: policyScopes(friendships: {'friendship-1': 'Ravi Menon'}),
     );
-    final telemetry = await pumpEditor(
+
+    await pumpRuleEditor(tester, ruleId: 'rule-1', api: api);
+
+    expect(find.text('Ask me first for Purchases'), findsOneWidget);
+    expect(find.text('Friend — Ravi Menon'), findsOneWidget);
+    expect(find.text('5000'), findsOneWidget);
+    expect(
+      find.text('This window runs overnight and ends the next day.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Times use your time zone (Europe/London).'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the decision control updates the summary and saves', (
+    tester,
+  ) async {
+    final api = FakePolicyApi(
+      rules: [
+        policyRule('rule-1', actionCategory: 'purchases', decision: 'ask'),
+      ],
+    );
+
+    await pumpRuleEditor(tester, ruleId: 'rule-1', api: api);
+    await tester.scrollUntilVisible(
+      find.text('Block'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Block'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Block for Purchases'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Save rule'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save rule'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('policy-page'), findsOneWidget);
+    expect(api.updatedDrafts.single.decision, 'block');
+  });
+
+  testWidgets('a new rule keeps Save disabled until a category is chosen', (
+    tester,
+  ) async {
+    await pumpRuleEditor(tester, ruleId: 'new', api: FakePolicyApi());
+
+    expect(find.text('Choose an action to see the rule.'), findsOneWidget);
+    expect(
+      tester
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save rule'))
+          .onPressed,
+      isNull,
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Messaging'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Messaging'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Save rule'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save rule'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('an invalid quiet time marks the field and disables Save', (
+    tester,
+  ) async {
+    await pumpRuleEditor(
       tester,
-      api: api,
-      location: '/settings/policy/global-purchases',
+      ruleId: 'rule-1',
+      api: FakePolicyApi(rules: [policyRule('rule-1')]),
     );
 
-    expect(find.text('Edit rule'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      fieldWithLabel('Start'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(fieldWithLabel('Start'), '25:00');
+    await tester.pump();
 
-    final delete = find.widgetWithText(OutlinedButton, 'Delete rule');
-    await tester.ensureVisible(delete);
-    await tester.tap(delete);
+    expect(find.text('Enter both times, or leave both empty.'), findsWidgets);
+
+    await tester.scrollUntilVisible(
+      find.text('Save rule'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save rule'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('a more specific rule shows the conflict notice', (tester) async {
+    final api = FakePolicyApi(
+      rules: [
+        policyRule('rule-1', actionCategory: 'messaging'),
+        policyRule(
+          'rule-2',
+          scopeType: 'relationship',
+          scopeId: 'friendship-1',
+          actionCategory: 'messaging',
+          decision: 'block',
+        ),
+      ],
+      scopes: policyScopes(friendships: {'friendship-1': 'Ravi Menon'}),
+    );
+
+    await pumpRuleEditor(tester, ruleId: 'rule-1', api: api);
+
+    expect(find.text('A more specific rule wins.'), findsOneWidget);
+    expect(
+      find.text(
+        'Ravi Menon is more specific for Messaging. This rule still applies everywhere that one does not.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a rejected save keeps the values and explains the conflict', (
+    tester,
+  ) async {
+    final api = FakePolicyApi(
+      rules: [policyRule('rule-1', actionCategory: 'purchases')],
+      writeFailure: const ConflictFailure(),
+    );
+
+    await pumpRuleEditor(tester, ruleId: 'rule-1', api: api);
+    await tester.scrollUntilVisible(
+      find.text('Save rule'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save rule'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('A rule already covers this scope.'), findsOneWidget);
+    expect(
+      find.text('Change the action or the scope, then save again.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('delete asks for confirmation and returns to Policy', (
+    tester,
+  ) async {
+    final api = FakePolicyApi(
+      rules: [policyRule('rule-1', actionCategory: 'messaging')],
+    );
+
+    await pumpRuleEditor(tester, ruleId: 'rule-1', api: api);
+    await tester.scrollUntilVisible(
+      find.text('Delete rule'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Delete rule'));
     await tester.pumpAndSettle();
 
     expect(find.text('Delete this rule?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete rule'));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete rule'),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(api.deleteCalls, 1);
-    expect(api.deletedIds.single, 'global-purchases');
-    expect(telemetry.events.single.name, 'policy_rule_changed');
-    expect(telemetry.events.single.properties, {
-      'actionCategory': 'purchases',
-      'decision': 'ask',
-      'scopeType': 'global',
-    });
-    expect(find.text('When no rule matches'), findsOneWidget);
+    expect(find.text('policy-page'), findsOneWidget);
+    expect(api.deletedIds, contains('rule-1'));
+  });
+
+  testWidgets('tablet width and the dark canvas keep the editor readable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final api = FakePolicyApi(
+      rules: [
+        policyRule('rule-1', actionCategory: 'purchases', decision: 'ask'),
+      ],
+    );
+
+    await pumpRuleEditor(
+      tester,
+      ruleId: 'rule-1',
+      api: api,
+      deviceClass: UmbraDeviceClass.tablet,
+      dark: true,
+    );
+
+    expect(find.text('Ask me first for Purchases'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

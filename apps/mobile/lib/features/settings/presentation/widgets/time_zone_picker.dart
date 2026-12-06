@@ -1,169 +1,138 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/umbra_theme.dart';
+import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../theme/generated/umbra_tokens.dart';
+import '../../data/settings_providers.dart';
 
-/// Opens the searchable IANA picker for Screen 18: a sheet on phones and a
-/// dialog on wider screens (`docs/Umbra/branding.md` responsive posture).
-Future<String?> showSettingsTimeZonePicker(
-  BuildContext context, {
-  required List<String> zones,
-  required String selected,
-}) {
-  final compact =
-      umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width) ==
-      UmbraDeviceClass.mobile;
-  final content = _TimeZonePickerContent(zones: zones, selected: selected);
-
-  if (compact) {
+/// The Screen 18 time-zone select.
+///
+/// The picker reads the bundled IANA list and the owner's current zone from
+/// [settingsTimeZonesProvider], so an existing choice never disappears. It
+/// returns the chosen zone to the profile form, which owns the draft value.
+abstract final class TimeZonePicker {
+  static Future<String?> show(BuildContext context, {required String current}) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) {
-        return SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.86,
-          child: content,
-        );
-      },
+      showDragHandle: true,
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.85,
+        child: _TimeZonePickerBody(current: current),
+      ),
     );
   }
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return Dialog(
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: MediaQuery.sizeOf(context).width * 0.45,
-          height: MediaQuery.sizeOf(context).height * 0.75,
-          child: content,
-        ),
-      );
-    },
-  );
 }
 
-class _TimeZonePickerContent extends StatefulWidget {
-  const _TimeZonePickerContent({required this.zones, required this.selected});
+class _TimeZonePickerBody extends ConsumerStatefulWidget {
+  const _TimeZonePickerBody({required this.current});
 
-  final List<String> zones;
-  final String selected;
+  final String current;
 
   @override
-  State<_TimeZonePickerContent> createState() => _TimeZonePickerContentState();
+  ConsumerState<_TimeZonePickerBody> createState() =>
+      _TimeZonePickerBodyState();
 }
 
-class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
-  late final TextEditingController _search;
-  late List<String> _filtered;
-
-  @override
-  void initState() {
-    super.initState();
-    _search = TextEditingController();
-    _filtered = widget.zones;
-  }
+class _TimeZonePickerBodyState extends ConsumerState<_TimeZonePickerBody> {
+  final _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void dispose() {
-    _search.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
-  void _filter(String value) {
-    final query = value.trim().toLowerCase().replaceAll(' ', '_');
-    setState(() {
-      _filtered = query.isEmpty
-          ? widget.zones
-          : widget.zones
-                .where((zone) => zone.toLowerCase().contains(query))
-                .toList(growable: false);
-    });
+  String _label(AppLocalizations l10n, String zone) {
+    return zone == 'Etc/UTC'
+        ? l10n.timeZoneUtcLabel
+        : zone.replaceAll('_', ' ');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final inset = space.space5;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final zones = ref.watch(settingsTimeZonesProvider);
+    final query = _query.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? zones
+        : zones
+              .where(
+                (zone) =>
+                    zone.toLowerCase().contains(query) ||
+                    _label(l10n, zone).toLowerCase().contains(query),
+              )
+              .toList();
 
-    return Material(
-      color: colors.surface,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        spacing.space5,
+        spacing.space2,
+        spacing.space5,
+        spacing.space5,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              space.space5,
-              space.space5,
-              space.space5,
-              space.space3,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.timeZonePickerTitle,
-                      style: tokens.typography.heading2.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.timeZonePickerTitle,
+                  style: type.heading2.copyWith(color: colors.textPrimary),
                 ),
-                IconButton(
-                  tooltip: l10n.backLabel,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: inset),
-            child: TextField(
-              controller: _search,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: l10n.timeZoneSearchHint,
-                prefixIcon: const Icon(Icons.search),
               ),
-              onChanged: _filter,
-            ),
+              IconButton(
+                tooltip: l10n.settingsPrivacyClose,
+                icon: Icon(
+                  Icons.close,
+                  size: sizing.iconMd,
+                  color: colors.textSecondary,
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
           ),
-          SizedBox(height: space.space3),
+          SizedBox(height: spacing.space2),
+          UmbraField(
+            hint: l10n.timeZoneSearchHint,
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            onChanged: (value) => setState(() => _query = value),
+          ),
+          SizedBox(height: spacing.space3),
           Expanded(
-            child: _filtered.isEmpty
+            child: filtered.isEmpty
                 ? Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(inset),
-                      child: Text(
-                        l10n.timeZoneNoResults,
-                        textAlign: TextAlign.center,
-                        style: tokens.typography.body.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
+                    child: Text(
+                      l10n.timeZoneNoResults,
+                      textAlign: TextAlign.center,
+                      style: type.body.copyWith(color: colors.textSecondary),
                     ),
                   )
-                : ListView.builder(
-                    itemCount: _filtered.length,
+                : ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (context, index) =>
+                        Divider(height: spacing.space1, color: colors.border),
                     itemBuilder: (context, index) {
-                      final zone = _filtered[index];
-                      final selected = zone == widget.selected;
-                      return ListTile(
-                        title: Text(
-                          zone == 'Etc/UTC' ? l10n.timeZoneUtcLabel : zone,
-                        ),
+                      final zone = filtered[index];
+                      final selected = zone == widget.current;
+                      return UmbraListRow(
+                        title: _label(l10n, zone),
                         trailing: selected
-                            ? Icon(Icons.check, color: colors.dusk700)
+                            ? Icon(
+                                Icons.check,
+                                size: sizing.iconMd,
+                                color: colors.dusk700,
+                              )
                             : null,
-                        selected: selected,
                         onTap: () => Navigator.of(context).pop(zone),
                       );
                     },

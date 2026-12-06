@@ -1,113 +1,111 @@
-import { Alert } from "../../../components/primitives";
-import { sanitizeReturnPath } from "../../../lib/auth/return-path";
+import type { Metadata } from "next";
 
-import { ActionLink } from "../action-link";
+import { Alert, ButtonLink } from "@/components/primitives";
+import { BrandMark } from "@/components/shell";
+import { sanitizeReturnPath } from "@/lib/auth/return-path";
+
 import { getOnboardingCopy } from "../onboarding-copy";
+import { WelcomeOnlineNotice } from "./online-notice";
 
-import { BrandMark } from "./brand-mark";
-import { ConnectionNotice } from "./connection-notice";
+export const metadata: Metadata = {
+  title: "Welcome",
+};
 
 interface WelcomePageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  readonly searchParams: Promise<{
+    readonly next?: string | string[];
+    readonly under_age?: string | string[];
+  }>;
 }
 
-function firstValue(value: string | string[] | undefined): string | undefined {
+function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
 /**
- * Screen 1: Welcome (`/welcome`).
+ * Screen 1: Welcome (FEAT-001, Flow 1).
  *
- * The mark and the one-line promise carry the first view; the two entry actions stay quieter. A
- * signed-out deep link arrives with a sanitised `next` target, which the sign-in entry preserves.
- * The screen itself is static, so the offline state is the only live region it needs.
+ * The mark and the one-line promise own the first view at every device class. The two entry
+ * actions sit beside the promise on a wide screen and beneath it on a narrow one, with the privacy
+ * note kept quieter than either action. The route is signed-out only; middleware sends a session
+ * holder on to their destination.
  */
 export default async function WelcomePage({ searchParams }: WelcomePageProps) {
-  const copy = getOnboardingCopy();
   const params = await searchParams;
-  const rawNext = firstValue(params.next);
-  const next = sanitizeReturnPath(rawNext);
-  const linkFailed = rawNext !== undefined && next === null;
-  const ageFloor = firstValue(params.ageFloor) === "1";
+  const rawNext = first(params.next);
+  const nextPath = sanitizeReturnPath(rawNext);
+  const linkError = rawNext !== undefined && rawNext.trim().length > 0 && nextPath === null;
+  const underAge = first(params.under_age) === "1";
+  const copy = getOnboardingCopy();
 
-  const signInHref =
-    next === null
-      ? "/sign-up?mode=sign-in"
-      : `/sign-up?mode=sign-in&next=${encodeURIComponent(next)}`;
+  const nextQuery =
+    nextPath === null ? "" : `?next=${encodeURIComponent(nextPath)}`;
+  const createAccountHref = `/age${nextQuery}`;
+  const signInHref = `/sign-up?mode=sign-in${
+    nextPath === null ? "" : `&next=${encodeURIComponent(nextPath)}`
+  }`;
 
   return (
-    <main id="flow-main" className="flex min-h-svh flex-col">
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pb-10 pt-6 tablet:px-6 tablet:pt-10">
-        <div className="mx-auto grid w-full max-w-5xl gap-8 tablet:max-w-2xl desktop:max-w-5xl desktop:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] desktop:items-center desktop:gap-8">
-          <section aria-labelledby="welcome-title" className="flex flex-col items-start">
-            <div className="flex items-center gap-3 text-dusk-700">
-              <BrandMark className="size-14" />
-              <span className="font-display text-heading-1 text-text-primary">{copy.welcome.name}</span>
-            </div>
+    <section className="flex flex-1 flex-col justify-center py-8 tablet:py-7 desktop:py-8">
+      <div className="grid gap-8 desktop:grid-cols-2 desktop:items-end desktop:gap-7">
+        <div className="flex flex-col gap-6">
+          <span className="flex size-8 items-center justify-center">
+            <BrandMark className="scale-200 text-dusk-700" />
+          </span>
 
-            <h1
-              id="welcome-title"
-              className="mt-7 max-w-2xl text-balance font-display text-display-1 text-text-primary"
-            >
+          <div className="flex flex-col gap-4">
+            <h1 className="max-w-2xl text-display-1 text-text-primary">
               {copy.welcome.headline}
             </h1>
-            <p className="mt-4 max-w-xl text-pretty text-body-lg text-text-secondary">
-              {copy.welcome.lede}
-            </p>
-          </section>
+            <p className="max-w-xl text-body-lg text-text-secondary">{copy.welcome.lede}</p>
+          </div>
+        </div>
 
-          <section
-            aria-labelledby="welcome-actions-title"
-            className="flex flex-col gap-4 desktop:border-l desktop:border-border desktop:pl-8"
+        <div className="flex w-full max-w-sm flex-col gap-5 justify-self-start desktop:justify-self-end">
+          {linkError ? (
+            <Alert
+              tone="error"
+              title={copy.welcome.linkErrorTitle}
+              action={
+                <ButtonLink href="/welcome" variant="outline">
+                  {copy.welcome.linkErrorAction}
+                </ButtonLink>
+              }
+            >
+              {copy.welcome.linkErrorBody}
+            </Alert>
+          ) : null}
+
+          {underAge ? (
+            <Alert tone="warning" title={copy.welcome.ageFloorTitle}>
+              {copy.welcome.ageFloorBody}
+            </Alert>
+          ) : null}
+
+          <WelcomeOnlineNotice />
+
+          <div
+            role="group"
+            aria-label={copy.welcome.actionsLabel}
+            className="flex flex-col gap-3"
           >
-            <h2 id="welcome-actions-title" className="sr-only">
-              {copy.welcome.actionsLabel}
-            </h2>
+            <ButtonLink href={createAccountHref} className="w-full">
+              {copy.welcome.createAccount}
+            </ButtonLink>
+            <ButtonLink href={signInHref} variant="outline" className="w-full">
+              {copy.welcome.signIn}
+            </ButtonLink>
+          </div>
 
-            {linkFailed ? (
-              <Alert
-                tone="danger"
-                title={copy.welcome.linkErrorTitle}
-                action={
-                  <ActionLink href="/welcome" variant="secondary">
-                    {copy.welcome.linkErrorAction}
-                  </ActionLink>
-                }
-              >
-                {copy.welcome.linkErrorBody}
-              </Alert>
-            ) : null}
+          {nextPath === null ? null : (
+            <p className="text-caption text-text-secondary">{copy.welcome.nextHint}</p>
+          )}
 
-            {ageFloor ? (
-              <Alert tone="warning" title={copy.welcome.ageFloorTitle}>
-                {copy.welcome.ageFloorBody}
-              </Alert>
-            ) : null}
-
-            <div className="flex flex-col gap-3">
-              <ActionLink href="/age" fullWidth>
-                {copy.welcome.createAccount}
-              </ActionLink>
-              <ActionLink href={signInHref} variant="secondary" fullWidth>
-                {copy.welcome.signIn}
-              </ActionLink>
-            </div>
-
-            {next === null ? null : (
-              <p className="text-caption text-text-secondary">{copy.welcome.nextHint}</p>
-            )}
-
-            <p className="border-t border-border pt-4 text-caption text-text-secondary">
-              {copy.welcome.privacyNote}
-            </p>
-          </section>
+          <p className="border-t border-border pt-5 text-caption text-text-secondary">
+            {copy.welcome.privacyNote}
+          </p>
         </div>
       </div>
-
-      <ConnectionNotice
-        title={copy.welcome.offlineTitle}
-        body={copy.welcome.offlineBody}
-      />
-    </main>
+    </section>
   );
 }

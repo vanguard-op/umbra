@@ -183,6 +183,7 @@ async def create_action(
     owner_user_id: str,
     actor_shadow_id: str,
     description: str = "Email the venue about the seating plan.",
+    status: ActionStatus = ActionStatus.PROPOSED,
 ) -> Action:
     action = Action(
         id=str(uuid4()),
@@ -193,7 +194,7 @@ async def create_action(
         target_service=TargetService.EMAIL,
         description=description,
         risk_level=RiskLevel.LOW,
-        status=ActionStatus.PROPOSED,
+        status=status,
         reversible=True,
         cost_cents=0,
         created_at=NOW,
@@ -240,6 +241,7 @@ async def create_report(
     category: ReportCategory = ReportCategory.HARASSMENT,
     status: ReportStatus = ReportStatus.OPEN,
     detail: str = "The agent kept pressuring me after I asked it to stop.",
+    created_at: datetime = NOW,
     resolved_at: datetime | None = None,
 ) -> Report:
     report = Report(
@@ -253,7 +255,7 @@ async def create_report(
         category=category,
         detail=detail,
         status=status,
-        created_at=NOW,
+        created_at=created_at,
         resolved_at=resolved_at,
     )
     async with database.session() as session:

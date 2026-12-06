@@ -1,0 +1,6 @@
+.ring:focus-visible {
+  outline-style: solid;
+  outline-width: var(--umbra-focus-width);
+  outline-offset: var(--umbra-focus-offset);
+  outline-color: var(--umbra-focus-color);
+}

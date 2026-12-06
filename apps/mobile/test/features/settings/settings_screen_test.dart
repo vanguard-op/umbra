@@ -1,197 +1,127 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/app/app.dart';
-import 'package:umbra/app/router/app_router.dart';
 import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/core/api/api_models.dart';
-import 'package:umbra/core/connectivity/connectivity_monitor.dart';
-import 'package:umbra/core/session/session_providers.dart';
-import 'package:umbra/core/session/session_state.dart';
-import 'package:umbra/core/telemetry/telemetry_providers.dart';
-import 'package:umbra/features/home/data/home_providers.dart';
-import 'package:umbra/features/memory/data/memory_providers.dart';
-import 'package:umbra/features/policy/data/policy_providers.dart';
-import 'package:umbra/features/settings/data/settings_providers.dart';
+import 'package:umbra/core/widgets/umbra_kit.dart';
+import 'package:umbra/features/settings/data/settings_models.dart';
+import 'package:umbra/features/settings/presentation/settings_screen.dart';
+import 'package:umbra/theme/generated/umbra_tokens.dart';
 
-import '../../core/support/fakes.dart';
-import '../home/support/home_fakes.dart' as home;
-import '../memory/support/memory_fakes.dart';
-import '../policy/support/policy_fakes.dart';
+import 'support/screen_harness.dart';
 import 'support/settings_fakes.dart';
 
-Future<FakeSessionStore> pumpSettings(
-  WidgetTester tester, {
-  required FakeSettingsApi api,
-  FakeSettingsCache? cache,
-  ConnectivityStatus status = ConnectivityStatus.online,
-}) async {
-  tester.view.physicalSize = const Size(390, 844);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  final store = FakeSessionStore(
-    tokens: AuthTokens(
-      accessToken: 'access',
-      refreshToken: 'refresh',
-      expiresAt: DateTime.utc(2030, 1, 1),
-    ),
-    user: settingsUser(),
-  );
-
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        sessionStateProvider.overrideWithValue(
-          AsyncData(SignedIn(settingsUser())),
-        ),
-        sessionStoreProvider.overrideWithValue(store),
-        connectivityStatusProvider.overrideWithValue(AsyncData(status)),
-        settingsApiProvider.overrideWithValue(api),
-        settingsCacheProvider.overrideWithValue(
-          cache ?? FakeSettingsCache(profile: settingsUser()),
-        ),
-        policyApiProvider.overrideWithValue(FakePolicyApi()),
-        policyCacheProvider.overrideWithValue(FakePolicyCache()),
-        memoryApiProvider.overrideWithValue(FakeMemoryApi()),
-        memoryCacheProvider.overrideWithValue(FakeMemoryCache()),
-        homeApiProvider.overrideWithValue(home.FakeHomeApi()),
-        homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
-        homeNowProvider.overrideWithValue(settingsTestNow),
-        telemetryClientProvider.overrideWithValue(
-          home.RecordingTelemetryClient(),
-        ),
-      ],
-      child: const UmbraApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(UmbraApp)),
-  );
-  container.read(appRouterProvider).go('/settings');
-  await tester.pumpAndSettle();
-  return store;
-}
-
 void main() {
-  testWidgets('the profile block owns the first view above the controls', (
-    tester,
-  ) async {
-    await pumpSettings(tester, api: FakeSettingsApi());
+  testWidgets('renders the profile block and control paths', (tester) async {
+    await pumpSettingsScreen(tester, api: FakeSettingsApi());
 
     expect(find.text('Your profile'), findsOneWidget);
-    expect(find.text('dana@example.com'), findsOneWidget);
     expect(find.text('Dana Whitfield'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Your profile')).dy,
-      lessThan(tester.getTopLeft(find.text('Controls')).dy),
-    );
+    expect(find.text('dana@example.com'), findsOneWidget);
+    expect(find.text('Policy'), findsOneWidget);
     expect(find.text('Shadow memory'), findsOneWidget);
     expect(find.text('Privacy and data'), findsOneWidget);
+    expect(find.text('Connections'), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Registered devices'), findsOneWidget);
+  });
+
+  testWidgets('saving the profile sends the draft and confirms', (
+    tester,
+  ) async {
+    final api = FakeSettingsApi();
+    await pumpSettingsScreen(tester, api: api);
+
+    await tester.enterText(find.byType(TextField).first, 'Dana Updated');
+    await tester.scrollUntilVisible(
+      find.text('Save profile'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save profile'));
+    await tester.pumpAndSettle();
+
+    expect(api.lastDisplayName, 'Dana Updated');
+    expect(find.text('Profile saved.'), findsOneWidget);
   });
 
   testWidgets('an empty display name marks the field and disables Save', (
     tester,
   ) async {
-    await pumpSettings(tester, api: FakeSettingsApi());
+    await pumpSettingsScreen(tester, api: FakeSettingsApi());
 
-    await tester.enterText(find.byKey(const ValueKey('settings-name')), '');
+    await tester.enterText(find.byType(TextField).first, '');
     await tester.pump();
 
     expect(find.text('Enter the name friends will see.'), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const ValueKey('settings-save')))
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save profile'))
           .onPressed,
       isNull,
     );
   });
 
-  testWidgets('saving the profile updates the owner and confirms it', (
-    tester,
-  ) async {
-    final api = FakeSettingsApi();
-    await pumpSettings(tester, api: api);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('settings-name')),
-      'Dana W.',
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('settings-save')));
-    await tester.pumpAndSettle();
-
-    expect(api.writeCalls, 1);
-    expect(api.lastDisplayName, 'Dana W.');
-    expect(find.text('Profile saved.'), findsOneWidget);
-  });
-
-  testWidgets('offline shows cached values and disables Save', (tester) async {
-    await pumpSettings(
-      tester,
-      api: FakeSettingsApi(),
-      cache: FakeSettingsCache(profile: settingsUser()),
-      status: ConnectivityStatus.offline,
-    );
-
-    expect(find.textContaining("You're offline."), findsOneWidget);
-    expect(find.text('Dana Whitfield'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('settings-save')))
-          .onPressed,
-      isNull,
-    );
-  });
-
-  testWidgets(
-    'a failed profile read stays inline while the profile is usable',
-    (tester) async {
-      await pumpSettings(
-        tester,
-        api: FakeSettingsApi(readFailure: const NetworkFailure()),
-      );
-
-      expect(
-        find.text(
-          'Settings could not load. Check your connection and try again.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Your profile'), findsOneWidget);
-    },
-  );
-
-  testWidgets('the Policy path opens Screen 12', (tester) async {
-    await pumpSettings(tester, api: FakeSettingsApi());
-
-    final policy = find.text('Policy');
-    await tester.ensureVisible(policy);
-    await tester.tap(policy);
-    await tester.pumpAndSettle();
-
-    expect(find.text('When no rule matches'), findsOneWidget);
-  });
-
-  testWidgets('the privacy link opens the data controls and keeps the choice', (
+  testWidgets('offline shows cached values and disables the save', (
     tester,
   ) async {
     final cache = FakeSettingsCache(profile: settingsUser());
-    await pumpSettings(tester, api: FakeSettingsApi(), cache: cache);
+    await pumpSettingsScreen(tester, cache: cache, online: false);
 
-    final privacy = find.text('Privacy and data');
-    await tester.ensureVisible(privacy);
-    await tester.tap(privacy);
+    expect(
+      find.text(
+        'Showing the values from your last visit. Changes cannot save until you reconnect.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).readOnly,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save profile'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('a failed settings read stays inline with a retry', (
+    tester,
+  ) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(readFailure: const NetworkFailure()),
+      cache: FakeSettingsCache(profile: settingsUser()),
+    );
+
+    expect(
+      find.text(
+        'Settings could not load. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Dana Whitfield'), findsOneWidget);
+  });
+
+  testWidgets('the privacy sheet stores the analytics choice', (tester) async {
+    final cache = FakeSettingsCache();
+    await pumpSettingsScreen(tester, cache: cache);
+
+    await tester.scrollUntilVisible(
+      find.text('Privacy and data'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Privacy and data'));
     await tester.pumpAndSettle();
 
     expect(find.text('Share anonymous product analytics'), findsOneWidget);
-    await tester.tap(find.text('Share anonymous product analytics'));
+    await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
-    expect(cache.consent, isTrue);
     expect(cache.consentWrites, 1);
     expect(
       find.text('Analytics preference saved on this device.'),
@@ -199,76 +129,360 @@ void main() {
     );
   });
 
-  testWidgets('the profile and controls render on a tablet in dark mode', (
+  testWidgets('the time zone picker updates the profile draft', (tester) async {
+    await pumpSettingsScreen(tester, api: FakeSettingsApi());
+
+    await tester.scrollUntilVisible(
+      find.text('UTC'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('UTC'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose a time zone'), findsOneWidget);
+    await tester.tap(find.text('Europe/London'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Europe/London'), findsOneWidget);
+  });
+
+  testWidgets('loading shows profile skeletons and a disabled save', (
     tester,
   ) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    tester.view.physicalSize = const Size(900, 1200);
+    final api = _PendingSettingsApi();
+    await pumpSettingsScreen(tester, api: api, settle: false);
+
+    expect(find.bySemanticsLabel('Loading settings'), findsOneWidget);
+    expect(find.byType(UmbraSkeleton), findsWidgets);
+    expect(
+      tester
+          .widget<UmbraButton>(find.widgetWithText(UmbraButton, 'Save profile'))
+          .onPressed,
+      isNull,
+    );
+
+    api.completer.complete(settingsUser());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('tablet width composes profile beside notifications', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionStateProvider.overrideWithValue(
-            AsyncData(SignedIn(settingsUser())),
-          ),
-          sessionStoreProvider.overrideWithValue(FakeSessionStore()),
-          connectivityStatusProvider.overrideWithValue(
-            const AsyncData(ConnectivityStatus.online),
-          ),
-          settingsApiProvider.overrideWithValue(FakeSettingsApi()),
-          settingsCacheProvider.overrideWithValue(
-            FakeSettingsCache(profile: settingsUser()),
-          ),
-          policyApiProvider.overrideWithValue(FakePolicyApi()),
-          policyCacheProvider.overrideWithValue(FakePolicyCache()),
-          memoryApiProvider.overrideWithValue(FakeMemoryApi()),
-          memoryCacheProvider.overrideWithValue(FakeMemoryCache()),
-          homeApiProvider.overrideWithValue(home.FakeHomeApi()),
-          homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
-          homeNowProvider.overrideWithValue(settingsTestNow),
-          telemetryClientProvider.overrideWithValue(
-            home.RecordingTelemetryClient(),
-          ),
-        ],
-        child: const UmbraApp(),
-      ),
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(),
+      deviceClass: UmbraDeviceClass.tablet,
     );
-    await tester.pumpAndSettle();
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(UmbraApp)),
-    );
-    container.read(appRouterProvider).go('/settings');
-    await tester.pumpAndSettle();
 
-    expect(find.text('Your profile'), findsOneWidget);
-    expect(find.text('Controls'), findsOneWidget);
-    expect(find.text('Sign out'), findsWidgets);
+    final profile = tester.getTopLeft(find.text('Your profile'));
+    final notifications = tester.getTopLeft(find.text('Notifications'));
+    expect(profile.dx, lessThan(notifications.dx));
+    expect(profile.dy, notifications.dy);
+    expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
-  testWidgets('the composed settings screen survives the largest text scale', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-    await pumpSettings(tester, api: FakeSettingsApi());
+  testWidgets('renders the settings canvas in dark mode', (tester) async {
+    await pumpSettingsScreen(tester, api: FakeSettingsApi(), dark: true);
 
     expect(find.text('Your profile'), findsOneWidget);
     expect(find.text('Dana Whitfield'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('sign out clears the stored credential', (tester) async {
-    final store = await pumpSettings(tester, api: FakeSettingsApi());
+  testWidgets('notification defaults render when no preference is saved', (
+    tester,
+  ) async {
+    await pumpSettingsScreen(tester, api: FakeSettingsApi(notification: null));
 
-    final signOut = find.widgetWithText(OutlinedButton, 'Sign out');
-    await tester.ensureVisible(signOut);
-    await tester.tap(signOut);
+    expect(
+      find.text(
+        "You haven't set a digest yet. These defaults apply until you save.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+    expect(
+      tester
+          .widget<UmbraButton>(
+            find.widgetWithText(UmbraButton, 'Save notifications'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('equal quiet times show that no window applies', (tester) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(
+        notification: settingsPreference(
+          quietStart: '22:00',
+          quietEnd: '22:00',
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Start and end match, so no quiet window applies.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<UmbraButton>(
+            find.widgetWithText(UmbraButton, 'Save notifications'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('an overnight quiet window is called out', (tester) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(
+        notification: settingsPreference(
+          quietStart: '22:00',
+          quietEnd: '07:00',
+        ),
+      ),
+    );
+
+    expect(
+      find.text('Quiet hours run overnight and end the next day.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('one quiet field set marks the field and disables Save', (
+    tester,
+  ) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(notification: settingsPreference()),
+    );
+
+    final startField = find.byType(TextField).at(1);
+    await tester.ensureVisible(startField);
+    await tester.enterText(startField, '22:00');
+    await tester.pump();
+
+    expect(find.text('Set both times or leave both empty.'), findsOneWidget);
+    expect(
+      tester
+          .widget<UmbraButton>(
+            find.widgetWithText(UmbraButton, 'Save notifications'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('saving notifications shows progress and then confirms', (
+    tester,
+  ) async {
+    final api = _PendingNotificationWriteApi();
+    await pumpSettingsScreen(tester, api: api);
+
+    await tester.scrollUntilVisible(
+      find.text('Save notifications'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save notifications'));
+    await tester.pump();
+
+    final saving = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, 'Save notifications'),
+    );
+    expect(saving.loading, isTrue);
+
+    api.completer.complete(settingsPreference(digestHour: 9));
     await tester.pumpAndSettle();
 
-    expect(store.current, isNull);
+    expect(api.notificationWriteCalls, 1);
+    expect(api.lastSavedNotification?.channels, 'push');
+    expect(find.text('Notification settings saved.'), findsOneWidget);
   });
+
+  testWidgets('a failed notification save stays inline', (tester) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(notificationWriteFailure: const NetworkFailure()),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Save notifications'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save notifications'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Your notification settings could not be saved.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed notification read keeps the profile usable', (
+    tester,
+  ) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(notificationReadFailure: const NetworkFailure()),
+    );
+
+    expect(find.text('Notification settings could not load.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Dana Whitfield'), findsOneWidget);
+  });
+
+  testWidgets('the device section loads skeleton rows', (tester) async {
+    final api = _PendingPasskeysApi();
+    await pumpSettingsScreen(tester, api: api, settle: false);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.bySemanticsLabel('Loading registered devices'), findsOneWidget);
+
+    api.completer.complete(const PasskeyCredentialPage(items: []));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('an empty device list explains the email-code fallback', (
+    tester,
+  ) async {
+    await pumpSettingsScreen(tester, api: FakeSettingsApi(passkeys: const []));
+
+    expect(find.text('No device registered'), findsOneWidget);
+    expect(
+      find.text('Sign-in uses a one-time email code until you add a passkey.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed device read stays inline with a retry', (tester) async {
+    await pumpSettingsScreen(
+      tester,
+      api: FakeSettingsApi(passkeysReadFailure: const NetworkFailure()),
+    );
+
+    expect(find.text('Registered devices could not load.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('a never-used passkey shows its registration time', (
+    tester,
+  ) async {
+    final passkey = settingsPasskey(
+      createdAt: DateTime.utc(2026, 2, 1, 9),
+      lastUsedAt: DateTime.utc(2026, 2, 1, 9),
+    );
+    await pumpSettingsScreen(tester, api: FakeSettingsApi(passkeys: [passkey]));
+
+    expect(find.textContaining('Never used. Registered'), findsOneWidget);
+  });
+
+  testWidgets('removing a device confirms and drops the row', (tester) async {
+    final api = FakeSettingsApi(
+      passkeys: [
+        settingsPasskey(
+          id: 'passkey-1',
+          createdAt: DateTime.utc(2026, 2, 1, 9),
+          lastUsedAt: DateTime.utc(2026, 3, 1, 9),
+        ),
+      ],
+    );
+    await pumpSettingsScreen(tester, api: api);
+
+    await tester.scrollUntilVisible(
+      find.byTooltip('Remove device'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byTooltip('Remove device'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Remove this device?'), findsOneWidget);
+    await tester.tap(find.text('Remove device'));
+    await tester.pumpAndSettle();
+
+    expect(api.passkeyRemoveCalls, 1);
+    expect(api.lastRemovedPasskeyId, 'passkey-1');
+    expect(find.text('Device removed.'), findsOneWidget);
+    expect(find.text('No device registered'), findsOneWidget);
+  });
+
+  testWidgets('offline device and notification reads are read-only', (
+    tester,
+  ) async {
+    final cache = FakeSettingsCache(
+      profile: settingsUser(),
+      notification: settingsPreference(quietStart: '22:00', quietEnd: '07:00'),
+      passkeys: [settingsPasskey()],
+    );
+    await pumpSettingsScreen(tester, cache: cache, online: false);
+
+    expect(find.textContaining('Never used. Registered'), findsOneWidget);
+    expect(find.byTooltip('Remove device'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).readOnly,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<UmbraButton>(
+            find.widgetWithText(UmbraButton, 'Save notifications'),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
+}
+
+class _PendingSettingsApi extends FakeSettingsApi {
+  final completer = Completer<User>();
+
+  @override
+  Future<User> currentUser() => completer.future;
+}
+
+class _PendingNotificationWriteApi extends FakeSettingsApi {
+  final completer = Completer<NotificationPreference>();
+
+  @override
+  Future<NotificationPreference> putNotificationPreference({
+    required int digestHour,
+    required String channels,
+    String? quietStart,
+    String? quietEnd,
+  }) {
+    notificationWriteCalls++;
+    final saved = NotificationPreference(
+      digestHour: digestHour,
+      channels: channels,
+      quietStart: quietStart,
+      quietEnd: quietEnd,
+    );
+    lastSavedNotification = saved;
+    return completer.future;
+  }
+}
+
+class _PendingPasskeysApi extends FakeSettingsApi {
+  final completer = Completer<PasskeyCredentialPage>();
+
+  @override
+  Future<PasskeyCredentialPage> listPasskeys({String? cursor, int? limit}) {
+    passkeyReadCalls++;
+    return completer.future;
+  }
 }

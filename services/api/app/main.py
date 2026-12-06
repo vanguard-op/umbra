@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.errors import register_exception_handlers
+from app.gateway.assetlinks import router as assetlinks_router
 from app.gateway.health import router as health_router
 from app.gateway.idempotency import IdempotencyStore
 from app.gateway.middleware import RequestContextMiddleware
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
 
     app.include_router(health_router)
+    app.include_router(assetlinks_router)
     app.include_router(owner_router, prefix="/v1")
     app.include_router(admin_router, prefix="/v1/admin")
     app.include_router(internal_router)

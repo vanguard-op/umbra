@@ -1,10 +1,13 @@
-"""Case read, resolution, and safety hold decisions (C-002; FEAT-011, FEAT-014).
+"""Case queue, metrics, enforcement, and audit reads (C-002; FEAT-011, FEAT-014).
 
 One case assembles the report, its hold, thread transcript, participants, action
-history, friendship, reporter, owner, and shadow for Screen 21. Resolution and a
-hold decision are privileged: each writes its append-only audit entry through
-``app.audit.service`` inside the same unit of work, so an unavailable audit store
-rolls the decision back instead of leaving an unaudited action behind.
+history, friendship, reporter, owner, and shadow for Screen 21. The queue, the
+dashboard counts, and the audit log are read projections over the stores their
+owning modules publish. Resolution, a hold decision, a suspension, and a warning
+are privileged: each writes its append-only audit entry through
+``app.audit.service`` inside the same unit of work, before the effect, so an
+unavailable audit store rolls the decision back instead of leaving an unaudited
+action behind.
 """
 
 from __future__ import annotations
@@ -13,18 +16,29 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.actions.schemas import ActionModel
 from app.admin.events import AdminAnalytics
 from app.admin.repository import AdminCaseRepository
 from app.admin.schemas import (
+    AdminActionRequest,
     AdminCaseDetail,
     AdminHoldDecisionRequest,
+    AdminMetrics,
+    AdminReportQueueQuery,
     AdminReportResolutionRequest,
     AdminUserView,
+    AuditExport,
 )
 from app.audit import service as audit_service
-from app.audit.schemas import AuditEntry
+from app.audit.repository import AuditQueryError
+from app.audit.schemas import (
+    AuditEntry,
+    AuditEventPage,
+    AuditEventRead,
+    AuditQuery,
+)
 from app.conversations.safety_jobs import SafetyJobQueue, SafetyJobsUnavailable
 from app.conversations.schemas import (
     MessageHoldModel,
@@ -36,6 +50,7 @@ from app.conversations.schemas import (
 from app.errors import ProblemException
 from app.friends.schemas import FriendshipModel
 from app.gateway.principal import Principal
+from app.identity.schemas import UserRead
 from app.persistence.database import Database
 from app.persistence.models.actions import Action
 from app.persistence.models.conversations import (
@@ -51,12 +66,16 @@ from app.persistence.models.enums import (
     ParticipantRole,
     ReportSource,
     ReportStatus,
+    ShadowStatus,
     ThreadKind,
+    UserStatus,
 )
 from app.persistence.models.identity import Shadow, User
 from app.persistence.models.safety import Report
 from app.persistence.models.social import Friendship
-from app.safety.schemas import ReportRead
+from app.safety.pagination import ReportCursorError, encode_cursor
+from app.safety.schemas import ReportPage, ReportRead
+from app.shadows.schemas import ShadowRead
 
 _RESOLUTION_ACTION = {
     "resolved": "resolve_report",
@@ -67,6 +86,7 @@ _HOLD_DECISION_ACTION = {
     "blocked": "block_message_hold",
 }
 _DECIDED = frozenset({ReportStatus.RESOLVED, ReportStatus.DISMISSED})
+_WARN_ACTION = "warn_user"
 _AUDIT_UNAVAILABLE = (
     "The audit store is unavailable, so the privileged action was not recorded."
 )
@@ -183,7 +203,7 @@ def _admin_user(row: User) -> AdminUserView:
 
 
 class AdminCaseService:
-    """Read one case and perform the two Phase 1 enforcement writes."""
+    """Read the console's projections and perform its audited enforcement writes."""
 
     def __init__(
         self,
@@ -197,6 +217,60 @@ class AdminCaseService:
         self._safety = safety
         self._analytics = analytics or AdminAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
+
+    async def list_reports(self, *, query: AdminReportQueueQuery) -> ReportPage:
+        """Read one oldest-first page of the case queue (Screen 20)."""
+        try:
+            async with self._database.session() as session:
+                rows = await AdminCaseRepository(session).list_reports(
+                    status=query.status,
+                    category=query.category,
+                    cursor=query.cursor,
+                    limit=query.limit,
+                )
+        except ReportCursorError as exc:
+            raise _bad_cursor("The case cursor is not readable.") from exc
+        items = list(rows[: query.limit])
+        next_cursor = encode_cursor(items[-1]) if len(rows) > query.limit else None
+        return ReportPage(
+            items=[_report_model(row) for row in items],
+            next_cursor=next_cursor,
+        )
+
+    async def metrics(self) -> AdminMetrics:
+        """Compute the dashboard counts the queue screen shows (Screen 20)."""
+        async with self._database.session() as session:
+            repository = AdminCaseRepository(session)
+            open_reports = await repository.count_open_reports()
+            safety_holds = await repository.count_held_holds()
+            failed_actions = await repository.count_failed_actions()
+        return AdminMetrics(
+            open_reports=open_reports,
+            safety_holds=safety_holds,
+            failed_actions=failed_actions,
+            generated_at=self._clock(),
+        )
+
+    async def list_audit_events(self, *, query: AuditQuery) -> AuditEventPage:
+        """Read one newest-first page of the privileged-action log (Screen 22)."""
+        async with self._database.session() as session:
+            try:
+                return await audit_service.query_events(session, query)
+            except AuditQueryError as exc:
+                raise _bad_audit_query(exc) from exc
+
+    async def export_audit_events(self, *, query: AuditQuery) -> AuditExport:
+        """Read the filtered audit range up to the export cap (Screen 22)."""
+        async with self._database.session() as session:
+            try:
+                items, truncated = await audit_service.export_events(session, query)
+            except AuditQueryError as exc:
+                raise _bad_audit_query(exc) from exc
+        return AuditExport(
+            items=items,
+            truncated=truncated,
+            generated_at=self._clock(),
+        )
 
     async def get_case(self, *, report_id: str, actor: Principal) -> AdminCaseDetail:
         """Assemble one case, or answer 404 when it is not visible."""
@@ -312,6 +386,121 @@ class AdminCaseService:
             hold.reviewed_at = now
         return _hold_model(hold)
 
+    async def suspend_shadow(
+        self,
+        *,
+        shadow_id: str,
+        payload: AdminActionRequest,
+        actor: Principal,
+    ) -> ShadowRead:
+        """Stop a shadow from sending or acting, audited first (FEAT-014).
+
+        ``Shadow.status`` has no separate suspended member; ``revoked`` is the
+        server-owned value that stops the shadow. The audit entry is written and
+        flushed before the status changes, so a failed audit leaves the shadow
+        untouched (NFR-021).
+        """
+        async with self._database.unit_of_work() as unit:
+            repository = AdminCaseRepository(unit.session)
+            shadow = await repository.get_shadow_by_id(shadow_id)
+            if shadow is None:
+                raise _shadow_not_found()
+            if shadow.status is ShadowStatus.REVOKED:
+                raise _shadow_already_suspended()
+            await self._audit(
+                unit.session,
+                actor=actor,
+                action=audit_service.ACTION_SUSPEND_SHADOW,
+                target_type=AuditTargetType.SHADOW,
+                target_id=shadow.id,
+                reason=payload.reason,
+            )
+            shadow.status = ShadowStatus.REVOKED
+        return ShadowRead.model_validate(shadow)
+
+    async def suspend_user(
+        self,
+        *,
+        user_id: str,
+        payload: AdminActionRequest,
+        actor: Principal,
+    ) -> UserRead:
+        """Suspend an account, audited first (FEAT-014, Flow 6 alternate path A).
+
+        Support can read the case through this module's read routes but only a
+        Trust and Safety route dependency reaches this method.
+        """
+        async with self._database.unit_of_work() as unit:
+            repository = AdminCaseRepository(unit.session)
+            user = await repository.get_user(user_id)
+            if user is None:
+                raise _user_not_found()
+            if user.status is UserStatus.DELETED:
+                raise _user_already_closed()
+            if user.status is UserStatus.SUSPENDED:
+                raise _user_already_suspended()
+            await self._audit(
+                unit.session,
+                actor=actor,
+                action=audit_service.ACTION_SUSPEND_USER,
+                target_type=AuditTargetType.USER,
+                target_id=user.id,
+                reason=payload.reason,
+            )
+            user.status = UserStatus.SUSPENDED
+        return UserRead.model_validate(user)
+
+    async def warn_user(
+        self,
+        *,
+        user_id: str,
+        payload: AdminActionRequest,
+        actor: Principal,
+    ) -> AuditEventRead:
+        """Record a warning; the audit entry is the only stored record (FEAT-014)."""
+        async with self._database.unit_of_work() as unit:
+            repository = AdminCaseRepository(unit.session)
+            user = await repository.get_user(user_id)
+            if user is None:
+                raise _user_not_found()
+            return await self._audit(
+                unit.session,
+                actor=actor,
+                action=_WARN_ACTION,
+                target_type=AuditTargetType.USER,
+                target_id=user.id,
+                reason=payload.reason,
+            )
+
+    async def _audit(
+        self,
+        session: AsyncSession,
+        *,
+        actor: Principal,
+        action: str,
+        target_type: AuditTargetType,
+        target_id: str,
+        reason: str,
+    ) -> AuditEventRead:
+        """Write the privileged action's entry before its effect.
+
+        The entry is flushed inside the caller's unit of work, so an
+        unavailable audit store becomes the contract's 503 and rolls the
+        effect back.
+        """
+        entry = AuditEntry(
+            actor_id=actor.userId,
+            actor_role=ActorRole(actor.role.value),
+            action=action,
+            target_type=target_type,
+            target_id=target_id,
+            reason=reason,
+        )
+        try:
+            return await audit_service.record(session, entry)
+        except SQLAlchemyError as exc:
+            raise _audit_unavailable() from exc
+
     async def _assemble(
         self, repository: AdminCaseRepository, report: Report
     ) -> AdminCaseDetail:
@@ -399,6 +588,43 @@ def _not_found() -> ProblemException:
 
 def _hold_not_found() -> ProblemException:
     return ProblemException(status=404, detail="The safety hold was not found.")
+
+
+def _shadow_not_found() -> ProblemException:
+    return ProblemException(status=404, detail="The shadow was not found.")
+
+
+def _user_not_found() -> ProblemException:
+    return ProblemException(status=404, detail="The account was not found.")
+
+
+def _shadow_already_suspended() -> ProblemException:
+    return ProblemException(
+        status=409,
+        detail="This shadow is already suspended.",
+    )
+
+
+def _user_already_suspended() -> ProblemException:
+    return ProblemException(
+        status=409,
+        detail="This account is already suspended.",
+    )
+
+
+def _user_already_closed() -> ProblemException:
+    return ProblemException(
+        status=409,
+        detail="This account is deleted and cannot be suspended.",
+    )
+
+
+def _bad_cursor(detail: str) -> ProblemException:
+    return ProblemException(status=400, detail=detail)
+
+
+def _bad_audit_query(error: AuditQueryError) -> ProblemException:
+    return ProblemException(status=400, detail=str(error))
 
 
 def _hold_already_decided() -> ProblemException:

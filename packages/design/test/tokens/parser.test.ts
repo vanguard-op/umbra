@@ -17,12 +17,11 @@ function withoutLine(markdown: string, needle: string): string {
 
 describe("branding parser", () => {
   it("emits every declared colour family and shade in both modes", () => {
-    expect(tokenSet.colors).toHaveLength(31);
+    expect(tokenSet.colors).toHaveLength(25);
 
     const families: Readonly<Record<string, readonly number[]>> = {
-      ink: [100, 200, 300, 500, 700, 900],
+      ink: [100, 200, 300, 700, 900],
       dusk: [100, 300, 500, 700, 900],
-      amber: [100, 300, 500, 700, 900],
       sage: [100, 300, 500, 700, 900],
       clay: [100, 300, 500, 700, 900],
       crimson: [100, 300, 500, 700, 900],
@@ -43,8 +42,8 @@ describe("branding parser", () => {
       dark: "#F2B8BF",
     });
     expect(tokenSet.colors.find((color) => color.name === "dusk-700")).toMatchObject({
-      light: "#4B3FBF",
-      dark: "#8B7CF6",
+      light: "#0B3A6E",
+      dark: "#8CC8EE",
     });
   });
 
@@ -64,10 +63,10 @@ describe("branding parser", () => {
     );
   });
 
-  it("carries the type scale for all three device classes", () => {
+  it("carries the type scale for all four device classes", () => {
     expect(tokenSet.typography).toHaveLength(8);
     for (const token of tokenSet.typography) {
-      for (const device of ["mobile", "tablet", "desktop"] as const) {
+      for (const device of ["mobile", "phablet", "tablet", "desktop"] as const) {
         expect(token.values[device].size).toBeGreaterThan(0);
         expect(token.values[device].weight).toBeGreaterThanOrEqual(400);
         expect(token.values[device].lineHeight).toBeGreaterThan(0);
@@ -75,6 +74,7 @@ describe("branding parser", () => {
     }
     expect(tokenSet.typography.find((token) => token.name === "display-1")?.values).toEqual({
       mobile: { size: 36, weight: 500, lineHeight: 1.1 },
+      phablet: { size: 36, weight: 500, lineHeight: 1.1 },
       tablet: { size: 48, weight: 500, lineHeight: 1.1 },
       desktop: { size: 64, weight: 500, lineHeight: 1.1 },
     });
@@ -88,11 +88,13 @@ describe("branding parser", () => {
     expect(tokenSet.shadows).toHaveLength(4);
     expect(tokenSet.spacing.find((token) => token.name === "space-4")?.values).toEqual({
       mobile: 16,
+      phablet: 16,
       tablet: 16,
       desktop: 16,
     });
     expect(tokenSet.sizing.find((token) => token.name === "button-height")?.values).toEqual({
       mobile: 48,
+      phablet: 48,
       tablet: 48,
       desktop: 44,
     });
@@ -120,9 +122,11 @@ describe("branding parser", () => {
       "Disabled",
     ]);
     expect(tokenSet.components.disabledOpacity).toBe(0.6);
-    expect(tokenSet.components.buttons[0]?.hover.background).toBe("dusk-900");
-    expect(tokenSet.components.buttons[1]?.hover.background).toBe("dusk-300");
-    expect(tokenSet.components.buttons[2]?.hover.foreground).toBe("dusk-900");
+    expect(tokenSet.components.buttons[0]?.hover.background).toBe("dusk-700");
+    expect(tokenSet.components.buttons[0]?.hover.backgroundDarken).toBe(0.06);
+    expect(tokenSet.components.buttons[1]?.hover.background).toBe("dusk-100");
+    expect(tokenSet.components.buttons[2]?.hover.background).toBe("surface");
+    expect(tokenSet.components.buttons[2]?.hover.foreground).toBe("dusk-700");
   });
 
   it("reads the focus ring and contrast targets from accessibility", () => {
@@ -136,7 +140,7 @@ describe("branding parser", () => {
   });
 
   it("fails when a declared row is removed", () => {
-    const broken = withoutLine(branding, "| `label` | 13px | 13px | 14px |");
+    const broken = withoutLine(branding, "| `label` | 13px | 14px | 500 | 1.3 |");
     expect(() => parseBranding(broken)).toThrow(/missing: label/u);
   });
 

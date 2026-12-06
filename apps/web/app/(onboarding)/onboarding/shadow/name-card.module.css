@@ -1,0 +1,30 @@
+/*
+ * Name card illustration (Screen 5). The asset ledger ships a light and a dark drawing; the token
+ * layer themes from the operating system unless the owner has pinned a mode, so both paths must
+ * pick the same drawing the rest of the page uses.
+ */
+.light {
+  display: block;
+}
+
+.dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .light {
+    display: none;
+  }
+
+  :global(:root:not([data-theme="light"])) .dark {
+    display: block;
+  }
+}
+
+:global(:root[data-theme="dark"]) .light {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) .dark {
+  display: block;
+}

@@ -1,6 +1,6 @@
 import { PolicySkeleton } from "../skeletons";
 
-/** Route-level fallback for the Policy read (Screen 12 loading state). */
+/** Screen 12 loading: the default card keeps its place while three rule rows settle. */
 export default function PolicyLoading() {
   return <PolicySkeleton />;
 }

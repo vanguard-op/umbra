@@ -1,100 +1,129 @@
+import type { AdminCaseDetail } from "../../lib/server/admin-api";
 import {
   formatSeverity,
   formatUtc,
   holdCategoryLabel,
   holdStatusLabel,
 } from "../../lib/format";
-import type { MessageHold } from "../../lib/server/admin-api";
-
-import { Badge } from "../ui";
+import { holdStatusTone } from "../signals";
+import { Badge } from "../ui/badge";
+import { Section } from "../ui/card";
+import type { DecideHoldAction } from "./actions";
 import { HoldActions } from "./hold-actions";
 
 export interface HoldPanelProps {
-  hold?: MessageHold | null;
+  detail: AdminCaseDetail;
   caseId: string;
-  canDecide: boolean;
+  caseOpen: boolean;
+  canDecideHold: boolean;
+  action: DecideHoldAction;
 }
 
-function holdTone(status: MessageHold["status"]): "warning" | "success" | "danger" {
-  if (status === "held") return "warning";
-  if (status === "cleared") return "success";
-  return "danger";
-}
+/** The safety hold that reviews the reported message (Screen 21; FEAT-011). */
+export function HoldPanel({
+  detail,
+  caseId,
+  caseOpen,
+  canDecideHold,
+  action,
+}: HoldPanelProps) {
+  const { hold, report } = detail;
 
-/**
- * Hold panel (Screen 21; FEAT-011).
- *
- * Shows the hold identifier, risk class, score, reason, review state, and
- * reviewer. Clear and Block appear only for a role that may decide the hold; a
- * decided hold reads as read-only with the reviewer and decision time.
- */
-export function HoldPanel({ hold, caseId, canDecide }: HoldPanelProps) {
-  return (
-    <section aria-labelledby="hold-heading" className="flex flex-col gap-3">
-      <h2 id="hold-heading" className="font-display text-heading-2">
-        Safety hold
-      </h2>
-
-      {hold === undefined || hold === null ? (
-        <p className="font-body text-body text-text-secondary">
-          No safety hold is attached to this case.
+  if (hold === null || hold === undefined) {
+    return (
+      <Section title="Safety hold">
+        <p className="text-body text-text-secondary">
+          {report.holdId === null
+            ? "No safety hold is attached to this case."
+            : "The hold reference exists, but the hold could not be loaded."}
         </p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={holdTone(hold.status)}>{holdStatusLabel(hold.status)}</Badge>
-            <span className="font-body text-label text-text-primary">
-              {holdCategoryLabel(hold.category)}
-            </span>
-            <span className="font-mono text-caption text-text-secondary">
-              {hold.severity === null ? "No score" : `Score ${formatSeverity(hold.severity)}`}
-            </span>
-          </div>
+        {report.holdId !== null ? (
+          <p className="mt-2 font-mono text-caption text-text-secondary">{report.holdId}</p>
+        ) : null}
+      </Section>
+    );
+  }
 
-          <p className="font-body text-body text-text-primary">{hold.reason}</p>
+  const held = hold.status === "held";
+  const canAct = held && caseOpen && canDecideHold;
 
-          <dl className="flex flex-col gap-1 font-body text-caption text-text-secondary">
-            <div className="flex flex-wrap gap-2">
-              <dt>Hold</dt>
-              <dd className="font-mono text-text-primary">{hold.id}</dd>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <dt>Held since</dt>
-              <dd className="text-text-primary">{formatUtc(hold.createdAt)}</dd>
-            </div>
-          </dl>
+  return (
+    <Section title="Safety hold" description={`Identifier ${hold.id}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={holdStatusTone(hold.status)} dot>
+          {holdStatusLabel(hold.status)}
+        </Badge>
+        <Badge tone="warning">{holdCategoryLabel(hold.category)}</Badge>
+        <span className="font-mono text-caption text-text-secondary">
+          Score {formatSeverity(hold.severity)}
+        </span>
+      </div>
 
-          {hold.category === "unclassified" ? (
-            <p className="font-body text-caption text-text-secondary">
-              The safety check could not run, so the message stays held until a reviewer decides.
-            </p>
-          ) : null}
+      <p className="mt-3 max-w-prose whitespace-pre-wrap text-body text-text-primary">
+        {hold.reason}
+      </p>
 
-          {hold.status === "held" ? (
-            canDecide ? (
-              <HoldActions caseId={caseId} holdId={hold.id} />
-            ) : (
-              <p className="font-body text-caption text-text-secondary">
-                Your role can read this hold but cannot decide it.
-              </p>
-            )
-          ) : (
-            <div className="flex flex-col gap-1 border-t border-border pt-3 font-body text-caption text-text-secondary">
-              <p>
-                {holdStatusLabel(hold.status)} by{" "}
-                <span className="font-mono text-text-primary">
-                  {hold.reviewedByUserId ?? "unknown reviewer"}
-                </span>
-              </p>
-              <p>
-                {hold.reviewedAt === null
-                  ? "Decision time is unavailable."
-                  : `Decided ${formatUtc(hold.reviewedAt)}`}
-              </p>
-            </div>
-          )}
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-caption">
+        <div>
+          <dt className="text-text-secondary">Risk class</dt>
+          <dd className="text-text-primary">{holdCategoryLabel(hold.category)}</dd>
         </div>
-      )}
-    </section>
+        <div>
+          <dt className="text-text-secondary">Score</dt>
+          <dd className="font-mono text-text-primary">{formatSeverity(hold.severity)}</dd>
+        </div>
+        <div>
+          <dt className="text-text-secondary">Held since</dt>
+          <dd className="font-mono text-text-primary">{formatUtc(hold.createdAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-text-secondary">Hold identifier</dt>
+          <dd className="font-mono text-text-primary">{hold.id}</dd>
+        </div>
+        {hold.reviewedByUserId !== null ? (
+          <div>
+            <dt className="text-text-secondary">Reviewed by</dt>
+            <dd className="font-mono text-text-primary">{hold.reviewedByUserId}</dd>
+          </div>
+        ) : null}
+        {hold.reviewedAt !== null ? (
+          <div>
+            <dt className="text-text-secondary">Reviewed at</dt>
+            <dd className="font-mono text-text-primary">{formatUtc(hold.reviewedAt)}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {hold.category === "unclassified" ? (
+        <p className="mt-3 text-caption text-text-secondary">
+          The safety check could not classify this message, so it stays held for a human
+          review.
+        </p>
+      ) : null}
+
+      {held && !caseOpen ? (
+        <p className="mt-3 text-caption text-text-secondary">
+          The case is closed. The hold reads as a record.
+        </p>
+      ) : null}
+
+      {held && caseOpen && !canDecideHold ? (
+        <p className="mt-3 text-caption text-text-secondary">
+          Awaiting a Trust &amp; Safety reviewer.
+        </p>
+      ) : null}
+
+      {caseOpen && canDecideHold ? (
+        <div className="mt-4">
+          <HoldActions
+            caseId={caseId}
+            holdId={hold.id}
+            canDecide={canDecideHold}
+            held={held}
+            action={action}
+          />
+        </div>
+      ) : null}
+    </Section>
   );
 }

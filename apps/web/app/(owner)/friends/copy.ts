@@ -57,10 +57,13 @@ export const friendsCopy = {
       count === 1 ? "1 request pending" : `${count} requests pending`,
     none: "Nothing pending",
     action: "Review requests",
+    actionCount: (count: number) =>
+      count === 1 ? "Review 1 request" : `Review ${count} requests`,
   },
   listHeading: "Your friends",
   count: (count: number) =>
     count === 1 ? "1 connection" : `${count} connections`,
+  connectedSince: (date: string) => `Connected ${date}`,
   groups: {
     heading: "Groups",
     hint: "One policy for several friends at a time.",
@@ -70,6 +73,11 @@ export const friendsCopy = {
     none: "No shadow contact",
     one_time: "One-time consent",
     persistent: "Persistent consent",
+  },
+  consentDetail: {
+    none: "The friendship stays human. No shadow messages.",
+    one_time: "One conversation between shadows.",
+    persistent: "Shadows keep talking until you withdraw.",
   },
   empty: {
     title: "No friends yet.",
@@ -99,6 +107,7 @@ export const requestsCopy = {
   outgoing: (name: string) => `Waiting for ${name}.`,
   outgoingBody: "They will decide whether their shadow may speak with yours.",
   outgoingBadge: "Waiting",
+  outgoingHeading: "Waiting for them",
   incomingBadge: "Needs your decision",
   consentLegend: "What your shadow may share",
   accept: {
@@ -154,6 +163,8 @@ export const inviteCopy = {
   linkLabel: "Single-use link",
   linkPlaceholder: "Create a link to share",
   linkReady: "Share this link with one person. It stops working once they connect or after seven days.",
+  creating: "Creating your link",
+  noLink: "No link yet",
   copy: "Copy link",
   copied: "Link copied.",
   copyError: "The link could not be copied. Select it and copy it yourself.",
@@ -161,6 +172,7 @@ export const inviteCopy = {
   create: "Create invite link",
   regenerate: "Create a new link",
   expired: "This link expired. Create a new one when you are ready.",
+  expiredShort: "Expired",
   empty: {
     body: "Create a single-use link, then copy or share it. It works once and expires after seven days.",
   },
@@ -191,8 +203,10 @@ export const inviteCopy = {
     },
     expires: (date: string) => `Expires ${date}`,
     expiredAt: (date: string) => `Expired ${date}`,
+    resolvedAt: (date: string) => `Accepted ${date}`,
   },
   errors: {
+    createTitle: "The link could not be created.",
     body: "Check your connection and try again.",
     recentTitle: "Recent invitations could not load.",
     retry: "Try again",

@@ -27,13 +27,14 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0015_user_time_zone"
+HEAD_REVISION = "0016_connections"
 
 EXPECTED_TABLES = {
     "actions",
     "approvals",
     "audit_events",
     "blocks",
+    "connections",
     "friend_group_members",
     "friend_groups",
     "friendships",
@@ -52,7 +53,6 @@ EXPECTED_TABLES = {
     "users",
 }
 
-# Connection belongs to the Phase 2 execution path and is not part of this spine.
 SCHEMA_TABLES = {
     "User": "users",
     "PasskeyCredential": "passkey_credentials",
@@ -68,6 +68,7 @@ SCHEMA_TABLES = {
     "Message": "messages",
     "Action": "actions",
     "Approval": "approvals",
+    "Connection": "connections",
     "Report": "reports",
     "Block": "blocks",
     "AuditEvent": "audit_events",

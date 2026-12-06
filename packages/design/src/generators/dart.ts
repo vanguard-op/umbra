@@ -1,10 +1,11 @@
-import type {
-  ButtonVariant,
-  ColorToken,
-  Device,
-  InputState,
-  ShadowToken,
-  TokenSet,
+import {
+  DEVICES,
+  type ButtonVariant,
+  type ColorToken,
+  type Device,
+  type InputState,
+  type ShadowToken,
+  type TokenSet,
 } from "../tokens/types.ts";
 import { TokenParseError } from "../tokens/types.ts";
 import { resolveColorToken } from "../tokens/resolve.ts";
@@ -173,7 +174,7 @@ function typographyValue(
 
 function typographyClass(tokenSet: TokenSet): string[] {
   const lines = [
-    "enum UmbraDeviceClass { mobile, tablet, desktop }",
+    `enum UmbraDeviceClass { ${DEVICES.join(", ")} }`,
     "",
     "@immutable",
     "class UmbraTypography {",
@@ -183,7 +184,7 @@ function typographyClass(tokenSet: TokenSet): string[] {
     "",
     ...tokenSet.typography.map((token) => `  final TextStyle ${dartName(token.name)};`),
     "",
-    ...(["mobile", "tablet", "desktop"] as const).flatMap((device) => [
+    ...DEVICES.flatMap((device) => [
       `  static const UmbraTypography ${device} = UmbraTypography(`,
       ...tokenSet.typography.map((token) => {
         const value = token.values[device];
@@ -200,12 +201,10 @@ function typographyClass(tokenSet: TokenSet): string[] {
     ]),
     "  static UmbraTypography forDevice(UmbraDeviceClass device) {",
     "    switch (device) {",
-    "      case UmbraDeviceClass.mobile:",
-    "        return mobile;",
-    "      case UmbraDeviceClass.tablet:",
-    "        return tablet;",
-    "      case UmbraDeviceClass.desktop:",
-    "        return desktop;",
+    ...DEVICES.flatMap((device) => [
+      `      case UmbraDeviceClass.${device}:`,
+      `        return ${device};`,
+    ]),
     "    }",
     "  }",
     "}",
@@ -226,7 +225,7 @@ function scaleClass(
     "",
     ...tokens.map((token) => `  final double ${dartName(token.name)};`),
     "",
-    ...(["mobile", "tablet", "desktop"] as const).flatMap((device) => [
+    ...DEVICES.flatMap((device) => [
       `  static const ${className} ${device} = ${className}(`,
       ...tokens.map(
         (token) => `    ${dartName(token.name)}: ${number(token.values[device])},`,
@@ -236,12 +235,10 @@ function scaleClass(
     ]),
     `  static ${className} forDevice(UmbraDeviceClass device) {`,
     "    switch (device) {",
-    "      case UmbraDeviceClass.mobile:",
-    "        return mobile;",
-    "      case UmbraDeviceClass.tablet:",
-    "        return tablet;",
-    "      case UmbraDeviceClass.desktop:",
-    "        return desktop;",
+    ...DEVICES.flatMap((device) => [
+      `      case UmbraDeviceClass.${device}:`,
+      `        return ${device};`,
+    ]),
     "    }",
     "  }",
     "}",
@@ -340,12 +337,21 @@ function focusClass(tokenSet: TokenSet): string[] {
   ];
 }
 
-function colorExpression(tokenSet: TokenSet, name: string | null): string {
+function colorExpression(
+  tokenSet: TokenSet,
+  name: string | null,
+  darken = 0,
+): string {
   if (name === null) {
     return "const Color(0x00000000)";
   }
   const role = tokenSet.roles.find((candidate) => candidate.name === name);
-  return `colors.${dartName(role ? role.name : name)}`;
+  const base = `colors.${dartName(role ? role.name : name)}`;
+  if (darken === 0) {
+    return base;
+  }
+  const target = darken > 0 ? "0xFF000000" : "0xFFFFFFFF";
+  return `Color.lerp(${base}, const Color(${target}), ${number(Math.abs(darken))})!`;
 }
 
 function buttonVariantValue(tokenSet: TokenSet, variant: ButtonVariant): string[] {
@@ -359,12 +365,28 @@ function buttonVariantValue(tokenSet: TokenSet, variant: ButtonVariant): string[
     `      height: sizing.${dartName(variant.height)},`,
     `      paddingBlock: spacing.${dartName(variant.paddingBlock)},`,
     `      paddingInline: spacing.${dartName(variant.paddingInline)},`,
-    `      hoverBackground: ${colorExpression(tokenSet, variant.hover.background)},`,
+    `      hoverBackground: ${colorExpression(
+      tokenSet,
+      variant.hover.background,
+      variant.hover.backgroundDarken,
+    )},`,
     `      hoverForeground: ${colorExpression(tokenSet, variant.hover.foreground)},`,
-    `      hoverBorderColor: ${colorExpression(tokenSet, variant.hover.border)},`,
-    `      pressedBackground: ${colorExpression(tokenSet, variant.pressed.background)},`,
+    `      hoverBorderColor: ${colorExpression(
+      tokenSet,
+      variant.hover.border,
+      variant.hover.borderDarken,
+    )},`,
+    `      pressedBackground: ${colorExpression(
+      tokenSet,
+      variant.pressed.background,
+      variant.pressed.backgroundDarken,
+    )},`,
     `      pressedForeground: ${colorExpression(tokenSet, variant.pressed.foreground)},`,
-    `      pressedBorderColor: ${colorExpression(tokenSet, variant.pressed.border)},`,
+    `      pressedBorderColor: ${colorExpression(
+      tokenSet,
+      variant.pressed.border,
+      variant.pressed.borderDarken,
+    )},`,
     `      disabledOpacity: ${number(variant.disabled.opacity)},`,
   ];
   return lines;
@@ -683,12 +705,13 @@ function breakpointClass(tokenSet: TokenSet): string[] {
     "}",
     "",
     "UmbraDeviceClass umbraDeviceClassForWidth(double width) {",
-    "  if (width >= UmbraBreakpoints.desktopMin) {",
-    "    return UmbraDeviceClass.desktop;",
-    "  }",
-    "  if (width >= UmbraBreakpoints.tabletMin) {",
-    "    return UmbraDeviceClass.tablet;",
-    "  }",
+    ...DEVICES.slice(1)
+      .reverse()
+      .flatMap((device) => [
+        `  if (width >= UmbraBreakpoints.${device}Min) {`,
+        `    return UmbraDeviceClass.${device};`,
+        "  }",
+      ]),
     "  return UmbraDeviceClass.mobile;",
     "}",
   ];

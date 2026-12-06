@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../../../../app/theme/umbra_theme.dart';
+import '../../../../core/widgets/umbra_kit.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../../theme/generated/umbra_tokens.dart';
+import '../../data/friends_format.dart';
+import '../../data/friends_models.dart';
+
+/// The consent state that anchors one friend row (Screen 9, FEAT-003).
+///
+/// The badge carries an icon and a label so colour never carries the meaning
+/// alone (`branding.md` Accessibility), and it is deliberately larger than the
+/// quiet name and avatar around it.
+class FriendConsentBadge extends StatelessWidget {
+  const FriendConsentBadge({super.key, required this.consent});
+
+  final String consent;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    final (background, foreground, icon) = switch (consent) {
+      'none' => (colors.ink200, colors.ink700, Icons.block_outlined),
+      'persistent' => (
+        colors.sage100,
+        colors.sage700,
+        Icons.all_inclusive_rounded,
+      ),
+      _ => (colors.dusk100, colors.dusk700, Icons.looks_one_outlined),
+    };
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(UmbraRadii.sm),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: spacing.space3,
+          vertical: spacing.space2,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: sizing.iconSm, color: foreground),
+            SizedBox(width: spacing.space1),
+            Flexible(
+              child: Text(
+                consentBadgeLabel(l10n, consent),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.bodyLg.copyWith(color: foreground),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The quiet initials mark beside a friend or a request.
+///
+/// The current C-001 UserSummary omits another person's photo, so a local
+/// initials mark is the only avatar the client can draw.
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar({super.key, required this.name, this.dimension});
+
+  final String name;
+  final double? dimension;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final size = dimension ?? sizing.buttonHeight;
+
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceSecondary,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          friendInitials(name),
+          maxLines: 1,
+          style: type.label.copyWith(color: colors.textSecondary),
+        ),
+      ),
+    );
+  }
+}
+
+/// One accepted friend with the consent scope beside them (Screen 9).
+class FriendRow extends StatelessWidget {
+  const FriendRow({super.key, required this.item, this.showDivider = false});
+
+  final FriendshipListItem item;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final name = item.counterpart.displayName;
+
+    final row = MergeSemantics(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: spacing.space4,
+            vertical: spacing.space3,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              InitialsAvatar(name: name),
+              SizedBox(width: spacing.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.body.copyWith(color: colors.textPrimary),
+                    ),
+                    SizedBox(height: spacing.space2),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FriendConsentBadge(
+                        consent: item.friendship.shadowConsent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!showDivider) {
+      return row;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        Divider(height: spacing.space1, color: colors.border),
+      ],
+    );
+  }
+}
+
+/// One named group used as a policy scope (Screen 9, secondary).
+class FriendGroupRow extends StatelessWidget {
+  const FriendGroupRow({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: spacing.space4,
+        vertical: spacing.space2,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.group_outlined,
+            size: sizing.iconMd,
+            color: colors.textSecondary,
+          ),
+          SizedBox(width: spacing.space3),
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: type.body.copyWith(color: colors.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The quiet navigation row to Friend Requests (Screen 9, secondary).
+class RequestsLink extends StatelessWidget {
+  const RequestsLink({
+    super.key,
+    required this.pendingCount,
+    required this.onTap,
+  });
+
+  final int pendingCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+
+    return UmbraListRow(
+      leading: Icon(
+        Icons.mail_outline,
+        size: sizing.iconMd,
+        color: colors.textSecondary,
+      ),
+      title: l10n.friendsRequestsLabel,
+      subtitle: pendingCount == 0
+          ? l10n.friendsRequestsNone
+          : l10n.friendsRequestsPending(pendingCount),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        size: sizing.iconMd,
+        color: colors.textSecondary,
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+/// Loading rows shaped like the accepted friend list and its badge placeholders.
+class FriendsSkeleton extends StatelessWidget {
+  const FriendsSkeleton({super.key, this.rows = 4});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+
+    return Semantics(
+      container: true,
+      label: l10n.friendsLoading,
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var index = 0; index < rows; index++) ...[
+              if (index > 0) SizedBox(height: spacing.space4),
+              Row(
+                children: [
+                  UmbraSkeleton(
+                    width: sizing.buttonHeight,
+                    height: sizing.buttonHeight,
+                    borderRadius: UmbraRadii.full,
+                  ),
+                  SizedBox(width: spacing.space3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        UmbraSkeleton(height: spacing.space3),
+                        SizedBox(height: spacing.space2),
+                        FractionallySizedBox(
+                          widthFactor: 0.4,
+                          alignment: Alignment.centerLeft,
+                          child: UmbraSkeleton(height: sizing.iconSm),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The empty friend illustration for the current colour mode.
+///
+/// The light and dark files carry their own duotone fills, so the widget only
+/// chooses the ledger slot and never recolours the drawing.
+class EmptyFriendIllustration extends StatelessWidget {
+  const EmptyFriendIllustration({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final spacing = context.umbraSpace;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final asset = isDark
+        ? 'assets/empty-friend/dark.svg'
+        : 'assets/empty-friend/master.svg';
+
+    return SvgPicture.asset(
+      asset,
+      width: spacing.space8 * 4,
+      height: spacing.space8 * 3,
+      fit: BoxFit.contain,
+      semanticsLabel: l10n.friendsEmptyIllustrationAlt,
+    );
+  }
+}

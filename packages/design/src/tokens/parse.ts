@@ -36,9 +36,8 @@ import {
 } from "./types.ts";
 
 const EXPECTED_FAMILIES: Readonly<Record<string, readonly number[]>> = {
-  ink: [100, 200, 300, 500, 700, 900],
+  ink: [100, 200, 300, 700, 900],
   dusk: [100, 300, 500, 700, 900],
-  amber: [100, 300, 500, 700, 900],
   sage: [100, 300, 500, 700, 900],
   clay: [100, 300, 500, 700, 900],
   crimson: [100, 300, 500, 700, 900],
@@ -146,8 +145,8 @@ function parseBreakpoints(markdown: string): Breakpoint[] {
       fail(`Unknown device class "${label}".`);
     }
     const range = cell(row, 1, "Responsive & Device Targets");
-    const bounded = /^(\d+)-(\d+)px/u.exec(range);
-    const open = /^(\d+)px and up$/u.exec(range);
+    const bounded = /^(\d+)\s*[-–]\s*(\d+)(?:\s*px)?(?:\s*\(base\))?$/u.exec(range);
+    const open = /^(\d+)\s*(?:\+|px\s+and\s+up)$/u.exec(range);
     if (bounded?.[1] && bounded[2]) {
       byName.set(name as Device, {
         name: name as Device,
@@ -173,19 +172,28 @@ function parseBreakpoints(markdown: string): Breakpoint[] {
     return breakpoint;
   });
 
-  const [mobile, tablet, desktop] = breakpoints;
-  if (
-    !mobile ||
-    !tablet ||
-    !desktop ||
-    mobile.min !== 0 ||
-    mobile.max === null ||
-    tablet.min !== mobile.max + 1 ||
-    tablet.max === null ||
-    desktop.min !== tablet.max + 1 ||
-    desktop.max !== null
-  ) {
-    fail("Device breakpoints do not form one continuous scale.");
+  for (let index = 0; index < breakpoints.length; index += 1) {
+    const breakpoint = breakpoints[index];
+    const previous = breakpoints[index - 1];
+    if (!breakpoint) {
+      fail("Device breakpoints are incomplete.");
+    }
+    if (index === 0) {
+      if (breakpoint.min !== 0) {
+        fail("Device breakpoints do not form one continuous scale.");
+      }
+      continue;
+    }
+    if (
+      !previous ||
+      previous.max === null ||
+      breakpoint.min !== previous.max + 1
+    ) {
+      fail("Device breakpoints do not form one continuous scale.");
+    }
+  }
+  if (breakpoints[breakpoints.length - 1]?.max !== null) {
+    fail("The final device breakpoint must be open-ended.");
   }
 
   return breakpoints;
@@ -301,51 +309,71 @@ function parseFonts(markdown: string): Record<string, FontFamilyToken> {
 
 function parseTypography(markdown: string, fonts: Record<string, FontFamilyToken>): TypeToken[] {
   const section = extractSection(markdown, "Typography", 3);
-  const table = tableWithHeader(
-    parseTables(section, "Typography"),
-    ["Token", "Mobile", "Tablet", "Desktop", "Weight", "Line height", "Usage"],
-    "Typography type scale",
+  const tables = parseTables(section, "Typography").filter(
+    (table) =>
+      table.headers[0] === "Token" &&
+      table.headers.includes("Mobile") &&
+      table.headers.includes("Weight") &&
+      table.headers.includes("Line height") &&
+      table.headers.includes("Usage"),
   );
+  if (tables.length === 0) {
+    fail("Typography is missing its declared type scales.");
+  }
 
-  const tokens = table.rows.map((row) => {
-    const name = cell(row, 0, "Typography type scale");
-    const values = {
-      mobile: {
-        size: parsePx(cell(row, 1, `Typography ${name}`), `Typography ${name} Mobile`),
-        weight: parseNumber(cell(row, 4, `Typography ${name}`), `Typography ${name} Weight`),
-        lineHeight: parseNumber(
-          cell(row, 5, `Typography ${name}`),
-          `Typography ${name} Line height`,
-        ),
-      },
-      tablet: {
-        size: parsePx(cell(row, 2, `Typography ${name}`), `Typography ${name} Tablet`),
-        weight: parseNumber(cell(row, 4, `Typography ${name}`), `Typography ${name} Weight`),
-        lineHeight: parseNumber(
-          cell(row, 5, `Typography ${name}`),
-          `Typography ${name} Line height`,
-        ),
-      },
-      desktop: {
-        size: parsePx(cell(row, 3, `Typography ${name}`), `Typography ${name} Desktop`),
-        weight: parseNumber(cell(row, 4, `Typography ${name}`), `Typography ${name} Weight`),
-        lineHeight: parseNumber(
-          cell(row, 5, `Typography ${name}`),
-          `Typography ${name} Line height`,
-        ),
-      },
-    } satisfies Record<Device, TypeValue>;
-    const font = /^(display|heading)-/u.test(name) ? "display" : "body";
-    if (!fonts[font]) {
-      fail(`Typography role "${name}" references missing font family "${font}".`);
+  const tokens: TypeToken[] = [];
+  for (const table of tables) {
+    const mobileIndex = table.headers.indexOf("Mobile");
+    const tabletIndex = table.headers.indexOf("Tablet");
+    const desktopIndex = table.headers.indexOf("Desktop");
+    const weightIndex = table.headers.indexOf("Weight");
+    const lineHeightIndex = table.headers.indexOf("Line height");
+    const usageIndex = table.headers.indexOf("Usage");
+
+    for (const row of table.rows) {
+      const name = cell(row, 0, "Typography type scale");
+      const weight = parseNumber(
+        cell(row, weightIndex, `Typography ${name}`),
+        `Typography ${name} Weight`,
+      );
+      const lineHeight = parseNumber(
+        cell(row, lineHeightIndex, `Typography ${name}`),
+        `Typography ${name} Line height`,
+      );
+      const mobileSize = parsePx(
+        cell(row, mobileIndex, `Typography ${name}`),
+        `Typography ${name} Mobile`,
+      );
+      const tabletSize =
+        tabletIndex >= 0
+          ? parsePx(cell(row, tabletIndex, `Typography ${name}`), `Typography ${name} Tablet`)
+          : mobileSize;
+      const desktopSize =
+        desktopIndex >= 0
+          ? parsePx(
+              cell(row, desktopIndex, `Typography ${name}`),
+              `Typography ${name} Desktop`,
+            )
+          : tabletSize;
+
+      const values = {
+        mobile: { size: mobileSize, weight, lineHeight },
+        phablet: { size: mobileSize, weight, lineHeight },
+        tablet: { size: tabletSize, weight, lineHeight },
+        desktop: { size: desktopSize, weight, lineHeight },
+      } satisfies Record<Device, TypeValue>;
+      const font = /^(display|heading)-/u.test(name) ? "display" : "body";
+      if (!fonts[font]) {
+        fail(`Typography role "${name}" references missing font family "${font}".`);
+      }
+      tokens.push({
+        name,
+        font,
+        values,
+        usage: cell(row, usageIndex, `Typography ${name}`),
+      });
     }
-    return {
-      name,
-      font,
-      values,
-      usage: cell(row, 6, `Typography ${name}`),
-    };
-  });
+  }
 
   expectedNames(
     tokens.map((token) => token.name),
@@ -360,53 +388,86 @@ function parseScale(
   expected: readonly string[],
   context: string,
 ): ScaleToken[] {
-  const table = tables.find((candidate) => {
-    const first = candidate.rows[0]?.[0];
-    return (
-      candidate.headers.length === 5 &&
-      candidate.headers[0] === "Token" &&
-      candidate.headers[1] === "Mobile" &&
-      candidate.headers[2] === "Tablet" &&
-      candidate.headers[3] === "Desktop" &&
-      candidate.headers[4] === "Usage" &&
-      first === expected[0]
-    );
-  });
-  if (!table) {
-    fail(`${context} is missing its declared scale table.`);
+  const expectedSet = new Set(expected);
+  const byName = new Map<string, ScaleToken>();
+
+  for (const table of tables) {
+    if (table.headers[0] !== "Token" || !table.headers.includes("Usage")) {
+      continue;
+    }
+    const valueIndex = table.headers.indexOf("Value");
+    const mobileIndex = table.headers.indexOf("Mobile");
+    const tabletIndex = table.headers.indexOf("Tablet");
+    const desktopIndex = table.headers.indexOf("Desktop");
+    const usageIndex = table.headers.indexOf("Usage");
+
+    if (valueIndex < 0 && mobileIndex < 0) {
+      continue;
+    }
+    for (const row of table.rows) {
+      const name = cell(row, 0, context);
+      if (!expectedSet.has(name)) {
+        continue;
+      }
+      const usage = cell(row, usageIndex, `${context} ${name}`);
+      if (valueIndex >= 0) {
+        const value = parsePx(cell(row, valueIndex, `${context} ${name}`), `${context} ${name}`);
+        byName.set(name, {
+          name,
+          values: { mobile: value, phablet: value, tablet: value, desktop: value },
+          usage,
+        });
+        continue;
+      }
+      const mobile = parsePx(
+        cell(row, mobileIndex, `${context} ${name}`),
+        `${context} ${name} Mobile`,
+      );
+      const tablet =
+        tabletIndex >= 0
+          ? parsePx(cell(row, tabletIndex, `${context} ${name}`), `${context} ${name} Tablet`)
+          : mobile;
+      const desktop =
+        desktopIndex >= 0
+          ? parsePx(cell(row, desktopIndex, `${context} ${name}`), `${context} ${name} Desktop`)
+          : tablet;
+      byName.set(name, {
+        name,
+        values: { mobile, phablet: mobile, tablet, desktop },
+        usage,
+      });
+    }
   }
-  const tokens = table.rows.map((row) => {
-    const name = cell(row, 0, context);
-    return {
-      name,
-      values: {
-        mobile: parsePx(cell(row, 1, `${context} ${name}`), `${context} ${name} Mobile`),
-        tablet: parsePx(cell(row, 2, `${context} ${name}`), `${context} ${name} Tablet`),
-        desktop: parsePx(cell(row, 3, `${context} ${name}`), `${context} ${name} Desktop`),
-      },
-      usage: cell(row, 4, `${context} ${name}`),
-    };
+
+  const tokens = expected.map((name) => {
+    const token = byName.get(name);
+    if (!token) {
+      fail(`${context} is missing its declared token "${name}".`);
+    }
+    return token;
   });
-  expectedNames(
-    tokens.map((token) => token.name),
-    expected,
-    context,
-  );
   return tokens;
 }
 
 function parseRadii(markdown: string): RadiusToken[] {
   const section = extractSection(markdown, "Spacing & Sizing", 3);
-  const table = tableWithHeader(
-    parseTables(section, "Spacing & Sizing"),
-    ["Token", "Value", "Usage"],
-    "Radii",
+  const table = parseTables(section, "Spacing & Sizing").find(
+    (candidate) =>
+      candidate.headers[0] === "Token" &&
+      candidate.headers[1] === "Value" &&
+      candidate.headers[2] === "Usage" &&
+      candidate.rows.some((row) => row[0]?.startsWith("radius-")),
   );
-  const radii = table.rows.map((row) => ({
-    name: cell(row, 0, "Radii"),
-    value: parsePx(cell(row, 1, "Radii"), `Radii ${cell(row, 0, "Radii")}`),
-    usage: cell(row, 2, "Radii"),
-  }));
+  if (!table) {
+    fail("Spacing & Sizing is missing the declared radii table.");
+  }
+  const radii = table.rows
+    .filter((row) => cell(row, 0, "Radii").startsWith("radius-"))
+    .map((row) => ({
+      name: cell(row, 0, "Radii"),
+      value: parsePx(cell(row, 1, "Radii"), `Radii ${cell(row, 0, "Radii")}`),
+      usage: cell(row, 2, "Radii"),
+    }));
   expectedNames(
     radii.map((radius) => radius.name),
     [...EXPECTED_RADII],
@@ -547,11 +608,28 @@ function parseButtonState(
   background: string | null,
   foreground: string,
   border: string | null,
+  pressed: boolean,
+  lighten: boolean,
 ): ButtonState {
+  // Interaction states shift the surface rather than swapping a shade token:
+  // the shade ladder inverts in dark mode, so the same token cannot be
+  // "adjacent darker" in both modes. Darken most variants; lighten the
+  // destructive fill, whose dark-mode text is the darker of the pair.
+  const useSurface = background === null;
+  const backgroundToken = useSurface ? "surface" : background;
+  const magnitude = pressed ? 0.1 : 0.06;
   return {
-    background: background === null ? null : adjacentDarker(context, background),
-    foreground: adjacentDarker(context, foreground),
-    border: border === null ? null : adjacentDarker(context, border),
+    background: backgroundToken,
+    foreground,
+    border,
+    backgroundDarken: useSurface
+      ? pressed
+        ? 0.07
+        : 0.04
+      : lighten
+        ? -magnitude
+        : magnitude,
+    borderDarken: pressed ? 0.12 : 0.08,
   };
 }
 
@@ -560,16 +638,24 @@ function parseButtons(
   context: ParseContext,
   disabledOpacity: number,
 ): ButtonVariant[] {
+  const backgroundIndex = table.headers.indexOf("Background");
+  const textIndex = table.headers.indexOf("Text");
+  const borderIndex = table.headers.indexOf("Border");
+  const radiusIndex = table.headers.indexOf("Radius");
+  const heightIndex = table.headers.indexOf("Height");
+  const paddingIndex = table.headers.indexOf("Padding");
+
   const variants = table.rows.map((row) => {
     const name = cell(row, 0, "Component Tokens buttons");
-    const backgroundCell = cell(row, 1, `Button ${name}`);
-    const foreground = cell(row, 2, `Button ${name}`);
-    const borderCell = cell(row, 3, `Button ${name}`);
-    const radius = cell(row, 4, `Button ${name}`);
-    const height = cell(row, 5, `Button ${name}`);
-    const padding = cell(row, 6, `Button ${name}`)
-      .split(/\s+/u)
-      .filter(Boolean);
+    const backgroundCell = cell(row, backgroundIndex, `Button ${name}`);
+    const foreground = cell(row, textIndex, `Button ${name}`);
+    const borderCell = cell(row, borderIndex, `Button ${name}`);
+    const radius = cell(row, radiusIndex, `Button ${name}`);
+    const height = heightIndex >= 0 ? cell(row, heightIndex, `Button ${name}`) : "button-height";
+    const padding =
+      paddingIndex >= 0
+        ? cell(row, paddingIndex, `Button ${name}`).split(/\s+/u).filter(Boolean)
+        : ["space-3", "space-5"];
 
     const background = backgroundCell === "transparent" ? null : backgroundCell;
     if (background !== null && !hasColor(context, background)) {
@@ -613,8 +699,22 @@ function parseButtons(
       height,
       paddingBlock: padding[0],
       paddingInline: padding[1],
-      hover: parseButtonState(context, background, foreground, borderColor),
-      pressed: parseButtonState(context, background, foreground, borderColor),
+      hover: parseButtonState(
+        context,
+        background,
+        foreground,
+        borderColor,
+        false,
+        name === "Destructive",
+      ),
+      pressed: parseButtonState(
+        context,
+        background,
+        foreground,
+        borderColor,
+        true,
+        name === "Destructive",
+      ),
       disabled: {
         background,
         opacity: disabledOpacity,
@@ -659,11 +759,17 @@ function parseInputs(table: MarkdownTable, context: ParseContext): InputState[] 
 function parseComponents(markdown: string, context: ParseContext): ComponentTokens {
   const section = extractSection(markdown, "Component Tokens", 3);
   const tables = parseTables(section, "Component Tokens");
-  const buttonTable = tableWithHeader(
-    tables,
-    ["Variant", "Background", "Text", "Border", "Radius", "Height", "Padding"],
-    "Component Tokens buttons",
+  const buttonTable = tables.find(
+    (table) =>
+      table.headers[0] === "Variant" &&
+      table.headers.includes("Background") &&
+      table.headers.includes("Text") &&
+      table.headers.includes("Border") &&
+      table.headers.includes("Radius"),
   );
+  if (!buttonTable) {
+    fail("Component Tokens is missing its declared button variant table.");
+  }
   const inputTable = tableWithHeader(
     tables,
     ["Input state", "Border", "Background", "Text"],
@@ -718,6 +824,7 @@ function buildContrastPairs(
         background: state.background ?? role("surface"),
         target: targets.normal,
         exempt: false,
+        backgroundDarken: state.backgroundDarken,
       });
     }
     pairs.push({

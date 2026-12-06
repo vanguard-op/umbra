@@ -1,94 +1,150 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 
-import { Alert, Badge, Button, Card, EmptyState } from "../../../../components/primitives";
-import buttonStyles from "../../../../components/primitives/button.module.css";
-import { cx } from "../../../../lib/cn";
+import { Alert } from "@/components/primitives/alert";
+import { Badge } from "@/components/primitives/badge";
+import { Button, ButtonLink } from "@/components/primitives/button";
+import { EmptyState } from "@/components/primitives/empty-state";
+import { focusRing } from "@/components/primitives/focus";
+import { Icon, type IconName } from "@/components/primitives/icon";
+import { cx } from "@/lib/cn";
 
+import { ScreenHeader } from "../screen-header";
 import { policyCopy } from "../copy";
+import { useOnline } from "../use-online";
 import {
+  POLICY_CATEGORIES,
   categoryLabel,
   decisionLabel,
   decisionTone,
   defaultDecisionFor,
   formatRuleWindow,
   formatSpend,
-  optional,
-  POLICY_CATEGORIES,
   scopeLabel,
   type PolicyActionCategory,
+  type PolicyDecision,
   type PolicyRule,
   type ScopeNames,
 } from "../format";
-import { useOnline } from "../use-online";
 
 export interface PolicyViewProps {
-  rules: readonly PolicyRule[];
-  names: ScopeNames;
-  category?: PolicyActionCategory;
-  locale: string;
-  failed: boolean;
+  readonly rules: readonly PolicyRule[];
+  readonly scopes: ScopeNames;
+  readonly locale: string;
+  readonly notice?: "saved" | "deleted" | null;
 }
 
-function ruleMeta(rule: PolicyRule, locale: string): string | undefined {
-  const parts: string[] = [];
-  const spend = optional(rule.spendLimitCents);
-  if (spend !== undefined) {
-    parts.push(policyCopy.row.spend(formatSpend(spend, locale)));
+const DECISION_ICONS: Readonly<Record<PolicyDecision, IconName>> = {
+  allow: "check-circle",
+  ask: "info",
+  block: "alert",
+};
+
+function RuleRow({
+  rule,
+  scopes,
+  locale,
+  online,
+}: {
+  readonly rule: PolicyRule;
+  readonly scopes: ScopeNames;
+  readonly locale: string;
+  readonly online: boolean;
+}) {
+  const spend = rule.spendLimitCents;
+  const quiet = formatRuleWindow(rule);
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-body text-text-primary">
+          {categoryLabel(rule.actionCategory)}
+          <span className="text-text-secondary"> · {scopeLabel(rule, scopes)}</span>
+        </span>
+        {spend === undefined && quiet === undefined ? null : (
+          <span className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-text-secondary">
+            {spend === undefined ? null : (
+              <span>{policyCopy.row.spend(formatSpend(spend, locale))}</span>
+            )}
+            {quiet === undefined ? null : (
+              <span>{policyCopy.row.quiet(quiet)}</span>
+            )}
+          </span>
+        )}
+      </span>
+      <Badge tone={decisionTone(rule.decision)}>{decisionLabel(rule.decision)}</Badge>
+    </>
+  );
+
+  if (!online) {
+    return (
+      <li>
+        <div
+          aria-disabled="true"
+          className="flex items-center gap-4 border-t border-border px-3 py-4 opacity-60"
+        >
+          {body}
+        </div>
+      </li>
+    );
   }
-  const window = formatRuleWindow(rule);
-  parts.push(window === undefined ? policyCopy.row.noWindow : policyCopy.row.quiet(window));
-  return parts.length === 0 ? undefined : parts.join(" · ");
+
+  return (
+    <li>
+      <Link
+        href={`/settings/policy/${rule.id}`}
+        className={cx(
+          "flex min-h-button-height items-center gap-4 border-t border-border px-3 py-4 transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-secondary",
+          focusRing,
+        )}
+      >
+        {body}
+      </Link>
+    </li>
+  );
 }
 
 /**
- * Screen 12: Policy.
+ * Screen 12: the default decision per action category owns the screen; filtering, the rule list,
+ * and the add action stay quieter.
  *
- * The default decision card owns the first view, because it tells the owner what happens without
- * any rule. The rows beneath are the owner's rules, including the four seeded account-wide rows;
- * each one opens the editor. The category tabs filter the rows only, so the default card stays a
- * stable reference while the list narrows.
+ * The account-wide rules seed the default card. Custom rules are everything narrower, so a new
+ * account reads as "only defaults apply" without mistaking the seeded rules for custom work.
  */
-export function PolicyView({ rules, names, category, locale, failed }: PolicyViewProps) {
+export function PolicyView({ rules, scopes, locale, notice = null }: PolicyViewProps) {
+  const rulesHeadingId = useId();
+  const defaultsHeadingId = useId();
   const online = useOnline();
-  const [activeCategory, setActiveCategory] = useState<PolicyActionCategory | undefined>(
-    category,
-  );
-  const filtered =
-    activeCategory === undefined
-      ? rules
-      : rules.filter((rule) => rule.actionCategory === activeCategory);
+  const [filter, setFilter] = useState<PolicyActionCategory | null>(null);
+  const [noticeVisible, setNoticeVisible] = useState(notice !== null);
+
+  useEffect(() => {
+    if (notice !== null) setNoticeVisible(true);
+  }, [notice]);
+
+  const customRules = rules.filter((rule) => rule.scopeType !== "global");
+  const visibleRules =
+    filter === null
+      ? customRules
+      : customRules.filter((rule) => rule.actionCategory === filter);
+
+  const filters: readonly { value: PolicyActionCategory | null; label: string }[] = [
+    { value: null, label: policyCopy.filterAll },
+    ...POLICY_CATEGORIES.map((category) => ({
+      value: category,
+      label: categoryLabel(category),
+    })),
+  ];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-16 tablet:pb-0">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-2">
-          <Link
-            href="/settings"
-            className="w-fit rounded-sm font-body text-label text-dusk-700 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-          >
-            {policyCopy.back}
-          </Link>
-          <h1 className="font-display text-display-2">{policyCopy.title}</h1>
-          <p className="max-w-2xl font-body text-body text-text-secondary">
-            {policyCopy.intro}
-          </p>
-        </div>
-        {online ? (
-          <Link
-            href="/settings/policy/new"
-            className={cx(buttonStyles.button, buttonStyles.secondary)}
-          >
-            {policyCopy.addRule}
-          </Link>
-        ) : (
-          <Button type="button" variant="secondary" disabled>
-            {policyCopy.addRule}
-          </Button>
-        )}
-      </header>
+    <div className="flex flex-col gap-8">
+      <ScreenHeader
+        backHref="/settings"
+        backLabel={policyCopy.back}
+        title={policyCopy.title}
+        intro={policyCopy.intro}
+      />
 
       {online ? null : (
         <Alert tone="warning" title={policyCopy.offline.title}>
@@ -96,179 +152,184 @@ export function PolicyView({ rules, names, category, locale, failed }: PolicyVie
         </Alert>
       )}
 
-      {failed ? (
+      {noticeVisible && notice !== null ? (
         <Alert
-          tone="danger"
-          title={policyCopy.errors.title}
+          tone="success"
           action={
-            <Link
-              href="/settings/policy"
-              className="rounded-sm font-body text-label text-dusk-700 underline underline-offset-4"
-            >
-              {policyCopy.errors.retry}
-            </Link>
+            <Button variant="ghost" type="button" onClick={() => setNoticeVisible(false)}>
+              {policyCopy.success.dismiss}
+            </Button>
           }
         >
-          {policyCopy.errors.body}
+          {notice === "deleted" ? policyCopy.success.deleted : policyCopy.success.saved}
         </Alert>
-      ) : (
-        <>
-          <Card>
-            <section aria-labelledby="default-policy-heading" className="flex flex-col gap-3">
-              <div>
-                <h2 id="default-policy-heading" className="font-display text-heading-2">
-                  {policyCopy.defaults.heading}
-                </h2>
-                <p className="mt-1 font-body text-body text-text-secondary">
-                  {policyCopy.defaults.body}
-                </p>
-              </div>
-              <ul className="grid gap-2 tablet:grid-cols-2">
-                {POLICY_CATEGORIES.map((item) => {
-                  const decision = defaultDecisionFor(rules, item);
-                  return (
-                    <li
-                      key={item}
-                      className="flex items-center justify-between gap-3 rounded-sm bg-surface px-3 py-2"
-                    >
-                      <span className="font-body text-label font-medium text-text-primary">
-                        {categoryLabel(item)}
-                      </span>
-                      <Badge tone={decisionTone(decision)}>{decisionLabel(decision)}</Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          </Card>
+      ) : null}
 
-          <div
-            role="group"
-            aria-label={policyCopy.filterLabel}
-            className="flex flex-wrap gap-1"
-          >
-            <button
-              type="button"
-              aria-pressed={activeCategory === undefined}
-              onClick={() => setActiveCategory(undefined)}
-              className={cx(
-                "flex min-h-12 items-center rounded-md px-3 py-2 font-body text-label transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500 motion-reduce:transition-none",
-                activeCategory === undefined
-                  ? "bg-dusk-100 font-medium text-dusk-900"
-                  : "text-text-secondary hover:bg-ink-200 hover:text-text-primary",
-              )}
-            >
-              {policyCopy.filterAll}
-            </button>
-            {POLICY_CATEGORIES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={activeCategory === item}
-                onClick={() => setActiveCategory(item)}
-                className={cx(
-                  "flex min-h-12 items-center rounded-md px-3 py-2 font-body text-label transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500 motion-reduce:transition-none",
-                  activeCategory === item
-                    ? "bg-dusk-100 font-medium text-dusk-900"
-                    : "text-text-secondary hover:bg-ink-200 hover:text-text-primary",
-                )}
-              >
-                {categoryLabel(item)}
-              </button>
-            ))}
+      <div className="grid items-start gap-8 desktop:grid-cols-9">
+        <section
+          aria-labelledby={defaultsHeadingId}
+          className="rounded-lg border border-border bg-surface-secondary p-5 desktop:col-span-5 desktop:p-6"
+        >
+          <h2 id={defaultsHeadingId} className="font-display text-heading-1 text-text-primary">
+            {policyCopy.defaults.heading}
+          </h2>
+          <p className="mt-2 text-body text-text-secondary">{policyCopy.defaults.body}</p>
+          <ul aria-labelledby={defaultsHeadingId} className="mt-5 flex flex-col">
+            {POLICY_CATEGORIES.map((category, index) => {
+              const decision = defaultDecisionFor(rules, category);
+              const globalRule = rules.find(
+                (rule) =>
+                  rule.scopeType === "global" && rule.actionCategory === category,
+              );
+              const row = (
+                <>
+                  <span className="text-body text-text-secondary">
+                    {categoryLabel(category)}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <Icon
+                      name={DECISION_ICONS[decision]}
+                      className={
+                        decision === "allow"
+                          ? "text-sage-700"
+                          : decision === "ask"
+                            ? "text-clay-700"
+                            : "text-crimson-700"
+                      }
+                    />
+                    <span className="font-display text-heading-2 text-text-primary">
+                      {decisionLabel(decision)}
+                    </span>
+                    {globalRule === undefined || !online ? null : (
+                      <Icon
+                        name="chevron-left"
+                        size="sm"
+                        className="rotate-180 text-text-secondary"
+                      />
+                    )}
+                  </span>
+                </>
+              );
+              const cellClassName = cx(
+                "flex min-h-button-height items-center justify-between gap-4 py-4",
+                index === 0 ? "pt-0" : "border-t border-border",
+                index === POLICY_CATEGORIES.length - 1 ? "pb-0" : "",
+              );
+              return (
+                <li key={category}>
+                  {globalRule === undefined || !online ? (
+                    <div className={cellClassName}>{row}</div>
+                  ) : (
+                    <Link
+                      href={`/settings/policy/${globalRule.id}`}
+                      className={cx(
+                        cellClassName,
+                        "rounded-md transition-colors duration-150 motion-reduce:transition-none hover:bg-surface",
+                        focusRing,
+                      )}
+                    >
+                      {row}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section
+          aria-labelledby={rulesHeadingId}
+          className="flex flex-col gap-4 desktop:col-span-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id={rulesHeadingId} className="font-display text-heading-1 text-text-primary">
+              {policyCopy.rulesHeading}
+            </h2>
+            {online ? (
+              <ButtonLink href="/settings/policy/new" variant="secondary">
+                {policyCopy.addRule}
+              </ButtonLink>
+            ) : (
+              <Button variant="secondary" type="button" disabled>
+                {policyCopy.addRule}
+              </Button>
+            )}
           </div>
 
-          {rules.length === 0 ? (
+          {customRules.length === 0 ? (
             <EmptyState
+              headingLevel={3}
               title={policyCopy.empty.title}
+              body={policyCopy.empty.body}
               action={
                 online ? (
-                  <Link
-                    href="/settings/policy/new"
-                    className={cx(buttonStyles.button, buttonStyles.primary)}
-                  >
+                  <ButtonLink href="/settings/policy/new" variant="secondary">
                     {policyCopy.empty.action}
-                  </Link>
+                  </ButtonLink>
                 ) : (
-                  <Button type="button" variant="primary" disabled>
+                  <Button variant="secondary" type="button" disabled>
                     {policyCopy.empty.action}
                   </Button>
                 )
               }
-            >
-              {policyCopy.empty.body}
-            </EmptyState>
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              title={policyCopy.filteredEmpty.title}
-              action={
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => setActiveCategory(undefined)}
-                >
-                  {policyCopy.filteredEmpty.action}
-                </Button>
-              }
-            >
-              {policyCopy.filteredEmpty.body}
-            </EmptyState>
+            />
           ) : (
-            <section aria-labelledby="rules-heading" className="flex flex-col gap-3">
-              <h2 id="rules-heading" className="font-display text-heading-2">
-                {policyCopy.rulesHeading}
-              </h2>
-              <ul className="flex flex-col gap-2">
-                {filtered.map((rule) => {
-                  const scope = scopeLabel(rule, names);
-                  const summary = `${scope} · ${categoryLabel(rule.actionCategory)} · ${decisionLabel(rule.decision)}`;
-                  const meta = ruleMeta(rule, locale);
-                  const openLabel = meta === undefined ? summary : `${summary} · ${meta}`;
-                  const body = (
-                    <>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-body text-label font-medium text-text-primary">
-                          {scope}
-                        </span>
-                        <span aria-hidden="true" className="text-text-secondary">
-                          ·
-                        </span>
-                        <span className="font-body text-body text-text-secondary">
-                          {categoryLabel(rule.actionCategory)}
-                        </span>
-                        <Badge tone={decisionTone(rule.decision)}>
-                          {decisionLabel(rule.decision)}
-                        </Badge>
-                      </div>
-                      {meta === undefined ? null : (
-                        <p className="font-body text-caption text-text-secondary">{meta}</p>
-                      )}
-                    </>
-                  );
-
+            <>
+              <div
+                role="group"
+                aria-label={policyCopy.filterLabel}
+                className="flex flex-wrap gap-1"
+              >
+                {filters.map((option) => {
+                  const selected = filter === option.value;
                   return (
-                    <li key={rule.id}>
-                      {online ? (
-                        <Link
-                          href={`/settings/policy/${encodeURIComponent(rule.id)}`}
-                          aria-label={policyCopy.row.open(openLabel)}
-                          className="flex min-h-12 flex-col justify-center gap-1 rounded-md border border-border px-4 py-3 transition-colors hover:bg-ink-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500 motion-reduce:transition-none"
-                        >
-                          {body}
-                        </Link>
-                      ) : (
-                        <div className="flex min-h-12 flex-col justify-center gap-1 rounded-md border border-border px-4 py-3">
-                          {body}
-                        </div>
+                    <button
+                      key={option.value ?? "all"}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setFilter(option.value)}
+                      className={cx(
+                        "inline-flex min-h-button-height items-center rounded-full px-4 text-label transition-colors duration-150 motion-reduce:transition-none",
+                        focusRing,
+                        selected
+                          ? "bg-dusk-100 text-dusk-900"
+                          : "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
                       )}
-                    </li>
+                    >
+                      {option.label}
+                    </button>
                   );
                 })}
-              </ul>
-            </section>
+              </div>
+
+              {visibleRules.length === 0 ? (
+                <EmptyState
+                  headingLevel={3}
+                  title={policyCopy.filteredEmpty.title}
+                  body={policyCopy.filteredEmpty.body}
+                  action={
+                    <Button variant="secondary" type="button" onClick={() => setFilter(null)}>
+                      {policyCopy.filteredEmpty.action}
+                    </Button>
+                  }
+                />
+              ) : (
+                <ul className="flex flex-col">
+                  {visibleRules.map((rule) => (
+                    <RuleRow
+                      key={rule.id}
+                      rule={rule}
+                      scopes={scopes}
+                      locale={locale}
+                      online={online}
+                    />
+                  ))}
+                </ul>
+              )}
+            </>
           )}
-        </>
-      )}
+        </section>
+      </div>
     </div>
   );
 }

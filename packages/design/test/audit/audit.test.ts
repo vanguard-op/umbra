@@ -43,7 +43,7 @@ describe("token audit", () => {
     const findings = auditProject({ root, tokensPath });
     expect(findings.length).toBeGreaterThanOrEqual(5);
 
-    const dusk = findings.find((finding) => finding.literal === "#4B3FBF");
+    const dusk = findings.find((finding) => finding.literal === "#0B3A6E");
     expect(dusk?.tokens).toContain("dusk-700 (light)");
 
     const spacing = findings.find((finding) => finding.literal === "16px");

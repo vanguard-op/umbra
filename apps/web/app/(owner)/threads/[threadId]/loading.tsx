@@ -1,54 +1,42 @@
-import { Skeleton, SkeletonText } from "../../../../components/primitives";
+import { Skeleton } from "../../../../components/primitives";
 
 import { threadCopy } from "./thread-copy";
 
-/**
- * Route-level loading state for Screen 8.
- *
- * The skeleton keeps the final shape: the disclosure banner in place, the message column, the
- * approval lane, and the composer. It is not a spinner on an empty canvas.
- */
+/** A message skeleton with the disclosure banner already in place (Screen 8 → Loading). */
 export default function ThreadLoading() {
   return (
     <div
-      role="status"
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6"
       aria-busy="true"
-      aria-label={threadCopy.loading.label}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-4"
     >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-32" />
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-6 w-16" />
+      <p className="sr-only" role="status" aria-live="polite">
+        {threadCopy.loading.label}
+      </p>
+
+      <div className="flex flex-col gap-3 border-b border-border pb-4" aria-hidden="true">
+        <div className="flex items-center justify-between">
+          <Skeleton shape="text" className="w-32" />
+          <Skeleton shape="block" className="size-button-height" />
         </div>
+        <Skeleton shape="text" className="h-8 w-56" />
       </div>
 
-      <Skeleton className="h-20 w-full" />
+      <Skeleton shape="block" className="h-20 w-full" />
 
-      <div className="flex flex-col gap-4">
-        <div className="flex justify-start">
-          <div className="w-full max-w-prose rounded-lg border border-border bg-surface-secondary p-4">
-            <Skeleton className="h-4 w-24" />
-            <SkeletonText className="mt-3" lines={3} />
+      <div className="flex flex-col gap-6" aria-hidden="true">
+        {[0, 1, 2].map((group) => (
+          <div key={group} className="flex flex-col gap-2 border-l-2 border-border pl-4">
+            <Skeleton shape="text" className="w-40" />
+            <Skeleton shape="text" className="w-full max-w-lg" />
+            <Skeleton shape="text" className="w-3/4 max-w-md" />
           </div>
-        </div>
-        <div className="flex justify-end">
-          <div className="w-full max-w-prose rounded-lg border border-dusk-300 bg-dusk-100 p-4">
-            <Skeleton className="h-4 w-20" />
-            <SkeletonText className="mt-3" lines={2} />
-          </div>
-        </div>
-        <div className="flex justify-start">
-          <div className="w-full max-w-prose rounded-lg border border-border bg-surface-secondary p-4">
-            <Skeleton className="h-4 w-24" />
-            <SkeletonText className="mt-3" lines={2} />
-          </div>
-        </div>
+        ))}
       </div>
 
-      <Skeleton className="h-28 w-full" />
-      <Skeleton className="h-32 w-full" />
+      <div className="flex flex-col gap-3" aria-hidden="true">
+        <Skeleton shape="block" className="h-input-height w-full" />
+        <Skeleton shape="block" className="h-button-height w-32" />
+      </div>
     </div>
   );
 }

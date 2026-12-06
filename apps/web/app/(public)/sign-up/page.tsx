@@ -1,44 +1,43 @@
-import { sanitizeReturnPath } from "../../../lib/auth/return-path";
+import type { Metadata } from "next";
 
-import { FlowHeader } from "../flow-header";
-import { getOnboardingCopy } from "../onboarding-copy";
+import { sanitizeReturnPath } from "@/lib/auth/return-path";
 
-import { SignUpForm } from "./sign-up-form";
+import { readAttestation } from "../attestation-cookie";
+import { SignUpForm, type SignUpMode } from "./sign-up-form";
+
+export const metadata: Metadata = {
+  title: "Create account",
+};
 
 interface SignUpPageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  readonly searchParams: Promise<{
+    readonly mode?: string | string[];
+    readonly next?: string | string[];
+  }>;
 }
 
-function firstValue(value: string | string[] | undefined): string | undefined {
+function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
 /**
- * Screen 3: Create Account (`/sign-up`), FEAT-001.
+ * Screen 3: Create Account (FEAT-001, Flow 1).
  *
- * Welcome's Sign in link opens the same screen in sign-in mode because the specification declares no
- * separate sign-in destination. The mode is a view of the same account surface: the email, passkey,
- * and email-code operations all live on C-001's auth boundary.
+ * The screen is reachable only through Screen 2 for a create flow, so the page checks the
+ * single-use attestation token before rendering the form. Sign-in reuses the same field and passkey
+ * surface because the specification gives Welcome a Sign in entry but no separate screen.
  */
 export default async function SignUpPage({ searchParams }: SignUpPageProps) {
-  const copy = getOnboardingCopy();
   const params = await searchParams;
-  const mode = firstValue(params.mode) === "sign-in" ? "sign-in" : "create";
-  const next = sanitizeReturnPath(firstValue(params.next));
+  const mode: SignUpMode = first(params.mode) === "sign-in" ? "sign-in" : "create";
+  const next = sanitizeReturnPath(first(params.next));
+  const attestationAvailable = mode === "sign-in" || (await readAttestation()) !== null;
 
   return (
-    <>
-      <FlowHeader
-        step={copy.signUp.step}
-        stepCount={copy.signUp.stepCount}
-        backHref={mode === "sign-in" ? "/welcome" : "/age"}
-      />
-      <main
-        id="flow-main"
-        className="mx-auto w-full max-w-5xl px-4 pb-12 pt-8 tablet:px-6 tablet:pt-10"
-      >
-        <SignUpForm initialMode={mode} {...(next === null ? {} : { next })} />
-      </main>
-    </>
+    <SignUpForm
+      mode={mode}
+      attestationAvailable={attestationAvailable}
+      {...(next === null ? {} : { next })}
+    />
   );
 }

@@ -1,65 +1,54 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import nameCard from "../../../../../../.assets/name-card/master.png";
+import { getSessionApi } from "@/lib/api/server";
+import { sanitizeReturnPath } from "@/lib/auth/return-path";
 
-import { Alert } from "../../../../components/primitives";
-import { ActionLink } from "../../../(public)/action-link";
-import { FlowHeader } from "../../../(public)/flow-header";
-import { getOnboardingCopy } from "../../../(public)/onboarding-copy";
-import { getSessionApi } from "../../../../lib/api/server";
+import { ShadowForm, type ShadowInitialValues } from "./shadow-form";
 
-import { ShadowForm } from "./shadow-form";
+export const metadata: Metadata = {
+  title: "Your shadow",
+};
+
+interface ShadowPageProps {
+  readonly searchParams: Promise<{
+    readonly next?: string | string[];
+  }>;
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 /**
- * Screen 5: Shadow Introduction (`/onboarding/shadow`), FEAT-002/013 creation slice.
+ * Screen 5: Shadow Introduction (FEAT-002, FEAT-013, Flow 1).
  *
- * The existing shadow supplies the name and tone the owner already has. The declared name-card
- * illustration comes from the asset ledger through a static import, so the page does not copy a
- * second version of the asset into `public/`.
+ * A new account may not have a shadow yet, so a 404 is the normal empty state and the form starts
+ * blank. Any other gateway failure becomes the screen's load-error state with a retry, and a
+ * saved shadow is loaded so the owner can change its name or tone.
  */
-export default async function ShadowPage() {
-  const session = await getSessionApi();
-  if (session === null) redirect("/welcome?next=/onboarding/shadow");
+export default async function ShadowPage({ searchParams }: ShadowPageProps) {
+  const params = await searchParams;
+  const next = sanitizeReturnPath(first(params.next));
 
-  const shadow = await session.client.call("getCurrentShadow");
-  const copy = getOnboardingCopy();
+  const api = await getSessionApi();
+  let initial: ShadowInitialValues | null = null;
+  let loadError = true;
+
+  if (api !== null) {
+    const current = await api.client.call("getCurrentShadow");
+    if (current.ok) {
+      initial = { name: current.data.name, tone: current.data.tone };
+      loadError = false;
+    } else if (current.failure.code === "not_found") {
+      loadError = false;
+    }
+  }
 
   return (
-    <>
-      <FlowHeader
-        step={copy.shadow.step}
-        stepCount={copy.shadow.stepCount}
-        backHref="/onboarding/profile"
-      />
-      <main
-        id="flow-main"
-        className="mx-auto w-full max-w-5xl px-4 pb-12 pt-8 tablet:px-6 tablet:pt-10"
-      >
-        {shadow.ok ? (
-          <ShadowForm
-            initialName={shadow.data.name}
-            initialTone={shadow.data.tone}
-            illustrationSrc={nameCard.src}
-          />
-        ) : (
-          <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
-            <h1 className="font-display text-display-2 text-text-primary">
-              {copy.shadow.title}
-            </h1>
-            <Alert
-              tone="danger"
-              title={copy.shadow.loadErrorTitle}
-              action={
-                <ActionLink href="/onboarding/shadow" variant="secondary">
-                  {copy.common.retry}
-                </ActionLink>
-              }
-            >
-              {copy.shadow.loadErrorBody}
-            </Alert>
-          </div>
-        )}
-      </main>
-    </>
+    <ShadowForm
+      initial={initial}
+      loadError={loadError}
+      {...(next === null ? {} : { next })}
+    />
   );
 }

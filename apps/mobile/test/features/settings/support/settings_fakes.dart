@@ -2,6 +2,7 @@ import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/core/api/api_models.dart';
 import 'package:umbra/features/settings/data/settings_api.dart';
 import 'package:umbra/features/settings/data/settings_cache.dart';
+import 'package:umbra/features/settings/data/settings_models.dart';
 
 final settingsTestNow = DateTime.utc(2026, 12, 5, 12);
 
@@ -24,20 +25,73 @@ User settingsUser({
   );
 }
 
+NotificationPreference settingsPreference({
+  int digestHour = 9,
+  String channels = 'push',
+  String? quietStart,
+  String? quietEnd,
+}) {
+  return NotificationPreference(
+    digestHour: digestHour,
+    channels: channels,
+    quietStart: quietStart,
+    quietEnd: quietEnd,
+  );
+}
+
+PasskeyCredentialView settingsPasskey({
+  String id = 'passkey-1',
+  String transports = 'internal hybrid',
+  DateTime? createdAt,
+  DateTime? lastUsedAt,
+}) {
+  final created = createdAt ?? DateTime.utc(2026, 2, 1, 9);
+  return PasskeyCredentialView(
+    id: id,
+    transports: transports,
+    createdAt: created,
+    lastUsedAt: lastUsedAt ?? created,
+  );
+}
+
 /// A scripted C-001 settings API with no network.
 class FakeSettingsApi implements SettingsApi {
-  FakeSettingsApi({User? user, this.readFailure, this.writeFailure})
-    : user = user ?? settingsUser();
+  FakeSettingsApi({
+    User? user,
+    this.readFailure,
+    this.writeFailure,
+    this.notification,
+    this.notificationReadFailure,
+    this.notificationWriteFailure,
+    List<PasskeyCredentialView>? passkeys,
+    this.passkeysReadFailure,
+    this.passkeysRemoveFailure,
+  }) : user = user ?? settingsUser(),
+       passkeys = passkeys ?? const [];
 
   User user;
   ApiFailure? readFailure;
   ApiFailure? writeFailure;
 
+  NotificationPreference? notification;
+  ApiFailure? notificationReadFailure;
+  ApiFailure? notificationWriteFailure;
+
+  List<PasskeyCredentialView> passkeys;
+  ApiFailure? passkeysReadFailure;
+  ApiFailure? passkeysRemoveFailure;
+
   int readCalls = 0;
   int writeCalls = 0;
+  int notificationReadCalls = 0;
+  int notificationWriteCalls = 0;
+  int passkeyReadCalls = 0;
+  int passkeyRemoveCalls = 0;
   String? lastDisplayName;
   String? lastLocale;
   String? lastTimeZone;
+  NotificationPreference? lastSavedNotification;
+  String? lastRemovedPasskeyId;
 
   @override
   Future<User> currentUser() async {
@@ -68,15 +122,80 @@ class FakeSettingsApi implements SettingsApi {
     );
     return user;
   }
+
+  @override
+  Future<NotificationPreference?> getNotificationPreference() async {
+    notificationReadCalls++;
+    if (notificationReadFailure != null) {
+      throw ApiException(notificationReadFailure!);
+    }
+    return notification;
+  }
+
+  @override
+  Future<NotificationPreference> putNotificationPreference({
+    required int digestHour,
+    required String channels,
+    String? quietStart,
+    String? quietEnd,
+  }) async {
+    notificationWriteCalls++;
+    final saved = NotificationPreference(
+      digestHour: digestHour,
+      channels: channels,
+      quietStart: quietStart,
+      quietEnd: quietEnd,
+    );
+    lastSavedNotification = saved;
+    if (notificationWriteFailure != null) {
+      throw ApiException(notificationWriteFailure!);
+    }
+    notification = saved;
+    return saved;
+  }
+
+  @override
+  Future<PasskeyCredentialPage> listPasskeys({
+    String? cursor,
+    int? limit,
+  }) async {
+    passkeyReadCalls++;
+    if (passkeysReadFailure != null) {
+      throw ApiException(passkeysReadFailure!);
+    }
+    return PasskeyCredentialPage(items: List.of(passkeys));
+  }
+
+  @override
+  Future<void> removePasskey(String passkeyId) async {
+    passkeyRemoveCalls++;
+    lastRemovedPasskeyId = passkeyId;
+    if (passkeysRemoveFailure != null) {
+      throw ApiException(passkeysRemoveFailure!);
+    }
+    passkeys = [
+      for (final passkey in passkeys)
+        if (passkey.id != passkeyId) passkey,
+    ];
+  }
 }
 
 /// An in-memory settings cache so a widget test never touches preferences.
 class FakeSettingsCache implements SettingsCache {
-  FakeSettingsCache({this.profile, this.consent});
+  FakeSettingsCache({
+    this.profile,
+    this.consent,
+    this.notification,
+    this.passkeys,
+  });
 
   User? profile;
   bool? consent;
+  NotificationPreference? notification;
+  List<PasskeyCredentialView>? passkeys;
   int consentWrites = 0;
+  int notificationWrites = 0;
+  int passkeyWrites = 0;
 
   @override
   Future<User?> readProfile() async => profile;
@@ -84,6 +203,27 @@ class FakeSettingsCache implements SettingsCache {
   @override
   Future<void> writeProfile(User user) async {
     profile = user;
+  }
+
+  @override
+  Future<NotificationPreference?> readNotificationPreference() async =>
+      notification;
+
+  @override
+  Future<void> writeNotificationPreference(
+    NotificationPreference preference,
+  ) async {
+    notification = preference;
+    notificationWrites++;
+  }
+
+  @override
+  Future<List<PasskeyCredentialView>?> readPasskeys() async => passkeys;
+
+  @override
+  Future<void> writePasskeys(List<PasskeyCredentialView> passkeys) async {
+    this.passkeys = List.of(passkeys);
+    passkeyWrites++;
   }
 
   @override

@@ -5,10 +5,11 @@ import 'home_models.dart';
 /// The cached reads Screens 6 and 7 show while offline.
 ///
 /// Home and Conversations read the same thread list, so both share one cache
-/// key; the approvals page backs the Home decision card. A cache miss returns
-/// null and the screen renders its declared empty state instead of a stale
-/// copy. The cache never holds credentials or message text beyond the last
-/// loaded summary the Offline states name.
+/// key; the approvals page backs the Home decision card, and the digest
+/// preference backs the digest schedule card. A cache miss returns null and
+/// the screen renders its declared empty state instead of a stale copy. The
+/// cache never holds credentials or message text beyond the last loaded
+/// summary the Offline states name.
 abstract class HomeCache {
   Future<ThreadPage?> readThreads();
 
@@ -17,6 +18,14 @@ abstract class HomeCache {
   Future<ApprovalPage?> readApprovals();
 
   Future<void> writeApprovals(ApprovalPage page);
+
+  Future<ActionPage?> readActions();
+
+  Future<void> writeActions(ActionPage page);
+
+  Future<HomeDigestPreference?> readDigest();
+
+  Future<void> writeDigest(HomeDigestPreference preference);
 }
 
 class PreferencesHomeCache implements HomeCache {
@@ -24,6 +33,8 @@ class PreferencesHomeCache implements HomeCache {
 
   static const _threadsKey = 'home.threads.v1';
   static const _approvalsKey = 'home.approvals.v1';
+  static const _actionsKey = 'home.actions.v1';
+  static const _digestKey = 'home.digest.v1';
 
   final JsonCacheStore _store;
 
@@ -42,6 +53,22 @@ class PreferencesHomeCache implements HomeCache {
   @override
   Future<void> writeApprovals(ApprovalPage page) =>
       _store.write(_approvalsKey, page.toJson());
+
+  @override
+  Future<ActionPage?> readActions() async =>
+      _decode(await _store.read(_actionsKey), ActionPage.fromJson);
+
+  @override
+  Future<void> writeActions(ActionPage page) =>
+      _store.write(_actionsKey, page.toJson());
+
+  @override
+  Future<HomeDigestPreference?> readDigest() async =>
+      _decode(await _store.read(_digestKey), HomeDigestPreference.fromJson);
+
+  @override
+  Future<void> writeDigest(HomeDigestPreference preference) =>
+      _store.write(_digestKey, preference.toJson());
 
   T? _decode<T>(
     CachedValue? cached,

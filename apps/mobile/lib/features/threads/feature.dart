@@ -17,8 +17,10 @@ final featureModule = FeatureModule(
       GoRoute(
         path: ':threadId',
         name: _threadRouteName,
-        builder: (context, state) =>
-            ThreadScreen(threadId: state.pathParameters['threadId'] ?? ''),
+        builder: (context, state) => ThreadScreen(
+          threadId: state.pathParameters['threadId'] ?? '',
+          openApproval: state.uri.queryParameters['approval'] == '1',
+        ),
       ),
     ],
   },

@@ -19,6 +19,6 @@ describe("brand favicon", () => {
     const svg = readFileSync(served, "utf8");
 
     expect(svg).toMatch(/^<svg[\s>]/);
-    expect(svg).toContain('fill="#4B3FBF"');
+    expect(svg).toContain('fill="#0B3A6E"');
   });
 });

@@ -12,6 +12,7 @@ from fastapi import APIRouter
 
 from app.actions.router import router as actions_router
 from app.admin.router import router as admin_module_router
+from app.connections.router import router as connections_router
 from app.conversations.router import internal_router as conversations_internal_router
 from app.conversations.router import router as conversations_router
 from app.friends.router import router as friends_router
@@ -34,6 +35,7 @@ owner_router.include_router(friends_router)
 owner_router.include_router(policy_router)
 owner_router.include_router(conversations_router)
 owner_router.include_router(actions_router)
+owner_router.include_router(connections_router)
 owner_router.include_router(safety_router)
 owner_router.include_router(notifications_router)
 

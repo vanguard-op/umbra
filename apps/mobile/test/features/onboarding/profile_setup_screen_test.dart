@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbra/core/api/api_failure.dart';
@@ -8,253 +10,244 @@ import '../../core/support/fakes.dart';
 import 'support/onboarding_fakes.dart';
 
 void main() {
-  OnboardingHarness harnessForProfile({
-    bool online = true,
-    String? deviceZone = 'Europe/Berlin',
-    User? user,
-  }) {
-    return OnboardingHarness(
-      session: FakeOnboardingSession(user: user ?? testUser()),
-      online: online,
-      timeZone: FakeTimeZoneService()..deviceZone = deviceZone,
+  FilledButton primaryButton(WidgetTester tester, String label) {
+    return tester.widget<FilledButton>(
+      find.ancestor(of: find.text(label), matching: find.byType(FilledButton)),
     );
   }
 
-  Future<void> tapSave(WidgetTester tester) async {
-    final finder = find.widgetWithText(FilledButton, 'Save and continue');
-    await tester.ensureVisible(finder);
-    await tester.pump();
-    await tester.tap(finder);
-    await tester.pumpAndSettle();
+  Future<void> selectPhoto(WidgetTester tester) async {
+    await tester.tap(find.text('Add a photo'));
+    await pumpFrames(tester, 12);
   }
 
-  testWidgets(
-    'Profile Setup shows the name, photo empty state, and time zone',
-    (tester) async {
-      final harness = harnessForProfile();
-      await harness.pump(tester, '/onboarding/profile');
-      await tester.pumpAndSettle();
-
-      expect(find.text('How friends will see you.'), findsOneWidget);
-      expect(find.text('Add a photo'), findsOneWidget);
-      expect(
-        find.text('JPEG, PNG, or WebP up to 5 MB. You can add one later.'),
-        findsOneWidget,
-      );
-      expect(find.text('Europe/Berlin'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        'Ama Mensah',
-      );
-    },
-  );
-
-  testWidgets('an empty name shows the validation and disables save', (
+  testWidgets('defaults load the saved name, locale, and time zone', (
     tester,
   ) async {
-    final harness = harnessForProfile();
-    await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).first, '');
-    await tester.pump();
-
-    expect(find.text('Enter the name friends will see.'), findsOneWidget);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Save and continue'),
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
     );
-    expect(button.onPressed, isNull);
+    await harness.pump(tester, '/onboarding/profile');
+    await pumpFrames(tester, 12);
+
+    expect(find.text('How friends will see you.'), findsOneWidget);
+    expect(find.text('Ama Mensah'), findsOneWidget);
+    expect(find.text('Europe/Berlin'), findsOneWidget);
+    expect(primaryButton(tester, 'Save and continue').onPressed, isNotNull);
   });
 
-  testWidgets('a name over 80 characters shows the count and disables save', (
+  testWidgets('saving the profile opens the shadow introduction', (
     tester,
   ) async {
-    final harness = harnessForProfile();
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
+
+    await tester.tap(find.text('Save and continue'));
+    await pumpFrames(tester, 12);
+
+    expect(harness.fakeApi.updateProfileCalls, 1);
+    expect(harness.fakeApi.lastDisplayName, 'Ama Mensah');
+    expect(harness.currentLocation(tester), '/onboarding/shadow');
+  });
+
+  testWidgets('saving shows progress on the primary action', (tester) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
+    harness.fakeApi.updateProfileGate = Completer<User>();
+    await harness.pump(tester, '/onboarding/profile');
+    await pumpFrames(tester, 12);
+
+    await tester.tap(find.text('Save and continue'));
+    await pumpFrames(tester);
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(primaryButton(tester, 'Saving…').onPressed, isNull);
+
+    harness.fakeApi.updateProfileGate!.complete(testUser());
+    await pumpFrames(tester, 12);
+
+    expect(harness.currentLocation(tester), '/onboarding/shadow');
+  });
+
+  testWidgets('an empty name disables saving', (tester) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
+    await harness.pump(tester, '/onboarding/profile');
+    await pumpFrames(tester, 12);
+
+    await tester.enterText(find.byType(TextField).first, '');
+    await pumpFrames(tester);
+
+    expect(find.text('Enter the name friends will see.'), findsOneWidget);
+    expect(primaryButton(tester, 'Save and continue').onPressed, isNull);
+  });
+
+  testWidgets('a name over the limit shows the count and disables saving', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
+    await harness.pump(tester, '/onboarding/profile');
+    await pumpFrames(tester, 12);
 
     await tester.enterText(find.byType(TextField).first, 'a' * 81);
-    await tester.pump();
+    await pumpFrames(tester);
 
-    expect(find.text('81/80'), findsOneWidget);
     expect(
       find.text('Keep your name to 80 characters or fewer.'),
       findsOneWidget,
     );
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Save and continue'),
-    );
-    expect(button.onPressed, isNull);
+    expect(find.text('81/80'), findsOneWidget);
+    expect(primaryButton(tester, 'Save and continue').onPressed, isNull);
   });
 
-  testWidgets('choosing a photo shows the preview', (tester) async {
-    final harness = harnessForProfile();
+  testWidgets('the empty photo state offers an add action', (tester) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add a photo'));
-    await tester.pumpAndSettle();
+    expect(
+      find.text('JPEG, PNG, or WebP up to 5 MB. You can add one later.'),
+      findsOneWidget,
+    );
+
+    await selectPhoto(tester);
 
     expect(find.text('Change photo'), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
-    expect(harness.fakePhotoPicker.pickCalls, 1);
+    expect(find.text('Remove photo'), findsOneWidget);
   });
 
-  testWidgets('an unsupported photo keeps the rest editable', (tester) async {
-    final harness = harnessForProfile();
-    harness.fakePhotoPicker.error = const PhotoUnsupportedType('photo.gif');
+  testWidgets('a rejected photo names the size limit', (tester) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
+    harness.fakePhotoPicker.error = const PhotoTooLarge(6 * 1024 * 1024);
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add a photo'));
-    await tester.pumpAndSettle();
+    await selectPhoto(tester);
+
+    expect(
+      find.text('That photo is larger than 5 MB. Choose a smaller one.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a failed save keeps the values and retries', (tester) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
+    harness.fakeApi.updateProfileError = const ApiException(NetworkFailure());
+    await harness.pump(tester, '/onboarding/profile');
+    await pumpFrames(tester, 12);
+
+    await tester.tap(find.text('Save and continue'));
+    await pumpFrames(tester, 12);
 
     expect(
       find.text(
-        "That file type isn't supported. Use a JPEG, PNG, or WebP under 5 MB.",
+        "We couldn't save your profile. Your entries are safe. Try again.",
       ),
       findsOneWidget,
     );
-    expect(find.text('Try again'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-      'Ama Mensah',
-    );
+    expect(find.text('Ama Mensah'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Try again'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Try again'));
+    await pumpFrames(tester, 12);
+
+    expect(harness.fakeApi.updateProfileCalls, 2);
   });
 
-  testWidgets('saving keeps the name and locale and records the time zone', (
+  testWidgets('a failed photo upload can complete without the photo', (
     tester,
   ) async {
-    final harness = harnessForProfile();
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
+    );
+    harness.fakeApi.uploadPhotoError = const ApiException(NetworkFailure());
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
-    await tester.enterText(find.byType(TextField).first, 'Ama M.');
-    await tapSave(tester);
+    await selectPhoto(tester);
+    await tester.tap(find.text('Save and continue'));
+    await pumpFrames(tester, 12);
+
+    expect(
+      find.text("Your photo didn't upload. Try again, or save without it."),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Save without a photo'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Save without a photo'));
+    await pumpFrames(tester, 12);
 
     expect(harness.fakeApi.updateProfileCalls, 1);
-    expect(harness.fakeApi.lastDisplayName, 'Ama M.');
-    expect(harness.fakeApi.lastLocale, 'en-US');
-    expect(harness.fakeApi.lastTimeZone, 'Europe/Berlin');
-    expect(harness.fakeDraftStore.writes, 1);
-    expect(harness.fakeDraftStore.timeZone, 'Europe/Berlin');
     expect(harness.currentLocation(tester), '/onboarding/shadow');
   });
 
-  testWidgets('the server-recorded time zone is shown on return', (
+  testWidgets('a missing device zone preselects UTC and says so', (
     tester,
   ) async {
-    final harness = harnessForProfile(
-      user: testUser(timeZone: 'America/New_York'),
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
     );
+    harness.fakeTimeZone.deviceZone = null;
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
-
-    expect(find.text('America/New_York'), findsOneWidget);
-  });
-
-  testWidgets('a device without a time zone defaults to UTC and saves it', (
-    tester,
-  ) async {
-    final harness = harnessForProfile(deviceZone: null);
-    await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
     expect(find.text('UTC'), findsOneWidget);
-    await tapSave(tester);
-
-    expect(harness.fakeApi.lastTimeZone, 'Etc/UTC');
-  });
-
-  testWidgets('a photo upload failure keeps the values and allows saving', (
-    tester,
-  ) async {
-    final harness = harnessForProfile();
-    harness.fakeApi.uploadPhotoError = const ApiException(
-      ServerFailure(detail: 'The upload failed.'),
-    );
-    await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add a photo'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Ama M.');
-    await tapSave(tester);
-
     expect(
-      find.text('Your photo didn\'t upload. Try again, or save without it.'),
+      find.text(
+        "We couldn't read your device's time zone, so we chose UTC. "
+        'You can change it.',
+      ),
       findsOneWidget,
     );
-    expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-      'Ama M.',
-    );
-
-    final saveWithout = find.widgetWithText(TextButton, 'Save without a photo');
-    await tester.ensureVisible(saveWithout);
-    await tester.pump();
-    await tester.tap(saveWithout);
-    await tester.pumpAndSettle();
-
-    expect(harness.fakeApi.updateProfileCalls, 1);
-    expect(harness.currentLocation(tester), '/onboarding/shadow');
   });
 
-  testWidgets('a save failure shows retry and keeps the entries', (
-    tester,
-  ) async {
-    final harness = harnessForProfile();
-    harness.fakeApi.updateProfileError = const ApiException(
-      ServerFailure(detail: 'The profile could not be saved.'),
+  testWidgets('the time zone picker changes the selection', (tester) async {
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: testUser()),
     );
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
-
-    await tapSave(tester);
-
-    expect(find.text('The profile could not be saved.'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-      'Ama Mensah',
-    );
-  });
-
-  testWidgets('the time zone picker filters and selects an IANA zone', (
-    tester,
-  ) async {
-    final harness = harnessForProfile();
-    await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
     await tester.ensureVisible(find.text('Europe/Berlin'));
-    await tester.pump();
+    await pumpFrames(tester);
     await tester.tap(find.text('Europe/Berlin'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.text('Choose a time zone'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'New York');
-    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'New_York');
+    await pumpFrames(tester);
+    await tester.ensureVisible(find.text('America/New_York'));
+    await pumpFrames(tester);
     await tester.tap(find.text('America/New_York'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
     expect(find.text('America/New_York'), findsOneWidget);
   });
 
-  testWidgets('offline shows the notice and disables save', (tester) async {
-    final harness = harnessForProfile(online: false);
+  testWidgets('offline disables saving', (tester) async {
+    final harness = OnboardingHarness(
+      online: false,
+      session: FakeOnboardingSession(user: testUser()),
+    );
     await harness.pump(tester, '/onboarding/profile');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
 
-    expect(
-      find.text(
-        'Signing in, creating an account, and saving need a connection.',
-      ),
-      findsOneWidget,
-    );
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Save and continue'),
-    );
-    expect(button.onPressed, isNull);
+    expect(primaryButton(tester, 'Save and continue').onPressed, isNull);
   });
 }

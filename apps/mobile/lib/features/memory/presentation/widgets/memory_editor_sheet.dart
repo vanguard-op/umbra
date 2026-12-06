@@ -2,346 +2,320 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/umbra_theme.dart';
-import '../../../../core/api/api_failure.dart';
-import '../../../../core/widgets/umbra_state_views.dart';
+import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../../theme/generated/umbra_tokens.dart';
 import '../../controllers/memory_controller.dart';
 import '../../data/memory_format.dart';
 import '../../data/memory_models.dart';
+import 'memory_delete_dialog.dart';
 
-/// What the editor sheet returns to Screen 17.
-sealed class MemorySheetResult {
-  const MemorySheetResult();
-}
+/// The outcome the Screen 17 sheet returns to the list.
+enum MemoryEditorResult { saved, deleted }
 
-/// The memory was created or corrected and the list already holds it.
-final class MemorySaved extends MemorySheetResult {
-  const MemorySaved();
-}
-
-/// The owner asked to delete the memory being edited.
-final class MemoryDeleteRequested extends MemorySheetResult {
-  const MemoryDeleteRequested(this.memory);
-
-  final ShadowMemory memory;
-}
-
-/// The owner opened the conversation the memory came from.
-final class MemoryOpenSource extends MemorySheetResult {
-  const MemoryOpenSource(this.threadId);
-
-  final String threadId;
-}
-
-/// Add and edit sheet for Screen 17 (FEAT-002).
+/// The Screen 17 add and edit sheet (FEAT-002, C-001).
 ///
-/// The statement owns the sheet and the character count sits with it. A
-/// proposed memory is confirmed by saving; the server keeps the prior text as
-/// corrected when the statement changes.
-class MemoryEditorSheet extends ConsumerStatefulWidget {
-  const MemoryEditorSheet({super.key, this.memory});
+/// The sheet owns only the statement being typed; [MemoryController] owns the
+/// write. A statement above 500 characters shows its count and keeps Save
+/// disabled (Screen 17 Long content).
+abstract final class MemoryEditorSheet {
+  static Future<MemoryEditorResult?> show(
+    BuildContext context, {
+    ShadowMemory? memory,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return UmbraSheet.show<MemoryEditorResult>(
+      context,
+      title: memory == null ? l10n.memoryAddTitle : l10n.memoryEditTitle,
+      child: _MemoryEditorBody(memory: memory),
+    );
+  }
+}
 
-  /// Null adds a memory; a value edits and can delete it.
+class _MemoryEditorBody extends ConsumerStatefulWidget {
+  const _MemoryEditorBody({this.memory});
+
   final ShadowMemory? memory;
 
   @override
-  ConsumerState<MemoryEditorSheet> createState() => _MemoryEditorSheetState();
+  ConsumerState<_MemoryEditorBody> createState() => _MemoryEditorBodyState();
 }
 
-class _MemoryEditorSheetState extends ConsumerState<MemoryEditorSheet> {
-  static const _maxLength = 500;
-
-  late final TextEditingController _content;
+class _MemoryEditorBodyState extends ConsumerState<_MemoryEditorBody> {
+  late final TextEditingController _contentController;
   late String _kind;
-  bool _saving = false;
-  ApiFailure? _failure;
-
-  bool get _isEditing => widget.memory != null;
+  bool _submitting = false;
+  bool _deleting = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _kind = widget.memory?.kind ?? 'fact';
-    _content = TextEditingController(text: widget.memory?.content ?? '');
+    _contentController = TextEditingController(
+      text: widget.memory?.content ?? '',
+    );
+    _kind = widget.memory?.kind ?? memoryKinds.first;
   }
 
   @override
   void dispose() {
-    _content.dispose();
+    _contentController.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final memory = widget.memory;
-    final content = _content.text.trim();
-    final length = _content.text.characters.length;
-    final tooLong = length > _maxLength;
-    final canSave = !_saving && content.isNotEmpty && !tooLong;
-    final confirm = memory?.status == 'proposed';
-    final inset = space.space5;
+  bool get _tooLong => _contentController.text.characters.length > 500;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(inset),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      _isEditing ? l10n.memoryEditTitle : l10n.memoryAddTitle,
-                      style: tokens.typography.heading2.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.memoryCancel,
-                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            SizedBox(height: space.space3),
-            if (_isEditing)
-              Row(
-                children: [
-                  Text(
-                    '${l10n.memoryKindLabel}: '
-                    '${memoryKindLabel(l10n, memory!.kind)}',
-                    style: tokens.typography.label.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                  if (memory.status == 'proposed') ...[
-                    SizedBox(width: space.space2),
-                    UmbraStatusBadge(
-                      label: l10n.memoryStatusProposed,
-                      tone: UmbraBadgeTone.accent,
-                    ),
-                  ],
-                ],
-              )
-            else
-              DropdownButtonFormField<String>(
-                initialValue: _kind,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: l10n.memoryKindLabel),
-                items: [
-                  for (final kind in memoryKinds)
-                    DropdownMenuItem(
-                      value: kind,
-                      child: Text(memoryKindLabel(l10n, kind)),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (next) {
-                        if (next != null) {
-                          setState(() => _kind = next);
-                        }
-                      },
-              ),
-            SizedBox(height: space.space4),
-            TextField(
-              key: const ValueKey('memory-content'),
-              controller: _content,
-              enabled: !_saving,
-              minLines: 4,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: l10n.memoryContentLabel,
-                hintText: l10n.memoryContentHint,
-                helperText: l10n.memoryContentHint,
-                helperMaxLines: 2,
-                errorText: tooLong ? l10n.memoryLongError : null,
-              ),
-            ),
-            SizedBox(height: space.space1),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(
-                l10n.memoryCount(length),
-                style: tokens.typography.caption.copyWith(
-                  color: tooLong ? colors.crimson700 : colors.textSecondary,
-                ),
-              ),
-            ),
-            if (confirm) ...[
-              SizedBox(height: space.space2),
-              Text(
-                l10n.memoryProposedNote,
-                style: tokens.typography.caption.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-            if (_isEditing) ...[
-              SizedBox(height: space.space3),
-              _SourceRow(
-                memory: memory!,
-                onOpen: (threadId) =>
-                    Navigator.of(context).pop(MemoryOpenSource(threadId)),
-              ),
-            ],
-            if (_failure != null) ...[
-              SizedBox(height: space.space3),
-              UmbraInlineError(
-                message: l10n.memorySaveError,
-                retryLabel: l10n.retryLabel,
-                onRetry: _save,
-              ),
-            ],
-            SizedBox(height: space.space4),
-            Wrap(
-              spacing: space.space2,
-              runSpacing: space.space2,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (_isEditing)
-                  TextButton(
-                    key: const ValueKey('memory-delete'),
-                    onPressed: _saving
-                        ? null
-                        : () =>
-                              Navigator.of(context)
-                                  .pop(MemoryDeleteRequested(memory!)),
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.crimson700,
-                      minimumSize: Size(0, tokens.sizing.buttonHeight),
-                    ),
-                    child: Text(l10n.memoryDelete),
-                  )
-                else
-                  const SizedBox.shrink(),
-                Wrap(
-                  spacing: space.space2,
-                  children: [
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      style: TextButton.styleFrom(
-                        minimumSize: Size(0, tokens.sizing.buttonHeight),
-                      ),
-                      child: Text(l10n.memoryCancel),
-                    ),
-                    FilledButton(
-                      key: const ValueKey('memory-save'),
-                      onPressed: canSave ? _save : null,
-                      child: _saving
-                          ? SizedBox(
-                              width: tokens.sizing.iconSm,
-                              height: tokens.sizing.iconSm,
-                              child: const CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Text(
-                              confirm && _content.text == memory!.content
-                                  ? l10n.memoryConfirm
-                                  : l10n.memorySave,
-                            ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+  bool get _canSave {
+    final text = _contentController.text.trim();
+    return text.isNotEmpty && !_tooLong && !_submitting && !_deleting;
   }
 
   Future<void> _save() async {
-    if (_saving) {
+    if (!_canSave) {
       return;
     }
-    final content = _content.text.trim();
-    if (content.isEmpty || _content.text.characters.length > _maxLength) {
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _failure = null;
-    });
+    final l10n = AppLocalizations.of(context);
+    final text = _contentController.text.trim();
     final controller = ref.read(memoryControllerProvider.notifier);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
     final memory = widget.memory;
     final result = memory == null
-        ? await controller.create(kind: _kind, content: content)
+        ? await controller.create(kind: _kind, content: text)
         : await controller.correct(
             memory,
-            content: content,
+            content: text,
             confirm: memory.status == 'proposed',
           );
+
     if (!mounted) {
       return;
     }
     if (result.status == MemoryWriteStatus.success) {
-      Navigator.of(context).pop(const MemorySaved());
+      Navigator.of(context).pop(MemoryEditorResult.saved);
       return;
     }
     setState(() {
-      _saving = false;
-      _failure = result.failure;
+      _submitting = false;
+      _error = l10n.memorySaveError;
     });
   }
-}
 
-class _SourceRow extends StatelessWidget {
-  const _SourceRow({required this.memory, required this.onOpen});
+  Future<void> _delete() async {
+    final memory = widget.memory;
+    if (memory == null || _submitting || _deleting) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await MemoryDeleteDialog.show(context);
+    if (confirmed != true || !mounted) {
+      return;
+    }
 
-  final ShadowMemory memory;
-  final ValueChanged<String> onOpen;
+    setState(() {
+      _deleting = true;
+      _error = null;
+    });
+    final result = await ref
+        .read(memoryControllerProvider.notifier)
+        .delete(memory);
+
+    if (!mounted) {
+      return;
+    }
+    if (result.status == MemoryWriteStatus.success) {
+      Navigator.of(context).pop(MemoryEditorResult.deleted);
+      return;
+    }
+    setState(() {
+      _deleting = false;
+      _error = l10n.memoryDeleteError;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final threadId = memory.sourceThreadId;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final memory = widget.memory;
+    final length = _contentController.text.characters.length;
+    final statusLabel = memory == null
+        ? null
+        : memoryStatusLabel(l10n, memory.status);
 
-    if (!hasMemorySource(memory) || threadId == null) {
-      return Text(
-        l10n.memorySourceRemoved,
-        style: tokens.typography.caption.copyWith(color: colors.textSecondary),
-      );
-    }
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (memory == null) ...[
+            Text(
+              l10n.memoryKindLabel,
+              style: type.label.copyWith(color: colors.textSecondary),
+            ),
+            SizedBox(height: spacing.space3),
+            Wrap(
+              spacing: spacing.space2,
+              runSpacing: spacing.space2,
+              children: [
+                for (final kind in memoryKinds)
+                  _KindPill(
+                    label: memoryKindLabel(l10n, kind),
+                    selected: _kind == kind,
+                    onTap: () => setState(() => _kind = kind),
+                  ),
+              ],
+            ),
+            SizedBox(height: spacing.space4),
+          ] else ...[
+            Wrap(
+              spacing: spacing.space2,
+              runSpacing: spacing.space1,
+              children: [
+                UmbraBadge(label: memoryKindLabel(l10n, memory.kind)),
+                if (statusLabel != null)
+                  UmbraBadge(
+                    label: statusLabel,
+                    tone: memory.status == 'proposed'
+                        ? UmbraBadgeTone.warning
+                        : UmbraBadgeTone.info,
+                  ),
+              ],
+            ),
+            if (memory.status == 'proposed') ...[
+              SizedBox(height: spacing.space2),
+              Text(
+                l10n.memoryProposedNote,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+            ],
+            SizedBox(height: spacing.space4),
+          ],
+          UmbraField(
+            label: l10n.memoryContentLabel,
+            hint: l10n.memoryContentHint,
+            controller: _contentController,
+            minLines: 3,
+            maxLines: 5,
+            errorText: _tooLong ? l10n.memoryLongError : null,
+            onChanged: (_) => setState(() {}),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(
+            l10n.memoryCount(length),
+            textAlign: TextAlign.end,
+            style: type.caption.copyWith(
+              color: _tooLong ? colors.crimson700 : colors.textSecondary,
+            ),
+          ),
+          if (_error != null) ...[
+            SizedBox(height: spacing.space3),
+            UmbraInlineNotice(
+              message: _error!,
+              tone: UmbraNoticeTone.danger,
+              liveRegion: true,
+            ),
+          ],
+          SizedBox(height: spacing.space5),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: spacing.space3,
+            runSpacing: spacing.space2,
+            children: [
+              if (memory != null)
+                TextButton(
+                  onPressed: _submitting || _deleting ? null : _delete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.crimson700,
+                  ),
+                  child: Text(l10n.memoryDelete),
+                ),
+              UmbraButton(
+                label: l10n.memoryCancel,
+                variant: UmbraButtonVariant.ghost,
+                onPressed: _submitting || _deleting
+                    ? null
+                    : () => Navigator.of(context).pop(),
+              ),
+              UmbraButton(
+                label: memory?.status == 'proposed'
+                    ? l10n.memoryConfirm
+                    : l10n.memorySave,
+                loading: _submitting,
+                onPressed: _canSave ? _save : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: space.space2,
-      runSpacing: space.space1,
-      children: [
-        Text(
-          l10n.memorySource,
-          style: tokens.typography.caption.copyWith(
-            color: colors.textSecondary,
+class _KindPill extends StatelessWidget {
+  const _KindPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final radius = BorderRadius.circular(UmbraRadii.full);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            focusColor: colors.dusk100,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: selected ? colors.dusk100 : colors.surface,
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: selected ? colors.dusk300 : colors.border,
+                  ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: spacing.space4,
+                    vertical: spacing.space2,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      style: type.label.copyWith(
+                        color: selected ? colors.dusk700 : colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-        TextButton(
-          onPressed: () => onOpen(threadId),
-          style: TextButton.styleFrom(
-            minimumSize: Size(0, tokens.sizing.buttonHeight),
-          ),
-          child: Text(l10n.memorySourceOpen),
-        ),
-      ],
+      ),
     );
   }
 }

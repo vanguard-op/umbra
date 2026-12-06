@@ -40,14 +40,15 @@ describe("token generators", () => {
     expect(css).toContain(":root {");
     expect(css).toContain('[data-theme="dark"]');
     expect(css).toContain("@media (prefers-color-scheme: dark)");
-    expect(css).toContain("@media (min-width: 600px)");
-    expect(css).toContain("--umbra-dusk-700: #4B3FBF;");
-    expect(css).toContain("--umbra-dusk-700: #8B7CF6;");
+    expect(css).toContain("@media (min-width: 440px)");
+    expect(css).toContain("--umbra-dusk-700: #0B3A6E;");
+    expect(css).toContain("--umbra-dusk-700: #8CC8EE;");
     expect(css).toContain("0 0 0 1px var(--umbra-ink-300)");
   });
 
   it("emits Tailwind breakpoints as static lengths with mobile as the base", () => {
-    expect(css).toContain("--breakpoint-tablet: 600px;");
+    expect(css).toContain("--breakpoint-phablet: 440px;");
+    expect(css).toContain("--breakpoint-tablet: 768px;");
     expect(css).toContain("--breakpoint-desktop: 1024px;");
     expect(css).not.toMatch(/^--breakpoint-[\w-]+:\s*var\(/mu);
     // Mobile is the unprefixed base; a 0px entry would collapse `container`.

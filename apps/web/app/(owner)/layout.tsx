@@ -1,38 +1,62 @@
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
-import { OwnerShell } from "../../components/shell";
-import { getSessionApi } from "../../lib/api/server";
+import {
+  OwnerIdentitySkeleton,
+  OwnerShell,
+  type NavDestination,
+} from "@/components/shell";
+import { OwnerIdentityLoader } from "@/components/shell/owner-identity-loader";
+import { hasUsableSession, readSession } from "@/lib/auth";
+import { getMessages } from "@/lib/messages";
 
 /**
- * Shown in the shell when a usable session exists but the C-001 user projection cannot be read.
- * The marker keeps the chrome truthful during a gateway outage instead of inventing a name.
- */
-const UNAVAILABLE_DISPLAY_NAME = "—";
-
-/**
- * Chrome for the authenticated owner routes (Global Flow: Authentication gate, NFR-019).
+ * Authenticated owner shell (Screens 6, 7, 8, 9, 12–18).
  *
- * Middleware is the signed-out gate: it sends a deep link to Welcome with the sanitised `next`
- * target before this layout runs. This check is the server-side defence in depth for any request
- * that reaches the group without a usable session. The display name and locale are projected from
- * `GET /v1/users/me` through C-001; the bearer token stays in the server-only session cookie.
+ * Middleware already redirects a signed-out deep link to Welcome with a return path and rotates an
+ * expired access token in place; this server gate is the second check, so an owner route can never
+ * render with an unusable session. The identity read streams behind its skeleton and never blocks
+ * the shell's first paint.
  */
-export default async function OwnerLayout({ children }: { children: ReactNode }) {
-  const api = await getSessionApi();
-  if (api === null) {
+export default async function OwnerLayout({ children }: { readonly children: ReactNode }) {
+  const session = await readSession();
+  if (session === null || !hasUsableSession(session)) {
     redirect("/welcome");
   }
 
-  // A rejected projection does not redirect: the signed-in route cannot see its own URL, and a
-  // redirect to Welcome would bounce back here through the middleware, looping while a revoked
-  // access token still looks current. The child screen owns re-authentication (NFR-019).
-  const currentUser = await api.client.call("getCurrentUser");
+  const messages = getMessages(undefined);
+  const destinations: readonly NavDestination[] = [
+    { href: "/home", label: messages.navigation.home, icon: "home" },
+    { href: "/threads", label: messages.navigation.conversations, icon: "conversations" },
+    { href: "/friends", label: messages.navigation.friends, icon: "friends" },
+    { href: "/settings", label: messages.navigation.settings, icon: "settings" },
+  ];
+
+  const identityProps = {
+    signedInAs: messages.shell.signedInAs,
+    settingsLabel: messages.shell.openSettings,
+    fallbackName: messages.shell.accountFallback,
+  } as const;
 
   return (
     <OwnerShell
-      displayName={currentUser.ok ? currentUser.data.displayName : UNAVAILABLE_DISPLAY_NAME}
-      locale={currentUser.ok ? currentUser.data.locale : undefined}
+      destinations={destinations}
+      labels={{
+        skipToContent: messages.shell.skipToContent,
+        primaryNavigation: messages.shell.primaryNavigation,
+        productName: messages.shell.productName,
+        brandHome: messages.shell.brandHome,
+      }}
+      headerIdentity={
+        <Suspense fallback={<OwnerIdentitySkeleton variant="header" />}>
+          <OwnerIdentityLoader variant="header" {...identityProps} />
+        </Suspense>
+      }
+      railIdentity={
+        <Suspense fallback={<OwnerIdentitySkeleton variant="rail" />}>
+          <OwnerIdentityLoader variant="rail" {...identityProps} />
+        </Suspense>
+      }
     >
       {children}
     </OwnerShell>

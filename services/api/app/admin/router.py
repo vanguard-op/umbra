@@ -9,9 +9,10 @@ principal. The router never commits.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials
 
@@ -22,19 +23,31 @@ from app.admin.dependencies import (
     require_enforcer,
 )
 from app.admin.schemas import (
+    AdminActionRequest,
     AdminCaseDetail,
     AdminChallenge,
     AdminChallengeRequest,
     AdminHoldDecisionRequest,
+    AdminMetrics,
+    AdminReportQueueQuery,
     AdminReportResolutionRequest,
     AdminSessionRequest,
+    AuditExport,
 )
+from app.audit.schemas import AuditEventPage, AuditEventRead, AuditQuery
 from app.conversations.schemas import MessageHoldModel
 from app.gateway.dependencies import rate_limit
 from app.gateway.principal import Principal, bearer_scheme
 from app.identity.rate_limit import public_rate_limit
-from app.identity.schemas import RefreshRequest, Session
-from app.safety.schemas import ReportRead
+from app.identity.schemas import RefreshRequest, Session, UserRead
+from app.persistence.models.enums import (
+    ActorRole,
+    AuditTargetType,
+    ReportCategory,
+    ReportStatus,
+)
+from app.safety.schemas import ReportPage, ReportRead
+from app.shadows.schemas import ShadowRead
 
 router = APIRouter()
 
@@ -128,6 +141,31 @@ async def sign_out_admin(
 
 
 @router.get(
+    "/reports",
+    response_model=ReportPage,
+    operation_id="listAdminReports",
+    tags=["Admin Cases"],
+    dependencies=[Depends(_read_limit)],
+)
+async def list_admin_reports(
+    principal: StaffPrincipalDep,
+    service: AdminCaseServiceDep,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    status_filter: Annotated[ReportStatus | None, Query(alias="status")] = None,
+    category: Annotated[ReportCategory | None, Query()] = None,
+) -> ReportPage:
+    """Read the case queue, oldest first, filtered by state and category (Screen 20)."""
+    query = AdminReportQueueQuery(
+        cursor=cursor,
+        limit=limit,
+        status=status_filter,
+        category=category,
+    )
+    return await service.list_reports(query=query)
+
+
+@router.get(
     "/reports/{reportId}",
     response_model=AdminCaseDetail,
     response_model_exclude_none=True,
@@ -178,6 +216,141 @@ async def decide_hold(
 ) -> MessageHoldModel:
     """Clear or block a held message with a reason and an audit entry."""
     return await service.decide_hold(hold_id=holdId, payload=payload, actor=principal)
+
+
+@router.post(
+    "/shadows/{shadowId}/suspension",
+    response_model=ShadowRead,
+    response_model_exclude_none=True,
+    operation_id="suspendShadow",
+    tags=["Admin Enforcement"],
+    dependencies=[Depends(_write_limit)],
+)
+async def suspend_shadow(
+    shadowId: Annotated[str, Path(min_length=1)],
+    payload: AdminActionRequest,
+    principal: EnforcerPrincipalDep,
+    service: AdminCaseServiceDep,
+) -> ShadowRead:
+    """Stop a shadow from sending or acting, audited before the effect (Screen 21)."""
+    return await service.suspend_shadow(
+        shadow_id=shadowId, payload=payload, actor=principal
+    )
+
+
+@router.post(
+    "/users/{userId}/suspension",
+    response_model=UserRead,
+    response_model_exclude_none=True,
+    operation_id="suspendUser",
+    tags=["Admin Enforcement"],
+    dependencies=[Depends(_write_limit)],
+)
+async def suspend_user(
+    userId: Annotated[str, Path(min_length=1)],
+    payload: AdminActionRequest,
+    principal: EnforcerPrincipalDep,
+    service: AdminCaseServiceDep,
+) -> UserRead:
+    """Suspend an account, audited before the effect (Screen 21)."""
+    return await service.suspend_user(
+        user_id=userId, payload=payload, actor=principal
+    )
+
+
+@router.post(
+    "/users/{userId}/warnings",
+    response_model=AuditEventRead,
+    status_code=201,
+    operation_id="warnUser",
+    tags=["Admin Enforcement"],
+    dependencies=[Depends(_write_limit)],
+)
+async def warn_user(
+    userId: Annotated[str, Path(min_length=1)],
+    payload: AdminActionRequest,
+    principal: EnforcerPrincipalDep,
+    service: AdminCaseServiceDep,
+) -> AuditEventRead:
+    """Record an audited warning for an account (Screen 21)."""
+    return await service.warn_user(user_id=userId, payload=payload, actor=principal)
+
+
+@router.get(
+    "/audit-events",
+    response_model=AuditEventPage,
+    operation_id="listAuditEvents",
+    tags=["Admin Audit"],
+    dependencies=[Depends(_read_limit)],
+)
+async def list_audit_events(
+    principal: StaffPrincipalDep,
+    service: AdminCaseServiceDep,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    actor_role: Annotated[ActorRole | None, Query(alias="actorRole")] = None,
+    action: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+    target_type: Annotated[
+        AuditTargetType | None, Query(alias="targetType")
+    ] = None,
+    from_at: Annotated[datetime | None, Query(alias="from")] = None,
+    to_at: Annotated[datetime | None, Query(alias="to")] = None,
+) -> AuditEventPage:
+    """Read the privileged-action log newest first (Screen 22)."""
+    query = AuditQuery(
+        cursor=cursor,
+        limit=limit,
+        actor_role=actor_role,
+        action=action,
+        target_type=target_type,
+        created_from=from_at,
+        created_to=to_at,
+    )
+    return await service.list_audit_events(query=query)
+
+
+@router.get(
+    "/audit-events/export",
+    response_model=AuditExport,
+    operation_id="exportAuditEvents",
+    tags=["Admin Audit"],
+    dependencies=[Depends(_read_limit)],
+)
+async def export_audit_events(
+    principal: EnforcerPrincipalDep,
+    service: AdminCaseServiceDep,
+    actor_role: Annotated[ActorRole | None, Query(alias="actorRole")] = None,
+    action: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+    target_type: Annotated[
+        AuditTargetType | None, Query(alias="targetType")
+    ] = None,
+    from_at: Annotated[datetime | None, Query(alias="from")] = None,
+    to_at: Annotated[datetime | None, Query(alias="to")] = None,
+) -> AuditExport:
+    """Export the filtered audit range as JSON, capped at 10,000 rows (Screen 22)."""
+    query = AuditQuery(
+        actor_role=actor_role,
+        action=action,
+        target_type=target_type,
+        created_from=from_at,
+        created_to=to_at,
+    )
+    return await service.export_audit_events(query=query)
+
+
+@router.get(
+    "/metrics",
+    response_model=AdminMetrics,
+    operation_id="getAdminMetrics",
+    tags=["Admin Metrics"],
+    dependencies=[Depends(_read_limit)],
+)
+async def get_admin_metrics(
+    principal: StaffPrincipalDep,
+    service: AdminCaseServiceDep,
+) -> AdminMetrics:
+    """Return the dashboard's open-case, hold, and failed-action counts (Screen 20)."""
+    return await service.metrics()
 
 
 __all__ = ["router"]

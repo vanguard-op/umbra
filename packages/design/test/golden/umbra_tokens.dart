@@ -12,7 +12,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     required this.ink100,
     required this.ink200,
     required this.ink300,
-    required this.ink500,
     required this.ink700,
     required this.ink900,
     required this.dusk100,
@@ -20,11 +19,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     required this.dusk500,
     required this.dusk700,
     required this.dusk900,
-    required this.amber100,
-    required this.amber300,
-    required this.amber500,
-    required this.amber700,
-    required this.amber900,
     required this.sage100,
     required this.sage300,
     required this.sage500,
@@ -54,19 +48,13 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     ink100: Color(0xFFF5F3F1),
     ink200: Color(0xFFEBE7E3),
     ink300: Color(0xFFD9D4CF),
-    ink500: Color(0xFF8C8781),
     ink700: Color(0xFF4C4844),
     ink900: Color(0xFF211F1D),
-    dusk100: Color(0xFFEDEBFB),
-    dusk300: Color(0xFFC9C3F0),
-    dusk500: Color(0xFF6C5CE7),
-    dusk700: Color(0xFF4B3FBF),
-    dusk900: Color(0xFF241E5C),
-    amber100: Color(0xFFFDF0DC),
-    amber300: Color(0xFFF5CE92),
-    amber500: Color(0xFFD99A3D),
-    amber700: Color(0xFFA96F1F),
-    amber900: Color(0xFF5C3A0E),
+    dusk100: Color(0xFFE8F3FB),
+    dusk300: Color(0xFF8CC8EE),
+    dusk500: Color(0xFF1F6FAE),
+    dusk700: Color(0xFF0B3A6E),
+    dusk900: Color(0xFF06213F),
     sage100: Color(0xFFE6F2EA),
     sage300: Color(0xFFB7DCC4),
     sage500: Color(0xFF4E9E68),
@@ -89,26 +77,20 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     border: Color(0xFFD9D4CF),
     statusBar: Color(0xFFF5F3F1),
     systemNavBar: Color(0xFFF5F3F1),
-    themeColor: Color(0xFF4B3FBF),
+    themeColor: Color(0xFF0B3A6E),
   );
 
   static const UmbraColorTokens dark = UmbraColorTokens(
     ink100: Color(0xFF1C1B1F),
     ink200: Color(0xFF242228),
     ink300: Color(0xFF343139),
-    ink500: Color(0xFF6F6A73),
     ink700: Color(0xFFA9A4AC),
     ink900: Color(0xFFEDEAE8),
-    dusk100: Color(0xFF1E1B2E),
-    dusk300: Color(0xFF443E66),
-    dusk500: Color(0xFF8B7CF6),
-    dusk700: Color(0xFF8B7CF6),
-    dusk900: Color(0xFFC9C3F0),
-    amber100: Color(0xFF3A2A12),
-    amber300: Color(0xFF6B4A1E),
-    amber500: Color(0xFFE0A64F),
-    amber700: Color(0xFFC98A33),
-    amber900: Color(0xFFF5CE92),
+    dusk100: Color(0xFF0E2233),
+    dusk300: Color(0xFF2E6A9E),
+    dusk500: Color(0xFF6FB8E8),
+    dusk700: Color(0xFF8CC8EE),
+    dusk900: Color(0xFFC9E6F7),
     sage100: Color(0xFF13291C),
     sage300: Color(0xFF2E5439),
     sage500: Color(0xFF5FB97C),
@@ -131,13 +113,12 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     border: Color(0xFF343139),
     statusBar: Color(0xFF1C1B1F),
     systemNavBar: Color(0xFF1C1B1F),
-    themeColor: Color(0xFF8B7CF6),
+    themeColor: Color(0xFF8CC8EE),
   );
 
   final Color ink100;
   final Color ink200;
   final Color ink300;
-  final Color ink500;
   final Color ink700;
   final Color ink900;
   final Color dusk100;
@@ -145,11 +126,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
   final Color dusk500;
   final Color dusk700;
   final Color dusk900;
-  final Color amber100;
-  final Color amber300;
-  final Color amber500;
-  final Color amber700;
-  final Color amber900;
   final Color sage100;
   final Color sage300;
   final Color sage500;
@@ -179,7 +155,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     Color? ink100,
     Color? ink200,
     Color? ink300,
-    Color? ink500,
     Color? ink700,
     Color? ink900,
     Color? dusk100,
@@ -187,11 +162,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
     Color? dusk500,
     Color? dusk700,
     Color? dusk900,
-    Color? amber100,
-    Color? amber300,
-    Color? amber500,
-    Color? amber700,
-    Color? amber900,
     Color? sage100,
     Color? sage300,
     Color? sage500,
@@ -220,7 +190,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
       ink100: ink100 ?? this.ink100,
       ink200: ink200 ?? this.ink200,
       ink300: ink300 ?? this.ink300,
-      ink500: ink500 ?? this.ink500,
       ink700: ink700 ?? this.ink700,
       ink900: ink900 ?? this.ink900,
       dusk100: dusk100 ?? this.dusk100,
@@ -228,11 +197,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
       dusk500: dusk500 ?? this.dusk500,
       dusk700: dusk700 ?? this.dusk700,
       dusk900: dusk900 ?? this.dusk900,
-      amber100: amber100 ?? this.amber100,
-      amber300: amber300 ?? this.amber300,
-      amber500: amber500 ?? this.amber500,
-      amber700: amber700 ?? this.amber700,
-      amber900: amber900 ?? this.amber900,
       sage100: sage100 ?? this.sage100,
       sage300: sage300 ?? this.sage300,
       sage500: sage500 ?? this.sage500,
@@ -268,7 +232,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
       ink100: Color.lerp(ink100, other.ink100, t)!,
       ink200: Color.lerp(ink200, other.ink200, t)!,
       ink300: Color.lerp(ink300, other.ink300, t)!,
-      ink500: Color.lerp(ink500, other.ink500, t)!,
       ink700: Color.lerp(ink700, other.ink700, t)!,
       ink900: Color.lerp(ink900, other.ink900, t)!,
       dusk100: Color.lerp(dusk100, other.dusk100, t)!,
@@ -276,11 +239,6 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
       dusk500: Color.lerp(dusk500, other.dusk500, t)!,
       dusk700: Color.lerp(dusk700, other.dusk700, t)!,
       dusk900: Color.lerp(dusk900, other.dusk900, t)!,
-      amber100: Color.lerp(amber100, other.amber100, t)!,
-      amber300: Color.lerp(amber300, other.amber300, t)!,
-      amber500: Color.lerp(amber500, other.amber500, t)!,
-      amber700: Color.lerp(amber700, other.amber700, t)!,
-      amber900: Color.lerp(amber900, other.amber900, t)!,
       sage100: Color.lerp(sage100, other.sage100, t)!,
       sage300: Color.lerp(sage300, other.sage300, t)!,
       sage500: Color.lerp(sage500, other.sage500, t)!,
@@ -308,7 +266,7 @@ class UmbraColorTokens extends ThemeExtension<UmbraColorTokens> {
   }
 }
 
-enum UmbraDeviceClass { mobile, tablet, desktop }
+enum UmbraDeviceClass { mobile, phablet, tablet, desktop }
 
 @immutable
 class UmbraTypography {
@@ -343,13 +301,24 @@ class UmbraTypography {
     caption: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.4, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
   );
 
+  static const UmbraTypography phablet = UmbraTypography(
+    display1: TextStyle(fontSize: 36, fontWeight: FontWeight.w500, height: 1.1, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
+    display2: TextStyle(fontSize: 28, fontWeight: FontWeight.w500, height: 1.15, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
+    heading1: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
+    heading2: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.3, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
+    bodyLg: TextStyle(fontSize: 17, fontWeight: FontWeight.w400, height: 1.5, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
+    body: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, height: 1.5, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
+    label: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
+    caption: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.4, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
+  );
+
   static const UmbraTypography tablet = UmbraTypography(
     display1: TextStyle(fontSize: 48, fontWeight: FontWeight.w500, height: 1.1, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
     display2: TextStyle(fontSize: 36, fontWeight: FontWeight.w500, height: 1.15, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
     heading1: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, height: 1.2, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
     heading2: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.3, fontFamily: 'Newsreader', fontFamilyFallback: <String>['Georgia', 'serif']),
     bodyLg: TextStyle(fontSize: 17, fontWeight: FontWeight.w400, height: 1.5, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
-    body: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, height: 1.5, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
+    body: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, height: 1.5, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
     label: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.3, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
     caption: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.4, fontFamily: 'Inter', fontFamilyFallback: <String>['system-ui', 'sans-serif']),
   );
@@ -369,6 +338,8 @@ class UmbraTypography {
     switch (device) {
       case UmbraDeviceClass.mobile:
         return mobile;
+      case UmbraDeviceClass.phablet:
+        return phablet;
       case UmbraDeviceClass.tablet:
         return tablet;
       case UmbraDeviceClass.desktop:
@@ -410,6 +381,17 @@ class UmbraSpacing {
     space8: 64,
   );
 
+  static const UmbraSpacing phablet = UmbraSpacing(
+    space1: 4,
+    space2: 8,
+    space3: 12,
+    space4: 16,
+    space5: 24,
+    space6: 32,
+    space7: 48,
+    space8: 64,
+  );
+
   static const UmbraSpacing tablet = UmbraSpacing(
     space1: 4,
     space2: 8,
@@ -436,6 +418,8 @@ class UmbraSpacing {
     switch (device) {
       case UmbraDeviceClass.mobile:
         return mobile;
+      case UmbraDeviceClass.phablet:
+        return phablet;
       case UmbraDeviceClass.tablet:
         return tablet;
       case UmbraDeviceClass.desktop:
@@ -468,6 +452,14 @@ class UmbraSizing {
     iconLg: 24,
   );
 
+  static const UmbraSizing phablet = UmbraSizing(
+    buttonHeight: 48,
+    inputHeight: 52,
+    iconSm: 16,
+    iconMd: 20,
+    iconLg: 24,
+  );
+
   static const UmbraSizing tablet = UmbraSizing(
     buttonHeight: 48,
     inputHeight: 52,
@@ -488,6 +480,8 @@ class UmbraSizing {
     switch (device) {
       case UmbraDeviceClass.mobile:
         return mobile;
+      case UmbraDeviceClass.phablet:
+        return phablet;
       case UmbraDeviceClass.tablet:
         return tablet;
       case UmbraDeviceClass.desktop:
@@ -535,9 +529,11 @@ class UmbraShadows {
 
 abstract final class UmbraBreakpoints {
   static const double mobileMin = 0;
-  static const double tabletMin = 600;
+  static const double phabletMin = 440;
+  static const double tabletMin = 768;
   static const double desktopMin = 1024;
-  static const double mobileMax = 599;
+  static const double mobileMax = 439;
+  static const double phabletMax = 767;
   static const double tabletMax = 1023;
 }
 
@@ -547,6 +543,9 @@ UmbraDeviceClass umbraDeviceClassForWidth(double width) {
   }
   if (width >= UmbraBreakpoints.tabletMin) {
     return UmbraDeviceClass.tablet;
+  }
+  if (width >= UmbraBreakpoints.phabletMin) {
+    return UmbraDeviceClass.phablet;
   }
   return UmbraDeviceClass.mobile;
 }
@@ -559,9 +558,9 @@ class UmbraFocusTokens extends ThemeExtension<UmbraFocusTokens> {
     required this.color,
   });
 
-  static const UmbraFocusTokens light = UmbraFocusTokens(width: 2, offset: 2, color: Color(0xFF6C5CE7));
+  static const UmbraFocusTokens light = UmbraFocusTokens(width: 2, offset: 2, color: Color(0xFF1F6FAE));
 
-  static const UmbraFocusTokens dark = UmbraFocusTokens(width: 2, offset: 2, color: Color(0xFF8B7CF6));
+  static const UmbraFocusTokens dark = UmbraFocusTokens(width: 2, offset: 2, color: Color(0xFF6FB8E8));
 
   final double width;
   final double offset;
@@ -708,18 +707,18 @@ class UmbraButtonTokens extends ThemeExtension<UmbraButtonTokens> {
     return UmbraButtonTokens(
       primary: UmbraButtonVariantTokens(
       background: colors.dusk700,
-      foreground: colors.ink100,
+      foreground: colors.dusk100,
       borderColor: const Color(0x00000000),
       borderWidth: 0,
       borderRadius: UmbraRadii.md,
       height: sizing.buttonHeight,
       paddingBlock: spacing.space3,
       paddingInline: spacing.space5,
-      hoverBackground: colors.dusk900,
-      hoverForeground: colors.ink200,
+      hoverBackground: Color.lerp(colors.dusk700, const Color(0xFF000000), 0.06)!,
+      hoverForeground: colors.dusk100,
       hoverBorderColor: const Color(0x00000000),
-      pressedBackground: colors.dusk900,
-      pressedForeground: colors.ink200,
+      pressedBackground: Color.lerp(colors.dusk700, const Color(0xFF000000), 0.1)!,
+      pressedForeground: colors.dusk100,
       pressedBorderColor: const Color(0x00000000),
       disabledOpacity: 0.6,
       ),
@@ -732,11 +731,11 @@ class UmbraButtonTokens extends ThemeExtension<UmbraButtonTokens> {
       height: sizing.buttonHeight,
       paddingBlock: spacing.space3,
       paddingInline: spacing.space5,
-      hoverBackground: colors.dusk300,
-      hoverForeground: colors.dusk900,
+      hoverBackground: Color.lerp(colors.dusk100, const Color(0xFF000000), 0.06)!,
+      hoverForeground: colors.dusk700,
       hoverBorderColor: const Color(0x00000000),
-      pressedBackground: colors.dusk300,
-      pressedForeground: colors.dusk900,
+      pressedBackground: Color.lerp(colors.dusk100, const Color(0xFF000000), 0.1)!,
+      pressedForeground: colors.dusk700,
       pressedBorderColor: const Color(0x00000000),
       disabledOpacity: 0.6,
       ),
@@ -749,12 +748,12 @@ class UmbraButtonTokens extends ThemeExtension<UmbraButtonTokens> {
       height: sizing.buttonHeight,
       paddingBlock: spacing.space3,
       paddingInline: spacing.space5,
-      hoverBackground: const Color(0x00000000),
-      hoverForeground: colors.dusk900,
-      hoverBorderColor: colors.dusk900,
-      pressedBackground: const Color(0x00000000),
-      pressedForeground: colors.dusk900,
-      pressedBorderColor: colors.dusk900,
+      hoverBackground: Color.lerp(colors.surface, const Color(0xFF000000), 0.04)!,
+      hoverForeground: colors.dusk700,
+      hoverBorderColor: Color.lerp(colors.dusk700, const Color(0xFF000000), 0.08)!,
+      pressedBackground: Color.lerp(colors.surface, const Color(0xFF000000), 0.07)!,
+      pressedForeground: colors.dusk700,
+      pressedBorderColor: Color.lerp(colors.dusk700, const Color(0xFF000000), 0.12)!,
       disabledOpacity: 0.6,
       ),
       ghost: UmbraButtonVariantTokens(
@@ -766,11 +765,11 @@ class UmbraButtonTokens extends ThemeExtension<UmbraButtonTokens> {
       height: sizing.buttonHeight,
       paddingBlock: spacing.space3,
       paddingInline: spacing.space5,
-      hoverBackground: const Color(0x00000000),
-      hoverForeground: colors.ink900,
+      hoverBackground: Color.lerp(colors.surface, const Color(0xFF000000), 0.04)!,
+      hoverForeground: colors.textSecondary,
       hoverBorderColor: const Color(0x00000000),
-      pressedBackground: const Color(0x00000000),
-      pressedForeground: colors.ink900,
+      pressedBackground: Color.lerp(colors.surface, const Color(0xFF000000), 0.07)!,
+      pressedForeground: colors.textSecondary,
       pressedBorderColor: const Color(0x00000000),
       disabledOpacity: 0.6,
       ),
@@ -783,11 +782,11 @@ class UmbraButtonTokens extends ThemeExtension<UmbraButtonTokens> {
       height: sizing.buttonHeight,
       paddingBlock: spacing.space3,
       paddingInline: spacing.space5,
-      hoverBackground: colors.crimson900,
-      hoverForeground: colors.crimson300,
+      hoverBackground: Color.lerp(colors.crimson700, const Color(0xFFFFFFFF), 0.06)!,
+      hoverForeground: colors.crimson100,
       hoverBorderColor: const Color(0x00000000),
-      pressedBackground: colors.crimson900,
-      pressedForeground: colors.crimson300,
+      pressedBackground: Color.lerp(colors.crimson700, const Color(0xFFFFFFFF), 0.1)!,
+      pressedForeground: colors.crimson100,
       pressedBorderColor: const Color(0x00000000),
       disabledOpacity: 0.6,
       ),
@@ -901,7 +900,7 @@ class UmbraInputTokens extends ThemeExtension<UmbraInputTokens> {
       disabled: UmbraInputStateTokens(
       borderColor: colors.ink300,
       backgroundColor: colors.surfaceSecondary,
-      textColor: colors.ink500,
+      textColor: colors.ink300,
       ),
       height: sizing.inputHeight,
       borderRadius: UmbraRadii.md,

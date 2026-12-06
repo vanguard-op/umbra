@@ -1,39 +1,60 @@
 import type { ReactNode } from "react";
 
-import { cx } from "../../lib/cn";
+import { cx } from "@/lib/cn";
 
-export type AlertTone = "info" | "success" | "warning" | "danger";
+import { Icon, type IconName } from "./icon";
 
-const TONE_CLASSES: Readonly<Record<AlertTone, string>> = {
-  info: "border-border bg-ink-200 text-text-primary",
+export type AlertTone = "info" | "success" | "warning" | "error";
+
+const TONE_CLASSES: Record<AlertTone, string> = {
+  info: "border-dusk-300 bg-dusk-100 text-dusk-900",
   success: "border-sage-300 bg-sage-100 text-sage-900",
   warning: "border-clay-300 bg-clay-100 text-clay-900",
-  danger: "border-crimson-300 bg-crimson-100 text-crimson-900",
+  error: "border-crimson-300 bg-crimson-100 text-crimson-900",
+};
+
+const ICON_TONE_CLASSES: Record<AlertTone, string> = {
+  info: "text-dusk-700",
+  success: "text-sage-700",
+  warning: "text-clay-700",
+  error: "text-crimson-700",
+};
+
+const ICONS: Record<AlertTone, IconName> = {
+  info: "info",
+  success: "check-circle",
+  warning: "alert",
+  error: "alert",
 };
 
 export interface AlertProps {
-  tone?: AlertTone;
-  title: string;
-  children?: ReactNode;
-  /** A retry or recovery control supplied by the screen; the alert never invents its label. */
-  action?: ReactNode;
-  className?: string;
+  readonly tone?: AlertTone;
+  readonly title?: string;
+  readonly children: ReactNode;
+  readonly action?: ReactNode;
+  readonly className?: string;
 }
 
 /**
- * Inline message that sits beside the region it describes. A danger alert is announced
- * immediately; the other tones are polite status messages, so a validation error interrupts while a
- * background success does not.
+ * Inline notice beside the region it describes. Errors announce assertively; every other tone is
+ * polite, so a screen reader finishes the current sentence first.
  */
 export function Alert({ tone = "info", title, children, action, className }: AlertProps) {
   return (
     <div
-      role={tone === "danger" ? "alert" : "status"}
-      className={cx("rounded-md border p-4", TONE_CLASSES[tone], className)}
+      role={tone === "error" ? "alert" : "status"}
+      aria-live={tone === "error" ? "assertive" : "polite"}
+      className={cx("flex gap-3 rounded-md border p-4", TONE_CLASSES[tone], className)}
     >
-      <p className="font-body text-label font-medium">{title}</p>
-      {children === undefined ? null : <div className="mt-1 text-body">{children}</div>}
-      {action === undefined ? null : <div className="mt-3 flex flex-wrap gap-2">{action}</div>}
+      <Icon
+        name={ICONS[tone]}
+        className={cx("mt-1", ICON_TONE_CLASSES[tone])}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        {title === undefined ? null : <p className="text-label">{title}</p>}
+        <div className="text-body">{children}</div>
+        {action === undefined ? null : <div className="flex flex-wrap gap-2">{action}</div>}
+      </div>
     </div>
   );
 }

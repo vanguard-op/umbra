@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/umbra_theme.dart';
-import '../../../core/api/api_failure.dart';
-import '../../../core/widgets/umbra_state_views.dart';
+import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/rule_editor_controller.dart';
@@ -14,1093 +13,696 @@ import '../data/policy_providers.dart';
 import '../policy_routes.dart';
 import 'policy_labels.dart';
 
-/// Screen 13: Policy Rule Editor (FEAT-005, EVT-027).
+/// Screen 13: set one rule's scope, action, decision, spend limit, and quiet
+/// hours (FEAT-005, C-001).
 ///
-/// The decision control and the live summary beneath it own the first view.
-/// Scope, category, spend, and quiet hours stay quieter; the quiet note and the
-/// field errors are derived from the whole pair, so the four declared quiet
-/// states cannot drift apart.
-class PolicyRuleEditorScreen extends ConsumerWidget {
+/// The live rule summary and the decision control own the first view; the
+/// scope, action, and limit fields support them. The screen owns the typed
+/// values; [RuleEditorController] owns the read and the writes.
+class PolicyRuleEditorScreen extends ConsumerStatefulWidget {
   const PolicyRuleEditorScreen({super.key, required this.ruleId});
 
   final String ruleId;
 
-  bool get _isNew => ruleId == RuleEditorController.newRuleId;
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final data = ref.watch(ruleEditorControllerProvider(ruleId));
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: l10n.ruleEditorBackPolicy,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => _back(context),
-        ),
-        title: Text(
-          _isNew ? l10n.ruleEditorNewTitle : l10n.ruleEditorEditTitle,
-        ),
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth:
-                  umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width) ==
-                      UmbraDeviceClass.mobile
-                  ? double.infinity
-                  : context.umbraSpace.space8 * 12,
-            ),
-            child: data.when(
-              skipLoadingOnRefresh: true,
-              loading: () => const _EditorSkeleton(),
-              error: (error, stack) => _EditorFailure(
-                message: l10n.ruleEditorLoadError,
-                onRetry: () =>
-                    ref.invalidate(ruleEditorControllerProvider(ruleId)),
-                onBack: () => context.go(PolicyRoutes.policy),
-                backLabel: l10n.ruleEditorBackPolicy,
-                retryLabel: l10n.retryLabel,
-              ),
-              data: (value) {
-                if (value.missing) {
-                  return _EditorFailure(
-                    message: l10n.ruleEditorMissingTitle,
-                    body: l10n.ruleEditorMissingBody,
-                    onRetry: null,
-                    onBack: () => context.go(PolicyRoutes.policy),
-                    backLabel: l10n.ruleEditorBackPolicy,
-                    retryLabel: l10n.retryLabel,
-                  );
-                }
-                if (value.failed) {
-                  return _EditorFailure(
-                    message: l10n.ruleEditorLoadError,
-                    onRetry: () =>
-                        ref.invalidate(ruleEditorControllerProvider(ruleId)),
-                    onBack: () => context.go(PolicyRoutes.policy),
-                    backLabel: l10n.ruleEditorBackPolicy,
-                    retryLabel: l10n.retryLabel,
-                  );
-                }
-                return _RuleEditorForm(
-                  key: ValueKey(ruleId),
-                  ruleId: ruleId,
-                  data: value,
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _back(BuildContext context) {
-    if (context.canPop()) {
-      context.pop();
-      return;
-    }
-    context.go(PolicyRoutes.policy);
-  }
+  ConsumerState<PolicyRuleEditorScreen> createState() =>
+      _PolicyRuleEditorScreenState();
 }
 
-class _RuleEditorForm extends ConsumerStatefulWidget {
-  const _RuleEditorForm({super.key, required this.ruleId, required this.data});
+class _PolicyRuleEditorScreenState
+    extends ConsumerState<PolicyRuleEditorScreen> {
+  final _spendController = TextEditingController();
+  final _quietStartController = TextEditingController();
+  final _quietEndController = TextEditingController();
 
-  final String ruleId;
-  final RuleEditorData data;
+  String _scopeType = 'global';
+  String? _scopeId;
+  String? _category;
+  String _decision = 'allow';
 
-  @override
-  ConsumerState<_RuleEditorForm> createState() => _RuleEditorFormState();
-}
-
-class _RuleEditorFormState extends ConsumerState<_RuleEditorForm> {
-  late String _scopeSelection;
-  late String _category;
-  late String _decision;
-  late final TextEditingController _spend;
-  late final TextEditingController _quietStart;
-  late final TextEditingController _quietEnd;
-
-  late final bool _hadSpendLimit;
-  late final bool _hadQuietWindow;
-
+  bool _seeded = false;
   bool _saving = false;
   bool _deleting = false;
-  bool _conflictOnSave = false;
-  ApiFailure? _failure;
-
-  PolicyRule? get _rule => widget.data.rule;
-  bool get _isNew => widget.ruleId == RuleEditorController.newRuleId;
-
-  @override
-  void initState() {
-    super.initState();
-    final rule = _rule;
-    _scopeSelection = _scopeValue(rule);
-    _category = rule?.actionCategory ?? '';
-    _decision = rule?.decision ?? 'ask';
-    _spend = TextEditingController(
-      text: rule?.spendLimitCents == null ? '' : '${rule!.spendLimitCents}',
-    );
-    _quietStart = TextEditingController(text: rule?.quietStart ?? '');
-    _quietEnd = TextEditingController(text: rule?.quietEnd ?? '');
-    _hadSpendLimit = rule?.spendLimitCents != null;
-    _hadQuietWindow = rule?.quietStart != null || rule?.quietEnd != null;
-  }
+  bool _saveFailed = false;
+  bool _saveConflict = false;
+  bool _deleteFailed = false;
 
   @override
   void dispose() {
-    _spend.dispose();
-    _quietStart.dispose();
-    _quietEnd.dispose();
+    _spendController.dispose();
+    _quietStartController.dispose();
+    _quietEndController.dispose();
     super.dispose();
+  }
+
+  void _seedIfNeeded(RuleEditorData data) {
+    if (_seeded) {
+      return;
+    }
+    _seeded = true;
+    final rule = data.rule;
+    if (rule == null) {
+      return;
+    }
+    _scopeType = rule.scopeType;
+    _scopeId = rule.scopeId;
+    _category = rule.actionCategory;
+    _decision = rule.decision;
+    _spendController.text = rule.spendLimitCents?.toString() ?? '';
+    _quietStartController.text = rule.quietStart ?? '';
+    _quietEndController.text = rule.quietEnd ?? '';
+  }
+
+  void _leaveEditor() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(PolicyRoutes.policy);
+    }
+  }
+
+  Future<void> _pickScope(RuleEditorData data) async {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final options = _scopeOptions(data, l10n);
+
+    final selected = await UmbraSheet.show<_ScopeOption>(
+      context,
+      title: l10n.ruleEditorScopeLabel,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+        ),
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: options.length,
+          separatorBuilder: (context, index) =>
+              Divider(height: spacing.space1, color: colors.border),
+          itemBuilder: (context, index) {
+            final option = options[index];
+            final isSelected =
+                option.type == _scopeType && option.id == _scopeId;
+            return UmbraListRow(
+              title: option.label,
+              trailing: isSelected
+                  ? Icon(
+                      Icons.check,
+                      size: context.umbraSize.iconMd,
+                      color: colors.dusk700,
+                    )
+                  : null,
+              onTap: () => Navigator.of(context).pop(option),
+            );
+          },
+        ),
+      ),
+    );
+
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _scopeType = selected.type;
+      _scopeId = selected.id;
+    });
+  }
+
+  List<_ScopeOption> _scopeOptions(RuleEditorData data, AppLocalizations l10n) {
+    final options = <_ScopeOption>[
+      _ScopeOption(type: 'global', id: null, label: l10n.ruleEditorScopeGlobal),
+    ];
+
+    if (data.rule?.scopeType == 'category') {
+      options.add(
+        _ScopeOption(
+          type: 'category',
+          id: null,
+          label: l10n.ruleEditorScopeCategory,
+        ),
+      );
+    }
+
+    data.scopes.friendships.forEach((id, name) {
+      options.add(
+        _ScopeOption(
+          type: 'relationship',
+          id: id,
+          label: l10n.ruleEditorScopeFriend(name),
+        ),
+      );
+    });
+
+    data.scopes.groups.forEach((id, name) {
+      options.add(
+        _ScopeOption(
+          type: 'group',
+          id: id,
+          label: l10n.ruleEditorScopeGroup(name),
+        ),
+      );
+    });
+
+    final currentMissing =
+        (_scopeType == 'relationship' &&
+            !data.scopes.friendships.containsKey(_scopeId)) ||
+        (_scopeType == 'group' && !data.scopes.groups.containsKey(_scopeId));
+    if (currentMissing) {
+      options.add(
+        _ScopeOption(
+          type: _scopeType,
+          id: _scopeId,
+          label: l10n.ruleEditorScopeRemoved,
+        ),
+      );
+    }
+
+    return options;
+  }
+
+  String _scopeFieldLabel(RuleEditorData data, AppLocalizations l10n) {
+    for (final option in _scopeOptions(data, l10n)) {
+      if (option.type == _scopeType && option.id == _scopeId) {
+        return option.label;
+      }
+    }
+    return l10n.ruleEditorScopeRemoved;
+  }
+
+  String _scopeSummary(
+    RuleEditorData data,
+    AppLocalizations l10n,
+    String? categoryLabel,
+  ) {
+    return switch (_scopeType) {
+      'global' => l10n.ruleEditorSummaryScopeGlobal,
+      'category' =>
+        categoryLabel == null
+            ? l10n.ruleEditorSummaryChoose
+            : l10n.ruleEditorSummaryScopeCategory(categoryLabel),
+      'relationship' =>
+        _scopeId != null && data.scopes.friendships[_scopeId] != null
+            ? l10n.ruleEditorSummaryScopeFriend(
+                data.scopes.friendships[_scopeId]!,
+              )
+            : l10n.ruleEditorScopeRemoved,
+      'group' =>
+        _scopeId != null && data.scopes.groups[_scopeId] != null
+            ? l10n.ruleEditorSummaryScopeGroup(data.scopes.groups[_scopeId]!)
+            : l10n.ruleEditorScopeRemoved,
+      _ => l10n.ruleEditorScopeRemoved,
+    };
+  }
+
+  bool _spendIsValid(String value) {
+    if (value.isEmpty) {
+      return true;
+    }
+    return RegExp(r'^\d+$').hasMatch(value);
+  }
+
+  bool _canSave(QuietWindow quiet, String spend) {
+    if (_saving || _deleting || _category == null) {
+      return false;
+    }
+    if (!quiet.isValid || !_spendIsValid(spend)) {
+      return false;
+    }
+    if ((_scopeType == 'relationship' || _scopeType == 'group') &&
+        _scopeId == null) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _save(
+    RuleEditorData data,
+    QuietWindow quiet,
+    String spend,
+  ) async {
+    if (!_canSave(quiet, spend)) {
+      return;
+    }
+
+    final hasWindow =
+        quiet.state == QuietState.overnight ||
+        quiet.state == QuietState.daytime;
+    final hadSpend = data.rule?.spendLimitCents != null;
+    final hadWindow =
+        data.rule?.quietStart != null && data.rule?.quietEnd != null;
+
+    final draft = PolicyRuleDraft(
+      ruleId: data.rule?.id,
+      scopeType: _scopeType,
+      scopeId: _scopeType == 'relationship' || _scopeType == 'group'
+          ? _scopeId
+          : null,
+      actionCategory: _category!,
+      decision: _decision,
+      spendLimitCents: spend.isEmpty ? null : int.parse(spend),
+      quietStart: hasWindow ? _quietStartController.text.trim() : null,
+      quietEnd: hasWindow ? _quietEndController.text.trim() : null,
+      clearSpendLimit: hadSpend && spend.isEmpty,
+      clearQuietWindow: hadWindow && !hasWindow,
+    );
+
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+      _saveConflict = false;
+    });
+
+    final result = await ref
+        .read(ruleEditorControllerProvider(widget.ruleId).notifier)
+        .save(draft);
+
+    if (!mounted) {
+      return;
+    }
+
+    switch (result.status) {
+      case RuleWriteStatus.success:
+        _leaveEditor();
+        return;
+      case RuleWriteStatus.conflict:
+        setState(() {
+          _saving = false;
+          _saveConflict = true;
+        });
+        return;
+      case RuleWriteStatus.failure:
+        setState(() {
+          _saving = false;
+          _saveFailed = true;
+        });
+        return;
+    }
+  }
+
+  Future<void> _confirmDelete(RuleEditorData data) async {
+    final rule = data.rule;
+    if (rule == null) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final categoryLabel = policyCategoryLabel(l10n, rule.actionCategory);
+    final scopeLabel = policyScopeLabel(l10n, rule, data.scopes);
+
+    final confirmed = await UmbraDialog.show(
+      context,
+      title: l10n.ruleEditorDeleteTitle,
+      content: Text(l10n.ruleEditorDeleteBody(categoryLabel, scopeLabel)),
+      cancelLabel: l10n.ruleEditorDeleteCancel,
+      confirmLabel: l10n.ruleEditorDeleteConfirm,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _deleting = true;
+      _deleteFailed = false;
+    });
+
+    final result = await ref
+        .read(ruleEditorControllerProvider(widget.ruleId).notifier)
+        .delete(rule);
+
+    if (!mounted) {
+      return;
+    }
+    if (result.status == RuleWriteStatus.success) {
+      _leaveEditor();
+      return;
+    }
+    setState(() {
+      _deleting = false;
+      _deleteFailed = true;
+    });
+  }
+
+  void _retryLoad() {
+    setState(() => _seeded = false);
+    ref.invalidate(ruleEditorControllerProvider(widget.ruleId));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final horizontal =
-        umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width) ==
-            UmbraDeviceClass.mobile
-        ? space.space5
-        : space.space6;
+    final provider = ruleEditorControllerProvider(widget.ruleId);
+    final async = ref.watch(provider);
 
-    final scope = _parseScope(_scopeSelection);
-    final quiet = classifyQuietWindow(_quietStart.text, _quietEnd.text);
-    final spend = _spendValue();
-    final spendInvalid = _spendInvalid();
-    final scopeMissing =
-        (scope.type == 'relationship' || scope.type == 'group') &&
-        (scope.id == null || scope.id!.isEmpty);
-    final categoryMissing = _category.isEmpty;
-    final canSave =
-        !categoryMissing &&
-        !scopeMissing &&
-        !spendInvalid &&
-        quiet.isValid &&
-        !_saving &&
-        !_deleting;
+    ref.listen(provider, (previous, next) {
+      final data = next.asData?.value;
+      if (data != null && !_seeded) {
+        setState(() => _seedIfNeeded(data));
+      }
+    });
 
-    final conflict = categoryMissing
+    final title = widget.ruleId == RuleEditorController.newRuleId
+        ? l10n.ruleEditorNewTitle
+        : l10n.ruleEditorEditTitle;
+
+    return UmbraScaffold(
+      appBar: UmbraAppBar(title: title, backTooltip: l10n.ruleEditorBackPolicy),
+      body: async.when(
+        loading: () => const _EditorSkeleton(),
+        error: (error, stack) => _EditorFrame(
+          child: UmbraErrorState(
+            headline: l10n.ruleEditorLoadError,
+            body: l10n.ruleEditorIntro,
+            retryLabel: l10n.retryLabel,
+            onRetry: _retryLoad,
+          ),
+        ),
+        data: (data) {
+          if (data.failed) {
+            return _EditorFrame(
+              child: UmbraErrorState(
+                headline: l10n.ruleEditorLoadError,
+                body: l10n.ruleEditorIntro,
+                retryLabel: l10n.retryLabel,
+                onRetry: _retryLoad,
+              ),
+            );
+          }
+          if (data.missing) {
+            return _EditorFrame(
+              child: UmbraEmptyState(
+                icon: Icons.search_off_outlined,
+                headline: l10n.ruleEditorMissingTitle,
+                body: l10n.ruleEditorMissingBody,
+                actionLabel: l10n.ruleEditorBackPolicy,
+                onAction: _leaveEditor,
+              ),
+            );
+          }
+          _seedIfNeeded(data);
+          return _buildForm(context, data);
+        },
+      ),
+    );
+  }
+
+  Widget _buildForm(BuildContext context, RuleEditorData data) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final locale = ref.watch(policyLocaleProvider);
+
+    final spend = _spendController.text.trim();
+    final quiet = classifyQuietWindow(
+      _quietStartController.text.trim(),
+      _quietEndController.text.trim(),
+    );
+    final categoryLabel = _category == null
+        ? null
+        : policyCategoryLabel(l10n, _category!);
+    final scopeSummary = _scopeSummary(data, l10n, categoryLabel);
+    final decisionLabel = _editorDecisionLabel(l10n, _decision);
+    final spendError = _spendIsValid(spend) ? null : l10n.ruleEditorSpendError;
+    final canSave = _canSave(quiet, spend);
+    final conflict = _category == null
         ? null
         : moreSpecificRule(
-            widget.data.rules,
-            currentId: _rule?.id ?? '',
-            scopeType: scope.type,
-            actionCategory: _category,
+            data.rules,
+            currentId: data.rule?.id ?? '',
+            scopeType: _scopeType,
+            actionCategory: _category!,
           );
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        space.space5,
-        horizontal,
-        space.space8,
-      ),
+    final String startError;
+    final String endError;
+    if (quiet.state == QuietState.invalid) {
+      final startText = _quietStartController.text.trim();
+      final endText = _quietEndController.text.trim();
+      startError = startText.isEmpty || !isValidClock(startText)
+          ? l10n.ruleEditorQuietInvalid
+          : '';
+      endError = endText.isEmpty || !isValidClock(endText)
+          ? l10n.ruleEditorQuietInvalid
+          : '';
+    } else {
+      startError = '';
+      endError = '';
+    }
+
+    return _EditorFrame(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             l10n.ruleEditorIntro,
-            style: tokens.typography.body.copyWith(color: colors.textSecondary),
+            style: type.body.copyWith(color: colors.textSecondary),
           ),
-          if (conflict != null) ...[
-            SizedBox(height: space.space4),
-            _WarningNotice(
-              title: l10n.ruleEditorConflictTitle,
-              body: l10n.ruleEditorConflictBody(
-                policyScopeLabel(l10n, conflict, widget.data.scopes),
-                policyCategoryLabel(l10n, conflict.actionCategory),
-              ),
+          SizedBox(height: spacing.space5),
+          _RuleSummary(
+            label: l10n.ruleEditorSummaryLabel,
+            headline: _category == null
+                ? l10n.ruleEditorSummaryChoose
+                : l10n.ruleEditorSummaryDecision(decisionLabel, categoryLabel!),
+            scope: scopeSummary,
+            spendLine: spend.isNotEmpty && _spendIsValid(spend)
+                ? l10n.ruleEditorSummarySpend(
+                    formatSpend(int.parse(spend), locale),
+                  )
+                : null,
+            quietLine: quiet.state == QuietState.invalid
+                ? l10n.ruleEditorSummaryQuietInvalid
+                : quiet.window == null
+                ? l10n.ruleEditorSummaryNoQuiet
+                : l10n.ruleEditorSummaryQuiet(quiet.window!),
+          ),
+          SizedBox(height: spacing.space6),
+          Text(
+            l10n.ruleEditorDecisionLegend,
+            style: type.label.copyWith(color: colors.textSecondary),
+          ),
+          SizedBox(height: spacing.space3),
+          for (final option in _decisionOptions(l10n)) ...[
+            _DecisionOption(
+              label: option.label,
+              body: option.body,
+              icon: policyDecisionIcon(option.value),
+              selected: _decision == option.value,
+              onTap: () => setState(() => _decision = option.value),
             ),
+            SizedBox(height: spacing.space2),
           ],
-          SizedBox(height: space.space5),
-          _ScopeField(
-            value: _scopeSelection,
-            rule: _rule,
-            scopes: widget.data.scopes,
-            onChanged: _saving
-                ? null
-                : (value) => setState(() {
-                    _scopeSelection = value;
-                    _conflictOnSave = false;
-                  }),
+          SizedBox(height: spacing.space4),
+          _PickerField(
+            label: l10n.ruleEditorScopeLabel,
+            value: _scopeFieldLabel(data, l10n),
+            onTap: () => _pickScope(data),
           ),
-          SizedBox(height: space.space4),
-          _CategoryField(
-            value: _category,
-            onChanged: _saving
-                ? null
-                : (value) => setState(() {
-                    _category = value;
-                    _conflictOnSave = false;
-                  }),
+          SizedBox(height: spacing.space5),
+          Text(
+            l10n.ruleEditorCategoryLabel,
+            style: type.label.copyWith(color: colors.textSecondary),
           ),
-          SizedBox(height: space.space5),
-          _DecisionControl(
-            value: _decision,
-            onChanged: _saving
-                ? null
-                : (value) => setState(() => _decision = value),
-          ),
-          SizedBox(height: space.space4),
-          _SummaryCard(
-            summary: _summary(l10n, scope, quiet, spend, spendInvalid),
-          ),
-          SizedBox(height: space.space5),
-          TextField(
-            key: const ValueKey('rule-editor-spend'),
-            controller: _spend,
-            enabled: !_saving && !_deleting,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() => _conflictOnSave = false),
-            decoration: InputDecoration(
-              labelText: l10n.ruleEditorSpendLabel,
-              hintText: _hadSpendLimit && _spend.text.trim().isEmpty
-                  ? l10n.ruleEditorSpendRemoveHint
-                  : l10n.ruleEditorSpendHint,
-              helperText: l10n.ruleEditorSpendHint,
-              helperMaxLines: 2,
-              errorText: spendInvalid ? l10n.ruleEditorSpendError : null,
-            ),
-          ),
-          SizedBox(height: space.space5),
-          _QuietHours(
-            start: _quietStart,
-            end: _quietEnd,
-            quiet: quiet,
-            timeZone: widget.data.timeZone,
-            enabled: !_saving && !_deleting,
-            onChanged: () => setState(() => _conflictOnSave = false),
-          ),
-          if (_conflictOnSave) ...[
-            SizedBox(height: space.space4),
-            _WarningNotice(
-              title: l10n.ruleEditorConflictOnSaveTitle,
-              body: l10n.ruleEditorConflictOnSaveBody,
-            ),
-          ],
-          if (_failure != null) ...[
-            SizedBox(height: space.space4),
-            UmbraInlineError(
-              message: l10n.ruleEditorSaveError,
-              retryLabel: l10n.retryLabel,
-              onRetry: _save,
-            ),
-          ],
-          SizedBox(height: space.space5),
+          SizedBox(height: spacing.space3),
           Wrap(
-            spacing: space.space3,
-            runSpacing: space.space2,
-            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: spacing.space2,
+            runSpacing: spacing.space2,
             children: [
-              FilledButton(
-                key: const ValueKey('rule-editor-save'),
-                onPressed: canSave ? _save : null,
-                child: _saving
-                    ? SizedBox(
-                        width: tokens.sizing.iconSm,
-                        height: tokens.sizing.iconSm,
-                        child: const CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.ruleEditorSave),
-              ),
-              if (!_isNew)
-                OutlinedButton(
-                  onPressed: _saving || _deleting ? null : _openDelete,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colors.crimson700,
-                    side: BorderSide(color: colors.crimson700),
-                  ),
-                  child: Text(l10n.ruleEditorDelete),
+              for (final category in policyCategories)
+                _SelectablePill(
+                  label: policyCategoryLabel(l10n, category),
+                  selected: _category == category,
+                  onTap: () => setState(() => _category = category),
                 ),
             ],
           ),
+          if (_category == null) ...[
+            SizedBox(height: spacing.space1),
+            Text(
+              l10n.ruleEditorCategoryPlaceholder,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          SizedBox(height: spacing.space5),
+          UmbraField(
+            label: l10n.ruleEditorSpendLabel,
+            hint: l10n.ruleEditorSpendHint,
+            helper: data.rule?.spendLimitCents != null && spend.isEmpty
+                ? l10n.ruleEditorSpendRemoveHint
+                : l10n.ruleEditorSpendHint,
+            errorText: spendError,
+            controller: _spendController,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+          ),
+          SizedBox(height: spacing.space6),
+          Text(
+            l10n.ruleEditorQuietHeading,
+            style: type.heading2.copyWith(color: colors.textPrimary),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(
+            l10n.ruleEditorQuietIntro,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(
+            l10n.ruleEditorQuietTimeZone(data.timeZone),
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+          SizedBox(height: spacing.space4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: UmbraField(
+                  label: l10n.ruleEditorQuietStart,
+                  hint: l10n.ruleEditorQuietHint,
+                  errorText: startError.isEmpty ? null : startError,
+                  controller: _quietStartController,
+                  keyboardType: TextInputType.datetime,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              SizedBox(width: spacing.space3),
+              Expanded(
+                child: UmbraField(
+                  label: l10n.ruleEditorQuietEnd,
+                  hint: l10n.ruleEditorQuietHint,
+                  errorText: endError.isEmpty ? null : endError,
+                  controller: _quietEndController,
+                  keyboardType: TextInputType.datetime,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          if (quiet.state != QuietState.invalid) ...[
+            SizedBox(height: spacing.space2),
+            Text(
+              _quietNote(l10n, quiet),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          if (conflict != null) ...[
+            SizedBox(height: spacing.space5),
+            _TitledNotice(
+              title: l10n.ruleEditorConflictTitle,
+              body: l10n.ruleEditorConflictBody(
+                policyScopeLabel(l10n, conflict, data.scopes),
+                policyCategoryLabel(l10n, conflict.actionCategory),
+              ),
+              tone: UmbraNoticeTone.warning,
+              icon: Icons.layers_outlined,
+            ),
+          ],
+          if (_saveConflict) ...[
+            SizedBox(height: spacing.space4),
+            _TitledNotice(
+              title: l10n.ruleEditorConflictOnSaveTitle,
+              body: l10n.ruleEditorConflictOnSaveBody,
+              tone: UmbraNoticeTone.warning,
+              icon: Icons.layers_outlined,
+            ),
+          ],
+          if (_saveFailed) ...[
+            SizedBox(height: spacing.space4),
+            UmbraInlineNotice(
+              message: l10n.ruleEditorSaveError,
+              tone: UmbraNoticeTone.danger,
+              actionLabel: l10n.retryLabel,
+              onAction: () => _save(data, quiet, spend),
+              liveRegion: true,
+            ),
+          ],
+          if (_deleteFailed) ...[
+            SizedBox(height: spacing.space4),
+            UmbraInlineNotice(
+              message: l10n.ruleEditorDeleteError,
+              tone: UmbraNoticeTone.danger,
+              liveRegion: true,
+            ),
+          ],
+          SizedBox(height: spacing.space6),
+          UmbraButton(
+            label: l10n.ruleEditorSave,
+            expand: true,
+            loading: _saving,
+            onPressed: canSave ? () => _save(data, quiet, spend) : null,
+          ),
+          if (data.rule != null) ...[
+            SizedBox(height: spacing.space3),
+            UmbraButton(
+              label: l10n.ruleEditorDelete,
+              icon: Icons.delete_outline,
+              variant: UmbraButtonVariant.ghost,
+              loading: _deleting,
+              onPressed: _saving ? null : () => _confirmDelete(data),
+            ),
+          ],
+          SizedBox(height: spacing.space8),
         ],
       ),
     );
   }
 
-  String _scopeValue(PolicyRule? rule) {
-    if (rule == null) {
-      return 'global';
-    }
-    if (rule.scopeType == 'global') {
-      return 'global';
-    }
-    if (rule.scopeType == 'category') {
-      return 'category';
-    }
-    return '${rule.scopeType}:${rule.scopeId ?? ''}';
+  String _quietNote(AppLocalizations l10n, QuietWindow quiet) {
+    return switch (quiet.state) {
+      QuietState.notSet => l10n.ruleEditorQuietNotSet,
+      QuietState.equal => l10n.ruleEditorQuietEqual,
+      QuietState.overnight => l10n.ruleEditorQuietOvernight,
+      QuietState.daytime => l10n.ruleEditorQuietDaytime,
+      QuietState.invalid => l10n.ruleEditorQuietInvalid,
+    };
   }
 
-  ({String type, String? id}) _parseScope(String value) {
-    if (value == 'global') {
-      return (type: 'global', id: null);
-    }
-    if (value == 'category') {
-      return (type: 'category', id: null);
-    }
-    final parts = value.split(':');
-    final type = parts.first == 'group' ? 'group' : 'relationship';
-    return (
-      type: type,
-      id: parts.length > 1 && parts[1].isNotEmpty ? parts[1] : null,
-    );
-  }
-
-  int? _spendValue() {
-    final text = _spend.text.trim();
-    if (text.isEmpty) {
-      return null;
-    }
-    return int.tryParse(text);
-  }
-
-  bool _spendInvalid() {
-    final text = _spend.text.trim();
-    if (text.isEmpty) {
-      return false;
-    }
-    final value = int.tryParse(text);
-    return value == null || value < 0;
-  }
-
-  String _scopeSummary(
-    AppLocalizations l10n,
-    ({String type, String? id}) scope,
-  ) {
-    if (scope.type == 'global') {
-      return l10n.ruleEditorSummaryScopeGlobal;
-    }
-    if (scope.type == 'category') {
-      return l10n.ruleEditorSummaryScopeCategory(
-        _category.isEmpty
-            ? l10n.ruleEditorCategoryPlaceholder
-            : policyCategoryLabel(l10n, _category),
-      );
-    }
-    final id = scope.id;
-    final name = id == null
-        ? l10n.ruleEditorScopeRemoved
-        : (scope.type == 'group'
-                  ? widget.data.scopes.groups[id]
-                  : widget.data.scopes.friendships[id]) ??
-              l10n.ruleEditorScopeRemoved;
-    return scope.type == 'group'
-        ? l10n.ruleEditorSummaryScopeGroup(name)
-        : l10n.ruleEditorSummaryScopeFriend(name);
-  }
-
-  String _summary(
-    AppLocalizations l10n,
-    ({String type, String? id}) scope,
-    QuietWindow quiet,
-    int? spend,
-    bool spendInvalid,
-  ) {
-    if (_category.isEmpty) {
-      return l10n.ruleEditorSummaryChoose;
-    }
-    final parts = <String>[
-      _scopeSummary(l10n, scope),
-      l10n.ruleEditorSummaryDecision(
-        policyDecisionLabel(l10n, _decision),
-        policyCategoryLabel(l10n, _category),
-      ),
-      if (spend != null && !spendInvalid)
-        l10n.ruleEditorSummarySpend(
-          formatSpend(spend, ref.read(policyLocaleProvider)),
-        ),
-      if (quiet.window != null)
-        l10n.ruleEditorSummaryQuiet(quiet.window!)
-      else if (!quiet.isValid)
-        l10n.ruleEditorSummaryQuietInvalid
-      else
-        l10n.ruleEditorSummaryNoQuiet,
-    ];
-    return parts.join(' · ');
-  }
-
-  Future<void> _save() async {
-    if (_saving) {
-      return;
-    }
-    final scope = _parseScope(_scopeSelection);
-    final quiet = classifyQuietWindow(_quietStart.text, _quietEnd.text);
-    if (_category.isEmpty ||
-        !quiet.isValid ||
-        _spendInvalid() ||
-        ((scope.type == 'relationship' || scope.type == 'group') &&
-            (scope.id == null || scope.id!.isEmpty))) {
-      return;
-    }
-
-    setState(() {
-      _saving = true;
-      _failure = null;
-      _conflictOnSave = false;
-    });
-
-    final quietSet = quiet.state != QuietState.notSet;
-    final draft = PolicyRuleDraft(
-      ruleId: _isNew ? null : widget.ruleId,
-      scopeType: scope.type,
-      scopeId: scope.id,
-      actionCategory: _category,
-      decision: _decision,
-      spendLimitCents: _spendValue(),
-      quietStart: quietSet ? _quietStart.text.trim() : null,
-      quietEnd: quietSet ? _quietEnd.text.trim() : null,
-      clearSpendLimit: _spendValue() == null && _hadSpendLimit,
-      clearQuietWindow: !quietSet && _hadQuietWindow,
-    );
-
-    final result = await ref
-        .read(ruleEditorControllerProvider(widget.ruleId).notifier)
-        .save(draft);
-    if (!mounted) {
-      return;
-    }
-    switch (result.status) {
-      case RuleWriteStatus.success:
-        context.go(PolicyRoutes.policy);
-      case RuleWriteStatus.conflict:
-        setState(() {
-          _saving = false;
-          _conflictOnSave = true;
-        });
-      case RuleWriteStatus.failure:
-        setState(() {
-          _saving = false;
-          _failure = result.failure;
-        });
-    }
-  }
-
-  Future<void> _openDelete() async {
-    final rule = _rule;
-    if (rule == null) {
-      return;
-    }
-    final deleted = await showDialog<bool>(
-      context: context,
-      builder: (context) => _DeleteRuleDialog(
-        scopeLabel: policyScopeLabel(
-          AppLocalizations.of(context),
-          rule,
-          widget.data.scopes,
-        ),
-        categoryLabel: policyCategoryLabel(
-          AppLocalizations.of(context),
-          rule.actionCategory,
-        ),
-        onConfirm: () => _delete(rule),
-      ),
-    );
-    if (deleted == true && mounted) {
-      context.go(PolicyRoutes.policy);
-    }
-  }
-
-  Future<ApiFailure?> _delete(PolicyRule rule) async {
-    setState(() => _deleting = true);
-    final result = await ref
-        .read(ruleEditorControllerProvider(widget.ruleId).notifier)
-        .delete(rule);
-    if (!mounted) {
-      return result.failure;
-    }
-    setState(() => _deleting = false);
-    return result.failure;
-  }
-}
-
-class _ScopeField extends StatelessWidget {
-  const _ScopeField({
-    required this.value,
-    required this.rule,
-    required this.scopes,
-    required this.onChanged,
-  });
-
-  final String value;
-  final PolicyRule? rule;
-  final PolicyScopes scopes;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final options = <({String value, String label})>[
-      (value: 'global', label: l10n.ruleEditorScopeGlobal),
-      if (rule?.scopeType == 'category')
-        (value: 'category', label: l10n.ruleEditorScopeCategory),
-      for (final entry in scopes.friendships.entries)
-        (
-          value: 'relationship:${entry.key}',
-          label: l10n.ruleEditorScopeFriend(entry.value),
-        ),
-      for (final entry in scopes.groups.entries)
-        (
-          value: 'group:${entry.key}',
-          label: l10n.ruleEditorScopeGroup(entry.value),
-        ),
-    ];
-    final ruleScopeId = rule?.scopeId;
-    if (rule != null &&
-        ruleScopeId != null &&
-        ((rule!.scopeType == 'relationship' &&
-                !scopes.friendships.containsKey(ruleScopeId)) ||
-            (rule!.scopeType == 'group' &&
-                !scopes.groups.containsKey(ruleScopeId)))) {
-      options.add((
-        value: '${rule!.scopeType}:$ruleScopeId',
-        label: l10n.ruleEditorScopeRemoved,
-      ));
-    }
-    if (!options.any((option) => option.value == value)) {
-      options.add((value: value, label: l10n.ruleEditorScopeRemoved));
-    }
-
-    return DropdownButtonFormField<String>(
-      key: const ValueKey('rule-editor-scope'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: l10n.ruleEditorScopeLabel),
-      items: [
-        for (final option in options)
-          DropdownMenuItem(value: option.value, child: Text(option.label)),
-      ],
-      onChanged: onChanged == null
-          ? null
-          : (next) {
-              if (next != null) {
-                onChanged!(next);
-              }
-            },
-    );
-  }
-}
-
-class _CategoryField extends StatelessWidget {
-  const _CategoryField({required this.value, required this.onChanged});
-
-  final String value;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return DropdownButtonFormField<String>(
-      key: const ValueKey('rule-editor-category'),
-      initialValue: value.isEmpty ? null : value,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: l10n.ruleEditorCategoryLabel,
-        hintText: l10n.ruleEditorCategoryPlaceholder,
-      ),
-      items: [
-        for (final category in policyCategories)
-          DropdownMenuItem(
-            value: category,
-            child: Text(policyCategoryLabel(l10n, category)),
-          ),
-      ],
-      onChanged: onChanged == null
-          ? null
-          : (next) {
-              if (next != null) {
-                onChanged!(next);
-              }
-            },
-    );
-  }
-}
-
-class _DecisionControl extends StatelessWidget {
-  const _DecisionControl({required this.value, required this.onChanged});
-
-  final String value;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final options = <({String value, String label, String body})>[
-      (
+  List<_DecisionChoice> _decisionOptions(AppLocalizations l10n) {
+    return [
+      _DecisionChoice(
         value: 'allow',
         label: l10n.ruleEditorDecisionAllow,
         body: l10n.ruleEditorDecisionAllowBody,
       ),
-      (
+      _DecisionChoice(
         value: 'ask',
         label: l10n.ruleEditorDecisionAsk,
         body: l10n.ruleEditorDecisionAskBody,
       ),
-      (
+      _DecisionChoice(
         value: 'block',
         label: l10n.ruleEditorDecisionBlock,
         body: l10n.ruleEditorDecisionBlockBody,
       ),
     ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l10n.ruleEditorDecisionLegend,
-          style: tokens.typography.label.copyWith(
-            color: colors.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        SizedBox(height: space.space2),
-        AbsorbPointer(
-          absorbing: onChanged == null,
-          child: RadioGroup<String>(
-            groupValue: value,
-            onChanged: (next) {
-              if (next != null) {
-                onChanged?.call(next);
-              }
-            },
-            child: Column(
-              children: [
-                for (final option in options) ...[
-                  _DecisionTile(
-                    option: option,
-                    selected: value == option.value,
-                  ),
-                  if (option.value != options.last.value)
-                    SizedBox(height: space.space2),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
   }
-}
 
-class _DecisionTile extends StatelessWidget {
-  const _DecisionTile({required this.option, required this.selected});
-
-  final ({String value, String label, String body}) option;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-
-    return Material(
-      key: ValueKey('rule-editor-decision-${option.value}'),
-      color: selected ? colors.dusk100 : colors.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UmbraRadii.md),
-        side: BorderSide(color: selected ? colors.dusk500 : colors.border),
-      ),
-      child: RadioListTile<String>(
-        value: option.value,
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: space.space3,
-          vertical: space.space1,
-        ),
-        controlAffinity: ListTileControlAffinity.leading,
-        title: Text(
-          option.label,
-          style: tokens.typography.label.copyWith(
-            color: colors.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        subtitle: Text(
-          option.body,
-          style: tokens.typography.caption.copyWith(
-            color: colors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.summary});
-
-  final String summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final inset = space.space4;
-
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(inset),
-        decoration: BoxDecoration(
-          color: colors.dusk100,
-          borderRadius: BorderRadius.circular(UmbraRadii.md),
-          border: Border.all(color: colors.dusk300),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.ruleEditorSummaryLabel,
-              style: tokens.typography.label.copyWith(
-                color: colors.dusk700,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            SizedBox(height: space.space1),
-            Text(
-              summary,
-              style: tokens.typography.bodyLg.copyWith(
-                color: colors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuietHours extends StatelessWidget {
-  const _QuietHours({
-    required this.start,
-    required this.end,
-    required this.quiet,
-    required this.timeZone,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final TextEditingController start;
-  final TextEditingController end;
-  final QuietWindow quiet;
-  final String timeZone;
-  final bool enabled;
-  final VoidCallback onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final startEmpty = start.text.trim().isEmpty;
-    final endEmpty = end.text.trim().isEmpty;
-    final startError = quiet.state == QuietState.invalid && startEmpty;
-    final endError = quiet.state == QuietState.invalid && endEmpty;
-    final malformed =
-        quiet.state == QuietState.invalid && !startEmpty && !endEmpty;
-    final note = switch (quiet.state) {
-      QuietState.notSet => l10n.ruleEditorQuietNotSet,
-      QuietState.equal => l10n.ruleEditorQuietEqual,
-      QuietState.overnight => l10n.ruleEditorQuietOvernight,
-      QuietState.daytime => l10n.ruleEditorQuietDaytime,
-      QuietState.invalid => null,
+  /// The summary uses the editor's own decision wording so it matches the
+  /// control the owner just chose (Screen 13 live rule summary).
+  String _editorDecisionLabel(AppLocalizations l10n, String decision) {
+    return switch (decision) {
+      'allow' => l10n.ruleEditorDecisionAllow,
+      'ask' => l10n.ruleEditorDecisionAsk,
+      'block' => l10n.ruleEditorDecisionBlock,
+      _ => decision,
     };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.ruleEditorQuietHeading,
-            style: tokens.typography.heading2.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
-        SizedBox(height: space.space1),
-        Text(
-          '${l10n.ruleEditorQuietIntro} '
-          '${l10n.ruleEditorQuietTimeZone(timeZone)}',
-          style: tokens.typography.caption.copyWith(
-            color: colors.textSecondary,
-          ),
-        ),
-        SizedBox(height: space.space3),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _ClockField(
-                fieldKey: const ValueKey('rule-editor-quiet-start'),
-                label: l10n.ruleEditorQuietStart,
-                controller: start,
-                enabled: enabled,
-                errorText: startError || malformed
-                    ? l10n.ruleEditorQuietInvalid
-                    : null,
-                onChanged: onChanged,
-              ),
-            ),
-            SizedBox(width: space.space3),
-            Expanded(
-              child: _ClockField(
-                fieldKey: const ValueKey('rule-editor-quiet-end'),
-                label: l10n.ruleEditorQuietEnd,
-                controller: end,
-                enabled: enabled,
-                errorText: endError || malformed
-                    ? l10n.ruleEditorQuietInvalid
-                    : null,
-                onChanged: onChanged,
-              ),
-            ),
-          ],
-        ),
-        if (note != null) ...[
-          SizedBox(height: space.space2),
-          Text(
-            note,
-            style: tokens.typography.caption.copyWith(
-              color: colors.textSecondary,
-            ),
-          ),
-        ],
-      ],
-    );
   }
 }
 
-class _ClockField extends StatelessWidget {
-  const _ClockField({
-    required this.fieldKey,
-    required this.label,
-    required this.controller,
-    required this.enabled,
-    required this.errorText,
-    required this.onChanged,
-  });
+class _EditorFrame extends StatelessWidget {
+  const _EditorFrame({required this.child});
 
-  final Key fieldKey;
-  final String label;
-  final TextEditingController controller;
-  final bool enabled;
-  final String? errorText;
-  final VoidCallback onChanged;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    return TextField(
-      key: fieldKey,
-      controller: controller,
-      enabled: enabled,
-      keyboardType: TextInputType.datetime,
-      onChanged: (_) => onChanged(),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: AppLocalizations.of(context).ruleEditorQuietHint,
-        errorText: errorText,
-        suffixIcon: IconButton(
-          tooltip: label,
-          icon: Icon(Icons.schedule, size: tokens.sizing.iconMd),
-          onPressed: enabled ? () => _pick(context) : null,
+    final spacing = context.umbraSpace;
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(spacing.space4),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: spacing.space8 * 10),
+          child: child,
         ),
       ),
-    );
-  }
-
-  Future<void> _pick(BuildContext context) async {
-    final current = _parse(controller.text) ?? TimeOfDay.now();
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: current,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
-    if (picked == null) {
-      return;
-    }
-    controller.text =
-        '${picked.hour.toString().padLeft(2, '0')}:'
-        '${picked.minute.toString().padLeft(2, '0')}';
-    onChanged();
-  }
-
-  TimeOfDay? _parse(String value) {
-    final match = RegExp(r'^([01][0-9]|2[0-3]):([0-5][0-9])$')
-        .firstMatch(value);
-    if (match == null) {
-      return null;
-    }
-    return TimeOfDay(
-      hour: int.parse(match.group(1)!),
-      minute: int.parse(match.group(2)!),
-    );
-  }
-}
-
-class _WarningNotice extends StatelessWidget {
-  const _WarningNotice({required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final inset = space.space4;
-
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: EdgeInsets.all(inset),
-        decoration: BoxDecoration(
-          color: colors.amber100,
-          borderRadius: BorderRadius.circular(UmbraRadii.md),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.info_outline,
-              size: tokens.sizing.iconMd,
-              color: colors.amber900,
-            ),
-            SizedBox(width: space.space3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: tokens.typography.label.copyWith(
-                      color: colors.amber900,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  SizedBox(height: space.space1),
-                  Text(
-                    body,
-                    style: tokens.typography.caption.copyWith(
-                      color: colors.amber900,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DeleteRuleDialog extends StatefulWidget {
-  const _DeleteRuleDialog({
-    required this.scopeLabel,
-    required this.categoryLabel,
-    required this.onConfirm,
-  });
-
-  final String scopeLabel;
-  final String categoryLabel;
-  final Future<ApiFailure?> Function() onConfirm;
-
-  @override
-  State<_DeleteRuleDialog> createState() => _DeleteRuleDialogState();
-}
-
-class _DeleteRuleDialogState extends State<_DeleteRuleDialog> {
-  bool _busy = false;
-  ApiFailure? _failure;
-
-  Future<void> _confirm() async {
-    setState(() {
-      _busy = true;
-      _failure = null;
-    });
-    final failure = await widget.onConfirm();
-    if (!mounted) {
-      return;
-    }
-    if (failure == null) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    setState(() {
-      _busy = false;
-      _failure = failure;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final space = tokens.spacing;
-
-    return AlertDialog(
-      title: Text(l10n.ruleEditorDeleteTitle),
-      scrollable: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.ruleEditorDeleteBody(widget.categoryLabel, widget.scopeLabel),
-          ),
-          if (_failure != null) ...[
-            SizedBox(height: space.space3),
-            UmbraInlineError(
-              message: l10n.ruleEditorDeleteError,
-              retryLabel: l10n.retryLabel,
-              onRetry: _busy ? () {} : _confirm,
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(l10n.ruleEditorDeleteCancel),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: tokens.colors.crimson700,
-          ),
-          onPressed: _busy ? null : _confirm,
-          child: _busy
-              ? SizedBox(
-                  width: tokens.sizing.iconSm,
-                  height: tokens.sizing.iconSm,
-                  child: const CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(l10n.ruleEditorDeleteConfirm),
-        ),
-      ],
     );
   }
 }
@@ -1111,88 +713,434 @@ class _EditorSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final space = context.umbraSpace;
-    final horizontal =
-        umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width) ==
-            UmbraDeviceClass.mobile
-        ? space.space5
-        : space.space6;
-
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
     return Semantics(
+      container: true,
       label: l10n.ruleEditorLoading,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          horizontal,
-          space.space5,
-          horizontal,
-          space.space8,
+      child: ExcludeSemantics(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(spacing.space4),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: spacing.space8 * 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  UmbraSkeleton(
+                    height: spacing.space7,
+                    borderRadius: UmbraRadii.lg,
+                  ),
+                  SizedBox(height: spacing.space5),
+                  UmbraSkeleton(
+                    height: spacing.space8,
+                    borderRadius: UmbraRadii.lg,
+                  ),
+                  SizedBox(height: spacing.space5),
+                  for (var index = 0; index < 3; index++) ...[
+                    UmbraSkeleton(
+                      height: sizing.inputHeight,
+                      borderRadius: UmbraRadii.md,
+                    ),
+                    SizedBox(height: spacing.space3),
+                  ],
+                  SizedBox(height: spacing.space4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: UmbraSkeleton(
+                          height: sizing.inputHeight,
+                          borderRadius: UmbraRadii.md,
+                        ),
+                      ),
+                      SizedBox(width: spacing.space3),
+                      Expanded(
+                        child: UmbraSkeleton(
+                          height: sizing.inputHeight,
+                          borderRadius: UmbraRadii.md,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: spacing.space6),
+                  UmbraButton(
+                    label: l10n.ruleEditorSave,
+                    expand: true,
+                    onPressed: null,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _RuleSummary extends StatelessWidget {
+  const _RuleSummary({
+    required this.label,
+    required this.headline,
+    required this.scope,
+    this.spendLine,
+    this.quietLine,
+  });
+
+  final String label;
+  final String headline;
+  final String scope;
+  final String? spendLine;
+  final String? quietLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      padding: EdgeInsets.all(spacing.space5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          UmbraSkeletonBox(height: space.space3),
-          SizedBox(height: space.space2),
-          UmbraSkeletonBox(height: space.space3, width: space.space8 * 4),
-          SizedBox(height: space.space5),
-          UmbraSkeletonBox(height: context.umbraSize.inputHeight),
-          SizedBox(height: space.space4),
-          UmbraSkeletonBox(height: context.umbraSize.inputHeight),
-          SizedBox(height: space.space4),
-          UmbraSkeletonBox(height: space.space8 * 2 + space.space3),
-          SizedBox(height: space.space5),
-          UmbraSkeletonBox(height: context.umbraSize.inputHeight),
-          SizedBox(height: space.space5),
-          FilledButton(onPressed: null, child: Text(l10n.ruleEditorSave)),
+          Text(
+            label,
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+          SizedBox(height: spacing.space2),
+          AnimatedSwitcher(
+            duration: UmbraMotion.resolve(context, UmbraMotion.fast),
+            switchInCurve: UmbraMotion.curveFor(context),
+            child: Text(
+              headline,
+              key: ValueKey(headline),
+              style: type.heading1.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          SizedBox(height: spacing.space2),
+          Text(scope, style: type.body.copyWith(color: colors.textSecondary)),
+          if (spendLine != null) ...[
+            SizedBox(height: spacing.space1),
+            Text(
+              spendLine!,
+              style: type.body.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          if (quietLine != null) ...[
+            SizedBox(height: spacing.space1),
+            Text(
+              quietLine!,
+              style: type.body.copyWith(color: colors.textSecondary),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _EditorFailure extends StatelessWidget {
-  const _EditorFailure({
-    required this.message,
-    this.body,
-    required this.onRetry,
-    required this.onBack,
-    required this.backLabel,
-    required this.retryLabel,
+class _DecisionOption extends StatelessWidget {
+  const _DecisionOption({
+    required this.label,
+    required this.body,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
   });
 
-  final String message;
-  final String? body;
-  final VoidCallback? onRetry;
-  final VoidCallback onBack;
-  final String backLabel;
-  final String retryLabel;
+  final String label;
+  final String body;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final space = context.umbraSpace;
-    final horizontal =
-        umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width) ==
-            UmbraDeviceClass.mobile
-        ? space.space5
-        : space.space6;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final radius = BorderRadius.circular(UmbraRadii.md);
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        space.space5,
-        horizontal,
-        space.space8,
-      ),
-      children: [
-        UmbraEmptyState(
-          icon: Icons.info_outline,
-          headline: message,
-          body: body,
-          actionLabel: onRetry == null ? backLabel : retryLabel,
-          onAction: onRetry ?? onBack,
-        ),
-        if (onRetry != null)
-          Center(
-            child: TextButton(onPressed: onBack, child: Text(backLabel)),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label. $body',
+      child: ExcludeSemantics(
+        child: Material(
+          color: selected ? colors.dusk100 : colors.surface,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            focusColor: colors.dusk100,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: selected ? colors.dusk300 : colors.border,
+                  ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(spacing.space4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        icon,
+                        size: sizing.iconLg,
+                        color: selected ? colors.dusk700 : colors.textSecondary,
+                      ),
+                      SizedBox(width: spacing.space3),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              style: type.bodyLg.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: spacing.space1),
+                            Text(
+                              body,
+                              style: type.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: sizing.iconMd,
+                        color: selected ? colors.dusk700 : colors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-      ],
+        ),
+      ),
     );
   }
+}
+
+class _SelectablePill extends StatelessWidget {
+  const _SelectablePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final radius = BorderRadius.circular(UmbraRadii.full);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            focusColor: colors.dusk100,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: selected ? colors.dusk100 : colors.surface,
+                  borderRadius: radius,
+                  border: Border.all(
+                    color: selected ? colors.dusk300 : colors.border,
+                  ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: spacing.space4,
+                    vertical: spacing.space2,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      style: type.label.copyWith(
+                        color: selected ? colors.dusk700 : colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerField extends StatelessWidget {
+  const _PickerField({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    return Semantics(
+      button: true,
+      label: '$label, $value',
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(UmbraRadii.md),
+            focusColor: colors.dusk100,
+            child: InputDecorator(
+              decoration: InputDecoration(
+                labelText: label,
+                suffixIcon: Icon(
+                  Icons.expand_more,
+                  size: sizing.iconMd,
+                  color: colors.textSecondary,
+                ),
+              ),
+              child: Text(
+                value,
+                style: type.body.copyWith(color: colors.textPrimary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TitledNotice extends StatelessWidget {
+  const _TitledNotice({
+    required this.title,
+    required this.body,
+    required this.tone,
+    required this.icon,
+  });
+
+  final String title;
+  final String body;
+  final UmbraNoticeTone tone;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    final (background, border, foreground) = switch (tone) {
+      UmbraNoticeTone.neutral => (colors.ink200, colors.ink300, colors.ink900),
+      UmbraNoticeTone.info => (colors.dusk100, colors.dusk300, colors.dusk700),
+      UmbraNoticeTone.success => (
+        colors.sage100,
+        colors.sage300,
+        colors.sage700,
+      ),
+      UmbraNoticeTone.warning => (
+        colors.clay100,
+        colors.clay300,
+        colors.clay700,
+      ),
+      UmbraNoticeTone.danger => (
+        colors.crimson100,
+        colors.crimson300,
+        colors.crimson700,
+      ),
+    };
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(UmbraRadii.md),
+          border: Border.all(color: border),
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(spacing.space4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: sizing.iconMd, color: foreground),
+              SizedBox(width: spacing.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: type.body.copyWith(color: foreground)),
+                    SizedBox(height: spacing.space1),
+                    Text(body, style: type.body.copyWith(color: foreground)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScopeOption {
+  const _ScopeOption({
+    required this.type,
+    required this.id,
+    required this.label,
+  });
+
+  final String type;
+  final String? id;
+  final String label;
+}
+
+class _DecisionChoice {
+  const _DecisionChoice({
+    required this.value,
+    required this.label,
+    required this.body,
+  });
+
+  final String value;
+  final String label;
+  final String body;
 }

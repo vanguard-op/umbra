@@ -1,39 +1,31 @@
-import { cx } from "../../lib/cn";
+import { cx } from "@/lib/cn";
+
+export type SkeletonShape = "text" | "block" | "circle";
+
+const SHAPE_CLASSES: Record<SkeletonShape, string> = {
+  text: "h-4 rounded-sm",
+  block: "h-6 rounded-md",
+  circle: "size-6 rounded-full",
+};
 
 export interface SkeletonProps {
-  className?: string;
+  readonly shape?: SkeletonShape;
+  readonly className?: string;
 }
 
 /**
- * Loading placeholder in the shape of the final layout. Motion is a slow pulse and stops under
- * `prefers-reduced-motion`; screen readers skip it because a live region announces the load state.
+ * Loading placeholder in the shape of the final layout. It is decorative; the region carries its
+ * own loading announcement.
  */
-export function Skeleton({ className }: SkeletonProps) {
+export function Skeleton({ shape = "block", className }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
       className={cx(
-        "animate-pulse rounded-md bg-ink-300/60 motion-reduce:animate-none",
+        "animate-pulse bg-ink-200 motion-reduce:animate-none",
+        SHAPE_CLASSES[shape],
         className,
       )}
     />
-  );
-}
-
-export interface SkeletonTextProps {
-  lines?: number;
-  className?: string;
-}
-
-export function SkeletonText({ lines = 3, className }: SkeletonTextProps) {
-  return (
-    <div className={cx("flex flex-col gap-2", className)}>
-      {Array.from({ length: lines }, (_, index) => (
-        <Skeleton
-          key={index}
-          className={cx("h-4", index === lines - 1 ? "w-2/3" : "w-full")}
-        />
-      ))}
-    </div>
   );
 }

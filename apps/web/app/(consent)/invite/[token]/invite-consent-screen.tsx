@@ -1,61 +1,131 @@
-import { getPublicApi, getSessionApi } from "../../../../lib/api/server";
-import type { components } from "../../../../lib/api/schema";
-import { readSession } from "../../../../lib/auth/session";
-import { isRefreshTokenExpired } from "../../../../lib/auth/session-cookie";
+import { getPublicApi, getSessionApi } from "@/lib/api/server";
+import { readSession } from "@/lib/auth/session";
 
 import {
   InviteConsentView,
-  type InviteConsentState,
+  type InviteViewState,
 } from "./invite-consent-view";
 
-type User = components["schemas"]["User"];
+export interface InviteConsentScreenProps {
+  readonly token: string;
+}
+
+function retryHref(token: string): string {
+  return `/invite/${encodeURIComponent(token)}`;
+}
 
 /**
- * Resolves the shareable link for a signed-out, signed-in, or wrong-account visitor (Flow 2).
+ * Reads the public invitation and projects it into one declared state (Flow 2; Screen 10).
  *
- * The invitation context is a public read, so the inviter can be named before authentication. The
- * session is read only to choose the state: signed out routes into account creation or sign-in with
- * this route as the return path, the inviter's own account gets a share prompt, and everyone else
- * gets the consent step. The token never enters a product event (analytics: no event from the
- * invite page).
+ * The read is public because the recipient opens the link before signing in. The inviter is named
+ * before anything is requested, a used or expired token is a dead link rather than an error, and a
+ * signed-in recipient sees the consent choice while a signed-out one is routed through Welcome and
+ * returned here.
  */
-export async function InviteConsentScreen({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+export async function InviteConsentScreen({ token }: InviteConsentScreenProps) {
+  const inviteToken = token.trim();
+  if (inviteToken.length === 0) {
+    return <InviteConsentView state={{ kind: "invalid" }} />;
+  }
 
-  const session = await readSession();
-  const signedIn = session !== null && !isRefreshTokenExpired(session);
-
-  const invite = await getPublicApi().call("getInviteContext", {
-    path: { inviteToken: token },
+  const context = await getPublicApi().call("getInviteContext", {
+    path: { inviteToken },
   });
 
-  if (!invite.ok) {
-    const state: InviteConsentState =
-      invite.failure.code === "not_found" ? "invalid" : "error";
-    return <InviteConsentView state={state} token={token} />;
+  if (!context.ok) {
+    const invalid =
+      context.failure.code === "not_found" ||
+      context.failure.code === "forbidden" ||
+      context.failure.code === "conflict";
+    const state: InviteViewState = invalid
+      ? { kind: "invalid" }
+      : { kind: "error", retryHref: retryHref(inviteToken) };
+    return <InviteConsentView state={state} />;
   }
 
-  let currentUser: User | null = null;
-  if (signedIn) {
-    const api = await getSessionApi();
-    if (api !== null) {
-      const me = await api.client.call("getCurrentUser");
-      if (me.ok) currentUser = me.data;
+  const expiresAt = context.data.invite.expiresAt;
+  const expiresAtMs = Date.parse(expiresAt);
+  if (
+    context.data.invite.status !== "pending" ||
+    !Number.isFinite(expiresAtMs) ||
+    expiresAtMs <= Date.now()
+  ) {
+    return <InviteConsentView state={{ kind: "invalid" }} />;
+  }
+
+  const inviterName = context.data.inviter.displayName;
+  const session = await readSession();
+  if (session === null) {
+    return (
+      <InviteConsentView
+        state={{ kind: "signed-out", token: inviteToken, inviterName }}
+      />
+    );
+  }
+
+  const api = await getSessionApi();
+  if (api === null) {
+    return (
+      <InviteConsentView
+        state={{ kind: "signed-out", token: inviteToken, inviterName }}
+      />
+    );
+  }
+
+  const viewer = await api.client.call("getCurrentUser");
+  if (!viewer.ok) {
+    if (viewer.failure.code === "unauthenticated") {
+      return (
+        <InviteConsentView
+          state={{ kind: "signed-out", token: inviteToken, inviterName }}
+        />
+      );
     }
+    return (
+      <InviteConsentView
+        state={{ kind: "error", retryHref: retryHref(inviteToken) }}
+      />
+    );
   }
 
-  const state: InviteConsentState = !signedIn
-    ? "signed-out"
-    : currentUser !== null && currentUser.id === invite.data.inviter.id
-      ? "own"
-      : "consent";
+  if (viewer.data.status === "pending") {
+    return (
+      <InviteConsentView
+        state={{ kind: "pending-age", token: inviteToken, inviterName }}
+      />
+    );
+  }
+
+  if (viewer.data.status !== "active") {
+    return (
+      <InviteConsentView
+        state={{ kind: "error", retryHref: retryHref(inviteToken) }}
+      />
+    );
+  }
+
+  if (viewer.data.id === context.data.inviter.id) {
+    return (
+      <InviteConsentView
+        state={{
+          kind: "own",
+          token: inviteToken,
+          inviterName,
+          viewerName: viewer.data.displayName,
+        }}
+      />
+    );
+  }
 
   return (
     <InviteConsentView
-      state={state}
-      token={token}
-      inviterName={invite.data.inviter.displayName}
-      currentName={currentUser?.displayName}
+      state={{
+        kind: "consent",
+        token: inviteToken,
+        inviterName,
+        viewerName: viewer.data.displayName,
+        expiresAt,
+      }}
     />
   );
 }

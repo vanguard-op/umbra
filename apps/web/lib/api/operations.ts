@@ -23,6 +23,8 @@ export const OPERATIONS = {
   uploadCurrentUserPhoto: { method: "POST", path: "/v1/users/me/photo" },
   replaceCurrentUserPhoto: { method: "PUT", path: "/v1/users/me/photo" },
   removeCurrentUserPhoto: { method: "DELETE", path: "/v1/users/me/photo" },
+  listPasskeys: { method: "GET", path: "/v1/users/me/passkeys" },
+  removePasskey: { method: "DELETE", path: "/v1/users/me/passkeys/{passkeyId}" },
   getCurrentShadow: { method: "GET", path: "/v1/shadows/me" },
   updateCurrentShadow: { method: "PATCH", path: "/v1/shadows/me" },
   previewShadowReply: { method: "POST", path: "/v1/shadows/me/preview" },

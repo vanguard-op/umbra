@@ -1,73 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/app/app.dart';
-import 'package:umbra/app/router/app_router.dart';
 import 'package:umbra/core/api/api_failure.dart';
-import 'package:umbra/core/connectivity/connectivity_monitor.dart';
-import 'package:umbra/core/session/session_providers.dart';
-import 'package:umbra/core/session/session_state.dart';
-import 'package:umbra/core/telemetry/telemetry_providers.dart';
-import 'package:umbra/features/home/data/home_providers.dart';
+import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/policy/data/policy_models.dart';
-import 'package:umbra/features/policy/data/policy_providers.dart';
+import 'package:umbra/features/policy/presentation/policy_screen.dart';
+import 'package:umbra/features/policy/presentation/widgets/default_policy_card.dart';
+import 'package:umbra/features/policy/presentation/widgets/policy_filter_bar.dart';
+import 'package:umbra/features/policy/presentation/widgets/policy_rule_row.dart';
+import 'package:umbra/theme/generated/umbra_tokens.dart';
 
-import '../../core/support/fakes.dart';
-import '../home/support/home_fakes.dart' as home;
 import 'support/policy_fakes.dart';
-
-Future<void> pumpPolicy(
-  WidgetTester tester, {
-  required FakePolicyApi api,
-  FakePolicyCache? cache,
-  ConnectivityStatus status = ConnectivityStatus.online,
-  Size size = const Size(390, 844),
-}) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        sessionStateProvider.overrideWithValue(
-          AsyncData(SignedIn(testUser(displayName: 'Dana Whitfield'))),
-        ),
-        connectivityStatusProvider.overrideWithValue(AsyncData(status)),
-        policyApiProvider.overrideWithValue(api),
-        policyCacheProvider.overrideWithValue(cache ?? FakePolicyCache()),
-        homeApiProvider.overrideWithValue(home.FakeHomeApi()),
-        homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
-        homeNowProvider.overrideWithValue(policyTestNow),
-        telemetryClientProvider.overrideWithValue(
-          home.RecordingTelemetryClient(),
-        ),
-      ],
-      child: const UmbraApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(UmbraApp)),
-  );
-  container.read(appRouterProvider).go('/settings/policy');
-  await tester.pumpAndSettle();
-}
+import 'support/screen_harness.dart';
 
 void main() {
-  testWidgets('the default decision card owns the first view and rows carry '
-      'their scope, spend, and quiet window', (tester) async {
+  testWidgets('renders the default decisions and rule summaries', (
+    tester,
+  ) async {
     final api = FakePolicyApi(
       rules: [
-        policyRule('global-messaging', decision: 'allow'),
         policyRule(
-          'friend-purchases',
+          'rule-1',
           scopeType: 'relationship',
           scopeId: 'friendship-1',
-          actionCategory: 'purchases',
-          decision: 'ask',
+          actionCategory: 'messaging',
+          decision: 'allow',
           spendLimitCents: 5000,
           quietStart: '22:00',
           quietEnd: '07:00',
@@ -76,157 +34,142 @@ void main() {
       scopes: policyScopes(friendships: {'friendship-1': 'Ravi Menon'}),
     );
 
-    await pumpPolicy(tester, api: api);
+    await pumpPolicyScreen(tester, api: api);
 
     expect(find.text('When no rule matches'), findsOneWidget);
     expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.textContaining(r'Up to $50.00'), findsOneWidget);
-    expect(find.textContaining('Quiet hours 22:00–07:00'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('When no rule matches')).dy,
-      lessThan(tester.getTopLeft(find.text('Your rules')).dy),
+    expect(find.text(r'Up to $50.00'), findsOneWidget);
+    expect(find.text('Quiet hours 22:00–07:00'), findsOneWidget);
+    expect(find.text('Block'), findsOneWidget);
+    expect(find.byType(PolicyRuleRow), findsOneWidget);
+  });
+
+  testWidgets('filters the rule list and offers a way back', (tester) async {
+    final api = FakePolicyApi(
+      rules: [policyRule('rule-1', actionCategory: 'messaging')],
     );
 
-    await tester.tap(find.byKey(const ValueKey('policy-filter-messaging')));
+    await pumpPolicyScreen(tester, api: api);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PolicyFilterBar),
+        matching: find.text('Purchases'),
+      ),
+    );
     await tester.pumpAndSettle();
 
+    expect(find.text('No rules for this action.'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Show all rules'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Show all rules'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PolicyRuleRow), findsOneWidget);
+  });
+
+  testWidgets('offline shows cached rules and disables editing', (
+    tester,
+  ) async {
+    final cache = FakePolicyCache(
+      rules: PolicyRulePage(
+        items: [policyRule('rule-1', actionCategory: 'scheduling')],
+        nextCursor: null,
+      ),
+      scopes: policyScopes(),
+    );
+
+    await pumpPolicyScreen(
+      tester,
+      cache: cache,
+      online: false,
+      api: FakePolicyApi(),
+    );
+
     expect(
-      find.byKey(const ValueKey('policy-rule-global-messaging')),
+      find.text(
+        'Showing the rules from your last visit. Editing resumes when you reconnect.',
+      ),
       findsOneWidget,
     );
+    final add = tester.widget<UmbraButton>(
+      find.widgetWithText(UmbraButton, 'Add rule'),
+    );
+    expect(add.onPressed, isNull);
     expect(
-      find.byKey(const ValueKey('policy-rule-friend-purchases')),
-      findsNothing,
+      tester.widget<PolicyRuleRow>(find.byType(PolicyRuleRow)).onTap,
+      isNull,
     );
   });
 
-  testWidgets(
-    'an empty list shows the documented defaults and the add action',
-    (tester) async {
-      await pumpPolicy(tester, api: FakePolicyApi());
-
-      expect(find.text('No rules yet.'), findsOneWidget);
-      expect(find.text('Add rule'), findsNWidgets(2));
-      expect(find.text('When no rule matches'), findsOneWidget);
-    },
-  );
-
-  testWidgets('a failed rule read shows the inline error and retries', (
-    tester,
-  ) async {
-    final api = FakePolicyApi(
-      rules: [policyRule('global-messaging')],
-      listFailure: const NetworkFailure(),
+  testWidgets('a failed rule read shows an inline retry', (tester) async {
+    await pumpPolicyScreen(
+      tester,
+      api: FakePolicyApi(listFailure: const NetworkFailure()),
     );
-
-    await pumpPolicy(tester, api: api);
 
     expect(
       find.text('Policy could not load. Check your connection and try again.'),
       findsOneWidget,
     );
     expect(find.text('Try again'), findsOneWidget);
+  });
 
-    api.listFailure = null;
-    await tester.tap(find.text('Try again'));
+  testWidgets('loading keeps the default card and shows rule skeletons', (
+    tester,
+  ) async {
+    final api = _PendingPolicyApi();
+    await pumpPolicyScreen(tester, api: api, settle: false);
+
+    expect(find.byType(DefaultPolicyCard), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading policy'), findsOneWidget);
+    expect(find.byType(UmbraSkeleton), findsWidgets);
+
+    api.completer.complete(const PolicyRulePage(items: [], nextCursor: null));
     await tester.pumpAndSettle();
-
-    expect(api.listCalls, 2);
-    expect(
-      find.byKey(const ValueKey('policy-rule-global-messaging')),
-      findsOneWidget,
-    );
   });
 
-  testWidgets('offline shows the cached rules and disables editing', (
+  testWidgets('tablet width composes the default card beside the rules', (
     tester,
   ) async {
-    final cache = FakePolicyCache(
-      rules: PolicyRulePage(
-        items: [policyRule('global-messaging')],
-        nextCursor: null,
-      ),
-      scopes: const PolicyScopes(),
-    );
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    await pumpPolicy(
+    final api = FakePolicyApi(
+      rules: [policyRule('rule-1', actionCategory: 'messaging')],
+    );
+    await pumpPolicyScreen(
       tester,
-      api: FakePolicyApi(),
-      cache: cache,
-      status: ConnectivityStatus.offline,
+      api: api,
+      deviceClass: UmbraDeviceClass.tablet,
     );
 
-    expect(find.textContaining("You're offline."), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('policy-rule-global-messaging')),
-      findsOneWidget,
-    );
-    final add = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Add rule'),
-    );
-    expect(add.onPressed, isNull);
+    final defaults = tester.getTopLeft(find.byType(DefaultPolicyCard));
+    final rules = tester.getTopLeft(find.text('Your rules'));
+    expect(defaults.dx, lessThan(rules.dx));
+    expect(find.byType(PolicyScreen), findsOneWidget);
   });
 
-  testWidgets('the default card renders on a tablet', (tester) async {
-    await pumpPolicy(
-      tester,
-      size: const Size(900, 1200),
-      api: FakePolicyApi(
-        rules: [policyRule('global-messaging', decision: 'block')],
-      ),
+  testWidgets('renders the policy canvas in dark mode', (tester) async {
+    final api = FakePolicyApi(
+      rules: [policyRule('rule-1', actionCategory: 'messaging')],
     );
+    await pumpPolicyScreen(tester, api: api, dark: true);
 
     expect(find.text('When no rule matches'), findsOneWidget);
-    expect(find.text('Block'), findsWidgets);
+    expect(find.byType(PolicyRuleRow), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+}
 
-  testWidgets('the default card and rows render on a tablet in dark mode', (
-    tester,
-  ) async {
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+class _PendingPolicyApi extends FakePolicyApi {
+  final completer = Completer<PolicyRulePage>();
 
-    await pumpPolicy(
-      tester,
-      size: const Size(900, 1200),
-      api: FakePolicyApi(
-        rules: [
-          policyRule(
-            'friend-purchases',
-            scopeType: 'relationship',
-            scopeId: 'friendship-1',
-            actionCategory: 'purchases',
-            decision: 'ask',
-            spendLimitCents: 5000,
-          ),
-        ],
-        scopes: policyScopes(friendships: {'friendship-1': 'Ravi Menon'}),
-      ),
-    );
-
-    expect(find.text('When no rule matches'), findsOneWidget);
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.textContaining(r'Up to $50.00'), findsOneWidget);
-  });
-
-  testWidgets('the policy screen survives the largest text scale', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-    await pumpPolicy(
-      tester,
-      api: FakePolicyApi(
-        rules: [policyRule('global-messaging')],
-        scopes: policyScopes(friendships: {'friendship-1': 'Ravi Menon'}),
-      ),
-    );
-
-    expect(find.text('When no rule matches'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('policy-rule-global-messaging')),
-      findsOneWidget,
-    );
-  });
+  @override
+  Future<PolicyRulePage> listRules({int limit = 100}) => completer.future;
 }

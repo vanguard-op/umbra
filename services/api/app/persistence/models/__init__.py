@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from app.persistence.models.actions import Action, Approval
 from app.persistence.models.audit import AuditEvent
+from app.persistence.models.connections import Connection
 from app.persistence.models.conversations import (
     Message,
     MessageHold,
@@ -27,6 +28,7 @@ __all__ = [
     "Approval",
     "AuditEvent",
     "Block",
+    "Connection",
     "FriendGroup",
     "FriendGroupMember",
     "Friendship",

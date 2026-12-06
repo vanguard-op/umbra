@@ -1,16 +1,27 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_models.dart';
 import '../../../core/storage/cache_store.dart';
+import 'settings_models.dart';
 
 /// The cached reads and local preferences Screen 18 keeps while offline.
 ///
-/// The profile snapshot is the owner's own projection. The analytics preference
-/// is a local choice: it never leaves the device until an event is sent, and it
-/// is the only consent source on this screen.
+/// The profile snapshot is the owner's own projection, the notification
+/// preference is the last saved digest and quiet-hours choice, and the passkey
+/// list is a read-only snapshot of the registered devices. The analytics
+/// preference is a local choice: it never leaves the device until an event is
+/// sent, and it is the only consent source on this screen.
 abstract class SettingsCache {
   Future<User?> readProfile();
 
   Future<void> writeProfile(User user);
+
+  Future<NotificationPreference?> readNotificationPreference();
+
+  Future<void> writeNotificationPreference(NotificationPreference preference);
+
+  Future<List<PasskeyCredentialView>?> readPasskeys();
+
+  Future<void> writePasskeys(List<PasskeyCredentialView> passkeys);
 
   Future<bool?> readAnalyticsConsent();
 
@@ -21,6 +32,8 @@ class PreferencesSettingsCache implements SettingsCache {
   const PreferencesSettingsCache(this._store);
 
   static const _profileKey = 'settings.profile.v1';
+  static const _notificationKey = 'settings.notification.v1';
+  static const _passkeysKey = 'settings.passkeys.v1';
   static const _consentKey = 'settings.analytics_consent.v1';
 
   final JsonCacheStore _store;
@@ -41,6 +54,44 @@ class PreferencesSettingsCache implements SettingsCache {
   @override
   Future<void> writeProfile(User user) =>
       _store.write(_profileKey, user.toJson());
+
+  @override
+  Future<NotificationPreference?> readNotificationPreference() async {
+    final cached = await _store.read(_notificationKey);
+    if (cached == null) {
+      return null;
+    }
+    try {
+      return NotificationPreference.fromJson(asObjectMap(cached.value));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeNotificationPreference(NotificationPreference preference) =>
+      _store.write(_notificationKey, preference.toJson());
+
+  @override
+  Future<List<PasskeyCredentialView>?> readPasskeys() async {
+    final cached = await _store.read(_passkeysKey);
+    if (cached == null) {
+      return null;
+    }
+    try {
+      final decoded = asObjectList(cached.value);
+      return [
+        for (final item in decoded)
+          PasskeyCredentialView.fromJson(asObjectMap(item)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writePasskeys(List<PasskeyCredentialView> passkeys) => _store
+      .write(_passkeysKey, [for (final passkey in passkeys) passkey.toJson()]);
 
   @override
   Future<bool?> readAnalyticsConsent() async {

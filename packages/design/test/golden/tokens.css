@@ -2,7 +2,6 @@
 --color-ink-100: var(--umbra-ink-100);
 --color-ink-200: var(--umbra-ink-200);
 --color-ink-300: var(--umbra-ink-300);
---color-ink-500: var(--umbra-ink-500);
 --color-ink-700: var(--umbra-ink-700);
 --color-ink-900: var(--umbra-ink-900);
 --color-dusk-100: var(--umbra-dusk-100);
@@ -10,11 +9,6 @@
 --color-dusk-500: var(--umbra-dusk-500);
 --color-dusk-700: var(--umbra-dusk-700);
 --color-dusk-900: var(--umbra-dusk-900);
---color-amber-100: var(--umbra-amber-100);
---color-amber-300: var(--umbra-amber-300);
---color-amber-500: var(--umbra-amber-500);
---color-amber-700: var(--umbra-amber-700);
---color-amber-900: var(--umbra-amber-900);
 --color-sage-100: var(--umbra-sage-100);
 --color-sage-300: var(--umbra-sage-300);
 --color-sage-500: var(--umbra-sage-500);
@@ -94,7 +88,8 @@
 --shadow-2: var(--umbra-shadow-2);
 --shadow-3: var(--umbra-shadow-3);
 --shadow-4: var(--umbra-shadow-4);
---breakpoint-tablet: 600px;
+--breakpoint-phablet: 440px;
+--breakpoint-tablet: 768px;
 --breakpoint-desktop: 1024px;
 }
 
@@ -103,19 +98,13 @@
   --umbra-ink-100: #F5F3F1;
   --umbra-ink-200: #EBE7E3;
   --umbra-ink-300: #D9D4CF;
-  --umbra-ink-500: #8C8781;
   --umbra-ink-700: #4C4844;
   --umbra-ink-900: #211F1D;
-  --umbra-dusk-100: #EDEBFB;
-  --umbra-dusk-300: #C9C3F0;
-  --umbra-dusk-500: #6C5CE7;
-  --umbra-dusk-700: #4B3FBF;
-  --umbra-dusk-900: #241E5C;
-  --umbra-amber-100: #FDF0DC;
-  --umbra-amber-300: #F5CE92;
-  --umbra-amber-500: #D99A3D;
-  --umbra-amber-700: #A96F1F;
-  --umbra-amber-900: #5C3A0E;
+  --umbra-dusk-100: #E8F3FB;
+  --umbra-dusk-300: #8CC8EE;
+  --umbra-dusk-500: #1F6FAE;
+  --umbra-dusk-700: #0B3A6E;
+  --umbra-dusk-900: #06213F;
   --umbra-sage-100: #E6F2EA;
   --umbra-sage-300: #B7DCC4;
   --umbra-sage-500: #4E9E68;
@@ -136,8 +125,8 @@
   --umbra-text-primary: var(--umbra-ink-900);
   --umbra-text-secondary: var(--umbra-ink-700);
   --umbra-border: var(--umbra-ink-300);
-  --umbra-status-bar: var(--umbra-surface);
-  --umbra-system-nav-bar: var(--umbra-surface);
+  --umbra-status-bar: var(--umbra-ink-100);
+  --umbra-system-nav-bar: var(--umbra-ink-100);
   --umbra-theme-color: var(--umbra-dusk-700);
   --umbra-font-display: "Newsreader", Georgia, serif;
   --umbra-font-body: "Inter", system-ui, sans-serif;
@@ -196,21 +185,22 @@
   --umbra-shadow-3: 0 12px 32px rgba(33,31,29,0.14);
   --umbra-shadow-4: 0 24px 64px rgba(33,31,29,0.18);
   --umbra-breakpoint-mobile: 0px;
-  --umbra-breakpoint-tablet: 600px;
+  --umbra-breakpoint-phablet: 440px;
+  --umbra-breakpoint-tablet: 768px;
   --umbra-breakpoint-desktop: 1024px;
   --umbra-button-primary-background: var(--umbra-dusk-700);
-  --umbra-button-primary-foreground: var(--umbra-ink-100);
+  --umbra-button-primary-foreground: var(--umbra-dusk-100);
   --umbra-button-primary-border-color: transparent;
   --umbra-button-primary-border-width: 0px;
   --umbra-button-primary-radius: var(--umbra-radius-md);
   --umbra-button-primary-height: var(--umbra-size-button-height);
   --umbra-button-primary-padding-block: var(--umbra-space-3);
   --umbra-button-primary-padding-inline: var(--umbra-space-5);
-  --umbra-button-primary-hover-background: var(--umbra-dusk-900);
-  --umbra-button-primary-hover-foreground: var(--umbra-ink-200);
+  --umbra-button-primary-hover-background: color-mix(in srgb, var(--umbra-dusk-700) 94%, black);
+  --umbra-button-primary-hover-foreground: var(--umbra-dusk-100);
   --umbra-button-primary-hover-border-color: transparent;
-  --umbra-button-primary-pressed-background: var(--umbra-dusk-900);
-  --umbra-button-primary-pressed-foreground: var(--umbra-ink-200);
+  --umbra-button-primary-pressed-background: color-mix(in srgb, var(--umbra-dusk-700) 90%, black);
+  --umbra-button-primary-pressed-foreground: var(--umbra-dusk-100);
   --umbra-button-primary-pressed-border-color: transparent;
   --umbra-button-primary-disabled-background: color-mix(in srgb, var(--umbra-dusk-700) 60%, transparent);
   --umbra-button-primary-disabled-opacity: 0.6;
@@ -222,11 +212,11 @@
   --umbra-button-secondary-height: var(--umbra-size-button-height);
   --umbra-button-secondary-padding-block: var(--umbra-space-3);
   --umbra-button-secondary-padding-inline: var(--umbra-space-5);
-  --umbra-button-secondary-hover-background: var(--umbra-dusk-300);
-  --umbra-button-secondary-hover-foreground: var(--umbra-dusk-900);
+  --umbra-button-secondary-hover-background: color-mix(in srgb, var(--umbra-dusk-100) 94%, black);
+  --umbra-button-secondary-hover-foreground: var(--umbra-dusk-700);
   --umbra-button-secondary-hover-border-color: transparent;
-  --umbra-button-secondary-pressed-background: var(--umbra-dusk-300);
-  --umbra-button-secondary-pressed-foreground: var(--umbra-dusk-900);
+  --umbra-button-secondary-pressed-background: color-mix(in srgb, var(--umbra-dusk-100) 90%, black);
+  --umbra-button-secondary-pressed-foreground: var(--umbra-dusk-700);
   --umbra-button-secondary-pressed-border-color: transparent;
   --umbra-button-secondary-disabled-background: color-mix(in srgb, var(--umbra-dusk-100) 60%, transparent);
   --umbra-button-secondary-disabled-opacity: 0.6;
@@ -238,12 +228,12 @@
   --umbra-button-outline-height: var(--umbra-size-button-height);
   --umbra-button-outline-padding-block: var(--umbra-space-3);
   --umbra-button-outline-padding-inline: var(--umbra-space-5);
-  --umbra-button-outline-hover-background: transparent;
-  --umbra-button-outline-hover-foreground: var(--umbra-dusk-900);
-  --umbra-button-outline-hover-border-color: var(--umbra-dusk-900);
-  --umbra-button-outline-pressed-background: transparent;
-  --umbra-button-outline-pressed-foreground: var(--umbra-dusk-900);
-  --umbra-button-outline-pressed-border-color: var(--umbra-dusk-900);
+  --umbra-button-outline-hover-background: color-mix(in srgb, var(--umbra-surface) 96%, black);
+  --umbra-button-outline-hover-foreground: var(--umbra-dusk-700);
+  --umbra-button-outline-hover-border-color: color-mix(in srgb, var(--umbra-dusk-700) 92%, black);
+  --umbra-button-outline-pressed-background: color-mix(in srgb, var(--umbra-surface) 93%, black);
+  --umbra-button-outline-pressed-foreground: var(--umbra-dusk-700);
+  --umbra-button-outline-pressed-border-color: color-mix(in srgb, var(--umbra-dusk-700) 88%, black);
   --umbra-button-outline-disabled-background: transparent;
   --umbra-button-outline-disabled-opacity: 0.6;
   --umbra-button-ghost-background: transparent;
@@ -254,11 +244,11 @@
   --umbra-button-ghost-height: var(--umbra-size-button-height);
   --umbra-button-ghost-padding-block: var(--umbra-space-3);
   --umbra-button-ghost-padding-inline: var(--umbra-space-5);
-  --umbra-button-ghost-hover-background: transparent;
-  --umbra-button-ghost-hover-foreground: var(--umbra-ink-900);
+  --umbra-button-ghost-hover-background: color-mix(in srgb, var(--umbra-surface) 96%, black);
+  --umbra-button-ghost-hover-foreground: var(--umbra-text-secondary);
   --umbra-button-ghost-hover-border-color: transparent;
-  --umbra-button-ghost-pressed-background: transparent;
-  --umbra-button-ghost-pressed-foreground: var(--umbra-ink-900);
+  --umbra-button-ghost-pressed-background: color-mix(in srgb, var(--umbra-surface) 93%, black);
+  --umbra-button-ghost-pressed-foreground: var(--umbra-text-secondary);
   --umbra-button-ghost-pressed-border-color: transparent;
   --umbra-button-ghost-disabled-background: transparent;
   --umbra-button-ghost-disabled-opacity: 0.6;
@@ -270,11 +260,11 @@
   --umbra-button-destructive-height: var(--umbra-size-button-height);
   --umbra-button-destructive-padding-block: var(--umbra-space-3);
   --umbra-button-destructive-padding-inline: var(--umbra-space-5);
-  --umbra-button-destructive-hover-background: var(--umbra-crimson-900);
-  --umbra-button-destructive-hover-foreground: var(--umbra-crimson-300);
+  --umbra-button-destructive-hover-background: color-mix(in srgb, var(--umbra-crimson-700) 94%, white);
+  --umbra-button-destructive-hover-foreground: var(--umbra-crimson-100);
   --umbra-button-destructive-hover-border-color: transparent;
-  --umbra-button-destructive-pressed-background: var(--umbra-crimson-900);
-  --umbra-button-destructive-pressed-foreground: var(--umbra-crimson-300);
+  --umbra-button-destructive-pressed-background: color-mix(in srgb, var(--umbra-crimson-700) 90%, white);
+  --umbra-button-destructive-pressed-foreground: var(--umbra-crimson-100);
   --umbra-button-destructive-pressed-border-color: transparent;
   --umbra-button-destructive-disabled-background: color-mix(in srgb, var(--umbra-crimson-700) 60%, transparent);
   --umbra-button-destructive-disabled-opacity: 0.6;
@@ -291,7 +281,7 @@
   --umbra-input-error-foreground: var(--umbra-text-primary);
   --umbra-input-disabled-border-color: var(--umbra-ink-300);
   --umbra-input-disabled-background: var(--umbra-surface-secondary);
-  --umbra-input-disabled-foreground: var(--umbra-ink-500);
+  --umbra-input-disabled-foreground: var(--umbra-ink-300);
   --umbra-focus-width: 2px;
   --umbra-focus-offset: 2px;
   --umbra-focus-color: var(--umbra-dusk-500);
@@ -305,19 +295,13 @@
   --umbra-ink-100: #1C1B1F;
   --umbra-ink-200: #242228;
   --umbra-ink-300: #343139;
-  --umbra-ink-500: #6F6A73;
   --umbra-ink-700: #A9A4AC;
   --umbra-ink-900: #EDEAE8;
-  --umbra-dusk-100: #1E1B2E;
-  --umbra-dusk-300: #443E66;
-  --umbra-dusk-500: #8B7CF6;
-  --umbra-dusk-700: #8B7CF6;
-  --umbra-dusk-900: #C9C3F0;
-  --umbra-amber-100: #3A2A12;
-  --umbra-amber-300: #6B4A1E;
-  --umbra-amber-500: #E0A64F;
-  --umbra-amber-700: #C98A33;
-  --umbra-amber-900: #F5CE92;
+  --umbra-dusk-100: #0E2233;
+  --umbra-dusk-300: #2E6A9E;
+  --umbra-dusk-500: #6FB8E8;
+  --umbra-dusk-700: #8CC8EE;
+  --umbra-dusk-900: #C9E6F7;
   --umbra-sage-100: #13291C;
   --umbra-sage-300: #2E5439;
   --umbra-sage-500: #5FB97C;
@@ -345,19 +329,13 @@
     --umbra-ink-100: #1C1B1F;
     --umbra-ink-200: #242228;
     --umbra-ink-300: #343139;
-    --umbra-ink-500: #6F6A73;
     --umbra-ink-700: #A9A4AC;
     --umbra-ink-900: #EDEAE8;
-    --umbra-dusk-100: #1E1B2E;
-    --umbra-dusk-300: #443E66;
-    --umbra-dusk-500: #8B7CF6;
-    --umbra-dusk-700: #8B7CF6;
-    --umbra-dusk-900: #C9C3F0;
-    --umbra-amber-100: #3A2A12;
-    --umbra-amber-300: #6B4A1E;
-    --umbra-amber-500: #E0A64F;
-    --umbra-amber-700: #C98A33;
-    --umbra-amber-900: #F5CE92;
+    --umbra-dusk-100: #0E2233;
+    --umbra-dusk-300: #2E6A9E;
+    --umbra-dusk-500: #6FB8E8;
+    --umbra-dusk-700: #8CC8EE;
+    --umbra-dusk-900: #C9E6F7;
     --umbra-sage-100: #13291C;
     --umbra-sage-300: #2E5439;
     --umbra-sage-500: #5FB97C;
@@ -380,7 +358,57 @@
   }
 }
 
-@media (min-width: 600px) {
+@media (min-width: 440px) {
+  :root {
+    --umbra-type-display-1-size: 36px;
+    --umbra-type-display-1-line-height: 1.1;
+    --umbra-type-display-1-weight: 500;
+    --umbra-type-display-1-family: var(--umbra-font-display);
+    --umbra-type-display-2-size: 28px;
+    --umbra-type-display-2-line-height: 1.15;
+    --umbra-type-display-2-weight: 500;
+    --umbra-type-display-2-family: var(--umbra-font-display);
+    --umbra-type-heading-1-size: 24px;
+    --umbra-type-heading-1-line-height: 1.2;
+    --umbra-type-heading-1-weight: 600;
+    --umbra-type-heading-1-family: var(--umbra-font-display);
+    --umbra-type-heading-2-size: 20px;
+    --umbra-type-heading-2-line-height: 1.3;
+    --umbra-type-heading-2-weight: 600;
+    --umbra-type-heading-2-family: var(--umbra-font-display);
+    --umbra-type-body-lg-size: 17px;
+    --umbra-type-body-lg-line-height: 1.5;
+    --umbra-type-body-lg-weight: 400;
+    --umbra-type-body-lg-family: var(--umbra-font-body);
+    --umbra-type-body-size: 15px;
+    --umbra-type-body-line-height: 1.5;
+    --umbra-type-body-weight: 400;
+    --umbra-type-body-family: var(--umbra-font-body);
+    --umbra-type-label-size: 13px;
+    --umbra-type-label-line-height: 1.3;
+    --umbra-type-label-weight: 500;
+    --umbra-type-label-family: var(--umbra-font-body);
+    --umbra-type-caption-size: 12px;
+    --umbra-type-caption-line-height: 1.4;
+    --umbra-type-caption-weight: 400;
+    --umbra-type-caption-family: var(--umbra-font-body);
+    --umbra-space-1: 4px;
+    --umbra-space-2: 8px;
+    --umbra-space-3: 12px;
+    --umbra-space-4: 16px;
+    --umbra-space-5: 24px;
+    --umbra-space-6: 32px;
+    --umbra-space-7: 48px;
+    --umbra-space-8: 64px;
+    --umbra-size-button-height: 48px;
+    --umbra-size-input-height: 52px;
+    --umbra-size-icon-sm: 16px;
+    --umbra-size-icon-md: 20px;
+    --umbra-size-icon-lg: 24px;
+  }
+}
+
+@media (min-width: 768px) {
   :root {
     --umbra-type-display-1-size: 48px;
     --umbra-type-display-1-line-height: 1.1;
@@ -402,7 +430,7 @@
     --umbra-type-body-lg-line-height: 1.5;
     --umbra-type-body-lg-weight: 400;
     --umbra-type-body-lg-family: var(--umbra-font-body);
-    --umbra-type-body-size: 16px;
+    --umbra-type-body-size: 15px;
     --umbra-type-body-line-height: 1.5;
     --umbra-type-body-weight: 400;
     --umbra-type-body-family: var(--umbra-font-body);

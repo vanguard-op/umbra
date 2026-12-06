@@ -2,33 +2,35 @@
 
 import { useTransition } from "react";
 
-import { Button } from "../../../../components/primitives";
+import { Button } from "@/components/primitives";
 
 import { switchAccountAction } from "./consent-actions";
 
 export interface SwitchAccountButtonProps {
-  /** The path to resume after signing in, normally this invitation. */
-  returnTo: string;
-  label: string;
+  readonly returnTo: string;
+  readonly label: string;
 }
 
 /**
- * Clears the current session and restarts the signed-out flow with this route as the return path
- * (Flow 2, alternate path D). The action sanitises the target before redirecting.
+ * Flow 2, alternate path D: signs the current account out and returns to this invitation so the
+ * visitor can sign in as the recipient. The server action clears the HttpOnly session; the browser
+ * never touches a token.
  */
 export function SwitchAccountButton({ returnTo, label }: SwitchAccountButtonProps) {
   const [pending, startTransition] = useTransition();
 
   return (
     <Button
+      type="button"
       variant="ghost"
-      className="self-start"
+      className="px-0"
       disabled={pending}
-      onClick={() =>
+      aria-busy={pending || undefined}
+      onClick={() => {
         startTransition(async () => {
           await switchAccountAction(returnTo);
-        })
-      }
+        });
+      }}
     >
       {label}
     </Button>
