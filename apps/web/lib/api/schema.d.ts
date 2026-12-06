@@ -1893,7 +1893,7 @@ export interface components {
              * @enum {string}
              */
             decision: "allow" | "ask" | "block";
-            /** @description Maximum spend in cents for an allowed purchase. */
+            /** @description Maximum spend in cents for one purchase; a purchase above it is not executed without an owner approval. */
             spendLimitCents?: number;
             /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
             quietStart?: string;
@@ -1924,7 +1924,7 @@ export interface components {
          * @enum {string}
          */
         decision: "allow" | "ask" | "block";
-        /** @description Maximum spend in cents for an allowed purchase. */
+        /** @description Maximum spend in cents for one purchase; a purchase above it is not executed without an owner approval. */
         spendLimitCents: number;
         /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
         quietStart: string;
@@ -2147,7 +2147,7 @@ export interface components {
          */
         "Action_properties-status": "proposed" | "approved" | "denied" | "executed" | "failed" | "undone" | "cancelled";
         /**
-         * @description Action class.
+         * @description Action class; purchase is the only category Stripe executes.
          * @enum {string}
          */
         "properties-category": "messaging" | "scheduling" | "purchase" | "data_share";
@@ -2165,15 +2165,15 @@ export interface components {
             /** @description References the User the shadow acts for. */
             ownerUserId: string;
             /**
-             * @description Action class.
+             * @description Action class; purchase is the only category Stripe executes.
              * @enum {string}
              */
             category: "messaging" | "scheduling" | "purchase" | "data_share";
             /**
-             * @description Connected service the action touches.
+             * @description Connected service the action touches; stripe marks a purchase paid through the owner's Stripe connection.
              * @enum {string}
              */
-            targetService: "email" | "calendar" | "none";
+            targetService: "email" | "calendar" | "stripe" | "none";
             /** @description Plain description of the action. */
             description: string;
             /**
@@ -2186,7 +2186,7 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "approved" | "denied" | "executed" | "failed" | "undone" | "cancelled";
-            /** @description Whether the provider allows the action to be undone. */
+            /** @description Whether the provider allows the action to be undone; a Stripe purchase is reversible only while a full refund is possible. */
             reversible: boolean;
             /** @description Expected or actual cost in cents. */
             costCents: number;
@@ -2215,7 +2215,7 @@ export interface components {
         "Approval_properties-status": "pending" | "approved" | "denied" | "expired";
         /**
          * Approval
-         * @description One owner decision required before an action may run.
+         * @description One owner decision required before an action may run. A purchase approval is single-use and bound to the merchant and amount shown when the owner decided.
          */
         Approval: {
             /** @description Stable identifier. */
@@ -2287,11 +2287,11 @@ export interface components {
         /** @description References the User who granted access. */
         "properties-userId": string;
         /**
-         * @description External account provider.
+         * @description External account provider; stripe is the purchase and refund rail.
          * @enum {string}
          */
-        provider: "google" | "microsoft";
-        /** @description Granted scopes, space separated. */
+        provider: "google" | "microsoft" | "stripe";
+        /** @description Granted scopes, space separated; a stripe grant records the payment capabilities the owner approved. */
         scopes: string;
         /**
          * @description Grant state.

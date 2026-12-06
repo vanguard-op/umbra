@@ -17,14 +17,15 @@
       "type": "string",
       "enum": [
         "google",
-        "microsoft"
+        "microsoft",
+        "stripe"
       ],
-      "description": "External account provider."
+      "description": "External account provider; stripe is the purchase and refund rail."
     },
     "scopes": {
       "type": "string",
       "maxLength": 500,
-      "description": "Granted scopes, space separated."
+      "description": "Granted scopes, space separated; a stripe grant records the payment capabilities the owner approved."
     },
     "status": {
       "type": "string",

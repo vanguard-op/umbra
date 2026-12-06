@@ -49,7 +49,7 @@
     "spendLimitCents": {
       "type": "integer",
       "minimum": 0,
-      "description": "Maximum spend in cents for an allowed purchase."
+      "description": "Maximum spend in cents for one purchase; a purchase above it is not executed without an owner approval."
     },
     "quietStart": {
       "type": "string",

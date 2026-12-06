@@ -185,6 +185,7 @@ class ApprovalStatus(StrEnum):
 class ConnectionProvider(StrEnum):
     GOOGLE = "google"
     MICROSOFT = "microsoft"
+    STRIPE = "stripe"
 
 
 class ConnectionStatus(StrEnum):

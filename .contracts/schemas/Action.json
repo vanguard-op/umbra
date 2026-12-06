@@ -29,16 +29,17 @@
         "purchase",
         "data_share"
       ],
-      "description": "Action class."
+      "description": "Action class; purchase is the only category Stripe executes."
     },
     "targetService": {
       "type": "string",
       "enum": [
         "email",
         "calendar",
+        "stripe",
         "none"
       ],
-      "description": "Connected service the action touches."
+      "description": "Connected service the action touches; stripe marks a purchase paid through the owner's Stripe connection."
     },
     "description": {
       "type": "string",
@@ -69,7 +70,7 @@
     },
     "reversible": {
       "type": "boolean",
-      "description": "Whether the provider allows the action to be undone."
+      "description": "Whether the provider allows the action to be undone; a Stripe purchase is reversible only while a full refund is possible."
     },
     "costCents": {
       "type": "integer",
