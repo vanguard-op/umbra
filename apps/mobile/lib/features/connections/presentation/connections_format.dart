@@ -6,12 +6,13 @@ import '../../../l10n/app_localizations.dart';
 import '../data/connections_models.dart';
 
 /// The providers Screen 14 always renders a card for, in order.
-const connectionProviders = <String>['google', 'microsoft'];
+const connectionProviders = <String>['google', 'microsoft', 'stripe'];
 
 String connectionProviderLabel(AppLocalizations l10n, String provider) {
   return switch (provider) {
     'google' => l10n.connectionsProviderGoogle,
     'microsoft' => l10n.connectionsProviderMicrosoft,
+    'stripe' => l10n.connectionsProviderStripe,
     _ => provider,
   };
 }
@@ -51,6 +52,8 @@ List<String> connectionScopeLabels(
 ) {
   var mail = false;
   var calendar = false;
+  var payments = false;
+  var refunds = false;
   var other = false;
   for (final scope in grant.scopeList) {
     final normalized = scope.toLowerCase();
@@ -58,6 +61,12 @@ List<String> connectionScopeLabels(
       mail = true;
     } else if (normalized.contains('calendar')) {
       calendar = true;
+    } else if (normalized.contains('refund')) {
+      refunds = true;
+    } else if (normalized.contains('payment') ||
+        normalized.contains('charge') ||
+        normalized.contains('card')) {
+      payments = true;
     } else {
       other = true;
     }
@@ -65,6 +74,8 @@ List<String> connectionScopeLabels(
   return [
     if (mail) l10n.connectionsScopeMail,
     if (calendar) l10n.connectionsScopeCalendar,
+    if (payments) l10n.connectionsScopePayments,
+    if (refunds) l10n.connectionsScopeRefunds,
     if (other) l10n.connectionsScopeUnknown,
   ];
 }
@@ -82,12 +93,18 @@ String connectionDisconnectBody(
 ) {
   var mail = false;
   var calendar = false;
+  var payments = false;
   for (final scope in grant.scopeList) {
     final normalized = scope.toLowerCase();
     if (normalized.contains('mail') || normalized.contains('email')) {
       mail = true;
     } else if (normalized.contains('calendar')) {
       calendar = true;
+    } else if (normalized.contains('payment') ||
+        normalized.contains('charge') ||
+        normalized.contains('card') ||
+        normalized.contains('refund')) {
+      payments = true;
     }
   }
   if (mail && calendar) {
@@ -98,6 +115,9 @@ String connectionDisconnectBody(
   }
   if (calendar) {
     return l10n.connectionsDisconnectStopCalendar(provider);
+  }
+  if (payments) {
+    return l10n.connectionsDisconnectStopPayments(provider);
   }
   return l10n.connectionsDisconnectStopGeneric(provider);
 }

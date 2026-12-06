@@ -2664,13 +2664,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsEmptyBody =>
-      'Connect Google or Microsoft so your shadow can send email and manage your calendar.';
+      'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.';
 
   @override
   String get connectionsProviderGoogle => 'Google';
 
   @override
   String get connectionsProviderMicrosoft => 'Microsoft';
+
+  @override
+  String get connectionsProviderStripe => 'Stripe';
 
   @override
   String get connectionsStatusActive => 'Connected';
@@ -2689,6 +2692,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsScopeCalendar => 'Create and change calendar events';
+
+  @override
+  String get connectionsScopePayments =>
+      'Use the saved payment method and charge an approved amount';
+
+  @override
+  String get connectionsScopeRefunds =>
+      'Refund a charge to the original payment method';
 
   @override
   String connectionsConnectedSince(String date) {
@@ -2759,6 +2770,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String connectionsDisconnectStopGeneric(String provider) {
     return '$provider will stop carrying out actions in this account.';
+  }
+
+  @override
+  String connectionsDisconnectStopPayments(String provider) {
+    return '$provider will stop making purchases and refunds until you reconnect.';
   }
 
   @override

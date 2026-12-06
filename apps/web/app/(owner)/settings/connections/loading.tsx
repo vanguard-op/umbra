@@ -3,8 +3,8 @@ import { Card, Skeleton } from "../../../../components/primitives";
 import { connectionsCopy } from "../copy";
 
 /**
- * Route fallback for Screen 14 while the grants are in flight: two provider cards in the shape the
- * real cards take, so the consent controls do not jump into place when the read arrives.
+ * Route fallback for Screen 14 while the grants are in flight: three provider cards in the shape
+ * the real cards take, so the consent controls do not jump into place when the read arrives.
  */
 export default function ConnectionsLoading() {
   return (
@@ -21,7 +21,7 @@ export default function ConnectionsLoading() {
         </div>
       </div>
 
-      {[0, 1].map((index) => (
+      {[0, 1, 2].map((index) => (
         <div key={index} aria-hidden="true">
           <Card className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-4">

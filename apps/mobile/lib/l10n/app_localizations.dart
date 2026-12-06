@@ -4687,7 +4687,7 @@ abstract class AppLocalizations {
   /// Screen 14 empty-state supporting line.
   ///
   /// In en, this message translates to:
-  /// **'Connect Google or Microsoft so your shadow can send email and manage your calendar.'**
+  /// **'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.'**
   String get connectionsEmptyBody;
 
   /// Screen 14 Google provider name.
@@ -4701,6 +4701,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Microsoft'**
   String get connectionsProviderMicrosoft;
+
+  /// Screen 14 Stripe provider name.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe'**
+  String get connectionsProviderStripe;
 
   /// Screen 14 grant status for an active connection.
   ///
@@ -4737,6 +4743,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create and change calendar events'**
   String get connectionsScopeCalendar;
+
+  /// Screen 14 scope label for Stripe payment scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the saved payment method and charge an approved amount'**
+  String get connectionsScopePayments;
+
+  /// Screen 14 scope label for Stripe refund scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund a charge to the original payment method'**
+  String get connectionsScopeRefunds;
 
   /// Screen 14 last-good time for an active grant.
   ///
@@ -4827,6 +4845,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{provider} will stop carrying out actions in this account.'**
   String connectionsDisconnectStopGeneric(String provider);
+
+  /// Screen 14 disconnect confirmation for Stripe payment scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} will stop making purchases and refunds until you reconnect.'**
+  String connectionsDisconnectStopPayments(String provider);
 
   /// Screen 14 disconnect confirmation note about cancelled and completed actions.
   ///

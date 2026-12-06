@@ -55,6 +55,7 @@ export const actionLogCopy = {
   services: {
     email: "Email",
     calendar: "Calendar",
+    stripe: "Stripe",
     none: "No service",
   },
   noCost: "No cost",

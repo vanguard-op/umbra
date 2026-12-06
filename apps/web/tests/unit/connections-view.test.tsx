@@ -96,10 +96,11 @@ describe("ConnectionsView (Screen 14)", () => {
 
     expect(screen.getByRole("heading", { name: "Google" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Microsoft" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Stripe" })).toBeInTheDocument();
     expect(screen.getByText("Connected")).toBeInTheDocument();
-    expect(screen.getByText("Not connected")).toBeInTheDocument();
+    expect(screen.getAllByText("Not connected")).toHaveLength(2);
     expect(screen.getByText("Calendar: read and create events")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Connect" })[0]).toBeEnabled();
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeEnabled();
   });
 
@@ -107,7 +108,7 @@ describe("ConnectionsView (Screen 14)", () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => window);
     renderView();
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Connect" })[0]!);
 
     await waitFor(() =>
       expect(onStart).toHaveBeenCalledWith({ provider: "microsoft" }),
@@ -119,7 +120,7 @@ describe("ConnectionsView (Screen 14)", () => {
     vi.spyOn(window, "open").mockReturnValue(null);
     renderView();
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Connect" })[0]!);
 
     expect(
       await screen.findByText("Your browser blocked the consent window."),
@@ -168,7 +169,7 @@ describe("ConnectionsView (Screen 14)", () => {
     expect(
       screen.getByRole("heading", { name: "No account is connected yet." }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(3);
   });
 
   it("keeps the grants visible but disables writes while offline", () => {
@@ -176,7 +177,7 @@ describe("ConnectionsView (Screen 14)", () => {
     renderView();
 
     expect(screen.getByText("You're offline")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Connect" })).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Connect" })[0]).toBeDisabled();
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeDisabled();
   });
 });

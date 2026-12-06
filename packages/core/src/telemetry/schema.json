@@ -331,7 +331,7 @@
     },
     "provider": {
       "type": "string",
-      "enum": ["google", "microsoft"]
+      "enum": ["google", "microsoft", "stripe"]
     },
     "report_category": {
       "type": "string",

@@ -14,7 +14,7 @@ export type ConnectionView = components["schemas"]["ConnectionView"];
 export type Provider = ConnectionView["provider"];
 export type ProviderState = "connected" | "reconnect" | "disconnected";
 
-export const PROVIDERS: readonly Provider[] = ["google", "microsoft"];
+export const PROVIDERS: readonly Provider[] = ["google", "microsoft", "stripe"];
 
 export interface ProviderCardData {
   readonly provider: Provider;
@@ -48,6 +48,8 @@ const SCOPE_LABELS: readonly { readonly match: RegExp; readonly label: string }[
   { match: /(gmail|mail|outlook)/iu, label: connectionsCopy.scopes.mail },
   { match: /contacts/iu, label: connectionsCopy.scopes.contacts },
   { match: /(userinfo|user\.read|profile|openid)/iu, label: connectionsCopy.scopes.profile },
+  { match: /(payment|charge|card)/iu, label: connectionsCopy.scopes.payments },
+  { match: /refund/iu, label: connectionsCopy.scopes.refunds },
 ];
 
 /** The grant string is space separated; an unknown scope is shown as the provider names it. */

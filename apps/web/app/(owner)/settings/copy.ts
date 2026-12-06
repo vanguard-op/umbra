@@ -368,6 +368,7 @@ export const connectionsCopy = {
   providers: {
     google: "Google",
     microsoft: "Microsoft",
+    stripe: "Stripe",
   },
   state: {
     connected: "Connected",
@@ -383,6 +384,8 @@ export const connectionsCopy = {
     mail: "Mail: read and send messages",
     contacts: "Contacts: read names and addresses",
     profile: "Profile: name and email address",
+    payments: "Payments: read the saved payment method and charge an allowed amount",
+    refunds: "Refunds: return a charged amount to the original payment method",
   },
   connect: "Connect",
   reconnect: "Reconnect",

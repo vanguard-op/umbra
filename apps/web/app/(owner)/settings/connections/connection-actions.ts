@@ -28,7 +28,7 @@ export interface RevokeConnectionInput {
 }
 
 function isProvider(value: string): value is Provider {
-  return value === "google" || value === "microsoft";
+  return value === "google" || value === "microsoft" || value === "stripe";
 }
 
 /**

@@ -28,9 +28,10 @@ describe("connection provider cards (Screen 14)", () => {
   it("keeps one card per provider in a fixed order", () => {
     const cards = providerCardsFor([connection()], "en-US", "Etc/UTC");
 
-    expect(cards.map((card) => card.provider)).toEqual(["google", "microsoft"]);
+    expect(cards.map((card) => card.provider)).toEqual(["google", "microsoft", "stripe"]);
     expect(cards[0]?.state).toBe("connected");
     expect(cards[1]?.state).toBe("disconnected");
+    expect(cards[2]?.state).toBe("disconnected");
   });
 
   it("prefers an active grant over an older revoked one", () => {

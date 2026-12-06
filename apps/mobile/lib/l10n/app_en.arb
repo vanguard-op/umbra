@@ -3338,7 +3338,7 @@
   "@connectionsEmptyHeadline": {
     "description": "Screen 14 empty-state headline when no grant exists."
   },
-  "connectionsEmptyBody": "Connect Google or Microsoft so your shadow can send email and manage your calendar.",
+  "connectionsEmptyBody": "Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.",
   "@connectionsEmptyBody": {
     "description": "Screen 14 empty-state supporting line."
   },
@@ -3349,6 +3349,10 @@
   "connectionsProviderMicrosoft": "Microsoft",
   "@connectionsProviderMicrosoft": {
     "description": "Screen 14 Microsoft provider name."
+  },
+  "connectionsProviderStripe": "Stripe",
+  "@connectionsProviderStripe": {
+    "description": "Screen 14 Stripe provider name."
   },
   "connectionsStatusActive": "Connected",
   "@connectionsStatusActive": {
@@ -3373,6 +3377,14 @@
   "connectionsScopeCalendar": "Create and change calendar events",
   "@connectionsScopeCalendar": {
     "description": "Screen 14 scope label for calendar scopes."
+  },
+  "connectionsScopePayments": "Use the saved payment method and charge an approved amount",
+  "@connectionsScopePayments": {
+    "description": "Screen 14 scope label for Stripe payment scopes."
+  },
+  "connectionsScopeRefunds": "Refund a charge to the original payment method",
+  "@connectionsScopeRefunds": {
+    "description": "Screen 14 scope label for Stripe refund scopes."
   },
   "connectionsConnectedSince": "Connected {date}",
   "@connectionsConnectedSince": {
@@ -3493,6 +3505,15 @@
   "connectionsDisconnectStopGeneric": "{provider} will stop carrying out actions in this account.",
   "@connectionsDisconnectStopGeneric": {
     "description": "Screen 14 disconnect confirmation when the granted scopes are unknown.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionsDisconnectStopPayments": "{provider} will stop making purchases and refunds until you reconnect.",
+  "@connectionsDisconnectStopPayments": {
+    "description": "Screen 14 disconnect confirmation for Stripe payment scopes.",
     "placeholders": {
       "provider": {
         "type": "String"
