@@ -21,6 +21,9 @@ from app.revocation import RevocationService
 
 logger = logging.getLogger("app.webhooks")
 
+# A provider-reported revocation and a payment-method invalidation both leave
+# the grant unusable and the connection record in place, so Connections can
+# offer a reconnect. Only an owner revocation is final (NFR-035).
 _REVOCATION_KINDS = {"grant_revoked", "payment_method_expired"}
 
 
@@ -113,14 +116,12 @@ class LifecycleWebhooks:
             # A notification that names no connector grant changes no state; the
             # gateway still receives the normalized event (C-006).
             return
-        status = (
-            ConnectionStatus.REVOKED
-            if event.kind == "grant_revoked"
-            else ConnectionStatus.ERROR
-        )
+        # The provider's revocation or invalidation takes the same path as an
+        # owner revocation — commit the unusable state, then delete the vault
+        # secret — but records the reconnect state rather than a final revoke.
         await self._revocation.revoke(
             event.connection_id,
-            status=status,
+            status=ConnectionStatus.ERROR,
             reason=event.kind,
         )
 
