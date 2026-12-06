@@ -50,12 +50,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # One simulator per declared device class. The iPhone 16 Pro is the
-          # mobile-class device the macos-15 image ships; its 402 pt width is
-          # the same mobile token class as the design's iPhone 15 Pro target.
-          - device: iPhone 16 Pro
+          # One simulator per declared device class. These are the handsets the
+          # macos-26 image ships; their widths fall in the same mobile and
+          # tablet token classes as the design's reference targets.
+          - device: iPhone 17 Pro
             artifact: ios-sweep-iphone
-          - device: iPad Pro 11-inch (M4)
+          - device: iPad Pro 11-inch (M5)
             artifact: ios-sweep-ipad
     defaults:
       run:
