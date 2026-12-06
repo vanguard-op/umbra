@@ -286,7 +286,7 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
-      padding: EdgeInsets.all(context.umbraSpace.space5),
+      padding: EdgeInsets.all(context.umbraSpace.space4),
       child: child,
     );
   }

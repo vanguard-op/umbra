@@ -36,6 +36,7 @@ class NotificationSection extends StatelessWidget {
     required this.onQuietChanged,
     required this.onSave,
     required this.onRetry,
+    this.embedded = false,
   });
 
   final NotificationPreference? preference;
@@ -57,8 +58,20 @@ class NotificationSection extends StatelessWidget {
   final VoidCallback onSave;
   final VoidCallback onRetry;
 
+  /// Renders without its own card when it shares a surface with the profile
+  /// block (Screen 18: the two visual focuses compose as one band on mobile).
+  final bool embedded;
+
   @override
   Widget build(BuildContext context) {
+    final content = _buildContent(context);
+    if (embedded) {
+      return content;
+    }
+    return _SectionCard(child: content);
+  }
+
+  Widget _buildContent(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final spacing = context.umbraSpace;
 
@@ -67,20 +80,18 @@ class NotificationSection extends StatelessWidget {
     }
 
     if (failed && preference == null) {
-      return _SectionCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _heading(context, l10n),
-            SizedBox(height: spacing.space3),
-            UmbraErrorState(
-              headline: l10n.settingsNotificationLoadError,
-              body: l10n.settingsNotificationIntro,
-              retryLabel: l10n.retryLabel,
-              onRetry: onRetry,
-            ),
-          ],
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(context, l10n),
+          SizedBox(height: spacing.space3),
+          UmbraErrorState(
+            headline: l10n.settingsNotificationLoadError,
+            body: l10n.settingsNotificationIntro,
+            retryLabel: l10n.retryLabel,
+            onRetry: onRetry,
+          ),
+        ],
       );
     }
 
@@ -109,134 +120,112 @@ class NotificationSection extends StatelessWidget {
     final canEdit = !offline && !saving;
     final canSave = canEdit && quiet.isValid;
 
-    return _SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _heading(context, l10n),
-          SizedBox(height: spacing.space1),
-          Text(
-            l10n.settingsNotificationIntro,
-            style: context.umbraType.body.copyWith(
-              color: context.umbraColors.textSecondary,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _heading(context, l10n),
+        SizedBox(height: spacing.space1),
+        Text(
+          l10n.settingsNotificationIntro,
+          style: context.umbraType.body.copyWith(
+            color: context.umbraColors.textSecondary,
           ),
-          if (missing) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.settingsNotificationMissing,
-              tone: UmbraNoticeTone.info,
-              icon: Icons.schedule_outlined,
-              liveRegion: true,
-            ),
-          ],
-          if (failed) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.settingsNotificationLoadError,
-              tone: UmbraNoticeTone.warning,
-              actionLabel: l10n.retryLabel,
-              onAction: onRetry,
-              liveRegion: true,
-            ),
-          ],
-          SizedBox(height: spacing.space5),
-          _DigestHourField(
-            hour: digestHour,
-            timeZoneLabel: timeZoneLabel,
-            enabled: canEdit,
-            onChanged: onDigestHourChanged,
-          ),
-          SizedBox(height: spacing.space5),
-          Text(
-            l10n.settingsChannelsLabel,
-            style: context.umbraType.label.copyWith(
-              color: context.umbraColors.textSecondary,
-            ),
-          ),
-          SizedBox(height: spacing.space2),
-          _ChannelChoices(
-            channels: channels,
-            canEdit: canEdit,
-            onChanged: onChannelsChanged,
-          ),
-          SizedBox(height: spacing.space2),
-          Text(
-            l10n.settingsChannelsHint,
-            style: context.umbraType.caption.copyWith(
-              color: context.umbraColors.textSecondary,
-            ),
-          ),
-          SizedBox(height: spacing.space5),
-          Text(
-            l10n.settingsQuietHeading,
-            style: context.umbraType.label.copyWith(
-              color: context.umbraColors.textSecondary,
-            ),
-          ),
-          SizedBox(height: spacing.space1),
-          Text(
-            l10n.settingsQuietIntro,
-            style: context.umbraType.caption.copyWith(
-              color: context.umbraColors.textSecondary,
-            ),
-          ),
-          SizedBox(height: spacing.space3),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: UmbraField(
-                  label: l10n.settingsQuietStartLabel,
-                  hint: l10n.settingsQuietHint,
-                  controller: quietStart,
-                  readOnly: !canEdit,
-                  errorText: startError,
-                  keyboardType: TextInputType.datetime,
-                  onChanged: (_) => onQuietChanged(),
-                ),
-              ),
-              SizedBox(width: spacing.space3),
-              Expanded(
-                child: UmbraField(
-                  label: l10n.settingsQuietEndLabel,
-                  hint: l10n.settingsQuietHint,
-                  controller: quietEnd,
-                  readOnly: !canEdit,
-                  errorText: endError,
-                  keyboardType: TextInputType.datetime,
-                  onChanged: (_) => onQuietChanged(),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: spacing.space2),
-          _quietNote(context, l10n, quiet),
-          if (saved) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.settingsNotificationSaved,
-              tone: UmbraNoticeTone.success,
-              liveRegion: true,
-            ),
-          ],
-          if (saveFailed) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.settingsNotificationError,
-              tone: UmbraNoticeTone.danger,
-              liveRegion: true,
-            ),
-          ],
-          SizedBox(height: spacing.space5),
-          UmbraButton(
-            label: l10n.settingsSaveNotification,
-            expand: true,
-            loading: saving,
-            onPressed: canSave ? onSave : null,
+        ),
+        if (failed) ...[
+          SizedBox(height: spacing.space4),
+          UmbraInlineNotice(
+            message: l10n.settingsNotificationLoadError,
+            tone: UmbraNoticeTone.warning,
+            actionLabel: l10n.retryLabel,
+            onAction: onRetry,
+            liveRegion: true,
           ),
         ],
-      ),
+        SizedBox(height: spacing.space4),
+        _DigestHourField(
+          hour: digestHour,
+          timeZoneLabel: timeZoneLabel,
+          enabled: canEdit,
+          onChanged: onDigestHourChanged,
+        ),
+        SizedBox(height: spacing.space4),
+        Text(
+          l10n.settingsChannelsLabel,
+          style: context.umbraType.label.copyWith(
+            color: context.umbraColors.textSecondary,
+          ),
+        ),
+        SizedBox(height: spacing.space2),
+        _ChannelChoices(
+          channels: channels,
+          canEdit: canEdit,
+          onChanged: onChannelsChanged,
+        ),
+        SizedBox(height: spacing.space2),
+        Text(
+          l10n.settingsChannelsHint,
+          style: context.umbraType.caption.copyWith(
+            color: context.umbraColors.textSecondary,
+          ),
+        ),
+        SizedBox(height: spacing.space4),
+        Text(
+          l10n.settingsQuietHeading,
+          style: context.umbraType.label.copyWith(
+            color: context.umbraColors.textSecondary,
+          ),
+        ),
+        SizedBox(height: spacing.space1),
+        Text(
+          l10n.settingsQuietIntro,
+          style: context.umbraType.caption.copyWith(
+            color: context.umbraColors.textSecondary,
+          ),
+        ),
+        SizedBox(height: spacing.space3),
+        _QuietFields(
+          start: quietStart,
+          end: quietEnd,
+          startError: startError,
+          endError: endError,
+          readOnly: !canEdit,
+          onChanged: onQuietChanged,
+        ),
+        SizedBox(height: spacing.space2),
+        _quietNote(context, l10n, quiet),
+        if (saved) ...[
+          SizedBox(height: spacing.space4),
+          UmbraInlineNotice(
+            message: l10n.settingsNotificationSaved,
+            tone: UmbraNoticeTone.success,
+            liveRegion: true,
+          ),
+        ],
+        if (saveFailed) ...[
+          SizedBox(height: spacing.space4),
+          UmbraInlineNotice(
+            message: l10n.settingsNotificationError,
+            tone: UmbraNoticeTone.danger,
+            liveRegion: true,
+          ),
+        ],
+        if (missing) ...[
+          SizedBox(height: spacing.space4),
+          UmbraInlineNotice(
+            message: l10n.settingsNotificationMissing,
+            tone: UmbraNoticeTone.info,
+            icon: Icons.schedule_outlined,
+            liveRegion: true,
+          ),
+        ],
+        SizedBox(height: spacing.space4),
+        UmbraButton(
+          label: l10n.settingsSaveNotification,
+          expand: true,
+          loading: saving,
+          onPressed: canSave ? onSave : null,
+        ),
+      ],
     );
   }
 
@@ -276,6 +265,73 @@ class NotificationSection extends StatelessWidget {
       ),
       NotificationQuietState.invalid => const SizedBox.shrink(),
     };
+  }
+}
+
+/// The quiet-hours window: two fields beside each other once the column is
+/// wide enough for both hints, stacked on the mobile class where two inputs
+/// and their guidance would be squeezed (Screen 18 Quiet hours fields).
+class _QuietFields extends StatelessWidget {
+  const _QuietFields({
+    required this.start,
+    required this.end,
+    required this.startError,
+    required this.endError,
+    required this.readOnly,
+    required this.onChanged,
+  });
+
+  final TextEditingController start;
+  final TextEditingController end;
+  final String? startError;
+  final String? endError;
+  final bool readOnly;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final spacing = context.umbraSpace;
+
+    final startField = UmbraField(
+      label: l10n.settingsQuietStartLabel,
+      hint: l10n.settingsQuietHint,
+      controller: start,
+      readOnly: readOnly,
+      errorText: startError,
+      keyboardType: TextInputType.datetime,
+      onChanged: (_) => onChanged(),
+    );
+    final endField = UmbraField(
+      label: l10n.settingsQuietEndLabel,
+      hint: l10n.settingsQuietHint,
+      controller: end,
+      readOnly: readOnly,
+      errorText: endError,
+      keyboardType: TextInputType.datetime,
+      onChanged: (_) => onChanged(),
+    );
+
+    final wide = MediaQuery.sizeOf(context).width >= UmbraBreakpoints.tabletMin;
+    if (!wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          startField,
+          SizedBox(height: spacing.space3),
+          endField,
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: startField),
+        SizedBox(width: spacing.space3),
+        Expanded(child: endField),
+      ],
+    );
   }
 }
 
@@ -388,7 +444,7 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
-      padding: EdgeInsets.all(context.umbraSpace.space5),
+      padding: EdgeInsets.all(context.umbraSpace.space4),
       child: child,
     );
   }
@@ -407,30 +463,28 @@ class _NotificationSkeleton extends StatelessWidget {
       container: true,
       label: label,
       child: ExcludeSemantics(
-        child: _SectionCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            UmbraSkeleton(
+              height: spacing.space5,
+              width: spacing.space8 * 2,
+              borderRadius: UmbraRadii.sm,
+            ),
+            SizedBox(height: spacing.space4),
+            for (var index = 0; index < 4; index++) ...[
               UmbraSkeleton(
-                height: spacing.space5,
-                width: spacing.space8 * 2,
-                borderRadius: UmbraRadii.sm,
-              ),
-              SizedBox(height: spacing.space4),
-              for (var index = 0; index < 4; index++) ...[
-                UmbraSkeleton(
-                  height: sizing.inputHeight,
-                  borderRadius: UmbraRadii.md,
-                ),
-                if (index != 3) SizedBox(height: spacing.space3),
-              ],
-              SizedBox(height: spacing.space4),
-              UmbraSkeleton(
-                height: sizing.buttonHeight,
+                height: sizing.inputHeight,
                 borderRadius: UmbraRadii.md,
               ),
+              if (index != 3) SizedBox(height: spacing.space3),
             ],
-          ),
+            SizedBox(height: spacing.space4),
+            UmbraSkeleton(
+              height: sizing.buttonHeight,
+              borderRadius: UmbraRadii.md,
+            ),
+          ],
         ),
       ),
     );
