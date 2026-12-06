@@ -861,11 +861,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'A safety reviewer is checking it before it can send.';
 
   @override
-  String get threadBlockedTitle => 'This message was blocked';
+  String threadBlockedTitle(String name) {
+    return 'You blocked $name';
+  }
 
   @override
   String get threadBlockedBody =>
-      'A safety reviewer kept this message from sending.';
+      'Their shadow can\'t reach you and this thread is read-only. You can unblock them at any time.';
 
   @override
   String get threadCategoryLabel => 'Category';
@@ -2823,4 +2825,231 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get homeDigestActionsError =>
       'Today\'s actions couldn\'t load. Check your connection and try again.';
+
+  @override
+  String get threadReportStatusOpenTitle => 'Report received';
+
+  @override
+  String get threadReportStatusTriagedTitle =>
+      'A reviewer is looking into this';
+
+  @override
+  String get threadReportStatusResolvedTitle => 'Report resolved';
+
+  @override
+  String get threadReportStatusDismissedTitle => 'Report closed';
+
+  @override
+  String get threadReportStatusOpenBody =>
+      'We received your report and will review it.';
+
+  @override
+  String get threadReportStatusTriagedBody =>
+      'A reviewer is looking into your report.';
+
+  @override
+  String get threadReportStatusResolvedBody =>
+      'We reviewed your report and took action.';
+
+  @override
+  String get threadReportStatusDismissedBody =>
+      'We reviewed your report and found no violation.';
+
+  @override
+  String get threadReportStatusCategory => 'Category';
+
+  @override
+  String get threadReportStatusFiled => 'Filed';
+
+  @override
+  String get threadReportStatusResolvedOn => 'Resolved';
+
+  @override
+  String get threadReportStatusSettingsLink => 'See reports in Settings';
+
+  @override
+  String get threadReportStatusErrorTitle =>
+      'Your report status could not load.';
+
+  @override
+  String get threadReportStatusErrorBody =>
+      'The rest of this conversation still works. Try again when you reconnect.';
+
+  @override
+  String get threadReportStatusRetry => 'Try again';
+
+  @override
+  String threadBlockMenu(String name) {
+    return 'Block $name';
+  }
+
+  @override
+  String threadUnblockMenu(String name) {
+    return 'Unblock $name';
+  }
+
+  @override
+  String threadBlockTitle(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get threadBlockBody =>
+      'Their shadow will stop contacting you and this thread becomes read-only. You can unblock them later; consent stays off until you grant it again.';
+
+  @override
+  String get threadBlockConfirm => 'Block';
+
+  @override
+  String get threadBlockCancel => 'Cancel';
+
+  @override
+  String get threadUnblock => 'Unblock';
+
+  @override
+  String get threadUnblocking => 'Unblocking';
+
+  @override
+  String threadUnblocked(String name) {
+    return 'You unblocked $name. Consent stays off until you grant it again.';
+  }
+
+  @override
+  String get threadUnavailableTitle => 'This contact is unavailable';
+
+  @override
+  String get threadUnavailableBody =>
+      'You can\'t reach this person right now. This thread is read-only.';
+
+  @override
+  String get threadBlockError =>
+      'The block could not be saved. Nothing changed.';
+
+  @override
+  String get threadUnblockError => 'The unblock could not be saved. Try again.';
+
+  @override
+  String get friendsBlockedBadge => 'Blocked';
+
+  @override
+  String friendsBlockedOn(String date) {
+    return 'Blocked $date';
+  }
+
+  @override
+  String get friendsUnavailableNote => 'This contact is unavailable.';
+
+  @override
+  String friendsBlockMenuLabel(String name) {
+    return 'Options for $name';
+  }
+
+  @override
+  String get friendsBlock => 'Block';
+
+  @override
+  String get friendsUnblock => 'Unblock';
+
+  @override
+  String friendsBlockTitle(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get friendsBlockBody =>
+      'Their shadow will stop contacting you and any open conversation becomes read-only. You can unblock them later.';
+
+  @override
+  String get friendsBlockConfirm => 'Block';
+
+  @override
+  String get friendsBlockCancel => 'Cancel';
+
+  @override
+  String friendsBlockSaved(String name) {
+    return 'You blocked $name.';
+  }
+
+  @override
+  String friendsUnblockSaved(String name) {
+    return 'You unblocked $name. Consent stays off until you grant it again.';
+  }
+
+  @override
+  String get friendsBlockError =>
+      'The block could not be saved. Nothing changed.';
+
+  @override
+  String get friendsUnblockError =>
+      'The unblock could not be saved. Try again.';
+
+  @override
+  String get settingsReportsHeading => 'Your reports';
+
+  @override
+  String get settingsReportsIntro =>
+      'Cases you filed from a conversation, and where each one stands.';
+
+  @override
+  String get settingsReportsEmpty =>
+      'No reports yet. You can report a message from a conversation.';
+
+  @override
+  String get settingsReportsErrorTitle => 'Your reports could not load.';
+
+  @override
+  String get settingsReportsErrorBody => 'Check your connection and try again.';
+
+  @override
+  String get settingsReportsLoading => 'Loading your reports';
+
+  @override
+  String get settingsReportsOfflineBody =>
+      'Showing the reports from your last visit.';
+
+  @override
+  String get settingsReportsThreadFallback => 'Conversation';
+
+  @override
+  String get settingsReportsCategoryLabel => 'Category';
+
+  @override
+  String get settingsReportsFiledLabel => 'Filed';
+
+  @override
+  String get settingsReportsResolvedLabel => 'Resolved';
+
+  @override
+  String get settingsReportsStatusOpen => 'Open';
+
+  @override
+  String get settingsReportsStatusTriaged => 'In review';
+
+  @override
+  String get settingsReportsStatusResolved => 'Resolved';
+
+  @override
+  String get settingsReportsStatusDismissed => 'Closed';
+
+  @override
+  String get settingsReportsOutcomeOpen =>
+      'We received your report and will review it.';
+
+  @override
+  String get settingsReportsOutcomeTriaged =>
+      'A reviewer is looking into your report.';
+
+  @override
+  String get settingsReportsOutcomeResolved =>
+      'We reviewed your report and took action.';
+
+  @override
+  String get settingsReportsOutcomeDismissed =>
+      'We reviewed your report and found no violation.';
+
+  @override
+  String get settingsReportsRetry => 'Try again';
+
+  @override
+  String get threadReportSafety => 'Safety';
 }

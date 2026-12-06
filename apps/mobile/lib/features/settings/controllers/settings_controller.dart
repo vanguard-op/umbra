@@ -28,6 +28,10 @@ class SettingsData {
     this.passkeysFailed = false,
     this.passkeysLoading = false,
     this.passkeysNextCursor,
+    this.reports,
+    this.reportsFailed = false,
+    this.reportsLoading = false,
+    this.threadNames = const {},
   });
 
   final User? user;
@@ -53,6 +57,15 @@ class SettingsData {
   final bool passkeysLoading;
   final String? passkeysNextCursor;
 
+  /// The reports the viewer filed. Null means the list has not resolved yet;
+  /// an empty list is the declared Empty state (Screen 18 Reports section).
+  final List<ReportView>? reports;
+  final bool reportsFailed;
+  final bool reportsLoading;
+
+  /// Display name per thread id, so a report row names its conversation.
+  final Map<String, String> threadNames;
+
   SettingsData copyWith({
     User? user,
     bool? failed,
@@ -66,6 +79,10 @@ class SettingsData {
     bool? passkeysFailed,
     bool? passkeysLoading,
     String? passkeysNextCursor,
+    List<ReportView>? reports,
+    bool? reportsFailed,
+    bool? reportsLoading,
+    Map<String, String>? threadNames,
   }) {
     return SettingsData(
       user: user ?? this.user,
@@ -80,6 +97,10 @@ class SettingsData {
       passkeysFailed: passkeysFailed ?? this.passkeysFailed,
       passkeysLoading: passkeysLoading ?? this.passkeysLoading,
       passkeysNextCursor: passkeysNextCursor ?? this.passkeysNextCursor,
+      reports: reports ?? this.reports,
+      reportsFailed: reportsFailed ?? this.reportsFailed,
+      reportsLoading: reportsLoading ?? this.reportsLoading,
+      threadNames: threadNames ?? this.threadNames,
     );
   }
 }
@@ -117,6 +138,8 @@ class SettingsController extends AsyncNotifier<SettingsData> {
     final cachedProfile = await cache.readProfile();
     final cachedNotification = await cache.readNotificationPreference();
     final cachedPasskeys = await cache.readPasskeys();
+    final cachedReports = await cache.readReports();
+    final cachedThreadNames = await cache.readThreadNames();
 
     if (!online) {
       return SettingsData(
@@ -126,6 +149,11 @@ class SettingsController extends AsyncNotifier<SettingsData> {
         analyticsConsent: consent,
         notification: cachedNotification ?? NotificationPreference.defaults(),
         passkeys: cachedPasskeys,
+        reports: cachedReports,
+        threadNames: {
+          for (final name in cachedThreadNames ?? const <ThreadNameView>[])
+            name.id: name.name,
+        },
       );
     }
 
@@ -147,6 +175,12 @@ class SettingsController extends AsyncNotifier<SettingsData> {
       notificationLoading: true,
       passkeys: cachedPasskeys,
       passkeysLoading: true,
+      reports: cachedReports,
+      reportsLoading: true,
+      threadNames: {
+        for (final name in cachedThreadNames ?? const <ThreadNameView>[])
+          name.id: name.name,
+      },
     );
 
     // Let this initial data reach the screen before the independent section
@@ -160,7 +194,7 @@ class SettingsController extends AsyncNotifier<SettingsData> {
     if (!ref.mounted) {
       return;
     }
-    await Future.wait([_loadNotification(), _loadPasskeys()]);
+    await Future.wait([_loadNotification(), _loadPasskeys(), _loadReports()]);
   }
 
   void _update(SettingsData Function(SettingsData data) transform) {
@@ -228,6 +262,49 @@ class SettingsController extends AsyncNotifier<SettingsData> {
         (data) => data.copyWith(passkeysFailed: true, passkeysLoading: false),
       );
     }
+  }
+
+  Future<void> _loadReports() async {
+    final api = ref.read(settingsApiProvider);
+    final cache = ref.read(settingsCacheProvider);
+    try {
+      final results = await Future.wait<Object?>([
+        api.listReports(),
+        api
+            .listThreadNames()
+            .then<ThreadNamePage?>((page) => page)
+            .catchError((Object _) => null),
+      ]);
+      final page = results[0]! as ReportPage;
+      final names = results[1] as ThreadNamePage?;
+      await cache.writeReports(page.items);
+      if (names != null) {
+        await cache.writeThreadNames(names.items);
+      }
+      _update(
+        (data) => data.copyWith(
+          reports: page.items,
+          reportsFailed: false,
+          reportsLoading: false,
+          threadNames: names == null
+              ? data.threadNames
+              : {for (final name in names.items) name.id: name.name},
+        ),
+      );
+    } on ApiException {
+      _update(
+        (data) => data.copyWith(reportsFailed: true, reportsLoading: false),
+      );
+    }
+  }
+
+  /// Retries only the reports read, leaving the profile, notification, and
+  /// device sections usable (Screen 18 Reports section Error).
+  Future<void> retryReports() async {
+    _update(
+      (data) => data.copyWith(reportsLoading: true, reportsFailed: false),
+    );
+    await _loadReports();
   }
 
   /// Reloads the whole screen after a failed read (Screen 18 retry).

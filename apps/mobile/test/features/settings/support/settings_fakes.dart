@@ -39,6 +39,29 @@ NotificationPreference settingsPreference({
   );
 }
 
+ReportView settingsReport({
+  String id = 'report-1',
+  String? threadId = 'thread-1',
+  String category = 'impersonation',
+  String status = 'open',
+  DateTime? createdAt,
+  DateTime? resolvedAt,
+}) {
+  return ReportView(
+    id: id,
+    threadId: threadId,
+    category: category,
+    status: status,
+    createdAt: createdAt ?? settingsTestNow.subtract(const Duration(days: 1)),
+    resolvedAt: resolvedAt,
+  );
+}
+
+ThreadNameView settingsThreadName({
+  String id = 'thread-1',
+  String name = 'Ravi Menon',
+}) => ThreadNameView(id: id, name: name);
+
 PasskeyCredentialView settingsPasskey({
   String id = 'passkey-1',
   String transports = 'internal hybrid',
@@ -66,7 +89,13 @@ class FakeSettingsApi implements SettingsApi {
     List<PasskeyCredentialView>? passkeys,
     this.passkeysReadFailure,
     this.passkeysRemoveFailure,
+    List<ReportView>? reports,
+    List<ThreadNameView>? threadNames,
+    this.reportsReadFailure,
+    this.threadNamesReadFailure,
   }) : user = user ?? settingsUser(),
+       reports = reports ?? const [],
+       threadNames = threadNames ?? const [],
        passkeys = passkeys ?? const [];
 
   User user;
@@ -80,6 +109,13 @@ class FakeSettingsApi implements SettingsApi {
   List<PasskeyCredentialView> passkeys;
   ApiFailure? passkeysReadFailure;
   ApiFailure? passkeysRemoveFailure;
+
+  List<ReportView> reports;
+  List<ThreadNameView> threadNames;
+  ApiFailure? reportsReadFailure;
+  ApiFailure? threadNamesReadFailure;
+  int reportReadCalls = 0;
+  int threadNameReadCalls = 0;
 
   int readCalls = 0;
   int writeCalls = 0;
@@ -167,6 +203,24 @@ class FakeSettingsApi implements SettingsApi {
   }
 
   @override
+  Future<ReportPage> listReports({String? cursor, int limit = 100}) async {
+    reportReadCalls++;
+    if (reportsReadFailure != null) {
+      throw ApiException(reportsReadFailure!);
+    }
+    return ReportPage(items: List.of(reports));
+  }
+
+  @override
+  Future<ThreadNamePage> listThreadNames({int limit = 100}) async {
+    threadNameReadCalls++;
+    if (threadNamesReadFailure != null) {
+      throw ApiException(threadNamesReadFailure!);
+    }
+    return ThreadNamePage(items: List.of(threadNames));
+  }
+
+  @override
   Future<void> removePasskey(String passkeyId) async {
     passkeyRemoveCalls++;
     lastRemovedPasskeyId = passkeyId;
@@ -187,12 +241,18 @@ class FakeSettingsCache implements SettingsCache {
     this.consent,
     this.notification,
     this.passkeys,
+    this.reports,
+    this.threadNames,
   });
 
   User? profile;
   bool? consent;
   NotificationPreference? notification;
   List<PasskeyCredentialView>? passkeys;
+  List<ReportView>? reports;
+  List<ThreadNameView>? threadNames;
+  int reportWrites = 0;
+  int threadNameWrites = 0;
   int consentWrites = 0;
   int notificationWrites = 0;
   int passkeyWrites = 0;
@@ -224,6 +284,24 @@ class FakeSettingsCache implements SettingsCache {
   Future<void> writePasskeys(List<PasskeyCredentialView> passkeys) async {
     this.passkeys = List.of(passkeys);
     passkeyWrites++;
+  }
+
+  @override
+  Future<List<ReportView>?> readReports() async => reports;
+
+  @override
+  Future<void> writeReports(List<ReportView> reports) async {
+    this.reports = List.of(reports);
+    reportWrites++;
+  }
+
+  @override
+  Future<List<ThreadNameView>?> readThreadNames() async => threadNames;
+
+  @override
+  Future<void> writeThreadNames(List<ThreadNameView> names) async {
+    threadNames = List.of(names);
+    threadNameWrites++;
   }
 
   @override

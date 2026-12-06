@@ -1528,16 +1528,16 @@ abstract class AppLocalizations {
   /// **'A safety reviewer is checking it before it can send.'**
   String get threadHeldBody;
 
-  /// Blocked message notice title (Screen 8 Message list Blocked).
+  /// Blocked notice title on Screen 8 (FEAT-010).
   ///
   /// In en, this message translates to:
-  /// **'This message was blocked'**
-  String get threadBlockedTitle;
+  /// **'You blocked {name}'**
+  String threadBlockedTitle(String name);
 
-  /// Blocked message notice body (FEAT-011).
+  /// Blocked notice body on Screen 8 (FEAT-010).
   ///
   /// In en, this message translates to:
-  /// **'A safety reviewer kept this message from sending.'**
+  /// **'Their shadow can\'t reach you and this thread is read-only. You can unblock them at any time.'**
   String get threadBlockedBody;
 
   /// Held message notice label for the hold category.
@@ -4929,6 +4929,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Today\'s actions couldn\'t load. Check your connection and try again.'**
   String get homeDigestActionsError;
+
+  /// Screen 8 report status notice title after submission and while the case is open (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Report received'**
+  String get threadReportStatusOpenTitle;
+
+  /// Screen 8 report status notice title while a reviewer investigates (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer is looking into this'**
+  String get threadReportStatusTriagedTitle;
+
+  /// Screen 8 report status notice title when the case closed after action (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Report resolved'**
+  String get threadReportStatusResolvedTitle;
+
+  /// Screen 8 report status notice title when the case closed with no violation (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Report closed'**
+  String get threadReportStatusDismissedTitle;
+
+  /// Screen 8 report status notice outcome while the case is open (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'We received your report and will review it.'**
+  String get threadReportStatusOpenBody;
+
+  /// Screen 8 report status notice outcome while the case is triaged (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer is looking into your report.'**
+  String get threadReportStatusTriagedBody;
+
+  /// Screen 8 report status notice outcome when the case is resolved (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'We reviewed your report and took action.'**
+  String get threadReportStatusResolvedBody;
+
+  /// Screen 8 report status notice outcome when the case is dismissed (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'We reviewed your report and found no violation.'**
+  String get threadReportStatusDismissedBody;
+
+  /// Label for the report category in the Screen 8 notice (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get threadReportStatusCategory;
+
+  /// Label for the report filed time in the Screen 8 notice (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Filed'**
+  String get threadReportStatusFiled;
+
+  /// Label for the resolution date in the Screen 8 notice (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get threadReportStatusResolvedOn;
+
+  /// Link from the Screen 8 report status notice to the reports section in Settings (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'See reports in Settings'**
+  String get threadReportStatusSettingsLink;
+
+  /// Screen 8 report status notice error title (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Your report status could not load.'**
+  String get threadReportStatusErrorTitle;
+
+  /// Screen 8 report status notice error body (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'The rest of this conversation still works. Try again when you reconnect.'**
+  String get threadReportStatusErrorBody;
+
+  /// Retry action for the Screen 8 report status notice (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get threadReportStatusRetry;
+
+  /// Thread menu item that blocks the other person (Screen 8, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}'**
+  String threadBlockMenu(String name);
+
+  /// Thread menu item that removes the viewer's block (Screen 8, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock {name}'**
+  String threadUnblockMenu(String name);
+
+  /// Block confirmation dialog title on Screen 8 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String threadBlockTitle(String name);
+
+  /// Block confirmation dialog body on Screen 8 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Their shadow will stop contacting you and this thread becomes read-only. You can unblock them later; consent stays off until you grant it again.'**
+  String get threadBlockBody;
+
+  /// Block confirmation action on Screen 8 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get threadBlockConfirm;
+
+  /// Block confirmation cancel action on Screen 8 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get threadBlockCancel;
+
+  /// Unblock action in the Screen 8 blocked notice (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get threadUnblock;
+
+  /// Busy label while the Screen 8 unblock saves (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Unblocking'**
+  String get threadUnblocking;
+
+  /// Confirmation after unblocking from the thread (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'You unblocked {name}. Consent stays off until you grant it again.'**
+  String threadUnblocked(String name);
+
+  /// Screen 8 Unavailable state title when the other person blocked the viewer (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'This contact is unavailable'**
+  String get threadUnavailableTitle;
+
+  /// Screen 8 Unavailable state body (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t reach this person right now. This thread is read-only.'**
+  String get threadUnavailableBody;
+
+  /// Screen 8 Block confirmation error (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'The block could not be saved. Nothing changed.'**
+  String get threadBlockError;
+
+  /// Screen 8 blocked notice error when the unblock fails (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'The unblock could not be saved. Try again.'**
+  String get threadUnblockError;
+
+  /// Badge shown in place of consent for a friend the viewer blocked (Screen 9, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get friendsBlockedBadge;
+
+  /// Quiet detail under the blocked badge with the block date (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked {date}'**
+  String friendsBlockedOn(String date);
+
+  /// Friend row note when the other person blocked the viewer (Screen 9, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'This contact is unavailable.'**
+  String get friendsUnavailableNote;
+
+  /// Accessible label for a friend row's options menu (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Options for {name}'**
+  String friendsBlockMenuLabel(String name);
+
+  /// Friend menu item that blocks the person (Screen 9, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get friendsBlock;
+
+  /// Friend row action that removes the viewer's block (Screen 9, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get friendsUnblock;
+
+  /// Block confirmation dialog title on Screen 9 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String friendsBlockTitle(String name);
+
+  /// Block confirmation dialog body on Screen 9 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Their shadow will stop contacting you and any open conversation becomes read-only. You can unblock them later.'**
+  String get friendsBlockBody;
+
+  /// Block confirmation action on Screen 9 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get friendsBlockConfirm;
+
+  /// Block confirmation cancel action on Screen 9 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get friendsBlockCancel;
+
+  /// Confirmation after a block saves (Screen 9, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked {name}.'**
+  String friendsBlockSaved(String name);
+
+  /// Confirmation after an unblock saves (Screen 9, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'You unblocked {name}. Consent stays off until you grant it again.'**
+  String friendsUnblockSaved(String name);
+
+  /// Screen 9 Block confirmation error (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'The block could not be saved. Nothing changed.'**
+  String get friendsBlockError;
+
+  /// Screen 9 Unblock action error (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'The unblock could not be saved. Try again.'**
+  String get friendsUnblockError;
+
+  /// Reports section heading on Screen 18 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Your reports'**
+  String get settingsReportsHeading;
+
+  /// Reports section intro on Screen 18 (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Cases you filed from a conversation, and where each one stands.'**
+  String get settingsReportsIntro;
+
+  /// Screen 18 Reports section Empty state (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'No reports yet. You can report a message from a conversation.'**
+  String get settingsReportsEmpty;
+
+  /// Screen 18 Reports section error title (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Your reports could not load.'**
+  String get settingsReportsErrorTitle;
+
+  /// Screen 18 Reports section error body (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get settingsReportsErrorBody;
+
+  /// Accessible label for the Screen 18 Reports section skeleton (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your reports'**
+  String get settingsReportsLoading;
+
+  /// Screen 18 Reports section offline notice (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the reports from your last visit.'**
+  String get settingsReportsOfflineBody;
+
+  /// Fallback thread name on a Screen 18 report row (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get settingsReportsThreadFallback;
+
+  /// Category label on a Screen 18 report row (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get settingsReportsCategoryLabel;
+
+  /// Filed time label on a Screen 18 report row (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Filed'**
+  String get settingsReportsFiledLabel;
+
+  /// Resolution date label on a Screen 18 report row (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get settingsReportsResolvedLabel;
+
+  /// Status label for an open report (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get settingsReportsStatusOpen;
+
+  /// Status label for a triaged report (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'In review'**
+  String get settingsReportsStatusTriaged;
+
+  /// Status label for a resolved report (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get settingsReportsStatusResolved;
+
+  /// Status label for a dismissed report (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get settingsReportsStatusDismissed;
+
+  /// Outcome line for an open report row (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'We received your report and will review it.'**
+  String get settingsReportsOutcomeOpen;
+
+  /// Outcome line for a triaged report row (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'A reviewer is looking into your report.'**
+  String get settingsReportsOutcomeTriaged;
+
+  /// Outcome line for a resolved report row (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'We reviewed your report and took action.'**
+  String get settingsReportsOutcomeResolved;
+
+  /// Outcome line for a dismissed report row (Screen 18, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'We reviewed your report and found no violation.'**
+  String get settingsReportsOutcomeDismissed;
+
+  /// Retry action for the Screen 18 Reports section (FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get settingsReportsRetry;
+
+  /// Report category label for a safety-check case shown in the report status notice and Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety'**
+  String get threadReportSafety;
 }
 
 class _AppLocalizationsDelegate

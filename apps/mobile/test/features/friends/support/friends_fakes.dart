@@ -33,6 +33,19 @@ FriendshipListItem friendshipItem(
   );
 }
 
+BlockEntity friendBlock({
+  String id = 'block-1',
+  String userId = 'user-1',
+  String blockedUserId = 'user-2',
+}) {
+  return BlockEntity(
+    id: id,
+    userId: userId,
+    blockedUserId: blockedUserId,
+    createdAt: friendsTestCreatedAt,
+  );
+}
+
 FriendGroupEntity friendGroup(String id, {String name = 'Close friends'}) {
   return FriendGroupEntity(
     id: id,
@@ -74,10 +87,16 @@ class FriendDecision {
 class FakeFriendsApi implements FriendsApi {
   FakeFriendsApi({
     this.accepted = const [],
+    this.blocked = const [],
     this.pending = const [],
+    List<BlockEntity>? blocks,
     this.groups = const [],
     this.invites = const [],
     this.acceptedError = false,
+    this.blockedError = false,
+    this.blocksError = false,
+    this.blockError = false,
+    this.unblockError = false,
     this.pendingError = false,
     this.groupsError = false,
     this.invitesError = false,
@@ -85,13 +104,19 @@ class FakeFriendsApi implements FriendsApi {
     this.decideError,
     this.createdInvite,
     this.hold,
-  });
+  }) : blocks = blocks ?? const [];
 
   List<FriendshipListItem> accepted;
+  List<FriendshipListItem> blocked;
   List<FriendshipListItem> pending;
+  List<BlockEntity> blocks;
   List<FriendGroupEntity> groups;
   List<InviteEntity> invites;
   bool acceptedError;
+  bool blockedError;
+  bool blocksError;
+  bool blockError;
+  bool unblockError;
   bool pendingError;
   bool groupsError;
   bool invitesError;
@@ -101,6 +126,10 @@ class FakeFriendsApi implements FriendsApi {
   Future<void>? hold;
 
   int acceptedCalls = 0;
+  int blockedCalls = 0;
+  int blockReadCalls = 0;
+  int blockCalls = 0;
+  int unblockCalls = 0;
   int pendingCalls = 0;
   int groupCalls = 0;
   int inviteCalls = 0;
@@ -125,6 +154,13 @@ class FakeFriendsApi implements FriendsApi {
       }
       return FriendshipPage(items: accepted, nextCursor: null);
     }
+    if (status == 'blocked') {
+      blockedCalls++;
+      if (blockedError) {
+        throw const ApiException(NetworkFailure());
+      }
+      return FriendshipPage(items: blocked, nextCursor: null);
+    }
     pendingCalls++;
     if (pendingError) {
       throw const ApiException(NetworkFailure());
@@ -145,6 +181,41 @@ class FakeFriendsApi implements FriendsApi {
       throw const ApiException(NetworkFailure());
     }
     return FriendGroupPage(items: groups, nextCursor: null);
+  }
+
+  @override
+  Future<BlockPage> listBlocks({String? cursor, int limit = 100}) async {
+    blockReadCalls++;
+    if (blocksError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return BlockPage(items: blocks, nextCursor: null);
+  }
+
+  @override
+  Future<BlockEntity> createBlock(String blockedUserId) async {
+    blockCalls++;
+    if (blockError) {
+      throw const ApiException(ServerFailure());
+    }
+    final block = friendBlock(
+      id: 'block-${blocks.length + 1}',
+      blockedUserId: blockedUserId,
+    );
+    blocks = [...blocks, block];
+    return block;
+  }
+
+  @override
+  Future<void> deleteBlock(String blockId) async {
+    unblockCalls++;
+    if (unblockError) {
+      throw const ApiException(ServerFailure());
+    }
+    blocks = [
+      for (final block in blocks)
+        if (block.id != blockId) block,
+    ];
   }
 
   @override
@@ -250,29 +321,57 @@ class FakeFriendsApi implements FriendsApi {
 
 /// An in-memory [FriendsCache] so a widget test never touches preferences.
 class FakeFriendsCache implements FriendsCache {
-  FakeFriendsCache({this.accepted, this.pending, this.groups, this.invites});
+  FakeFriendsCache({
+    this.accepted,
+    this.blocked,
+    this.pending,
+    this.groups,
+    this.invites,
+    this.blocks,
+  });
 
   FriendshipPage? accepted;
+  FriendshipPage? blocked;
   FriendshipPage? pending;
   FriendGroupPage? groups;
   InvitePage? invites;
+  BlockPage? blocks;
   int reads = 0;
   int writes = 0;
 
   @override
   Future<FriendshipPage?> readFriendships(String status) async {
     reads++;
-    return status == 'accepted' ? accepted : pending;
+    return switch (status) {
+      'accepted' => accepted,
+      'blocked' => blocked,
+      _ => pending,
+    };
   }
 
   @override
   Future<void> writeFriendships(String status, FriendshipPage page) async {
     writes++;
-    if (status == 'accepted') {
-      accepted = page;
-    } else {
-      pending = page;
+    switch (status) {
+      case 'accepted':
+        accepted = page;
+      case 'blocked':
+        blocked = page;
+      default:
+        pending = page;
     }
+  }
+
+  @override
+  Future<BlockPage?> readBlocks() async {
+    reads++;
+    return blocks;
+  }
+
+  @override
+  Future<void> writeBlocks(BlockPage page) async {
+    writes++;
+    blocks = page;
   }
 
   @override

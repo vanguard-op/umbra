@@ -53,6 +53,87 @@ abstract class FriendshipListItem with _$FriendshipListItem {
       _$FriendshipListItemFromJson(json);
 }
 
+/// One person's block against another person, covering both the person and
+/// their shadow (C-001 Block, FEAT-010).
+@immutable
+class BlockEntity {
+  const BlockEntity({
+    required this.id,
+    required this.userId,
+    required this.blockedUserId,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String blockedUserId;
+  final DateTime createdAt;
+
+  factory BlockEntity.fromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    final userId = json['userId'];
+    final blockedUserId = json['blockedUserId'];
+    final createdAt = json['createdAt'];
+    if (id is! String ||
+        userId is! String ||
+        blockedUserId is! String ||
+        createdAt is! String) {
+      throw const FormatException('A block is missing a required field.');
+    }
+    final parsed = DateTime.tryParse(createdAt);
+    if (parsed == null) {
+      throw const FormatException('createdAt is not a valid date-time.');
+    }
+    return BlockEntity(
+      id: id,
+      userId: userId,
+      blockedUserId: blockedUserId,
+      createdAt: parsed,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'userId': userId,
+    'blockedUserId': blockedUserId,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+  };
+}
+
+/// A cursor page of the owner's blocks (C-001 BlockPage).
+@immutable
+class BlockPage {
+  const BlockPage({required this.items, this.nextCursor});
+
+  final List<BlockEntity> items;
+  final String? nextCursor;
+
+  Map<String, Object?> toJson() => {
+    'items': [for (final block in items) block.toJson()],
+    'nextCursor': nextCursor,
+  };
+
+  factory BlockPage.fromJson(Map<String, Object?> json) {
+    final items = json['items'];
+    if (items is! List) {
+      throw const FormatException('items is not a list.');
+    }
+    final nextCursor = json['nextCursor'];
+    return BlockPage(
+      items: [
+        for (final item in items)
+          if (item is Map)
+            BlockEntity.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            )
+          else
+            throw const FormatException('a block item is not an object.'),
+      ],
+      nextCursor: nextCursor is String ? nextCursor : null,
+    );
+  }
+}
+
 /// A cursor page of friendship rows (C-001 FriendshipPage).
 @freezed
 abstract class FriendshipPage with _$FriendshipPage {

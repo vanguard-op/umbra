@@ -16,6 +16,7 @@ import '../data/settings_models.dart';
 import 'widgets/device_section.dart';
 import 'widgets/notification_section.dart';
 import 'widgets/privacy_sheet.dart';
+import 'widgets/reports_section.dart';
 import 'widgets/time_zone_picker.dart';
 
 /// Screen 18: the owner profile, the notification choice, the registered
@@ -322,6 +323,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       onRemove: _removePasskey,
     );
 
+    final reports = ReportsSection(
+      reports: data.reports,
+      threadNames: data.threadNames,
+      loading: data.reportsLoading,
+      failed: data.reportsFailed,
+      offline: data.offline,
+      onRetry: () =>
+          ref.read(settingsControllerProvider.notifier).retryReports(),
+    );
+
     final controls = _ControlsSection(
       onConnections: () => context.push(ConnectionsRoutes.connections),
       onPolicy: () => context.push(PolicyRoutes.policy),
@@ -369,6 +380,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Expanded(flex: 2, child: controls),
                   ],
                 ),
+                SizedBox(height: spacing.space6),
+                reports,
               ] else ...[
                 UmbraSurface(
                   tone: UmbraSurfaceTone.secondary,
@@ -384,6 +397,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 SizedBox(height: spacing.space6),
                 devices,
+                SizedBox(height: spacing.space6),
+                reports,
                 SizedBox(height: spacing.space6),
                 controls,
               ],

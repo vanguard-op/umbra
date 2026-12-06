@@ -23,6 +23,14 @@ abstract class SettingsCache {
 
   Future<void> writePasskeys(List<PasskeyCredentialView> passkeys);
 
+  Future<List<ReportView>?> readReports();
+
+  Future<void> writeReports(List<ReportView> reports);
+
+  Future<List<ThreadNameView>?> readThreadNames();
+
+  Future<void> writeThreadNames(List<ThreadNameView> names);
+
   Future<bool?> readAnalyticsConsent();
 
   Future<void> writeAnalyticsConsent(bool granted);
@@ -34,6 +42,8 @@ class PreferencesSettingsCache implements SettingsCache {
   static const _profileKey = 'settings.profile.v1';
   static const _notificationKey = 'settings.notification.v1';
   static const _passkeysKey = 'settings.passkeys.v1';
+  static const _reportsKey = 'settings.reports.v1';
+  static const _threadNamesKey = 'settings.report_threads.v1';
   static const _consentKey = 'settings.analytics_consent.v1';
 
   final JsonCacheStore _store;
@@ -92,6 +102,48 @@ class PreferencesSettingsCache implements SettingsCache {
   @override
   Future<void> writePasskeys(List<PasskeyCredentialView> passkeys) => _store
       .write(_passkeysKey, [for (final passkey in passkeys) passkey.toJson()]);
+
+  @override
+  Future<List<ReportView>?> readReports() async {
+    final cached = await _store.read(_reportsKey);
+    if (cached == null) {
+      return null;
+    }
+    try {
+      final decoded = asObjectList(cached.value);
+      return [
+        for (final item in decoded) ReportView.fromJson(asObjectMap(item)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeReports(List<ReportView> reports) => _store.write(
+    _reportsKey,
+    [for (final report in reports) report.toJson()],
+  );
+
+  @override
+  Future<List<ThreadNameView>?> readThreadNames() async {
+    final cached = await _store.read(_threadNamesKey);
+    if (cached == null) {
+      return null;
+    }
+    try {
+      final decoded = asObjectList(cached.value);
+      return [
+        for (final item in decoded) ThreadNameView.fromJson(asObjectMap(item)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeThreadNames(List<ThreadNameView> names) =>
+      _store.write(_threadNamesKey, [for (final name in names) name.toJson()]);
 
   @override
   Future<bool?> readAnalyticsConsent() async {

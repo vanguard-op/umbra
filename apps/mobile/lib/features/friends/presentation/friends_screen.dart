@@ -7,7 +7,10 @@ import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/friends_controller.dart';
+import '../data/friends_format.dart';
+import '../data/friends_models.dart';
 import '../friends_routes.dart';
+import 'widgets/friend_block_dialog.dart';
 import 'widgets/friend_rows.dart';
 import 'widgets/screen_lead.dart';
 
@@ -17,11 +20,19 @@ import 'widgets/screen_lead.dart';
 /// (`docs/Umbra/screens/09-friends.md`); the name, avatar, groups, and request
 /// link stay quieter. Loading, empty, error, and offline all compose around the
 /// same layout.
-class FriendsScreen extends ConsumerWidget {
+class FriendsScreen extends ConsumerStatefulWidget {
   const FriendsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FriendsScreen> createState() => _FriendsScreenState();
+}
+
+class _FriendsScreenState extends ConsumerState<FriendsScreen> {
+  _FriendNotice? _notice;
+  String? _busyUserId;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(friendsControllerProvider);
 
@@ -39,6 +50,11 @@ class FriendsScreen extends ConsumerWidget {
       ),
       body: _FriendsBody(
         state: state,
+        notice: _notice,
+        busyUserId: _busyUserId,
+        onDismissNotice: () => setState(() => _notice = null),
+        onBlock: _block,
+        onUnblock: _unblock,
         onRetryAll: () => ref.invalidate(friendsControllerProvider),
         onRetryFriends: () =>
             ref.read(friendsControllerProvider.notifier).retryFriends(),
@@ -47,6 +63,54 @@ class FriendsScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _block(FriendshipListItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final saved = await FriendBlockDialog.show(
+      context,
+      name: item.counterpart.displayName,
+      userId: item.counterpart.id,
+    );
+    if (!mounted || saved != true) {
+      return;
+    }
+    setState(
+      () => _notice = _FriendNotice(
+        message: l10n.friendsBlockSaved(item.counterpart.displayName),
+        tone: UmbraNoticeTone.success,
+      ),
+    );
+  }
+
+  Future<void> _unblock(FriendshipListItem item, BlockEntity block) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _busyUserId = item.counterpart.id);
+    final result = await ref
+        .read(friendsControllerProvider.notifier)
+        .unblockFriend(blockId: block.id);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busyUserId = null;
+      _notice = result.status == FriendsWriteStatus.success
+          ? _FriendNotice(
+              message: l10n.friendsUnblockSaved(item.counterpart.displayName),
+              tone: UmbraNoticeTone.success,
+            )
+          : _FriendNotice(
+              message: l10n.friendsUnblockError,
+              tone: UmbraNoticeTone.danger,
+            );
+    });
+  }
+}
+
+class _FriendNotice {
+  const _FriendNotice({required this.message, required this.tone});
+
+  final String message;
+  final UmbraNoticeTone tone;
 }
 
 void _go(BuildContext context, String location) {
@@ -56,12 +120,22 @@ void _go(BuildContext context, String location) {
 class _FriendsBody extends StatelessWidget {
   const _FriendsBody({
     required this.state,
+    required this.notice,
+    required this.busyUserId,
+    required this.onDismissNotice,
+    required this.onBlock,
+    required this.onUnblock,
     required this.onRetryAll,
     required this.onRetryFriends,
     required this.onRetryGroups,
   });
 
   final AsyncValue<FriendsData> state;
+  final _FriendNotice? notice;
+  final String? busyUserId;
+  final VoidCallback onDismissNotice;
+  final ValueChanged<FriendshipListItem> onBlock;
+  final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
   final VoidCallback onRetryAll;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
@@ -78,6 +152,11 @@ class _FriendsBody extends StatelessWidget {
 
     return _FriendsContent(
       data: data,
+      notice: notice,
+      busyUserId: busyUserId,
+      onDismissNotice: onDismissNotice,
+      onBlock: onBlock,
+      onUnblock: onUnblock,
       onRetryFriends: onRetryFriends,
       onRetryGroups: onRetryGroups,
     );
@@ -87,11 +166,21 @@ class _FriendsBody extends StatelessWidget {
 class _FriendsContent extends StatelessWidget {
   const _FriendsContent({
     required this.data,
+    required this.notice,
+    required this.busyUserId,
+    required this.onDismissNotice,
+    required this.onBlock,
+    required this.onUnblock,
     required this.onRetryFriends,
     required this.onRetryGroups,
   });
 
   final FriendsData data;
+  final _FriendNotice? notice;
+  final String? busyUserId;
+  final VoidCallback onDismissNotice;
+  final ValueChanged<FriendshipListItem> onBlock;
+  final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
 
@@ -106,14 +195,29 @@ class _FriendsContent extends StatelessWidget {
         deviceClass == UmbraDeviceClass.tablet ||
         deviceClass == UmbraDeviceClass.desktop;
 
-    final notice = data.offline
+    final offlineNotice = data.offline
         ? UmbraInlineNotice(
             message: l10n.friendsOfflineNotice,
             tone: UmbraNoticeTone.info,
             liveRegion: true,
           )
         : null;
-    final list = _FriendsListSection(data: data, onRetry: onRetryFriends);
+    final actionNotice = notice == null
+        ? null
+        : UmbraInlineNotice(
+            message: notice!.message,
+            tone: notice!.tone,
+            liveRegion: true,
+            actionLabel: l10n.threadActionDismiss,
+            onAction: onDismissNotice,
+          );
+    final list = _FriendsListSection(
+      data: data,
+      busyUserId: busyUserId,
+      onBlock: onBlock,
+      onUnblock: onUnblock,
+      onRetry: onRetryFriends,
+    );
     final groups = _GroupsSection(data: data, onRetry: onRetryGroups);
     final requests = RequestsLink(
       pendingCount: data.pendingCount,
@@ -124,7 +228,7 @@ class _FriendsContent extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (notice != null)
+          if (offlineNotice != null || actionNotice != null)
             Padding(
               padding: EdgeInsets.fromLTRB(
                 spacing.space6,
@@ -132,7 +236,14 @@ class _FriendsContent extends StatelessWidget {
                 spacing.space6,
                 0,
               ),
-              child: notice,
+              child: Column(
+                children: [
+                  ?offlineNotice,
+                  if (offlineNotice != null && actionNotice != null)
+                    SizedBox(height: spacing.space3),
+                  ?actionNotice,
+                ],
+              ),
             ),
           Expanded(
             child: Row(
@@ -185,7 +296,14 @@ class _FriendsContent extends StatelessWidget {
         spacing.space6,
       ),
       children: [
-        if (notice != null) ...[notice, SizedBox(height: spacing.space4)],
+        if (offlineNotice != null) ...[
+          offlineNotice,
+          SizedBox(height: spacing.space4),
+        ],
+        if (actionNotice != null) ...[
+          actionNotice,
+          SizedBox(height: spacing.space4),
+        ],
         ScreenLead(text: l10n.friendsSubtitle),
         SizedBox(height: spacing.space5),
         requests,
@@ -199,9 +317,18 @@ class _FriendsContent extends StatelessWidget {
 }
 
 class _FriendsListSection extends StatelessWidget {
-  const _FriendsListSection({required this.data, required this.onRetry});
+  const _FriendsListSection({
+    required this.data,
+    required this.busyUserId,
+    required this.onBlock,
+    required this.onUnblock,
+    required this.onRetry,
+  });
 
   final FriendsData data;
+  final String? busyUserId;
+  final ValueChanged<FriendshipListItem> onBlock;
+  final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
   final VoidCallback onRetry;
 
   @override
@@ -209,7 +336,8 @@ class _FriendsListSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final spacing = context.umbraSpace;
 
-    if (!data.friendsError && data.accepted.isEmpty) {
+    final contacts = data.contacts;
+    if (!data.friendsError && contacts.isEmpty) {
       return _EmptyFriends(onInvite: () => _go(context, FriendsRoutes.invite));
     }
 
@@ -218,7 +346,7 @@ class _FriendsListSection extends StatelessWidget {
       children: [
         UmbraSectionHeader(
           title: l10n.friendsListHeading,
-          subtitle: l10n.friendsConnectionCount(data.accepted.length),
+          subtitle: l10n.friendsConnectionCount(contacts.length),
         ),
         SizedBox(height: spacing.space3),
         if (data.friendsError) ...[
@@ -228,12 +356,29 @@ class _FriendsListSection extends StatelessWidget {
             retryLabel: l10n.retryLabel,
             onRetry: onRetry,
           ),
-          if (data.accepted.isNotEmpty) SizedBox(height: spacing.space3),
+          if (contacts.isNotEmpty) SizedBox(height: spacing.space3),
         ],
-        for (var index = 0; index < data.accepted.length; index++)
-          FriendRow(
-            item: data.accepted[index],
-            showDivider: index < data.accepted.length - 1,
+        for (var index = 0; index < contacts.length; index++)
+          Builder(
+            builder: (context) {
+              final item = contacts[index];
+              final block = data.blockFor(item.counterpart.id);
+              final blockedAt = block == null
+                  ? null
+                  : l10n.friendsBlockedOn(
+                      formatFriendDate(context, block.createdAt),
+                    );
+              return FriendRow(
+                item: item,
+                block: block,
+                unavailable: data.contactUnavailable(item),
+                blockedAtLabel: blockedAt,
+                busy: busyUserId == item.counterpart.id,
+                onBlock: () => onBlock(item),
+                onUnblock: block == null ? null : () => onUnblock(item, block),
+                showDivider: index < contacts.length - 1,
+              );
+            },
           ),
       ],
     );

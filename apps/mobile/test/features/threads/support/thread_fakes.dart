@@ -165,36 +165,60 @@ ThreadApprovalListItem threadApproval({
 ThreadFriendship threadFriendship({
   String id = 'friendship-1',
   String shadowConsent = 'persistent',
+  String status = 'accepted',
 }) => ThreadFriendship(
   id: id,
   requesterId: 'user-1',
   addresseeId: 'user-2',
-  status: 'accepted',
+  status: status,
   shadowConsent: shadowConsent,
   createdAt: threadTestCreatedAt,
 );
 
 ThreadFriendshipPage threadFriendshipPage({
   String shadowConsent = 'persistent',
+  String status = 'accepted',
 }) => ThreadFriendshipPage(
   items: [
     ThreadFriendshipItem(
-      friendship: threadFriendship(shadowConsent: shadowConsent),
+      friendship: threadFriendship(
+        shadowConsent: shadowConsent,
+        status: status,
+      ),
       counterpart: threadUser(id: 'user-2', displayName: 'Ravi Menon'),
     ),
   ],
   nextCursor: null,
 );
 
-ThreadReportEntity threadReport() => ThreadReportEntity(
-  id: 'report-1',
+ThreadReportEntity threadReport({
+  String id = 'report-1',
+  String category = 'impersonation',
+  String status = 'open',
+  String? threadId = 'thread-1',
+  DateTime? createdAt,
+  DateTime? resolvedAt,
+}) => ThreadReportEntity(
+  id: id,
   reporterUserId: 'user-1',
   reporterRef: 'ref-1',
   source: 'user',
-  category: 'impersonation',
+  category: category,
   detail: 'The shadow claimed to be Ravi.',
-  status: 'open',
-  threadId: 'thread-1',
+  status: status,
+  threadId: threadId,
+  createdAt: createdAt ?? threadTestCreatedAt,
+  resolvedAt: resolvedAt,
+);
+
+ThreadBlockEntity threadBlock({
+  String id = 'block-1',
+  String userId = 'user-1',
+  String blockedUserId = 'user-2',
+}) => ThreadBlockEntity(
+  id: id,
+  userId: userId,
+  blockedUserId: blockedUserId,
   createdAt: threadTestCreatedAt,
 );
 
@@ -213,9 +237,15 @@ class FakeThreadApi implements ThreadApi {
     this.withdrawError,
     this.reportError,
     this.decisionError,
+    List<ThreadBlockEntity>? blocks,
+    List<ThreadReportEntity>? reports,
+    this.blocksError,
+    this.reportsError,
   }) : detail = detail ?? threadDetail(),
        messages = messages ?? [threadItem()],
-       friendships = friendships ?? threadFriendshipPage();
+       friendships = friendships ?? threadFriendshipPage(),
+       blocks = blocks ?? const [],
+       reports = reports ?? const [];
 
   ThreadDetailEntity detail;
   List<ThreadMessageItem> messages;
@@ -229,6 +259,10 @@ class FakeThreadApi implements ThreadApi {
   ApiFailure? withdrawError;
   ApiFailure? reportError;
   ApiFailure? decisionError;
+  List<ThreadBlockEntity> blocks;
+  List<ThreadReportEntity> reports;
+  ApiFailure? blocksError;
+  ApiFailure? reportsError;
 
   int getCalls = 0;
   int messageCalls = 0;
@@ -238,6 +272,11 @@ class FakeThreadApi implements ThreadApi {
   int reportCalls = 0;
   int decisionCalls = 0;
   int withdrawCalls = 0;
+  int blockCalls = 0;
+  int unblockCalls = 0;
+  int reportReadCalls = 0;
+  String? lastBlockedUserId;
+  String? lastDeletedBlockId;
 
   String? lastSentBody;
   String? lastSentKey;
@@ -370,6 +409,51 @@ class FakeThreadApi implements ThreadApi {
   }
 
   @override
+  Future<ThreadBlockPage> listBlocks({int limit = 100}) async {
+    if (blocksError != null) {
+      throw ApiException(blocksError!);
+    }
+    return ThreadBlockPage(items: blocks, nextCursor: null);
+  }
+
+  @override
+  Future<ThreadBlockEntity> createBlock(String blockedUserId) async {
+    blockCalls++;
+    lastBlockedUserId = blockedUserId;
+    if (blocksError != null) {
+      throw ApiException(blocksError!);
+    }
+    final block = threadBlock(
+      id: 'block-${blocks.length + 1}',
+      blockedUserId: blockedUserId,
+    );
+    blocks = [...blocks, block];
+    return block;
+  }
+
+  @override
+  Future<void> deleteBlock(String blockId) async {
+    unblockCalls++;
+    lastDeletedBlockId = blockId;
+    if (blocksError != null) {
+      throw ApiException(blocksError!);
+    }
+    blocks = [
+      for (final block in blocks)
+        if (block.id != blockId) block,
+    ];
+  }
+
+  @override
+  Future<ThreadReportPage> listReports({int limit = 100}) async {
+    reportReadCalls++;
+    if (reportsError != null) {
+      throw ApiException(reportsError!);
+    }
+    return ThreadReportPage(items: reports, nextCursor: null);
+  }
+
+  @override
   Future<ThreadReportEntity> createReport({
     required String threadId,
     required String category,
@@ -380,7 +464,9 @@ class FakeThreadApi implements ThreadApi {
     if (reportError != null) {
       throw ApiException(reportError!);
     }
-    return threadReport();
+    final created = threadReport(category: category);
+    reports = [created, ...reports];
+    return created;
   }
 }
 

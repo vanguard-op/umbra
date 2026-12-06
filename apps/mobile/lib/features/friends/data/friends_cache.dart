@@ -18,6 +18,10 @@ abstract class FriendsCache {
 
   Future<void> writeGroups(FriendGroupPage page);
 
+  Future<BlockPage?> readBlocks();
+
+  Future<void> writeBlocks(BlockPage page);
+
   Future<InvitePage?> readInvites();
 
   Future<void> writeInvites(InvitePage page);
@@ -28,6 +32,7 @@ class PreferencesFriendsCache implements FriendsCache {
 
   static const _friendshipsPrefix = 'friends.friendships.v1.';
   static const _groupsKey = 'friends.groups.v1';
+  static const _blocksKey = 'friends.blocks.v1';
   static const _invitesKey = 'friends.invites.v1';
 
   final JsonCacheStore _store;
@@ -49,6 +54,14 @@ class PreferencesFriendsCache implements FriendsCache {
   @override
   Future<void> writeGroups(FriendGroupPage page) =>
       _store.write(_groupsKey, page.toJson());
+
+  @override
+  Future<BlockPage?> readBlocks() async =>
+      _decode(await _store.read(_blocksKey), BlockPage.fromJson);
+
+  @override
+  Future<void> writeBlocks(BlockPage page) =>
+      _store.write(_blocksKey, page.toJson());
 
   @override
   Future<InvitePage?> readInvites() async =>
