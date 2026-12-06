@@ -40,6 +40,7 @@ from app.memory.schemas import (
     ShadowMemoryRead,
     UpdateShadowMemoryRequest,
 )
+from app.memory.telemetry import emit_memory_corrected
 from app.persistence.models import Shadow
 from app.persistence.models._common import utcnow
 from app.persistence.models.enums import MemoryKind, MemoryStatus
@@ -391,6 +392,7 @@ class MemoryService:
         index_add: ShadowMemory | None = None
         removals: list[str] = []
         activated = False
+        corrected_kind: MemoryKind | None = None
 
         content_changed = payload.content is not None and payload.content != memory.content
         if content_changed:
@@ -411,6 +413,7 @@ class MemoryService:
                 memory.status = MemoryStatus.CORRECTED
                 memory.updated_at = now
                 await self._repository.add(edited)
+                corrected_kind = edited.kind
                 removals.append(memory.id)
                 result = edited
                 activated = True
@@ -433,6 +436,11 @@ class MemoryService:
             flagged = await self._flag_contradictions(shadow.id, result, now=now)
             index_add = result
         await self._commit()
+
+        if corrected_kind is not None:
+            # EVT-030: the correction is committed, so the event can fire; the
+            # payload carries the kind only, never the statement (FEAT-002).
+            emit_memory_corrected(user_id=user_id, kind=corrected_kind)
 
         for flagged_id in flagged:
             removals.append(flagged_id)

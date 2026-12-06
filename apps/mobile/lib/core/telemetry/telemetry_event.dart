@@ -33,7 +33,7 @@ abstract final class TelemetryEvents {
   static const policyRuleChanged = 'policy_rule_changed';
   static const disclosureRendered = 'disclosure_rendered';
   static const modelCallCompleted = 'model_call_completed';
-  static const qualityFeedbackSubmitted = 'quality_feedback_submitted';
+  static const memoryCorrected = 'memory_corrected';
   static const digestViewed = 'digest_viewed';
   static const adminCaseOpened = 'admin_case_opened';
 }

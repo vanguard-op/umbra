@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 
 import httpx
@@ -95,6 +96,56 @@ async def test_correcting_an_active_memory_keeps_the_prior_text(
 
     active = await client.get("/v1/shadow-memories", params={"status": "active"}, headers=headers)
     assert [item["content"] for item in active.json()["items"]] == ["I prefer afternoon meetings."]
+
+
+async def test_only_an_active_correction_emits_evt_030(
+    database, client: httpx.AsyncClient, auth, caplog
+) -> None:
+    """EVT-030 fires once for an active correction and carries the kind alone."""
+    caplog.set_level(logging.INFO, logger="app.memory.telemetry")
+    dana = await create_owner(database)
+    shadow = await shadow_for(database, dana.id)
+    headers = await auth(dana.id)
+
+    proposed = await insert_memory(
+        database,
+        shadow_id=shadow.id,
+        kind=MemoryKind.BOUNDARY,
+        content="Do not share my calendar.",
+        status=MemoryStatus.PROPOSED,
+    )
+    proposed_edit = await client.patch(
+        f"/v1/shadow-memories/{proposed['id']}",
+        json={"content": "Do not share my work calendar."},
+        headers=headers,
+    )
+    assert proposed_edit.status_code == 200
+
+    created = await client.post(
+        "/v1/shadow-memories",
+        json={"kind": "preference", "content": "I prefer morning meetings."},
+        headers=headers,
+    )
+    original_id = created.json()["id"]
+    corrected = await client.patch(
+        f"/v1/shadow-memories/{original_id}",
+        json={"content": "I prefer afternoon meetings."},
+        headers=headers,
+    )
+    assert corrected.status_code == 200
+
+    events = [
+        record
+        for record in caplog.records
+        if getattr(record, "eventId", None) == "EVT-030"
+    ]
+    assert len(events) == 1
+    event = events[0]
+    assert event.event == "memory_corrected"
+    assert event.kind == "preference"
+    assert event.userId == dana.id
+    assert "afternoon" not in repr(event.__dict__)
+    assert "calendar" not in repr(event.__dict__)
 
 
 async def test_correcting_a_proposed_memory_replaces_the_statement_in_place(

@@ -51,7 +51,7 @@
         "policy_rule_changed",
         "disclosure_rendered",
         "model_call_completed",
-        "quality_feedback_submitted",
+        "memory_corrected",
         "digest_viewed",
         "admin_case_opened"
       ]
@@ -242,9 +242,9 @@
       }
     },
     {
-      "if": { "properties": { "name": { "const": "quality_feedback_submitted" } }, "required": ["name"] },
+      "if": { "properties": { "name": { "const": "memory_corrected" } }, "required": ["name"] },
       "then": {
-        "properties": { "payload": { "$ref": "#/$defs/quality_feedback_submitted" } }
+        "properties": { "payload": { "$ref": "#/$defs/memory_corrected" } }
       }
     },
     {
@@ -262,7 +262,7 @@
     {
       "if": {
         "properties": {
-          "name": { "enum": ["model_call_completed", "quality_feedback_submitted"] }
+          "name": { "enum": ["model_call_completed", "memory_corrected"] }
         },
         "required": ["name"]
       },
@@ -316,6 +316,10 @@
     "thread_kind": {
       "type": "string",
       "enum": ["shadow_shadow", "owner_shadow"]
+    },
+    "memory_kind": {
+      "type": "string",
+      "enum": ["preference", "boundary", "relationship", "fact"]
     },
     "action_category": {
       "type": "string",
@@ -560,11 +564,11 @@
         "modelVersion": { "$ref": "#/$defs/value" }
       }
     },
-    "quality_feedback_submitted": {
+    "memory_corrected": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status"],
-      "properties": { "status": { "$ref": "#/$defs/value" } }
+      "required": ["kind"],
+      "properties": { "kind": { "$ref": "#/$defs/memory_kind" } }
     },
     "digest_viewed": {
       "type": "object",

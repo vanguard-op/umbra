@@ -63,7 +63,7 @@ ANALYTICS_EVENT_NAMES: Mapping[str, str] = {
     "EVT-027": "policy_rule_changed",
     "EVT-028": "disclosure_rendered",
     "EVT-029": "model_call_completed",
-    "EVT-030": "quality_feedback_submitted",
+    "EVT-030": "memory_corrected",
     "EVT-031": "digest_viewed",
     "EVT-032": "admin_case_opened",
 }
