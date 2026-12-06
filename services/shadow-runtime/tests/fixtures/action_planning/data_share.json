@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"category\":\"data_share\",\"targetService\":\"email\",\"description\":\"Share the travel itinerary with Sam.\",\"parameters\":{\"recipient\":\"sam@example.com\",\"dataDescription\":\"Travel itinerary\",\"purpose\":\"Plan the trip together.\"},\"riskLevel\":\"medium\",\"reversible\":false,\"costCents\":0,\"confidence\":0.9}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 136,
+    "outputTokens": 44,
+    "totalTokens": 180
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 500
+  },
+  "latencyMs": 920
+}

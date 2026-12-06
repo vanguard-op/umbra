@@ -1,0 +1,19 @@
+{
+  "capability": "generation",
+  "modelVersion": "gemini-2.5-pro-001",
+  "output": {
+    "kind": "generation",
+    "text": "{\"category\":\"purchase\",\"targetService\":\"stripe\",\"description\":\"Buy two concert tickets from Ticketmaster.\",\"parameters\":{\"merchant\":\"Ticketmaster\",\"amountCents\":6500,\"currency\":\"USD\"},\"riskLevel\":\"high\",\"reversible\":true,\"costCents\":6500,\"confidence\":0.88}",
+    "finishReason": "stop"
+  },
+  "usage": {
+    "inputTokens": 148,
+    "outputTokens": 46,
+    "totalTokens": 194
+  },
+  "cost": {
+    "currency": "USD",
+    "amountMicros": 560
+  },
+  "latencyMs": 960
+}

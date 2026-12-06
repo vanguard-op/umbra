@@ -2,13 +2,15 @@
 
 The shipped schemas use a small, fixed subset of JSON Schema: an object with
 declared properties, ``required``, ``additionalProperties: false``, primitive
-types, ``enum``, length limits, and numeric bounds. This validator implements
-exactly that subset so the runtime needs no schema library at the boundary, and
-it reports the offending field path without ever echoing the argument value.
+and array types, ``enum``, length limits, numeric bounds, and a string pattern.
+This validator implements exactly that subset so the runtime needs no schema
+library at the boundary, and it reports the offending field path without ever
+echoing the argument value.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -36,6 +38,19 @@ def _validate(schema: Mapping[str, Any], value: Any, path: str) -> None:
             raise ToolSchemaError(f"{path} is shorter than declared")
         if "maxLength" in schema and len(value) > schema["maxLength"]:
             raise ToolSchemaError(f"{path} is longer than declared")
+        if "pattern" in schema and re.search(schema["pattern"], value) is None:
+            raise ToolSchemaError(f"{path} does not match the declared pattern")
+        return
+
+    if isinstance(value, list) and schema.get("type") == "array":
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            raise ToolSchemaError(f"{path} has fewer items than declared")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            raise ToolSchemaError(f"{path} has more items than declared")
+        items = schema.get("items")
+        if items is not None:
+            for index, item in enumerate(value):
+                _validate(items, item, f"{path}[{index}]")
         return
 
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -69,6 +84,10 @@ def _check_type(expected: str, value: Any, path: str) -> None:
     if expected == "number":
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ToolSchemaError(f"{path} must be a number")
+        return
+    if expected == "array":
+        if not isinstance(value, list):
+            raise ToolSchemaError(f"{path} must be an array")
         return
     if expected not in _PRIMITIVES:
         raise ToolSchemaError(f"{path} uses an unsupported schema type")

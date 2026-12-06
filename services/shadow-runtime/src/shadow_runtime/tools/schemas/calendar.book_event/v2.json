@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/tools/calendar.book_event/v2",
+  "title": "calendar.book_event@v2",
+  "description": "Create one event on the owner's connected calendar (FEAT-006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["targetService", "description", "riskLevel", "reversible", "costCents", "parameters"],
+  "properties": {
+    "targetService": {
+      "type": "string",
+      "enum": ["calendar"]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "riskLevel": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "costCents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "startsAt", "endsAt", "participants"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "startsAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "endsAt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    }
+  }
+}

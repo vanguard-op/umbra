@@ -79,32 +79,99 @@ def test_memory_extraction_draft_rejects_more_than_twenty_candidates():
         )
 
 
+def _plan(**overrides):
+    values = {
+        "category": "scheduling",
+        "targetService": "calendar",
+        "description": "Book Tuesday at 10.",
+        "parameters": {
+            "title": "Coffee",
+            "startsAt": "2026-12-09T10:00:00Z",
+            "endsAt": "2026-12-09T10:30:00Z",
+            "participants": ["sam@example.com"],
+        },
+        "riskLevel": "low",
+        "reversible": True,
+        "costCents": 0,
+        "confidence": 0.91,
+    }
+    values.update(overrides)
+    return values
+
+
 def test_action_plan_draft_uses_action_entity_enums():
-    draft = ActionPlanDraft.model_validate(
-        {
-            "category": "scheduling",
-            "targetService": "calendar",
-            "description": "Book Tuesday at 10.",
-            "riskLevel": "low",
-            "reversible": True,
-            "costCents": 0,
-            "confidence": 0.91,
-        }
-    )
+    draft = ActionPlanDraft.model_validate(_plan())
     assert draft.targetService == "calendar"
 
     with pytest.raises(ValidationError):
-        ActionPlanDraft.model_validate(
-            {
-                "category": "scheduling",
-                "targetService": "slack",
-                "description": "Book Tuesday at 10.",
-                "riskLevel": "low",
-                "reversible": True,
-                "costCents": 0,
-                "confidence": 0.91,
+        ActionPlanDraft.model_validate(_plan(targetService="slack"))
+
+
+def test_a_purchase_plan_requires_stripe_merchant_amount_and_currency():
+    purchase = _plan(
+        category="purchase",
+        targetService="stripe",
+        description="Buy two concert tickets.",
+        parameters={"merchant": "Ticketmaster", "amountCents": 6500, "currency": "USD"},
+        riskLevel="high",
+        reversible=False,
+        costCents=6500,
+    )
+    draft = ActionPlanDraft.model_validate(purchase)
+
+    assert draft.parameters.merchant == "Ticketmaster"
+    assert draft.parameters.amountCents == 6500
+    assert draft.parameters.currency == "USD"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"parameters": {"amountCents": 6500, "currency": "USD"}},
+        {"parameters": {"merchant": "Ticketmaster", "currency": "USD"}},
+        {"parameters": {"merchant": "Ticketmaster", "amountCents": -1, "currency": "USD"}},
+        {"targetService": "none"},
+        {"parameters": {"merchant": "Ticketmaster", "amountCents": 6500, "currency": "usd"}},
+        {
+            "parameters": {
+                "merchant": "Ticketmaster",
+                "amountCents": 6500,
+                "currency": "USD",
+                "installments": 2,
             }
-        )
+        },
+        {"costCents": 6400},
+    ],
+)
+def test_a_purchase_plan_outside_its_declared_shape_is_refused(overrides):
+    purchase = _plan(
+        category="purchase",
+        targetService="stripe",
+        description="Buy two concert tickets.",
+        parameters={"merchant": "Ticketmaster", "amountCents": 6500, "currency": "USD"},
+        riskLevel="high",
+        reversible=False,
+        costCents=6500,
+    )
+    purchase.update(overrides)
+
+    with pytest.raises(ValidationError):
+        ActionPlanDraft.model_validate(purchase)
+
+
+def test_a_split_purchase_batch_is_refused():
+    purchase = _plan(
+        category="purchase",
+        targetService="stripe",
+        description="Buy two concert tickets.",
+        parameters={"merchant": "Ticketmaster", "amountCents": 6500, "currency": "USD"},
+        riskLevel="high",
+        reversible=False,
+        costCents=6500,
+    )
+
+    with pytest.raises(ValidationError):
+        ActionPlanDraft.model_validate([purchase, purchase])
 
 
 def test_tone_draft_has_the_declared_body_limit():

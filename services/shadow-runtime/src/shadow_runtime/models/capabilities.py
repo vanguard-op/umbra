@@ -11,13 +11,18 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from shadow_runtime.models.entities import (
     ActionCategory,
+    ActionParameters,
     ActionTargetService,
+    DataShareParameters,
     MemoryKind,
+    MessagingParameters,
+    PurchaseParameters,
     RiskLevel,
+    SchedulingParameters,
 )
 
 
@@ -172,15 +177,59 @@ class MemoryExtractionDraft(_WireModel):
 
 
 class ActionPlanDraft(_WireModel):
-    """Structured action plan a planning output must produce (FEAT-006)."""
+    """Structured action plan a planning output must produce (FEAT-006).
+
+    The plan carries the parameters its category needs, so the executor never
+    receives a purchase without a merchant and amount or a message without a
+    recipient. A purchase names Stripe and its amount must equal the cost shown
+    to the owner; one turn plans one purchase, never a split (FEAT-006).
+    """
 
     category: ActionCategory
     targetService: ActionTargetService
     description: str = Field(min_length=1, max_length=500)
+    parameters: ActionParameters
     riskLevel: RiskLevel
     reversible: bool
     costCents: int = Field(ge=0)
     confidence: float = Field(ge=0, le=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_plan_per_turn(cls, value: object) -> object:
+        """Refuse a batch of plans; a split purchase is one purchase, not several."""
+        if isinstance(value, list):
+            raise ValueError("action planning returns one plan, never a split purchase")
+        return value
+
+    @model_validator(mode="after")
+    def _parameters_match_the_category(self) -> ActionPlanDraft:
+        """Pair each category with its parameter shape and target service."""
+        if self.category == "messaging":
+            if not isinstance(self.parameters, MessagingParameters):
+                raise ValueError("a messaging plan carries recipient, subject, and body")
+            if self.targetService != "email":
+                raise ValueError("a messaging plan targets the owner's email account")
+        elif self.category == "scheduling":
+            if not isinstance(self.parameters, SchedulingParameters):
+                raise ValueError("a scheduling plan carries the event details")
+            if self.targetService != "calendar":
+                raise ValueError("a scheduling plan targets the owner's calendar")
+        elif self.category == "purchase":
+            if not isinstance(self.parameters, PurchaseParameters):
+                raise ValueError("a purchase plan carries merchant, amountCents, and currency")
+            if self.targetService != "stripe":
+                raise ValueError("a purchase is paid through Stripe")
+            if self.costCents != self.parameters.amountCents:
+                raise ValueError("a purchase cost equals its amountCents")
+        else:
+            if not isinstance(self.parameters, DataShareParameters):
+                raise ValueError("a data share plan carries recipient, data, and purpose")
+            # A data share uses email, calendar, or no connected service; Stripe
+            # is the purchase rail only (FEAT-006).
+            if self.targetService == "stripe":
+                raise ValueError("a data share does not target Stripe")
+        return self
 
 
 class ToneDraft(_WireModel):

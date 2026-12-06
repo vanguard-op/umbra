@@ -14,8 +14,8 @@
       "feature": "FEAT-002"
     },
     "action_planning": {
-      "activeVersion": "v1",
-      "file": "action_planning/v1.md",
+      "activeVersion": "v2",
+      "file": "action_planning/v2.md",
       "responseModel": "ActionPlanDraft",
       "feature": "FEAT-006"
     },
