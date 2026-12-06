@@ -1,0 +1,139 @@
+# Staging load verification for NFR-001 (shadow reply generation) and NFR-003
+# (action execution), measured at the 2x concurrency docs/Umbra/nfr.md requires
+# before each release.
+#
+# The job needs a staging environment with synthetic data. It never reads a
+# production credential or production data: the environment label is pinned to
+# staging, the harness refuses a production-looking target host and any address
+# outside the reserved load domain, and every row it creates is namespaced by a
+# run id and removed at the end.
+#
+# Required environment configuration:
+#   vars.STAGING_API_URL                     staging gateway base URL (no secret)
+#   vars.STAGING_LOAD_CONNECTION_PROVIDER    google or microsoft (optional)
+#   secrets.UMBRA_LOAD_DATABASE_URL          staging synthetic-database URL
+#   secrets.UMBRA_LOAD_REDIS_URL             staging session-cache URL
+#   secrets.UMBRA_LOAD_CONNECTION_TOKEN_REF  staging test-mode vault reference
+#                                            for NFR-003 (optional when the
+#                                            owners already hold a connection)
+name: Staging load
+
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "Concurrency multiplier; 2 is the NFR verification rule"
+        required: true
+        default: "2"
+        type: choice
+        options: ["1", "2"]
+      duration_minutes:
+        description: "Measured window per scenario"
+        required: true
+        default: "10"
+      scenarios:
+        description: "Comma-separated: nfr001,nfr003"
+        required: true
+        default: "nfr001,nfr003"
+  workflow_call:
+    inputs:
+      scale:
+        required: false
+        default: "2"
+        type: string
+      duration_minutes:
+        required: false
+        default: "10"
+        type: string
+      scenarios:
+        required: false
+        default: "nfr001,nfr003"
+        type: string
+    secrets:
+      UMBRA_LOAD_DATABASE_URL:
+        required: true
+      UMBRA_LOAD_REDIS_URL:
+        required: true
+      UMBRA_LOAD_CONNECTION_TOKEN_REF:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never cancel a load run halfway: the synthetic dataset is cleaned up in the
+  # harness's finally block, and two runs against the same staging stack would
+  # measure each other.
+  group: staging-load-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: NFR-001 and NFR-003 at declared scale
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: staging
+    env:
+      UMBRA_LOAD_BASE_URL: ${{ vars.STAGING_API_URL }}
+      UMBRA_LOAD_ENVIRONMENT: staging
+      UMBRA_LOAD_SCALE: ${{ inputs.scale }}
+      UMBRA_LOAD_DURATION_MINUTES: ${{ inputs.duration_minutes }}
+      UMBRA_LOAD_SCENARIOS: ${{ inputs.scenarios }}
+      UMBRA_LOAD_REPORT_DIR: ${{ github.workspace }}/../umbra-load-report
+      UMBRA_LOAD_DATABASE_URL: ${{ secrets.UMBRA_LOAD_DATABASE_URL }}
+      UMBRA_LOAD_REDIS_URL: ${{ secrets.UMBRA_LOAD_REDIS_URL }}
+      UMBRA_LOAD_CONNECTION_TOKEN_REF: ${{ secrets.UMBRA_LOAD_CONNECTION_TOKEN_REF }}
+      UMBRA_LOAD_CONNECTION_PROVIDER: ${{ vars.STAGING_LOAD_CONNECTION_PROVIDER }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.12.15
+          python-version: 3.14.3
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-packages --locked
+
+      - name: Check the harness's own accounting
+        run: uv run pytest tests/performance
+
+      - name: Verify the staging inputs are present and non-production
+        env:
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+        run: |
+          set -euo pipefail
+          for name in UMBRA_LOAD_BASE_URL UMBRA_LOAD_DATABASE_URL UMBRA_LOAD_REDIS_URL; do
+            value="${!name:-}"
+            if [ -z "${value}" ]; then
+              echo "::error::${name} is not configured for the staging environment."
+              exit 1
+            fi
+          done
+          case "${UMBRA_LOAD_BASE_URL}" in
+            *prod*|*production*|*live*)
+              echo "::error::The load target looks like a production host; refusing."
+              exit 1
+              ;;
+          esac
+          echo "Staging load target validated: ${UMBRA_LOAD_BASE_URL}"
+
+      - name: Run the staging load harness
+        run: uv run python -m tests.performance.load_harness.runner run
+
+      - name: Publish the report to the job summary
+        if: always()
+        run: |
+          if [ -f "${UMBRA_LOAD_REPORT_DIR}/report.md" ]; then
+            cat "${UMBRA_LOAD_REPORT_DIR}/report.md" >>"${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload the measured report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: umbra-load-${{ github.run_id }}
+          path: ${{ env.UMBRA_LOAD_REPORT_DIR }}
+          if-no-files-found: warn
+          retention-days: 30
