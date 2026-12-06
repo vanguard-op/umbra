@@ -133,6 +133,17 @@ class ProviderAdapter(Protocol):
         scopes: tuple[str, ...],
     ) -> str: ...
 
+    async def begin_authorization(
+        self,
+        *,
+        state: str,
+        code_challenge: str,
+        redirect_uri: str,
+        scopes: tuple[str, ...],
+    ) -> str:
+        """Return the consent URL, creating a hosted session first when needed."""
+        ...
+
     async def exchange_code(
         self,
         *,
@@ -151,6 +162,7 @@ class ProviderAdapter(Protocol):
         category: str,
         parameters: Mapping[str, Any],
         access_token: str,
+        idempotency_key: str | None = None,
     ) -> ProviderExecution: ...
 
     async def undo(
@@ -159,7 +171,17 @@ class ProviderAdapter(Protocol):
         category: str,
         external_reference: str,
         access_token: str,
+        idempotency_key: str | None = None,
     ) -> ProviderUndo: ...
+
+    async def authentication_handoff(
+        self,
+        *,
+        external_reference: str,
+        access_token: str,
+    ) -> ProviderExecution:
+        """Return the provider-hosted step for an execution awaiting owner action."""
+        ...
 
     async def verify_webhook(self, *, raw_body: bytes, signature: str | None) -> bool: ...
 
@@ -187,6 +209,45 @@ class HttpAdapter:
             follow_redirects=False,
         )
 
+    def authorization_url(
+        self,
+        *,
+        state: str,
+        code_challenge: str,
+        redirect_uri: str,
+        scopes: tuple[str, ...],
+    ) -> str:
+        raise NotImplementedError
+
+    async def begin_authorization(
+        self,
+        *,
+        state: str,
+        code_challenge: str,
+        redirect_uri: str,
+        scopes: tuple[str, ...],
+    ) -> str:
+        """Default consent start for a provider whose URL needs no server call."""
+        return self.authorization_url(
+            state=state,
+            code_challenge=code_challenge,
+            redirect_uri=redirect_uri,
+            scopes=scopes,
+        )
+
+    async def authentication_handoff(
+        self,
+        *,
+        external_reference: str,
+        access_token: str,
+    ) -> ProviderExecution:
+        """A provider without an owner-authentication step has nothing to resume."""
+        raise ProviderCallError(
+            code="unsupported_action",
+            detail="This provider has no authentication step.",
+            retryable=False,
+        )
+
     async def _request(
         self,
         method: str,
@@ -195,6 +256,7 @@ class HttpAdapter:
         headers: Mapping[str, str] | None = None,
         data: Mapping[str, str] | None = None,
         json: Any | None = None,
+        accept_statuses: frozenset[int] | None = None,
     ) -> httpx.Response:
         try:
             async with self._client() as client:
@@ -223,6 +285,8 @@ class HttpAdapter:
                 detail="The provider returned an unexpected redirect.",
                 retryable=False,
             )
+        if accept_statuses is not None and response.status_code in accept_statuses:
+            return response
         if response.status_code == 429 or response.status_code >= 500:
             raise ProviderCallError(
                 code="provider_unavailable",

@@ -50,6 +50,11 @@ os.environ.setdefault(
 os.environ.setdefault(
     "CONNECTOR_MICROSOFT_WEBHOOK_CLIENT_STATE", "microsoft-client-state"
 )
+os.environ.setdefault("CONNECTOR_STRIPE_SECRET_KEY", "sk_test_stripe-secret")
+os.environ.setdefault("CONNECTOR_STRIPE_WEBHOOK_SECRET", "whsec_test-stripe-webhook")
+os.environ.setdefault(
+    "CONNECTOR_STRIPE_REDIRECT_URI", "https://connector.internal/oauth/stripe/callback"
+)
 os.environ.setdefault(
     "CONNECTOR_ALLOWED_RETURN_URLS",
     "http://localhost:3000,http://localhost:8080,umbra://connections",
@@ -245,6 +250,21 @@ class StubAdapter:
             f"&scope={'%20'.join(scopes)}"
         )
 
+    async def begin_authorization(
+        self,
+        *,
+        state: str,
+        code_challenge: str,
+        redirect_uri: str,
+        scopes: tuple[str, ...],
+    ) -> str:
+        return self.authorization_url(
+            state=state,
+            code_challenge=code_challenge,
+            redirect_uri=redirect_uri,
+            scopes=scopes,
+        )
+
     async def exchange_code(
         self,
         *,
@@ -269,6 +289,7 @@ class StubAdapter:
         category: str,
         parameters: dict[str, Any],
         access_token: str,
+        idempotency_key: str | None = None,
     ) -> ProviderExecution:
         return ProviderExecution(status="executed", reversible=True)
 
@@ -278,8 +299,22 @@ class StubAdapter:
         category: str,
         external_reference: str,
         access_token: str,
+        idempotency_key: str | None = None,
     ) -> ProviderUndo:
         return ProviderUndo(status="undone")
+
+    async def authentication_handoff(
+        self,
+        *,
+        external_reference: str,
+        access_token: str,
+    ) -> ProviderExecution:
+        return ProviderExecution(
+            status="authenticating",
+            external_reference=external_reference,
+            authentication_url="https://provider.example/authenticate",
+            authentication_expires_at=utcnow(),
+        )
 
     async def verify_webhook(self, *, raw_body: bytes, signature: str | None) -> bool:
         if signature is None:

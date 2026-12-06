@@ -7,6 +7,8 @@ here (services/connectors/AGENTS.md).
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 import httpx
 
 from app.config import Settings
@@ -14,6 +16,7 @@ from app.db.models import ConnectionProvider
 from app.providers.base import ProviderAdapter, ProviderRuntime
 from app.providers.google import GoogleAdapter
 from app.providers.microsoft import MicrosoftAdapter
+from app.providers.stripe import StripeAdapter
 
 
 class ProviderRegistry:
@@ -47,6 +50,12 @@ class ProviderRegistry:
                 client_state=settings.microsoft_webhook_client_state,
                 runtime=runtime,
             ),
+            ConnectionProvider.STRIPE.value: StripeAdapter(
+                settings.provider_credentials(ConnectionProvider.STRIPE.value),
+                webhook_secret=settings.stripe_webhook_secret,
+                return_url=_browser_return_url(settings.return_url_allowlist),
+                runtime=runtime,
+            ),
         }
 
     def get(self, provider: str) -> ProviderAdapter | None:
@@ -60,6 +69,19 @@ class ProviderRegistry:
 
     def providers(self) -> tuple[str, ...]:
         return tuple(self._adapters)
+
+
+def _browser_return_url(allowlist: tuple[str, ...]) -> str | None:
+    """Return the first web client origin a Stripe hosted step can redirect to.
+
+    Stripe requires an http(s) return target to produce a hosted
+    authentication step. The deployment's consent return allowlist names the
+    trusted client origins, so the first web origin is the owner's client.
+    """
+    for entry in allowlist:
+        if urlsplit(entry).scheme in {"http", "https"}:
+            return entry
+    return None
 
 
 __all__ = ["ProviderRegistry"]

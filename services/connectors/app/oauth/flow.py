@@ -111,12 +111,26 @@ class OAuthFlow:
             code_verifier=verifier,
             scopes=scopes,
         )
-        authorization_url = adapter.authorization_url(
-            state=state,
-            code_challenge=challenge,
-            redirect_uri=credentials.redirect_uri,
-            scopes=scopes,
-        )
+        try:
+            authorization_url = await _begin_authorization(
+                adapter,
+                state=state,
+                code_challenge=challenge,
+                redirect_uri=credentials.redirect_uri,
+                scopes=scopes,
+            )
+        except ProviderCallError as exc:
+            # A hosted consent session is created at consent time (Stripe). A
+            # provider refusal leaves no grant and no state worth keeping.
+            logger.warning(
+                "connection authorization start failed",
+                extra={"provider": provider},
+            )
+            raise ProblemError(
+                status=503,
+                code="provider_unavailable",
+                detail="The provider could not start the connection.",
+            ) from exc
         logger.info(
             "connection authorization started",
             extra={"provider": provider},
@@ -238,6 +252,36 @@ class OAuthFlow:
                 connection_id=connection.id,
             ),
         )
+
+
+async def _begin_authorization(
+    adapter,
+    *,
+    state: str,
+    code_challenge: str,
+    redirect_uri: str,
+    scopes: tuple[str, ...],
+) -> str:
+    """Start consent, using a hosted session when the adapter provides one.
+
+    Google and Microsoft build the URL from the request. Stripe needs a
+    server-side setup session, so its adapter overrides `begin_authorization`.
+    An older adapter without the hook still works through `authorization_url`.
+    """
+    starter = getattr(adapter, "begin_authorization", None)
+    if starter is not None:
+        return await starter(
+            state=state,
+            code_challenge=code_challenge,
+            redirect_uri=redirect_uri,
+            scopes=scopes,
+        )
+    return adapter.authorization_url(
+        state=state,
+        code_challenge=code_challenge,
+        redirect_uri=redirect_uri,
+        scopes=scopes,
+    )
 
 
 def _code_challenge(verifier: str) -> str:
