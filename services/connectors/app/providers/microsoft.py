@@ -159,6 +159,7 @@ class MicrosoftAdapter(HttpAdapter):
         category: str,
         parameters: Mapping[str, Any],
         access_token: str,
+        idempotency_key: str | None = None,
     ) -> ProviderExecution:
         headers = {"Authorization": f"Bearer {access_token}"}
         if category == "messaging":
@@ -207,6 +208,7 @@ class MicrosoftAdapter(HttpAdapter):
         category: str,
         external_reference: str,
         access_token: str,
+        idempotency_key: str | None = None,
     ) -> ProviderUndo:
         if category == "scheduling":
             await self._request(

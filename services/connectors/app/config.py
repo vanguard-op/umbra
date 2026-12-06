@@ -78,6 +78,16 @@ class Settings(BaseSettings):
     microsoft_client_secret: SecretStr | None = None
     microsoft_redirect_uri: str | None = Field(default=None, max_length=2048)
 
+    # Stripe is the purchase rail (FEAT-006, NFR-039). Consent is a hosted
+    # payment-method setup rather than an OAuth code exchange, so there is no
+    # client identifier: the platform secret key creates the setup session and
+    # later charges and refunds the saved payment method. The webhook signing
+    # secret verifies Stripe-Signature over the raw body. Card data never enters
+    # the process, so no card value is configured here.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_redirect_uri: str | None = Field(default=None, max_length=2048)
+
     # Google Pub/Sub authenticates a push request with an OIDC JWT signed by a
     # Google service account. The connector validates the token's issuer,
     # audience, expiry, and signature against Google's published keys. The
@@ -139,7 +149,7 @@ class Settings(BaseSettings):
     def _validate_vault_url(cls, value: str) -> str:
         return _https_or_local(value, "CONNECTOR_VAULT_URL")
 
-    @field_validator("google_redirect_uri", "microsoft_redirect_uri")
+    @field_validator("google_redirect_uri", "microsoft_redirect_uri", "stripe_redirect_uri")
     @classmethod
     def _validate_redirect_uri(cls, value: str | None) -> str | None:
         if value is None:
@@ -200,6 +210,16 @@ class Settings(BaseSettings):
                 client_id=self.microsoft_client_id,
                 client_secret=self.microsoft_client_secret,
                 redirect_uri=self.microsoft_redirect_uri,
+            )
+        if provider == "stripe":
+            if self.stripe_secret_key is None or not self.stripe_redirect_uri:
+                return None
+            # Stripe has no OAuth client identifier; the field is unused by the
+            # adapter and never sent to Stripe.
+            return ProviderCredentials(
+                client_id="stripe",
+                client_secret=self.stripe_secret_key,
+                redirect_uri=self.stripe_redirect_uri,
             )
         return None
 
