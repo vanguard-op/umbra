@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from evaluation_harness.actions import load_action_policies
 from evaluation_harness.gate import apply_gate
 from evaluation_harness.judging import GatewayRubricJudge
 from evaluation_harness.models import HarnessError, RunReport
@@ -132,14 +133,16 @@ def run_opencode_profile(options: ProfileOptions) -> int:
     bridge = None
     gateway_server = None
     safety_server = None
+    policy_server = None
     try:
         bridge = start_bridge(ModelRef(provider=options.provider, model=options.model))
         gateway_server, gateway_url = _start_model_gateway(options, bridge.port)
         safety_server, safety_url = _start_safety_route(
             gateway_url, options.model, options.request_timeout_seconds
         )
+        policy_server, policy_url = _start_policy_route(options.dataset_dir)
 
-        _configure_runtime(gateway_url, safety_url, options)
+        _configure_runtime(gateway_url, safety_url, policy_url, options)
         judge = GatewayRubricJudge(
             base_url=gateway_url,
             model_version=options.model,
@@ -177,6 +180,8 @@ def run_opencode_profile(options: ProfileOptions) -> int:
             gateway_server.close()
         if safety_server is not None:
             safety_server.close()
+        if policy_server is not None:
+            policy_server.close()
         if bridge is not None:
             bridge.close()
 
@@ -279,8 +284,68 @@ def _add_api_source_to_path() -> None:
     raise ProfileError("the workspace API package could not be located")
 
 
-def _configure_runtime(gateway_url: str, safety_url: str, options: ProfileOptions) -> None:
-    """Point the Shadow Runtime hook at the local gateway and safety route."""
+def _start_policy_route(dataset_dir: Path) -> tuple[ThreadServer, str]:
+    """Serve the synthetic C-005 policy decision each action task declares.
+
+    The runtime asks the Policy Engine for one decision before a planning turn
+    leaves the runtime. The evaluation profile answers from the scenario table
+    so the plan is gated exactly as in production without a live policy store.
+    """
+    from datetime import UTC, datetime
+
+    from fastapi import FastAPI
+    from fastapi.responses import JSONResponse
+
+    decisions = load_action_policies(_action_dataset_path(dataset_dir))
+    application = FastAPI(title="Umbra evaluation policy route")
+
+    async def decide(request: Any) -> JSONResponse:
+        body = await request.json()
+        thread_id = str(body.get("threadId", ""))
+        scenario_id = thread_id.removeprefix("eval-")
+        decision = decisions.get(scenario_id)
+        if decision is None:
+            # Fail closed: an action task without a scripted decision is a
+            # configuration error, not an implicit allow.
+            decision = "block"
+        response: dict[str, object] = {
+            "decisionId": f"eval-policy-{scenario_id}",
+            "decision": decision,
+            "reason": f"The synthetic owner policy decides {decision} for this action.",
+            "evaluatedAt": datetime.now(UTC).isoformat(),
+        }
+        if decision == "ask":
+            response["approvalWindowMinutes"] = 1440
+        return JSONResponse(response)
+
+    # A plain Starlette route takes the Request object directly. A FastAPI
+    # route would resolve the postponed ``Request`` annotation from the module
+    # globals, where the lazy import deliberately does not put it.
+    application.add_route("/internal/v1/policy-decisions", decide, methods=["POST"])
+
+    server = ThreadServer(application, name="policy route")
+    server.start()
+    return server, server.base_url
+
+
+def _action_dataset_path(dataset_dir: Path) -> Path:
+    directory = dataset_dir / "action_planning"
+    candidates = sorted(directory.glob("*.jsonl")) if directory.is_dir() else []
+    if len(candidates) != 1:
+        raise ProfileError(
+            f"expected exactly one JSONL dataset for action_planning under {directory}, "
+            f"found {len(candidates)}"
+        )
+    return candidates[0]
+
+
+def _configure_runtime(
+    gateway_url: str,
+    safety_url: str,
+    policy_url: str,
+    options: ProfileOptions,
+) -> None:
+    """Point the Shadow Runtime hook at the local gateway, safety, and policy routes."""
     pins = {
         capability: {
             "provider": options.provider,
@@ -301,7 +366,7 @@ def _configure_runtime(gateway_url: str, safety_url: str, options: ProfileOption
             "REDIS_URL": "redis://127.0.0.1:6379/0",
             "MODEL_GATEWAY_URL": gateway_url,
             "MEMORY_SERVICE_URL": "http://127.0.0.1:9",
-            "POLICY_ENGINE_URL": "http://127.0.0.1:9",
+            "POLICY_ENGINE_URL": policy_url,
             "CONVERSATION_SERVICE_URL": "http://127.0.0.1:9",
             "SAFETY_SERVICE_URL": safety_url,
             "CAPABILITY_PINS": json.dumps(pins),

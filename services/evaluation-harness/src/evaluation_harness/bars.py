@@ -1,4 +1,4 @@
-"""Read the judged bars from the product specification (NFR-022, NFR-023, NFR-025).
+"""Read the judged bars from the product specification (NFR-022 to NFR-025).
 
 Thresholds, metrics, and declared sample sizes are specification values, not
 harness constants. The runner reads them from ``docs/Umbra/nfr.md`` so a change
@@ -12,11 +12,12 @@ from pathlib import Path
 
 from evaluation_harness.models import Bar, HarnessError
 
-# The three bars Phase 1 ships. NFR-024 (action planning) belongs to the next
-# phase and is intentionally not wired into a suite here.
+# The four judged bars the harness runs. NFR-024 action planning ships with
+# Public Launch; the other three cover the Phase 1 capabilities.
 SUITE_BARS: dict[str, str] = {
     "memory_precision": "NFR-022",
     "conversation_policy": "NFR-023",
+    "action_planning": "NFR-024",
     "safety_recall": "NFR-025",
 }
 

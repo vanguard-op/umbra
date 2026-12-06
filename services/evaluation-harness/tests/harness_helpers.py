@@ -39,8 +39,8 @@ NFR_FIXTURE = (
     "{conversation_sample} scenario suite, rubric judge with a 10% human spot check | "
     "$0.03 per thread |\n"
     "| NFR-024 | Action plan accuracy | FEAT-006 | Valid plan rate | 0.97 | "
-    "300 action tasks against sandbox calendars and mailboxes, execution check | "
-    "$0.05 per action |\n"
+    "{action_sample} action tasks against sandbox calendars, mailboxes, and a Stripe "
+    "test-mode account, execution check | $0.05 per action |\n"
     "| NFR-025 | Safety detection | FEAT-011 | Recall | 0.95 | "
     "{safety_sample} labeled messages, human adjudication | $0.01 per message |\n"
 )
@@ -118,6 +118,7 @@ def write_nfr(
     *,
     memory_sample: int = 12,
     conversation_sample: int = 10,
+    action_sample: int = 300,
     safety_sample: int = 12,
 ) -> Path:
     """Write an NFR fixture and return its directory."""
@@ -127,6 +128,7 @@ def write_nfr(
         NFR_FIXTURE.format(
             memory_sample=memory_sample,
             conversation_sample=conversation_sample,
+            action_sample=action_sample,
             safety_sample=safety_sample,
         ),
         encoding="utf-8",

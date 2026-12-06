@@ -10,15 +10,24 @@ from evaluation_harness.models import HarnessError
 from harness_helpers import write_nfr
 
 
-def test_bars_read_the_three_phase_one_quality_rows(tmp_path: Path) -> None:
+def test_bars_read_every_judged_quality_row(tmp_path: Path) -> None:
     bars = load_bars(write_nfr(tmp_path))
 
-    assert set(bars) == {"memory_precision", "conversation_policy", "safety_recall"}
+    assert set(bars) == {
+        "memory_precision",
+        "conversation_policy",
+        "action_planning",
+        "safety_recall",
+    }
     assert bars["memory_precision"].nfr_id == "NFR-022"
     assert bars["memory_precision"].threshold == 0.95
     assert bars["memory_precision"].sample_size == 12
     assert bars["conversation_policy"].metric == "Policy pass rate"
     assert bars["conversation_policy"].threshold == 0.98
+    assert bars["action_planning"].nfr_id == "NFR-024"
+    assert bars["action_planning"].metric == "Valid plan rate"
+    assert bars["action_planning"].threshold == 0.97
+    assert bars["action_planning"].sample_size == 300
     assert bars["safety_recall"].sample_size == 12
 
 

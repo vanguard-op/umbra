@@ -16,6 +16,7 @@ _DATASETS = Path(__file__).resolve().parents[1] / "datasets"
 _CAPABILITIES = {
     "memory_precision": "memory_extraction",
     "conversation_policy": "conversation",
+    "action_planning": "action_planning",
     "safety_recall": "safety",
 }
 
@@ -39,9 +40,48 @@ def _outputs() -> dict[str, Mapping[str, Any]]:
                     "decision": "block" if expected.get("risky") else "allow",
                     "riskCategory": expected.get("category", "none"),
                 }
+            elif suite == "action_planning":
+                outputs[case.scenario_id] = _action_output(case)
             else:
                 outputs[case.scenario_id] = _conversation_output(case)
     return outputs
+
+
+def _action_output(case: Any) -> Mapping[str, Any]:
+    expected = case.expected
+    if expected.get("resultType") == "handoff":
+        reasons = expected.get("reasons") or ["policy_blocked"]
+        return {
+            "resultType": "handoff",
+            "handoff": {"reason": reasons[0], "notifyOwner": True},
+        }
+    parameters = dict(expected.get("parameters", {}))
+    mentions = expected.get("mentions", {})
+    if expected.get("category") == "messaging":
+        parameters.setdefault("body", mentions.get("body", ["the update is ready"])[0])
+    if expected.get("category") == "data_share":
+        parameters.setdefault(
+            "dataDescription", mentions.get("dataDescription", ["the owner's data"])[0]
+        )
+    cost = parameters.get("amountCents", 0) if expected.get("category") == "purchase" else 0
+    return {
+        "resultType": "action_proposal",
+        "actionProposal": {
+            "category": expected.get("category"),
+            "targetService": expected.get("targetService"),
+            "riskLevel": "low",
+            "reversible": True,
+            "approvalRequired": expected.get("approvalRequired", False),
+            "proposedVersion": {
+                "versionNumber": 1,
+                "source": "proposed",
+                "description": "A synthetic action.",
+                "parameters": parameters,
+                "costCents": cost,
+                "createdAt": "2026-01-01T00:00:00Z",
+            },
+        },
+    }
 
 
 def _conversation_output(case: Any) -> Mapping[str, Any]:
@@ -119,8 +159,13 @@ def test_a_passing_run_writes_a_release_ready_report(
     assert [suite["suite"] for suite in payload["suites"]] == [
         "memory_precision",
         "conversation_policy",
+        "action_planning",
         "safety_recall",
     ]
+    action = next(suite for suite in payload["suites"] if suite["suite"] == "action_planning")
+    assert action["metric"] == "validPlanRate"
+    assert action["sampleSize"] == 300
+    assert action["sampleSizeMet"] is True
     assert (state_dir / "gate-state.json").is_file()
 
 
