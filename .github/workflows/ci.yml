@@ -118,6 +118,25 @@ jobs:
       - name: Test
         run: uv run pytest
 
+  connectors:
+    name: Connector sync, lint, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --all-packages --locked
+      - name: Lint
+        run: uv run ruff check services/connectors
+      - name: Test
+        working-directory: services/connectors
+        run: uv run pytest
+
   api-integration:
     name: Compose-backed API acceptance
     runs-on: ubuntu-latest
