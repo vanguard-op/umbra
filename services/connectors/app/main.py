@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from redis.asyncio import Redis
 
+from app.api.actions import router as actions_router
 from app.api.connections import router as connections_router
 from app.api.health import router as health_router
 from app.api.oauth import router as oauth_router
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(oauth_router)
     app.include_router(connections_router)
+    app.include_router(actions_router)
     app.include_router(webhooks_router)
     return app
 

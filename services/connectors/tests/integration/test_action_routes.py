@@ -13,7 +13,6 @@ import pytest
 from conftest import StubAdapter, connection_record
 
 from app.actions.executor import ActionExecutor
-from app.api.actions import router as actions_router
 from app.providers.base import (
     CapabilitySpec,
     ProviderExecution,
@@ -90,10 +89,8 @@ def recording(harness, provider: str = "google", capabilities=None) -> CountingA
 
 @pytest.fixture
 def action_harness(harness):
-    """Serve the execution routes on the harness app with a shared executor."""
-    app = harness.client.app
-    app.include_router(actions_router)
-    app.state.action_executor = ActionExecutor(
+    """Point the app's mounted execution routes at the harness executor."""
+    harness.client.app.state.action_executor = ActionExecutor(
         connections=harness.connections,
         vault=harness.vault,
         registry=harness.registry,
@@ -233,6 +230,20 @@ def test_authentication_returns_the_hosted_step(action_harness):
     assert response.json()["authenticationUrl"].startswith("https://")
     assert response.json()["expiresAt"]
     assert adapter.calls == 0
+
+
+def test_the_mounted_app_composes_its_own_executor(action_harness):
+    recording(action_harness)
+    seed(action_harness, connection_record(scopes="mail.send"))
+    del action_harness.client.app.state.action_executor
+
+    response = action_harness.client.post(
+        "/internal/v1/executions", json=EXECUTION
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "executed"
+    assert action_harness.client.app.state.action_executor is not None
 
 
 def test_openapi_exposes_the_execution_paths(action_harness):

@@ -331,8 +331,9 @@ def _token_bundle(
 
 def _event_payload(parameters: Mapping[str, Any]) -> dict[str, Any]:
     title = _required(parameters, "title")
-    start = _required(parameters, "start")
-    end = _required(parameters, "end")
+    # The action carries the contract's scheduling names (Action.json).
+    start = _required(parameters, "startsAt")
+    end = _required(parameters, "endsAt")
     payload: dict[str, Any] = {
         "subject": title,
         "start": {"dateTime": start, "timeZone": "UTC"},

@@ -77,12 +77,14 @@ async def test_send_mail_posts_the_graph_message_shape():
     assert result.external_reference is None
 
 
-async def test_calendar_event_create_and_delete():
+async def test_calendar_event_translates_the_contract_scheduling_parameters():
     calls: list[tuple[str, str]] = []
+    captured: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append((request.method, request.url.path))
         if request.method == "POST":
+            captured["payload"] = json.loads(request.content)
             return httpx.Response(201, json={"id": "event-1"})
         return httpx.Response(204)
 
@@ -91,8 +93,8 @@ async def test_calendar_event_create_and_delete():
         category="scheduling",
         parameters={
             "title": "Coffee",
-            "start": "2027-01-01T10:00:00Z",
-            "end": "2027-01-01T11:00:00Z",
+            "startsAt": "2027-01-01T10:00:00Z",
+            "endsAt": "2027-01-01T11:00:00Z",
             "participants": ["friend@example.com"],
         },
         access_token="access",
@@ -102,6 +104,16 @@ async def test_calendar_event_create_and_delete():
     )
 
     assert execution.external_reference == "event-1"
+    # Action.json names the scheduling values startsAt/endsAt; the Graph payload
+    # is the vendor shape the adapter owns.
+    assert captured["payload"] == {
+        "subject": "Coffee",
+        "start": {"dateTime": "2027-01-01T10:00:00Z", "timeZone": "UTC"},
+        "end": {"dateTime": "2027-01-01T11:00:00Z", "timeZone": "UTC"},
+        "attendees": [
+            {"emailAddress": {"address": "friend@example.com"}, "type": "required"}
+        ],
+    }
     assert undo.status == "undone"
     assert calls == [
         ("POST", "/v1.0/me/events"),
