@@ -50,12 +50,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # One simulator per declared device class. These are the handsets the
-          # macos-26 image ships; their widths fall in the same mobile and
-          # tablet token classes as the design's reference targets.
+          # One simulator per declared device class. The first name is the
+          # preferred handset; the rest are fallbacks in case the runner image
+          # drops it. The boot step falls back to any device of the same kind.
           - device: iPhone 17 Pro
+            fallbacks: iPhone 17, iPhone Air, iPhone 16e
+            kind: iPhone
             artifact: ios-sweep-iphone
           - device: iPad Pro 11-inch (M5)
+            fallbacks: iPad Pro 13-inch (M5), iPad Air 11-inch (M4), iPad (A16)
+            kind: iPad
             artifact: ios-sweep-ipad
     defaults:
       run:
@@ -81,47 +85,73 @@ jobs:
           pub-cache: true
       - name: Install dependencies
         run: flutter pub get
-      - name: Boot the ${{ matrix.device }} simulator
+      - name: Boot a simulator for this device class
         id: simulator
         env:
-          DEVICE_NAME: ${{ matrix.device }}
+          DEVICE_NAMES: "${{ matrix.device }}, ${{ matrix.fallbacks }}"
+          DEVICE_KIND: ${{ matrix.kind }}
         run: |
           set -euo pipefail
           xcrun simctl list devices available -j > "${RUNNER_TEMP}/simulators.json"
-          UDID="$(python3 - "${RUNNER_TEMP}/simulators.json" <<'PY'
+          SELECTED="$(python3 - "${RUNNER_TEMP}/simulators.json" <<'PY'
           import json
           import os
           import re
           import sys
 
           path = sys.argv[1]
-          wanted = os.environ["DEVICE_NAME"]
+          preferred = [
+              item.strip()
+              for item in os.environ.get("DEVICE_NAMES", "").split(",")
+              if item.strip()
+          ]
+          kind = os.environ.get("DEVICE_KIND", "iPhone")
           devices = json.load(open(path, encoding="utf-8"))["devices"]
 
-          best = None
+          candidates = []
           for runtime, entries in devices.items():
               match = re.search(r"iOS-(\d+)-(\d+)", runtime)
               if match is None:
                   continue
               version = tuple(int(part) for part in match.groups())
               for entry in entries:
-                  if entry.get("name") != wanted or not entry.get("isAvailable", True):
+                  if not entry.get("isAvailable", True):
                       continue
-                  if best is None or version > best[0]:
-                      best = (version, entry["udid"])
+                  candidates.append((version, entry.get("name", ""), entry["udid"]))
 
-          if best is None:
-              available = sorted({item["name"] for group in devices.values() for item in group})
-              sys.exit(f"No available simulator named {wanted!r}. Available: {available}")
+          chosen = None
+          for wanted in preferred:
+              matches = [item for item in candidates if item[1] == wanted]
+              if matches:
+                  chosen = max(matches)
+                  break
 
-          print(best[1])
+          if chosen is None:
+              matches = [item for item in candidates if item[1].startswith(kind)]
+              if matches:
+                  chosen = max(matches)
+
+          if chosen is None:
+              available = sorted({item[1] for item in candidates})
+              sys.exit(
+                  f"No available {kind} simulator. Preferred: {preferred}. "
+                  f"Available: {available}"
+              )
+
+          print(chosen[2])
+          print(chosen[1])
           PY
           )"
-          echo "Simulator UDID: ${UDID}"
+          UDID="$(printf '%s\n' "${SELECTED}" | sed -n '1p')"
+          SIMULATOR_NAME="$(printf '%s\n' "${SELECTED}" | sed -n '2p')"
+          echo "Simulator: ${SIMULATOR_NAME} (${UDID})"
           xcrun simctl boot "${UDID}"
           open -a Simulator || true
           xcrun simctl bootstatus "${UDID}" -b
-          echo "UDID=${UDID}" >> "${GITHUB_ENV}"
+          {
+            echo "UDID=${UDID}"
+            echo "SIMULATOR_NAME=${SIMULATOR_NAME}"
+          } >> "${GITHUB_ENV}"
       - name: Build the simulator app without codesigning
         run: flutter build ios --simulator --no-codesign
       - name: Launch the app and run the screen sweep
@@ -141,7 +171,7 @@ jobs:
             echo "# iOS sweep environment (issue #325)"
             echo
             echo "Runner: ${ImageOS} ${ImageVersion}"
-            echo "Simulator: ${{ matrix.device }} (${UDID})"
+            echo "Simulator: ${SIMULATOR_NAME} (${UDID})"
             echo
             xcodebuild -version
             echo
