@@ -34,16 +34,17 @@ concurrency:
 env:
   # Pinned to the root AGENTS.md Stack table (Flutter 3.47.9 / Dart 3.13.7).
   FLUTTER_VERSION: 3.47.9
-  # Pinned Apple toolchain. Flutter 3.47.9 and the passkeys_doctor ->
-  # device_info_plus 13.3.0 plugin build against the iOS 26 SDK, so the sweep
-  # needs Xcode 26; a patch release within the 26.0 line is accepted.
-  XCODE_VERSION: "26.0"
+  # Pinned Apple toolchain. device_info_plus 13.3.0 (pulled in by
+  # passkeys_doctor) calls NSProcessInfo.isiOSAppOnVision, declared only in the
+  # iOS 26.1 SDK, so the sweep needs Xcode 26.1 or newer.
+  XCODE_VERSION: "26.1"
 
 jobs:
   simulator-sweep:
     name: Sweep ${{ matrix.device }}
-    # A macOS runner is the only host with xcodebuild and simctl.
-    runs-on: macos-15
+    # A macOS runner is the only host with xcodebuild and simctl. The macOS 26
+    # image carries the Xcode 26.1 SDK the iOS plugins build against.
+    runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
