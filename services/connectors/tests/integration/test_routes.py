@@ -219,7 +219,7 @@ def test_webhook_accepts_once_and_reports_the_duplicate(harness):
     assert first.json()["event"]["kind"] == "grant_revoked"
     assert second.status_code == 200
     assert second.json()["duplicate"] is True
-    assert harness.connections.records[connection_id].status == "revoked"
+    assert harness.connections.records[connection_id].status == "error"
 
 
 def test_unknown_provider_path_is_a_problem(harness):

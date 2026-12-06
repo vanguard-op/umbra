@@ -112,12 +112,14 @@ async def test_gmail_send_builds_a_raw_message():
     assert result.reversible is False
 
 
-async def test_calendar_create_and_undo_use_the_provider_reference():
+async def test_calendar_create_translates_the_contract_scheduling_parameters():
     calls: list[tuple[str, str]] = []
+    captured: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append((request.method, request.url.path))
         if request.method == "POST":
+            captured["payload"] = json.loads(request.content)
             return httpx.Response(200, json={"id": "event-1"})
         return httpx.Response(204)
 
@@ -126,8 +128,8 @@ async def test_calendar_create_and_undo_use_the_provider_reference():
         category="scheduling",
         parameters={
             "title": "Coffee",
-            "start": "2027-01-01T10:00:00Z",
-            "end": "2027-01-01T11:00:00Z",
+            "startsAt": "2027-01-01T10:00:00Z",
+            "endsAt": "2027-01-01T11:00:00Z",
             "participants": ["friend@example.com"],
             "location": "Cafe",
         },
@@ -141,6 +143,15 @@ async def test_calendar_create_and_undo_use_the_provider_reference():
 
     assert execution.external_reference == "event-1"
     assert execution.reversible is True
+    # Action.json names the scheduling values startsAt/endsAt; the provider
+    # payload is the vendor shape the adapter owns.
+    assert captured["payload"] == {
+        "summary": "Coffee",
+        "start": {"dateTime": "2027-01-01T10:00:00Z"},
+        "end": {"dateTime": "2027-01-01T11:00:00Z"},
+        "attendees": [{"email": "friend@example.com"}],
+        "location": "Cafe",
+    }
     assert undo.status == "undone"
     assert calls == [
         ("POST", "/calendar/v3/calendars/primary/events"),
