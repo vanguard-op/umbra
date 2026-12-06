@@ -1,4 +1,9 @@
-"""Android Digital Asset Links for native passkeys.
+"""Root-mounted well-known app association documents.
+
+This router is mounted at the application root by ``main.create_app`` and holds
+the platform association documents a native passkey ceremony needs. Android
+Digital Asset Links lives here; iOS Apple App Site Association is included from
+``apple_app_site_association.py`` so both share the single root mount.
 
 Google Play Services verifies that the app package and signing certificate are
 associated with the WebAuthn RP ID domain before it creates a passkey. The
@@ -10,7 +15,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.gateway.apple_app_site_association import router as apple_app_site_association_router
+
 router = APIRouter()
+router.include_router(apple_app_site_association_router)
 
 
 @router.get("/.well-known/assetlinks.json", include_in_schema=False)
