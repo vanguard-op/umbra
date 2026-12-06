@@ -13,7 +13,7 @@ conformance commands for those surfaces.
 |---|---|---|
 | Owner and Recipient API (`/v1`) | OpenAPI 3.1 | `api/openapi.yaml`, `api/paths/`, `api/components/` |
 | Admin API (`/v1/admin`) | OpenAPI 3.1 | `api/openapi.yaml`, `api/paths/`, `api/components/` |
-| Internal service boundaries | OpenAPI 3.1 | `api/C-003-*.yaml`, `api/C-004-*.yaml`, `api/C-005-*.yaml` |
+| Internal service boundaries | OpenAPI 3.1 | `api/C-003-*.yaml`, `api/C-004-*.yaml`, `api/C-005-*.yaml`, `api/C-006-*.yaml` |
 
 `schemas/<Entity>.json` holds the entity schemas emitted from `docs/Umbra/schema.md`. They are
 generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
@@ -27,3 +27,4 @@ generated: regenerate with `scaffold.mjs entities --emit` and never edit one by 
 | C-003 | Shadow Runtime turn | API Gateway and Conversation Service to the Shadow Runtime | Thread, Message, Connection, ShadowMemory, Action, PolicyRule | [C-003-shadow-runtime-turn.yaml](api/C-003-shadow-runtime-turn.yaml) |
 | C-004 | Model Gateway capability | Shadow Runtime to the Model Gateway | — | [C-004-model-gateway-capability.yaml](api/C-004-model-gateway-capability.yaml) |
 | C-005 | Shadow Runtime domain context | Shadow Runtime to the Conversation Service, Memory Service, Policy Engine, and Safety Service | Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, FriendGroup, FriendGroupMember, User | [C-005-shadow-runtime-domain-context.yaml](api/C-005-shadow-runtime-domain-context.yaml) |
+| C-006 | Connector Service | API Gateway and Action Executor to the Connector Service | User, Connection, Action | [C-006-connector-service.yaml](api/C-006-connector-service.yaml) |

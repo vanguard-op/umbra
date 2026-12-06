@@ -8,8 +8,9 @@ them. Optional entity properties are omitted from a response rather than sent as
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
@@ -37,8 +38,91 @@ class _ResponseModel(BaseModel):
         return data
 
 
+class _ParameterModel(BaseModel):
+    """The category payload shapes ``docs/Umbra/schema.md`` declares.
+
+    The Action schema selects one of these by category, and its properties are
+    the single source of every constraint. The models are also the merge check an
+    owner edit runs after applying its partial payload.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class MessagingParameters(_ParameterModel):
+    recipient: str = Field(max_length=320)
+    subject: str = Field(max_length=200)
+    body: str = Field(max_length=4000)
+
+
+class SchedulingParameters(_ParameterModel):
+    title: str = Field(max_length=200)
+    startsAt: datetime
+    endsAt: datetime
+    participants: list[str] = Field(min_length=1)
+    location: str | None = Field(default=None, max_length=300)
+
+
+class PurchaseParameters(_ParameterModel):
+    merchant: str = Field(max_length=120)
+    amountCents: int = Field(ge=1)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+
+
+class DataShareParameters(_ParameterModel):
+    recipient: str = Field(max_length=320)
+    dataDescription: str = Field(max_length=500)
+    purpose: str = Field(max_length=300)
+
+
+_PARAMETER_MODEL: dict[ActionClass, type[_ParameterModel]] = {
+    ActionClass.MESSAGING: MessagingParameters,
+    ActionClass.SCHEDULING: SchedulingParameters,
+    ActionClass.PURCHASE: PurchaseParameters,
+    ActionClass.DATA_SHARE: DataShareParameters,
+}
+
+# The fields each category carries. An owner edit naming a field outside its
+# category is refused instead of being stored in a payload the executor cannot
+# use (FEAT-007 edge case: an edit to a parameter the category does not carry).
+_PARAMETER_FIELDS: dict[ActionClass, frozenset[str]] = {
+    ActionClass.MESSAGING: frozenset({"recipient", "subject", "body"}),
+    ActionClass.SCHEDULING: frozenset(
+        {"title", "startsAt", "endsAt", "participants", "location"}
+    ),
+    ActionClass.PURCHASE: frozenset({"merchant", "amountCents", "currency"}),
+    ActionClass.DATA_SHARE: frozenset({"recipient", "dataDescription", "purpose"}),
+}
+
+
+def validate_parameters(
+    category: ActionClass, parameters: Mapping[str, object]
+) -> dict[str, Any]:
+    """Validate and normalize one category payload against its Action schema."""
+    model = _PARAMETER_MODEL[category]
+    return model.model_validate(dict(parameters)).model_dump(mode="json")
+
+
+def category_parameter_fields(category: ActionClass) -> frozenset[str]:
+    """Return the parameter names the Action's category carries."""
+    return _PARAMETER_FIELDS[category]
+
+
+class ActionVersionModel(BaseModel):
+    """One immutable Action plan snapshot (C-001 revision 11, FEAT-008)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    versionNumber: int = Field(ge=1)
+    source: Literal["proposed", "approved"]
+    description: str
+    parameters: dict[str, Any]
+    costCents: int
+    createdAt: datetime
+
+
 class ActionModel(_ResponseModel):
-    """One Action entity (C-001, Screen 16)."""
+    """One Action entity (C-001, Screens 15 and 16)."""
 
     id: str
     threadId: str
@@ -47,11 +131,18 @@ class ActionModel(_ResponseModel):
     category: ActionClass
     targetService: TargetService
     description: str
+    # The owner and approval responses always project these. They stay optional
+    # because the admin case projection (C-002) has not been revised to pass them
+    # yet; its typed response omits them instead of failing validation.
+    parameters: dict[str, Any] | None = None
     riskLevel: RiskLevel
     status: ActionStatus
     reversible: bool
     costCents: int
     externalReference: str | None = None
+    versions: list[ActionVersionModel] | None = Field(
+        default=None, min_length=1, max_length=2
+    )
     createdAt: datetime
     executedAt: datetime | None = None
 
@@ -82,11 +173,15 @@ class ApprovalListItem(_ResponseModel):
 
 
 class ApprovalDecision(_ResponseModel):
-    """The recorded decision, its action, and the action before an edit (C-001)."""
+    """The recorded decision and its action, carrying both versions on an edit.
+
+    Revision 11 withdraws the transport-only ``previousAction``: the proposed
+    version is durable in ``Action.versions``, and the action carries the values
+    currently in force (C-001 revision 11, FEAT-008).
+    """
 
     approval: ApprovalModel
     action: ActionModel
-    previousAction: ActionModel | None = None
 
 
 class ActionPage(BaseModel):
@@ -107,24 +202,69 @@ class ApprovalPage(BaseModel):
     nextCursor: str | None
 
 
-class ApprovalActionEdits(BaseModel):
-    """The Action parameters an approved decision may change (C-001, FEAT-007 AC3).
+class ApprovalParameterEdits(BaseModel):
+    """The category fields an approved decision may change (C-001 revision 11).
 
-    ``description`` carries the plan text, including the time, place, and
-    recipient, so it is how the owner changes the time; ``costCents`` is the
-    amount. Every other Action property is server-owned. At least one parameter
-    is required, and the contract validates the values against the Action schema.
+    Each property references the Action schema's own field, so the constraints
+    are not retyped. A supplied field replaces its proposed value; every
+    unmentioned field keeps its proposed value. The service rejects a field the
+    Action's category does not carry before merging.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    recipient: str | None = Field(default=None, max_length=320)
+    subject: str | None = Field(default=None, max_length=200)
+    body: str | None = Field(default=None, max_length=4000)
+    title: str | None = Field(default=None, max_length=200)
+    startsAt: datetime | None = None
+    endsAt: datetime | None = None
+    participants: list[str] | None = Field(default=None, min_length=1)
+    location: str | None = Field(default=None, max_length=300)
+    merchant: str | None = Field(default=None, max_length=120)
+    amountCents: int | None = Field(default=None, ge=1)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    dataDescription: str | None = Field(default=None, max_length=500)
+    purpose: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _rejects_explicit_null(cls, data: object) -> object:
+        if isinstance(data, dict) and any(value is None for value in data.values()):
+            raise ValueError("An edited parameter cannot be null.")
+        return data
+
+    @model_validator(mode="after")
+    def _requires_a_parameter(self) -> ApprovalParameterEdits:
+        if not self.model_fields_set:
+            raise ValueError("An edit must change at least one parameter.")
+        return self
+
+
+class ApprovalActionEdits(BaseModel):
+    """The Action plan an approved decision may change (C-001, FEAT-007 AC3).
+
+    ``description`` carries the plan text; ``parameters`` carries only the fields of
+    the Action's category that the owner changes. Every other Action property is
+    server-owned. At least one of the two is required.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     description: str | None = Field(default=None, max_length=500)
-    costCents: int | None = Field(default=None, ge=0)
+    parameters: ApprovalParameterEdits | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _rejects_explicit_null(cls, data: object) -> object:
+        if isinstance(data, dict) and any(value is None for value in data.values()):
+            raise ValueError("An edit cannot set description or parameters to null.")
+        return data
 
     @model_validator(mode="after")
     def _requires_an_editable_parameter(self) -> ApprovalActionEdits:
-        if self.description is None and self.costCents is None:
-            raise ValueError("An edit must change description or costCents.")
+        if self.description is None and self.parameters is None:
+            raise ValueError("An edit must change description or parameters.")
         return self
 
 
@@ -147,10 +287,18 @@ class DecideApprovalRequest(BaseModel):
 __all__ = [
     "ActionModel",
     "ActionPage",
+    "ActionVersionModel",
     "ApprovalActionEdits",
     "ApprovalDecision",
     "ApprovalListItem",
     "ApprovalModel",
     "ApprovalPage",
+    "ApprovalParameterEdits",
+    "DataShareParameters",
     "DecideApprovalRequest",
+    "MessagingParameters",
+    "PurchaseParameters",
+    "SchedulingParameters",
+    "category_parameter_fields",
+    "validate_parameters",
 ]

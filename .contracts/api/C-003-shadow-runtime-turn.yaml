@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: C-003 Shadow Runtime Turn
-  version: 1.1.0
+  version: 1.2.0
   summary: API Gateway and Conversation Service to the Shadow Runtime.
   description: |
     Internal HTTP/JSON boundary between the API Gateway and Conversation Service on one side and
@@ -12,6 +12,10 @@ info:
 
     The runtime reads thread content, memories, policy decisions, and safety classifications over
     the C-005 domain-context boundary; this request carries references rather than owner content.
+
+    An action-planning result carries the category parameters and the proposed immutable
+    ActionVersion the executor records as the Action's first version. A purchase names Stripe,
+    the merchant, the amount, and the currency; the runtime never executes the plan.
 
     Transport is HTTPS over the private service network with mutual TLS; the boundary is never
     exposed through the API gateway. Requests and responses are `application/json`, failures are
@@ -26,7 +30,11 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-003
-x-contract-status: frozen-revision-1
+x-contract-status: frozen-revision-2
+x-contract-revisions:
+  - revision: 2
+    settledBy: '#295'
+    summary: Carry the category Action.parameters and the proposed ActionVersion in the ActionProposal, so the executor records the exact plan the runtime planned (FEAT-006, FEAT-007, FEAT-008).
 x-contract-entities: [Thread, Message, Connection, ShadowMemory, Action, PolicyRule]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -41,6 +49,8 @@ x-contract-guarantees:
   - A repeated idempotency key returns the recorded result without a model call.
   - A model, safety, consent, or configuration failure returns a typed problem and never a fabricated reply.
   - A reply, action proposal, or handoff never bypasses the Policy Engine decision carried in the request context.
+  - An action proposal carries one proposed ActionVersion with versionNumber 1 and source proposed; the runtime never emits an approved version, and the executor records the snapshot as Action.versions[0].
+  - An action proposal carries the parameters its category defines; a purchase names Stripe, the merchant, the amount, and the currency, and a plan missing a required parameter or naming a different target service is rejected before it is persisted.
   - The runtime reads thread content, memories, policy decisions, and safety classifications only through a typed client; it writes no domain record.
 servers:
   - url: https://shadow-runtime.internal
@@ -265,24 +275,32 @@ components:
     ActionProposal:
       type: object
       additionalProperties: false
-      description: An Action-shaped proposal the runtime never executes; the Action Executor owns execution.
-      required: [category, targetService, description, riskLevel, reversible, costCents, approvalRequired]
+      description: |
+        An Action-shaped proposal the runtime never executes; the Action Executor owns execution.
+        The proposedVersion is the immutable plan snapshot the executor records as
+        Action.versions[0]: it carries the description, the category Action.parameters, and the
+        cost the owner sees. A purchase names Stripe, the merchant, the amount, and the currency.
+      required: [category, targetService, riskLevel, reversible, approvalRequired, proposedVersion]
       properties:
         category:
           $ref: '../schemas/Action.json#/properties/category'
         targetService:
           $ref: '../schemas/Action.json#/properties/targetService'
-        description:
-          $ref: '../schemas/Action.json#/properties/description'
         riskLevel:
           $ref: '../schemas/Action.json#/properties/riskLevel'
         reversible:
           $ref: '../schemas/Action.json#/properties/reversible'
-        costCents:
-          $ref: '../schemas/Action.json#/properties/costCents'
         approvalRequired:
           type: boolean
           description: Transport-only flag set when the Policy Engine returns `ask`; the Action Executor must wait for an Approval.
+        proposedVersion:
+          allOf:
+            - $ref: '../schemas/Action.json#/$defs/ActionVersion'
+          description: |
+            The proposed version the executor records as Action.versions[0]. versionNumber is 1
+            and source is proposed; the runtime never emits an approved version. Its parameters
+            are the category payload the executor validates and, for a purchase, the merchant,
+            amount, and currency it charges.
     Handoff:
       type: object
       additionalProperties: false

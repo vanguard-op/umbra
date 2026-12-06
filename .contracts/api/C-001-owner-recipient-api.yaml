@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-10
+x-contract-status: frozen-revision-11
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -32,6 +32,9 @@ x-contract-revisions:
   - revision: 10
     settledBy: '#286'
     summary: Add Stripe as a Connection.provider and Action.targetService for purchases and full refunds; the connection keeps only the opaque vault reference and no card or token data enters the contract (FEAT-006, Screens 14-16).
+  - revision: 11
+    settledBy: '#295'
+    summary: Project Action.parameters, Action.status.authenticating, and the durable Action.versions through every action and approval response; replace the cost edit field with category-parameter edits bound to the approval while keeping plan-text edits; add the Stripe-hosted authentication handoff; and withdraw previousAction because the proposed version now lives in Action.versions (FEAT-006, FEAT-007, FEAT-008, Screens 8, 15, 16, NFR-040).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -125,6 +128,8 @@ conventions:
     - PasskeyCredential.credentialId, publicKey, and signatureCounter are never returned; the owner device list exposes only the stable id, transports, createdAt, and lastUsedAt (NFR-013, NFR-019)
     - MessageHold.reviewedByUserId is never returned on the owner and recipient surface; a sender sees the hold identifier, category, severity, reason, status, and its timestamps, but never the reviewer's identity (FEAT-011, Screen 8)
     - MessageHold.severity is the only classifier score a sender sees; no raw score, token, or model detail beyond the entity's 0-to-1 severity reaches a client (FEAT-011)
+    - The Stripe authentication handoff URL is a transport-only capability secret, never logged, telemetered, or stored as Action.externalReference; no Stripe client secret, card data, or provider token reaches a client (NFR-039, NFR-040)
+    - Action.externalReference is the provider object reference; for a purchase it is the payment reference, never a refund reference or a credential
 
 guarantees:
   - Every write is validated against the declared schema before persistence (NFR-018)
@@ -145,9 +150,20 @@ guarantees:
   - Recording an attestation for a signed-in pending account sets User.ageAttestedAt, moves the account to active in the same session, and emits EVT-002 (FEAT-001, Screen 2)
   - The owner device list returns every registered PasskeyCredential's transports, registration time, and last-used time; a passkey that has never signed in reports its registration time as lastUsedAt (FEAT-001, NFR-019)
   - An Approval past Approval.expiresAt cannot be decided and is reported as expired (FEAT-007)
-  - An approved decision may edit only Action.description and Action.costCents; category, target service, risk level, reversibility, identity, and lifecycle fields stay server-owned (FEAT-007, Screen 8)
-  - An edited approval validates the edit against the Action schema and re-evaluates the current policy before it commits; the decision response returns the proposed Action as previousAction so the owner sees both versions at decision time. Durable previous-version history in the action log lands with FEAT-008 (C-001 revision 6)
-  - A denied decision carrying edits, an edits object that omits both editable parameters or repeats the proposed values, or a value outside the Action schema is refused with 422 and the approval stays pending (FEAT-007)
+  - An Action carries its category parameters in Action.parameters; a plan whose parameters do not match its category is rejected before any provider call (FEAT-006)
+  - A purchase names its merchant, amount, and currency in Action.parameters; Action.costCents equals parameters.amountCents and uses parameters.currency, and a purchase targeting any service other than stripe is refused (FEAT-006, NFR-039)
+  - Every Action carries at least its proposed version in Action.versions; an approved edit appends one approved version, both snapshots are immutable, and the Action carries the values currently in force (FEAT-007, FEAT-008)
+  - The action log and Action Detail return both versions for an edited action, each with its description, parameters, cost, and time (FEAT-008, Screens 15-16)
+  - An approval is single-use and bound to the exact description, parameters, merchant, amount, and currency shown when it was created; an approved edit records the approved version and rebinds the approval to the edited values, while a decision without an edit executes only the bound plan (FEAT-006, FEAT-007)
+  - An approved decision may edit Action.description and the category parameters the Action carries; category, target service, risk level, reversibility, identity, and lifecycle fields stay server-owned, and a field the category does not carry is refused with 422 (FEAT-007, Screen 8)
+  - An edited approval merges the edit into the proposed parameters, validates the result against the category's Action.parameters shape, and re-evaluates the current policy before it commits; the decision response returns the Action with both versions and no separate previousAction, because Action.versions is now durable (FEAT-007, FEAT-008, C-001 revision 11)
+  - A denied decision carrying edits, an edits envelope that changes nothing, or a value outside the Action schema is refused with 422 and the approval stays pending (FEAT-007)
+  - A purchase approval never charges more than the bound amount; if the merchant's final total differs from the approved amount, nothing is charged and a fresh approval is required (FEAT-006)
+  - Executing a purchase the issuer challenges returns the Action in authenticating with no confirmed charge; the client obtains a Stripe-hosted handoff from POST /v1/actions/{actionId}/authentication and opens it, and the Action moves to executed only after Stripe confirms success (FEAT-006, Screen 16, NFR-040)
+  - An abandoned or expired authentication step charges nothing and ends the Action failed with the authentication reason; no retry can capture the payment without a new authentication step (FEAT-006, NFR-040)
+  - A handoff is issued only while the Action is authenticating for an active Stripe connection; the URL is a capability secret, is never logged, and never appears in Action.externalReference (NFR-039, NFR-040)
+  - A repeated execution idempotency key returns the first result and never charges a second time, including when the first attempt ended authenticating or failed (FEAT-006, NFR-040)
+  - Undoing a purchase refunds the full bound amount to the original payment method through Stripe; when Stripe cannot refund the payment, the Action stays executed with Action.reversible false and Undo is absent (FEAT-006, Screen 16)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:
@@ -212,6 +228,7 @@ operations:
   - {method: GET, path: '/v1/actions/{actionId}', operationId: getAction}
   - {method: POST, path: '/v1/actions/{actionId}/execution', operationId: executeAction}
   - {method: POST, path: '/v1/actions/{actionId}/undo', operationId: undoAction}
+  - {method: POST, path: '/v1/actions/{actionId}/authentication', operationId: createActionAuthentication}
   - {method: GET, path: '/v1/approvals', operationId: listApprovals}
   - {method: POST, path: '/v1/approvals/{approvalId}/decision', operationId: decideApproval}
   - {method: GET, path: '/v1/connections', operationId: listConnections}

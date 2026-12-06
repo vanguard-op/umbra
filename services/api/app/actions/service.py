@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
 
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.actions import repository
@@ -32,11 +33,14 @@ from app.actions.pagination import decode_cursor, encode_cursor
 from app.actions.schemas import (
     ActionModel,
     ActionPage,
+    ActionVersionModel,
     ApprovalDecision,
     ApprovalListItem,
     ApprovalModel,
     ApprovalPage,
     DecideApprovalRequest,
+    category_parameter_fields,
+    validate_parameters,
 )
 from app.actions.scope import NoThreadPolicyScope, ThreadPolicyScope
 from app.audit import service as audit_service
@@ -80,7 +84,22 @@ _WITHDRAWN_DETAIL = (
     "Policy changed after this action was proposed, so the approval was withdrawn."
 )
 _UNCHANGED_EDITS_DETAIL = (
-    "An edit must change the plan text or the amount before it can be approved."
+    "An edit must change the plan text or a category parameter before it can be approved."
+)
+_WRONG_CATEGORY_EDIT_DETAIL = (
+    "The edit names a parameter this action's category does not carry."
+)
+_INVALID_EDIT_DETAIL = (
+    "The edited parameters do not match what this action's category requires."
+)
+_INVALID_PLAN_DETAIL = (
+    "The action parameters do not match what this action's category requires."
+)
+_PURCHASE_TARGET_DETAIL = (
+    "A purchase action must target the connected Stripe service."
+)
+_PURCHASE_AMOUNT_DETAIL = (
+    "A purchase amount must equal the cost shown to the owner."
 )
 _AUDIT_REASON_MAX_LENGTH = 500
 
@@ -120,6 +139,7 @@ class ActionProposalInput:
     cost_cents: int
     scope: ResolutionScope | None = None
     idempotency_key: str | None = None
+    parameters: Mapping[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -138,7 +158,6 @@ class _Decided:
     approval: Approval
     action: Action
     approved: bool
-    previous_action: ActionModel | None
 
 
 def proposal_idempotency_key(proposal: ActionProposalInput) -> str:
@@ -155,6 +174,7 @@ def proposal_idempotency_key(proposal: ActionProposalInput) -> str:
         "category": proposal.category.value,
         "targetService": proposal.target_service.value,
         "description": proposal.description,
+        "parameters": dict(proposal.parameters or {}),
         "riskLevel": proposal.risk_level.value,
         "reversible": proposal.reversible,
         "costCents": proposal.cost_cents,
@@ -196,6 +216,15 @@ class ActionService:
         recognised even when its plan is worded differently.
         """
         now = self._clock()
+        parameters, cost_cents = _plan_parameters(proposal)
+        proposed_version = _version_snapshot(
+            version_number=1,
+            source="proposed",
+            description=proposal.description,
+            parameters=parameters,
+            cost_cents=cost_cents,
+            created_at=now,
+        )
         key = proposal.idempotency_key or proposal_idempotency_key(proposal)
         created: Action | None = None
         approval_row: Approval | None = None
@@ -232,11 +261,13 @@ class ActionService:
                     category=proposal.category,
                     target_service=proposal.target_service,
                     description=proposal.description,
+                    parameters=parameters,
                     risk_level=proposal.risk_level,
                     status=status,
                     reversible=proposal.reversible,
-                    cost_cents=proposal.cost_cents,
+                    cost_cents=cost_cents,
                     external_reference=None,
+                    versions=[proposed_version],
                     idempotency_key=key,
                     created_at=now,
                     executed_at=None,
@@ -368,11 +399,15 @@ class ActionService:
         withdraws it instead of letting a stale approval through. The proposal's
         friendship and group scope is resolved from the thread again, so a rule
         scoped to the relationship or a friend group takes part in that
-        re-evaluation (FEAT-005). An approved
-        decision may carry edits to the action's plan text or amount; the edited
-        values replace the proposed ones, the decision response carries the
-        proposed action, and both versions reach the append-only audit log
-        (FEAT-007 AC3, C-001 revision 5).
+        re-evaluation (FEAT-005).
+
+        An approved decision may carry an edit to the action's plan text or to the
+        category parameters it carries. The merge is validated against the
+        category's Action.parameters shape, the edited values replace the proposed
+        ones, and an approved version is appended while the proposed version stays
+        immutable. The approval is bound to the exact plan it showed, so a
+        decision without an edit executes that plan unchanged (FEAT-007 AC3,
+        FEAT-008, C-001 revision 11).
         """
         now = self._clock()
         decided: _Decided | None = None
@@ -396,11 +431,7 @@ class ActionService:
                 approval.status = ApprovalStatus.EXPIRED
                 refusal = _EXPIRED_DETAIL
             else:
-                (
-                    previous_action,
-                    edited_description,
-                    edited_cost,
-                ) = _edited_values(action, payload)
+                edited = _edited_values(action, payload)
                 policy = self._policy or PolicyService.for_session(uow.session)
                 scope = await self._thread_scope.resolve(
                     thread_id=action.thread_id, owner_user_id=owner_user_id
@@ -409,7 +440,7 @@ class ActionService:
                     owner_user_id,
                     action_category=_POLICY_CATEGORY[action.category],
                     scope=scope,
-                    spend_cents=edited_cost,
+                    spend_cents=edited.cost_cents,
                     now=now,
                 )
                 if resolution.decision is PolicyDecision.BLOCK:
@@ -417,9 +448,26 @@ class ActionService:
                     action.status = ActionStatus.DENIED
                     refusal = _WITHDRAWN_DETAIL
                 else:
-                    if previous_action is not None:
-                        action.description = edited_description
-                        action.cost_cents = edited_cost
+                    if edited.changed:
+                        previous_description = action.description
+                        previous_cost_cents = action.cost_cents
+                        action.description = edited.description
+                        action.parameters = edited.parameters
+                        action.cost_cents = edited.cost_cents
+                        action.versions = [
+                            *action.versions,
+                            _version_snapshot(
+                                version_number=len(action.versions) + 1,
+                                source="approved",
+                                description=edited.description,
+                                parameters=edited.parameters,
+                                cost_cents=edited.cost_cents,
+                                created_at=now,
+                            ),
+                        ]
+                    else:
+                        previous_description = action.description
+                        previous_cost_cents = action.cost_cents
                     new_status = _DECISION_TO_ACTION[payload.status]
                     approval.status = (
                         ApprovalStatus.APPROVED
@@ -434,14 +482,15 @@ class ActionService:
                         owner_user_id=owner_user_id,
                         approval=approval,
                         action=action,
-                        previous_action=previous_action,
+                        edited=edited.changed,
+                        previous_description=previous_description,
+                        previous_cost_cents=previous_cost_cents,
                         note=payload.note,
                     )
                     decided = _Decided(
                         approval=approval,
                         action=action,
                         approved=new_status is ActionStatus.APPROVED,
-                        previous_action=previous_action,
                     )
 
         if refusal is not None:
@@ -454,7 +503,6 @@ class ActionService:
         return ApprovalDecision(
             approval=_approval_model(decided.approval),
             action=_action_model(decided.action),
-            previousAction=decided.previous_action,
         )
 
     async def _record_decision(
@@ -464,7 +512,9 @@ class ActionService:
         owner_user_id: str,
         approval: Approval,
         action: Action,
-        previous_action: ActionModel | None,
+        edited: bool,
+        previous_description: str,
+        previous_cost_cents: int,
         note: str | None,
     ) -> None:
         """Append the decision and, when edited, the proposed version to audit.
@@ -486,7 +536,7 @@ class ActionService:
             reason=_decision_reason(note, approval.status),
         )
         await audit_service.record(session, entry)
-        if previous_action is not None:
+        if edited:
             await audit_service.record(
                 session,
                 AuditEntry(
@@ -495,7 +545,12 @@ class ActionService:
                     action="edit_action",
                     target_type=AuditTargetType.ACTION,
                     target_id=action.id,
-                    reason=_edit_reason(previous_action, action),
+                    reason=_edit_reason(
+                        previous_description,
+                        previous_cost_cents,
+                        action.description,
+                        action.cost_cents,
+                    ),
                 ),
             )
 
@@ -550,6 +605,7 @@ class ActionProposalRecorder:
         cost_cents: int,
         relationship_id: str | None,
         group_ids: Sequence[str],
+        parameters: Mapping[str, object] | None = None,
     ) -> None:
         scope = (
             ResolutionScope(
@@ -571,6 +627,7 @@ class ActionProposalRecorder:
                 cost_cents=cost_cents,
                 scope=scope,
                 idempotency_key=turn_key,
+                parameters=parameters,
             )
         )
 
@@ -592,24 +649,110 @@ def _approval_requirement(
     return False, None
 
 
-def _edited_values(
-    action: Action, payload: DecideApprovalRequest
-) -> tuple[ActionModel | None, str, int]:
-    """Return the proposed action and the values an approved edit would set.
+@dataclass(frozen=True)
+class _PlanEdit:
+    """The plan an approved decision would record, and whether it changed."""
 
-    An edit that supplies no field, or repeats every proposed value, is refused
-    with 422 and leaves the approval pending (C-001 revision 5). The returned
-    description and cost are the values policy is re-evaluated with; the action
-    row changes only after that decision allows it.
+    description: str
+    parameters: dict[str, Any]
+    cost_cents: int
+    changed: bool
+
+
+def _plan_parameters(proposal: ActionProposalInput) -> tuple[dict[str, Any], int]:
+    """Validate a proposal's category payload and return it with its cost.
+
+    A proposal that predates plan parameters carries none; it is stored as an
+    empty payload so the conversation bridge keeps recording through the same
+    port. Once a caller supplies parameters, the payload must match the
+    category's Action.parameters shape. A purchase must target Stripe and its
+    amount must equal the cost shown to the owner (C-001 revision 11, FEAT-006).
+    """
+    if proposal.parameters is None:
+        return {}, proposal.cost_cents
+    try:
+        parameters = validate_parameters(proposal.category, proposal.parameters)
+    except ValidationError as exc:
+        raise ProblemException(status=422, detail=_INVALID_PLAN_DETAIL) from exc
+    cost_cents = proposal.cost_cents
+    if proposal.category is ActionClass.PURCHASE:
+        if proposal.target_service is not TargetService.STRIPE:
+            raise ProblemException(status=422, detail=_PURCHASE_TARGET_DETAIL)
+        amount = parameters.get("amountCents")
+        if not isinstance(amount, int):
+            raise ProblemException(status=422, detail=_INVALID_PLAN_DETAIL)
+        if amount != cost_cents:
+            raise ProblemException(status=422, detail=_PURCHASE_AMOUNT_DETAIL)
+    return parameters, cost_cents
+
+
+def _edited_values(action: Action, payload: DecideApprovalRequest) -> _PlanEdit:
+    """Merge an approved edit into the plan the approval was bound to.
+
+    A field the category does not carry, a value outside the category's
+    Action.parameters shape, or an edit that changes nothing is refused with 422
+    and leaves the approval pending. The returned values are what policy is
+    re-evaluated with; the action row changes only after that decision allows it
+    (FEAT-007, C-001 revision 11).
     """
     edits = payload.edits
     if edits is None:
-        return None, action.description, action.cost_cents
-    description = action.description if edits.description is None else edits.description
-    cost_cents = action.cost_cents if edits.costCents is None else edits.costCents
-    if description == action.description and cost_cents == action.cost_cents:
+        return _PlanEdit(
+            description=action.description,
+            parameters=dict(action.parameters),
+            cost_cents=action.cost_cents,
+            changed=False,
+        )
+    description = action.description
+    parameters = dict(action.parameters)
+    if edits.description is not None:
+        description = edits.description
+    if edits.parameters is not None:
+        supplied = edits.parameters.model_dump(mode="json", exclude_unset=True)
+        unexpected = set(supplied) - category_parameter_fields(action.category)
+        if unexpected:
+            raise ProblemException(status=422, detail=_WRONG_CATEGORY_EDIT_DETAIL)
+        try:
+            parameters = validate_parameters(action.category, {**parameters, **supplied})
+        except ValidationError as exc:
+            raise ProblemException(status=422, detail=_INVALID_EDIT_DETAIL) from exc
+    cost_cents = action.cost_cents
+    if action.category is ActionClass.PURCHASE:
+        amount = parameters.get("amountCents")
+        if isinstance(amount, int):
+            cost_cents = amount
+    if (
+        description == action.description
+        and parameters == action.parameters
+        and cost_cents == action.cost_cents
+    ):
         raise ProblemException(status=422, detail=_UNCHANGED_EDITS_DETAIL)
-    return _action_model(action), description, cost_cents
+    return _PlanEdit(
+        description=description,
+        parameters=parameters,
+        cost_cents=cost_cents,
+        changed=True,
+    )
+
+
+def _version_snapshot(
+    *,
+    version_number: int,
+    source: str,
+    description: str,
+    parameters: dict[str, Any],
+    cost_cents: int,
+    created_at: datetime,
+) -> dict[str, Any]:
+    """Build one immutable Action version in the shape Action.versions carries."""
+    return ActionVersionModel(
+        versionNumber=version_number,
+        source=source,  # type: ignore[arg-type]
+        description=description,
+        parameters=parameters,
+        costCents=cost_cents,
+        createdAt=_as_utc(created_at),
+    ).model_dump(mode="json")
 
 
 def _decision_reason(note: str | None, status: ApprovalStatus) -> str:
@@ -625,12 +768,17 @@ def _decision_reason(note: str | None, status: ApprovalStatus) -> str:
     return "The owner denied the action."
 
 
-def _edit_reason(previous: ActionModel, action: Action) -> str:
+def _edit_reason(
+    previous_description: str,
+    previous_cost_cents: int,
+    approved_description: str,
+    approved_cost_cents: int,
+) -> str:
     """Describe the proposed and approved versions for the append-only audit."""
     reason = (
         "Plan edited before approval. "
-        f"Proposed: {previous.description} at {previous.costCents} cents. "
-        f"Approved: {action.description} at {action.cost_cents} cents."
+        f"Proposed: {previous_description} at {previous_cost_cents} cents. "
+        f"Approved: {approved_description} at {approved_cost_cents} cents."
     )
     if len(reason) <= _AUDIT_REASON_MAX_LENGTH:
         return reason
@@ -646,11 +794,13 @@ def _action_model(action: Action) -> ActionModel:
         category=action.category,
         targetService=action.target_service,
         description=action.description,
+        parameters=action.parameters,
         riskLevel=action.risk_level,
         status=action.status,
         reversible=action.reversible,
         costCents=action.cost_cents,
         externalReference=action.external_reference,
+        versions=[ActionVersionModel.model_validate(version) for version in action.versions],
         createdAt=_as_utc(action.created_at),
         executedAt=None if action.executed_at is None else _as_utc(action.executed_at),
     )

@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0016_connections"
+HEAD_REVISION = "0017_action_plan_versions"
 
 EXPECTED_TABLES = {
     "actions",
