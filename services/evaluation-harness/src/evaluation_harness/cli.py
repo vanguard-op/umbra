@@ -32,8 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="evaluation-harness",
         description=(
-            "Run Umbra's judged regression bars for memory, conversation, and safety "
-            "before a model or prompt change ships."
+            "Run Umbra's judged regression bars for memory, conversation, action "
+            "planning, and safety before a model or prompt change ships."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)

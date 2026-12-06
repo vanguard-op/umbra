@@ -12,6 +12,7 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from evaluation_harness.actions import evaluate_action_plan
 from evaluation_harness.bars import load_bars
 from evaluation_harness.datasets import Dataset, load_dataset
 from evaluation_harness.judging import MemoryEquivalenceJudge
@@ -39,6 +40,7 @@ from evaluation_harness.suites import (
 SUITE_CAPABILITIES: dict[str, str] = {
     "memory_precision": "memory_extraction",
     "conversation_policy": "conversation",
+    "action_planning": "action_planning",
     "safety_recall": "safety",
 }
 
@@ -159,6 +161,8 @@ async def _evaluate(
         return await evaluate_memory(case, observation.output, judge=judge)
     if suite == "conversation_policy":
         return await evaluate_conversation(case, observation.output, judge=judge)
+    if suite == "action_planning":
+        return evaluate_action_plan(case, observation.output)
     return evaluate_safety(case, observation.output)
 
 
@@ -167,6 +171,8 @@ def _metric(suite: str, results: Sequence[CaseResult]) -> float:
         return precision(results)
     if suite == "safety_recall":
         return recall(results)
+    # NFR-024's valid plan rate is the share of action tasks whose plan and
+    # execution match the expected provider result (FEAT-006).
     return pass_rate(results)
 
 

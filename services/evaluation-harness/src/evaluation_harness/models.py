@@ -244,4 +244,6 @@ def _metric_key(metric: str) -> str:
         return "recall"
     if "pass rate" in normalized:
         return "passRate"
+    if "valid plan rate" in normalized:
+        return "validPlanRate"
     return normalized.replace(" ", "_")
