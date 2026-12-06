@@ -44,13 +44,13 @@ This product ships three HTTP/JSON interfaces in one profile folder. The owner a
 served under `/v1` for the mobile and web clients; the admin API is served under `/v1/admin` for the
 Trust and Safety console. Both are one OpenAPI 3.1 document with per-path files. The internal service
 boundaries are self-contained OpenAPI 3.1 documents for calls the API Gateway, Conversation Service,
-Shadow Runtime, and Model Gateway make to each other on the private network; they are never exposed
-through the API gateway. All three carry the same metadata, lint, breaking-change, and conformance
-tooling.
+Shadow Runtime, Model Gateway, Action Executor, and Connector Service make to each other on the private
+network; they are never exposed through the API gateway. All three carry the same metadata, lint,
+breaking-change, and conformance tooling.
 
 | Surface | Folder | Format | Metadata | Lint | Breaking change | Conformance |
 |---|---|---|---|---|---|---|
-| HTTP / JSON — Owner and Recipient API, Admin API, and internal service boundaries | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml .contracts/api/C-003-*.yaml .contracts/api/C-004-*.yaml .contracts/api/C-005-*.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` and each `C-###-*.yaml` |
+| HTTP / JSON — Owner and Recipient API, Admin API, and internal service boundaries | `api/` | OpenAPI 3.1 | `x-contract-*` keys | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml .contracts/api/C-003-*.yaml .contracts/api/C-004-*.yaml .contracts/api/C-005-*.yaml .contracts/api/C-006-*.yaml` | `npx --yes oasdiff breaking` | Schemathesis or Prism against `.contracts/api/openapi.yaml` and each `C-###-*.yaml` |
 
 ## Writing a contract
 
