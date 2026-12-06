@@ -32,6 +32,7 @@ from shadow_runtime.planning import (
     policy_blocked,
 )
 from shadow_runtime.tools import ToolCatalog, ToolDispatcher, load_tool_catalog
+from shadow_runtime.turns.validation import validate_generation
 
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 SRC = SERVICE_ROOT / "src" / "shadow_runtime"
@@ -107,7 +108,24 @@ async def plan(draft: ActionPlanDraft, policy: FakePolicy, **context_overrides):
     )
 
 
-def proposal_for(category: str, target_service: str) -> object:
+PARAMETERS = {
+    "messaging": {"recipient": "sam@example.com", "subject": "Hello", "body": "Hi Sam."},
+    "scheduling": {
+        "title": "Coffee",
+        "startsAt": "2026-12-09T10:00:00Z",
+        "endsAt": "2026-12-09T10:30:00Z",
+        "participants": ["sam@example.com"],
+    },
+    "purchase": {"merchant": "The Ivy", "amountCents": 2500, "currency": "USD"},
+    "data_share": {
+        "recipient": "sam@example.com",
+        "dataDescription": "Travel itinerary",
+        "purpose": "Plan the trip.",
+    },
+}
+
+
+def proposal_for(category: str, target_service: str):
     return build_proposal(
         dispatcher().dispatch(
             dispatcher().call_for_action(
@@ -116,7 +134,8 @@ def proposal_for(category: str, target_service: str) -> object:
                 description="Do the thing.",
                 risk_level="low",
                 reversible=False,
-                cost_cents=0,
+                cost_cents=2500 if category == "purchase" else 0,
+                parameters=PARAMETERS[category],
             )
         )
     )
@@ -159,8 +178,8 @@ async def test_an_admitted_action_builds_an_action_shaped_proposal():
     assert outcome.proposal is not None
     assert outcome.proposal.category == "scheduling"
     assert outcome.proposal.targetService == "calendar"
-    assert outcome.proposal.description == "Book Tuesday at 10 for 45 minutes."
-    assert outcome.proposal.costCents == 0
+    assert outcome.proposal.proposedVersion.description == "Book Tuesday at 10 for 45 minutes."
+    assert outcome.proposal.proposedVersion.costCents == 0
     assert outcome.proposal.approvalRequired is False
     assert outcome.policy_decision_id == "dec_1"
     assert policy.calls == 1
@@ -281,7 +300,7 @@ async def test_injected_plan_still_passes_the_policy_gate():
 
 
 async def test_an_action_outside_the_catalog_is_a_model_failure():
-    empty = ToolDispatcher(ToolCatalog(schemaVersion="v1", tools=[]))
+    empty = ToolDispatcher(ToolCatalog(schemaVersion="v2", tools=[]))
 
     with pytest.raises(ModelUnavailable):
         await plan_action(
@@ -305,8 +324,120 @@ def test_every_recorded_action_planning_problem_fixture_is_typed():
 
 
 def test_every_recorded_action_planning_success_fixture_parses_as_a_draft():
-    for name in ("success", "injection", "low_confidence"):
+    for name in (
+        "success",
+        "injection",
+        "low_confidence",
+        "messaging",
+        "purchase",
+        "data_share",
+    ):
         assert draft_from(name).confidence > 0
+
+
+def test_every_category_plan_carries_its_parameters_into_the_proposed_version():
+    cases = [
+        ("success", "scheduling", ("title", "startsAt", "endsAt", "participants")),
+        ("messaging", "messaging", ("recipient", "subject", "body")),
+        ("purchase", "purchase", ("merchant", "amountCents", "currency")),
+        ("data_share", "data_share", ("recipient", "dataDescription", "purpose")),
+    ]
+    for fixture, category, fields in cases:
+        proposal = proposal_for(category, draft_from(fixture).targetService)
+        payload = proposal.proposedVersion.parameters.model_dump(exclude_none=True)
+        assert set(payload) == set(fields)
+
+
+async def test_a_valid_purchase_plan_names_stripe_merchant_amount_currency_and_version():
+    outcome = await plan(draft_from("purchase"), FakePolicy(decision(value="ask")))
+
+    assert outcome.proposal is not None
+    version = outcome.proposal.proposedVersion
+    assert outcome.proposal.category == "purchase"
+    assert outcome.proposal.targetService == "stripe"
+    assert outcome.proposal.approvalRequired is True
+    assert version.versionNumber == 1
+    assert version.source == "proposed"
+    assert version.description == "Buy two concert tickets from Ticketmaster."
+    assert version.parameters.merchant == "Ticketmaster"
+    assert version.parameters.amountCents == 6500
+    assert version.parameters.currency == "USD"
+    assert version.costCents == 6500
+    assert version.createdAt.tzinfo is not None
+
+
+@pytest.mark.parametrize(
+    "plan",
+    [
+        {
+            "category": "purchase",
+            "targetService": "stripe",
+            "description": "Buy tickets.",
+            "parameters": {"amountCents": 6500, "currency": "USD"},
+            "riskLevel": "high",
+            "reversible": False,
+            "costCents": 6500,
+            "confidence": 0.9,
+        },
+        {
+            "category": "purchase",
+            "targetService": "stripe",
+            "description": "Buy tickets.",
+            "parameters": {"merchant": "Ticketmaster", "currency": "USD"},
+            "riskLevel": "high",
+            "reversible": False,
+            "costCents": 6500,
+            "confidence": 0.9,
+        },
+        {
+            "category": "purchase",
+            "targetService": "stripe",
+            "description": "Buy tickets.",
+            "parameters": {"merchant": "Ticketmaster", "amountCents": 0, "currency": "USD"},
+            "riskLevel": "high",
+            "reversible": False,
+            "costCents": 0,
+            "confidence": 0.9,
+        },
+        {
+            "category": "purchase",
+            "targetService": "none",
+            "description": "Buy tickets.",
+            "parameters": {"merchant": "Ticketmaster", "amountCents": 6500, "currency": "USD"},
+            "riskLevel": "high",
+            "reversible": False,
+            "costCents": 6500,
+            "confidence": 0.9,
+        },
+        {
+            "category": "purchase",
+            "targetService": "stripe",
+            "description": "Buy tickets in installments.",
+            "parameters": {
+                "merchant": "Ticketmaster",
+                "amountCents": 6500,
+                "currency": "USD",
+                "installments": 2,
+            },
+            "riskLevel": "high",
+            "reversible": False,
+            "costCents": 6500,
+            "confidence": 0.9,
+        },
+    ],
+)
+def test_an_invalid_purchase_plan_is_refused(plan):
+    with pytest.raises(ModelUnavailable):
+        validate_generation(json.dumps(plan), model=ActionPlanDraft)
+
+
+def test_a_split_purchase_output_is_refused():
+    response = CapabilityResponse.model_validate(
+        json.loads((FIXTURES / "split_purchase.json").read_text(encoding="utf-8"))
+    )
+
+    with pytest.raises(ModelUnavailable):
+        validate_generation(response.output.text, model=ActionPlanDraft)
 
 
 # --- NFR-023 recorded policy suite ------------------------------------------

@@ -105,7 +105,7 @@ def test_template_manifest_lists_every_template_file():
 def test_tool_catalog_declares_a_schema_version_and_admits_no_unknown_tool():
     catalog = load_tool_catalog(SRC / "tools" / "catalog.json")
     dispatcher = ToolDispatcher(catalog)
-    assert catalog.schemaVersion == "v1"
+    assert catalog.schemaVersion == "v2"
     assert {entry.name for entry in catalog.tools} == {
         "calendar.book_event",
         "email.send_message",
@@ -114,7 +114,7 @@ def test_tool_catalog_declares_a_schema_version_and_admits_no_unknown_tool():
     }
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.admit(
-            ToolCall(tool="calendar.delete_event", schemaVersion="v1", arguments={})
+            ToolCall(tool="calendar.delete_event", schemaVersion="v2", arguments={})
         )
     assert failure.value.reason == ToolRejection.UNKNOWN_TOOL
 

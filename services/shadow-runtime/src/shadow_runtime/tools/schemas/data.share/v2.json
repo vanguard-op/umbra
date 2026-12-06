@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/tools/data.share/v2",
+  "title": "data.share@v2",
+  "description": "Share owner data through a connected service (FEAT-006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["targetService", "description", "riskLevel", "reversible", "costCents", "parameters"],
+  "properties": {
+    "targetService": {
+      "type": "string",
+      "enum": ["email", "calendar", "none"]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "riskLevel": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "costCents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipient", "dataDescription", "purpose"],
+      "properties": {
+        "recipient": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "dataDescription": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    }
+  }
+}

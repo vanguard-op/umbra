@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from shadow_runtime.models.entities import SenderType
+from shadow_runtime.models.entities import ActionVersion, SenderType
 
 
 class _ContractModel(BaseModel):
@@ -61,15 +61,19 @@ class MemoryCandidate(_ContractModel):
 
 
 class ActionProposal(_ContractModel):
-    """An Action-shaped proposal the runtime never executes."""
+    """An Action-shaped proposal the runtime never executes.
+
+    ``proposedVersion`` is the immutable plan snapshot the executor records as
+    ``Action.versions[0]``; it carries the description, the category parameters,
+    and the cost the owner sees (C-003 revision 2).
+    """
 
     category: Literal["messaging", "scheduling", "purchase", "data_share"]
-    targetService: Literal["email", "calendar", "none"]
-    description: str = Field(min_length=1, max_length=500)
+    targetService: Literal["email", "calendar", "stripe", "none"]
     riskLevel: Literal["low", "medium", "high"]
     reversible: bool
-    costCents: int = Field(ge=0)
     approvalRequired: bool
+    proposedVersion: ActionVersion
 
 
 class Handoff(_ContractModel):

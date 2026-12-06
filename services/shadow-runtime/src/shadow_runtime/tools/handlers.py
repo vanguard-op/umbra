@@ -12,7 +12,23 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from shadow_runtime.models.entities import ActionCategory, ActionTargetService, RiskLevel
+from shadow_runtime.models.entities import (
+    ActionCategory,
+    ActionParameters,
+    ActionTargetService,
+    DataShareParameters,
+    MessagingParameters,
+    PurchaseParameters,
+    RiskLevel,
+    SchedulingParameters,
+)
+
+_PARAMETER_MODEL: dict[ActionCategory, type[ActionParameters]] = {
+    "messaging": MessagingParameters,
+    "scheduling": SchedulingParameters,
+    "purchase": PurchaseParameters,
+    "data_share": DataShareParameters,
+}
 
 
 @dataclass(frozen=True)
@@ -22,6 +38,7 @@ class ToolProposal:
     category: ActionCategory
     targetService: ActionTargetService
     description: str
+    parameters: ActionParameters
     riskLevel: RiskLevel
     reversible: bool
     costCents: int
@@ -31,13 +48,20 @@ Handler = Callable[[Mapping[str, Any]], ToolProposal]
 
 
 def _proposal(category: ActionCategory, arguments: Mapping[str, Any]) -> ToolProposal:
+    parameters = _PARAMETER_MODEL[category].model_validate(arguments["parameters"])
+    cost_cents = (
+        parameters.amountCents
+        if isinstance(parameters, PurchaseParameters)
+        else arguments["costCents"]
+    )
     return ToolProposal(
         category=category,
         targetService=arguments["targetService"],
         description=str(arguments["description"]).strip(),
+        parameters=parameters,
         riskLevel=arguments["riskLevel"],
         reversible=arguments["reversible"],
-        costCents=arguments["costCents"],
+        costCents=cost_cents,
     )
 
 
@@ -52,7 +76,7 @@ def email_send_message(arguments: Mapping[str, Any]) -> ToolProposal:
 
 
 def purchase_charge(arguments: Mapping[str, Any]) -> ToolProposal:
-    """Propose one purchase inside the owner's policy (FEAT-006 purchase)."""
+    """Propose one Stripe purchase inside the owner's policy (FEAT-006 purchase)."""
     return _proposal("purchase", arguments)
 
 

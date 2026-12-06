@@ -85,6 +85,12 @@ async def test_each_capability_turn_is_built_by_its_adk_agent(
                 "category": "scheduling",
                 "targetService": "calendar",
                 "description": "Book Tuesday at 10.",
+                "parameters": {
+                    "title": "Coffee",
+                    "startsAt": "2026-12-09T10:00:00Z",
+                    "endsAt": "2026-12-09T10:30:00Z",
+                    "participants": ["sam@example.com"],
+                },
                 "riskLevel": "low",
                 "reversible": True,
                 "costCents": 0,

@@ -18,10 +18,17 @@ DisclosureState = Literal["labeled", "acknowledged"]
 MemoryKind = Literal["preference", "boundary", "relationship", "fact"]
 MemoryStatus = Literal["proposed", "active", "corrected", "deleted"]
 ActionCategory = Literal["messaging", "scheduling", "purchase", "data_share"]
-ActionTargetService = Literal["email", "calendar", "none"]
+ActionTargetService = Literal["email", "calendar", "stripe", "none"]
 RiskLevel = Literal["low", "medium", "high"]
 ActionStatus = Literal[
-    "proposed", "approved", "denied", "executed", "failed", "undone", "cancelled"
+    "proposed",
+    "approved",
+    "authenticating",
+    "executed",
+    "denied",
+    "failed",
+    "undone",
+    "cancelled",
 ]
 PolicyScopeType = Literal["global", "category", "relationship", "group"]
 PolicyActionCategory = Literal["messaging", "scheduling", "purchases", "data_sharing"]
@@ -99,6 +106,59 @@ class Connection(_Entity):
     revokedAt: AwareDatetime | None = None
 
 
+class MessagingParameters(_Entity):
+    """Payload for a messaging action (Action.parameters, FEAT-006)."""
+
+    recipient: str = Field(max_length=320)
+    subject: str = Field(max_length=200)
+    body: str = Field(max_length=4000)
+
+
+class SchedulingParameters(_Entity):
+    """Payload for a scheduling action (Action.parameters, FEAT-006)."""
+
+    title: str = Field(max_length=200)
+    startsAt: AwareDatetime
+    endsAt: AwareDatetime
+    participants: list[str] = Field(min_length=1)
+    location: str | None = Field(default=None, max_length=300)
+
+
+class PurchaseParameters(_Entity):
+    """Payload for a purchase paid through Stripe (Action.parameters, FEAT-006)."""
+
+    merchant: str = Field(max_length=120)
+    amountCents: int = Field(ge=1)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+
+
+class DataShareParameters(_Entity):
+    """Payload for a data share action (Action.parameters, FEAT-006)."""
+
+    recipient: str = Field(max_length=320)
+    dataDescription: str = Field(max_length=500)
+    purpose: str = Field(max_length=300)
+
+
+ActionParameters = (
+    MessagingParameters
+    | SchedulingParameters
+    | PurchaseParameters
+    | DataShareParameters
+)
+
+
+class ActionVersion(_Entity):
+    """One immutable snapshot of an action's plan (Action.versions, C-003)."""
+
+    versionNumber: int = Field(ge=1)
+    source: Literal["proposed", "approved"]
+    description: str = Field(max_length=500)
+    parameters: ActionParameters
+    costCents: int = Field(ge=0)
+    createdAt: AwareDatetime
+
+
 class Action(_Entity):
     """One proposed or executed action a shadow takes on the owner's behalf."""
 
@@ -109,11 +169,13 @@ class Action(_Entity):
     category: ActionCategory
     targetService: ActionTargetService
     description: str = Field(max_length=500)
+    parameters: ActionParameters
     riskLevel: RiskLevel
     status: ActionStatus
     reversible: bool
     costCents: int = Field(ge=0)
     externalReference: str | None = None
+    versions: list[ActionVersion] = Field(min_length=1, max_length=2)
     createdAt: AwareDatetime
     executedAt: AwareDatetime | None = None
 

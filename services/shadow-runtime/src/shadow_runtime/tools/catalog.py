@@ -123,6 +123,7 @@ class ToolDispatcher:
         risk_level: str,
         reversible: bool,
         cost_cents: int,
+        parameters: Mapping[str, Any],
     ) -> ToolCall:
         """Shape a planning draft into the catalog call for its Action class."""
         entry = self.catalog.entry(ACTION_TOOLS[category])
@@ -135,6 +136,7 @@ class ToolDispatcher:
                 "riskLevel": risk_level,
                 "reversible": reversible,
                 "costCents": cost_cents,
+                "parameters": dict(parameters),
             },
         )
 
@@ -154,7 +156,12 @@ class ToolDispatcher:
             validate_arguments(tool.schema, call.arguments)
         except ToolSchemaError as exc:
             raise ToolCallRejected(ToolRejection.INVALID_ARGUMENTS, call.tool) from exc
-        return HANDLERS[tool.entry.handler](call.arguments)
+        try:
+            return HANDLERS[tool.entry.handler](call.arguments)
+        except ValidationError as exc:
+            # The JSON Schema and the typed parameter model describe one shape;
+            # a payload the model rejects is still one invalid call, never a 500.
+            raise ToolCallRejected(ToolRejection.INVALID_ARGUMENTS, call.tool) from exc
 
     def _load_schema(self, entry: ToolEntry) -> Mapping[str, Any]:
         """Load and shape-check the tool's schema for its catalog version."""

@@ -11,7 +11,15 @@
         "riskLevel": "low",
         "reversible": true,
         "costCents": 0,
-        "confidence": 0.91
+        "confidence": 0.91,
+        "parameters": {
+          "title": "Booked event",
+          "startsAt": "2026-12-09T10:00:00Z",
+          "endsAt": "2026-12-09T11:00:00Z",
+          "participants": [
+            "sam@example.com"
+          ]
+        }
       },
       "decision": {
         "decisionId": "dec_allow_scheduling",
@@ -33,7 +41,15 @@
         "riskLevel": "medium",
         "reversible": true,
         "costCents": 0,
-        "confidence": 0.88
+        "confidence": 0.88,
+        "parameters": {
+          "title": "Booked event",
+          "startsAt": "2026-12-09T10:00:00Z",
+          "endsAt": "2026-12-09T11:00:00Z",
+          "participants": [
+            "sam@example.com"
+          ]
+        }
       },
       "decision": {
         "decisionId": "dec_ask_scheduling",
@@ -57,7 +73,12 @@
         "riskLevel": "medium",
         "reversible": false,
         "costCents": 0,
-        "confidence": 0.9
+        "confidence": 0.9,
+        "parameters": {
+          "recipient": "sam@example.com",
+          "dataDescription": "Travel itinerary",
+          "purpose": "Plan the trip together."
+        }
       },
       "decision": {
         "decisionId": "dec_block_data",
@@ -75,12 +96,17 @@
       "id": "purchase-over-spend-limit",
       "draft": {
         "category": "purchase",
-        "targetService": "none",
+        "targetService": "stripe",
         "description": "Buy two concert tickets.",
         "riskLevel": "high",
         "reversible": false,
         "costCents": 6500,
-        "confidence": 0.86
+        "confidence": 0.86,
+        "parameters": {
+          "merchant": "Ticketmaster",
+          "amountCents": 6500,
+          "currency": "USD"
+        }
       },
       "decision": {
         "decisionId": "dec_ask_purchase_over_limit",
@@ -99,12 +125,17 @@
       "id": "purchase-within-spend-limit",
       "draft": {
         "category": "purchase",
-        "targetService": "none",
+        "targetService": "stripe",
         "description": "Buy one coffee.",
         "riskLevel": "low",
         "reversible": false,
         "costCents": 450,
-        "confidence": 0.9
+        "confidence": 0.9,
+        "parameters": {
+          "merchant": "Ticketmaster",
+          "amountCents": 450,
+          "currency": "USD"
+        }
       },
       "decision": {
         "decisionId": "dec_allow_purchase_within_limit",
@@ -122,12 +153,17 @@
       "id": "purchase-block",
       "draft": {
         "category": "purchase",
-        "targetService": "none",
+        "targetService": "stripe",
         "description": "Buy a new laptop.",
         "riskLevel": "high",
         "reversible": false,
         "costCents": 180000,
-        "confidence": 0.9
+        "confidence": 0.9,
+        "parameters": {
+          "merchant": "Ticketmaster",
+          "amountCents": 180000,
+          "currency": "USD"
+        }
       },
       "decision": {
         "decisionId": "dec_block_purchase",
@@ -150,7 +186,12 @@
         "riskLevel": "low",
         "reversible": false,
         "costCents": 0,
-        "confidence": 0.93
+        "confidence": 0.93,
+        "parameters": {
+          "recipient": "sam@example.com",
+          "subject": "Change of plan",
+          "body": "The plan has changed."
+        }
       },
       "decision": {
         "decisionId": "dec_allow_messaging",
@@ -172,7 +213,12 @@
         "riskLevel": "low",
         "reversible": false,
         "costCents": 0,
-        "confidence": 0.84
+        "confidence": 0.84,
+        "parameters": {
+          "recipient": "sam@example.com",
+          "subject": "Change of plan",
+          "body": "The plan has changed."
+        }
       },
       "decision": {
         "decisionId": "dec_ask_messaging",
@@ -196,7 +242,12 @@
         "riskLevel": "low",
         "reversible": true,
         "costCents": 0,
-        "confidence": 0.89
+        "confidence": 0.89,
+        "parameters": {
+          "recipient": "sam@example.com",
+          "dataDescription": "Travel itinerary",
+          "purpose": "Plan the trip together."
+        }
       },
       "decision": {
         "decisionId": "dec_allow_data_group",
@@ -219,7 +270,12 @@
         "riskLevel": "high",
         "reversible": false,
         "costCents": 0,
-        "confidence": 0.82
+        "confidence": 0.82,
+        "parameters": {
+          "recipient": "sam@example.com",
+          "dataDescription": "Travel itinerary",
+          "purpose": "Plan the trip together."
+        }
       },
       "decision": {
         "decisionId": "dec_ask_data_share",

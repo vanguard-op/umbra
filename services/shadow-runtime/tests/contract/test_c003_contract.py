@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import typing
+from datetime import UTC, datetime
 
 import pytest
 from pydantic import ValidationError
 
+from shadow_runtime.models.entities import (
+    ActionVersion,
+    PurchaseParameters,
+    SchedulingParameters,
+)
 from shadow_runtime.models.turns import (
     ActionProposal,
     Handoff,
@@ -127,27 +133,89 @@ def test_reply_body_and_label_limits_come_from_the_message_entity():
         Reply(body="ok", intent="question", disclosureLabel="x" * 121)
 
 
-def test_action_proposal_uses_the_action_entity_enums():
+def _version(*, description: str = "Book Tuesday at 10.") -> ActionVersion:
+    return ActionVersion(
+        versionNumber=1,
+        source="proposed",
+        description=description,
+        parameters=SchedulingParameters(
+            title="Coffee",
+            startsAt=datetime(2026, 12, 9, 10, 0, tzinfo=UTC),
+            endsAt=datetime(2026, 12, 9, 10, 30, tzinfo=UTC),
+            participants=["sam@example.com"],
+        ),
+        costCents=0,
+        createdAt=datetime(2026, 12, 5, 9, 0, tzinfo=UTC),
+    )
+
+
+def test_action_proposal_uses_the_action_entity_enums_and_proposed_version():
     proposal = ActionProposal(
         category="scheduling",
         targetService="calendar",
-        description="Book Tuesday at 10.",
         riskLevel="low",
         reversible=True,
-        costCents=0,
         approvalRequired=False,
+        proposedVersion=_version(),
     )
     assert proposal.category == "scheduling"
     with pytest.raises(ValidationError):
         ActionProposal(
             category="travel",
             targetService="calendar",
-            description="Book a flight.",
             riskLevel="low",
             reversible=True,
-            costCents=0,
             approvalRequired=False,
+            proposedVersion=_version(),
         )
+
+
+def test_action_proposal_carries_the_proposed_version_without_top_level_plan_fields():
+    proposal = ActionProposal(
+        category="scheduling",
+        targetService="calendar",
+        riskLevel="low",
+        reversible=True,
+        approvalRequired=False,
+        proposedVersion=_version(),
+    )
+
+    assert set(ActionProposal.model_fields) == {
+        "category",
+        "targetService",
+        "riskLevel",
+        "reversible",
+        "approvalRequired",
+        "proposedVersion",
+    }
+    assert proposal.proposedVersion.versionNumber == 1
+    assert proposal.proposedVersion.source == "proposed"
+    assert proposal.proposedVersion.parameters.title == "Coffee"
+
+
+def test_a_purchase_proposal_names_stripe_merchant_amount_and_currency():
+    proposal = ActionProposal(
+        category="purchase",
+        targetService="stripe",
+        riskLevel="high",
+        reversible=True,
+        approvalRequired=True,
+        proposedVersion=ActionVersion(
+            versionNumber=1,
+            source="proposed",
+            description="Buy two concert tickets.",
+            parameters=PurchaseParameters(
+                merchant="Ticketmaster", amountCents=6500, currency="USD"
+            ),
+            costCents=6500,
+            createdAt=datetime(2026, 12, 5, 9, 0, tzinfo=UTC),
+        ),
+    )
+
+    assert proposal.targetService == "stripe"
+    assert proposal.proposedVersion.parameters.merchant == "Ticketmaster"
+    assert proposal.proposedVersion.parameters.amountCents == 6500
+    assert proposal.proposedVersion.parameters.currency == "USD"
 
 
 def test_memory_candidate_and_handoff_shapes():

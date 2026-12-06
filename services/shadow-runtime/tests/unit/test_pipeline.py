@@ -201,7 +201,7 @@ async def test_turn_records_the_versions_needed_to_reproduce_it(pipeline, prompt
     assert stamps.adkVersion.startswith("2.15")
     assert stamps.promptVersion == prompts.entry(RuntimeCapability.CONVERSATION).activeVersion
     assert stamps.templateVersion == "v1"
-    assert stamps.toolSchemaVersion == "v1"
+    assert stamps.toolSchemaVersion == "v2"
     assert stamps.modelVersion == "gemini-2.5-pro-001"
     assert stamps.policyDecisionId == "decision_1"
 
@@ -326,6 +326,12 @@ async def test_capability_selector_runs_action_planning_with_a_policy_decision(
             "category": "scheduling",
             "targetService": "calendar",
             "description": "Book Tuesday at 10.",
+            "parameters": {
+                "title": "Coffee",
+                "startsAt": "2026-12-09T10:00:00Z",
+                "endsAt": "2026-12-09T10:30:00Z",
+                "participants": ["sam@example.com"],
+            },
             "riskLevel": "low",
             "reversible": True,
             "costCents": 0,
@@ -342,6 +348,9 @@ async def test_capability_selector_runs_action_planning_with_a_policy_decision(
     assert result.actionProposal is not None
     assert result.actionProposal.approvalRequired is True
     assert result.actionProposal.targetService == "calendar"
+    assert result.actionProposal.proposedVersion.versionNumber == 1
+    assert result.actionProposal.proposedVersion.source == "proposed"
+    assert result.actionProposal.proposedVersion.parameters.title == "Coffee"
     assert policy.calls == 1
     assert policy.last_request.scope is not None
     assert policy.last_request.scope.friendshipId == "friendship_1"
@@ -360,6 +369,12 @@ async def test_action_planning_omits_a_scope_the_context_does_not_carry(
             "category": "scheduling",
             "targetService": "calendar",
             "description": "Book Tuesday at 10.",
+            "parameters": {
+                "title": "Coffee",
+                "startsAt": "2026-12-09T10:00:00Z",
+                "endsAt": "2026-12-09T10:30:00Z",
+                "participants": ["sam@example.com"],
+            },
             "riskLevel": "low",
             "reversible": True,
             "costCents": 0,
@@ -384,6 +399,12 @@ async def test_action_planning_carries_a_group_scope_without_a_friendship(
             "category": "scheduling",
             "targetService": "calendar",
             "description": "Book Tuesday at 10.",
+            "parameters": {
+                "title": "Coffee",
+                "startsAt": "2026-12-09T10:00:00Z",
+                "endsAt": "2026-12-09T10:30:00Z",
+                "participants": ["sam@example.com"],
+            },
             "riskLevel": "low",
             "reversible": True,
             "costCents": 0,
@@ -403,8 +424,13 @@ async def test_action_planning_block_returns_a_handoff(pipeline, model_gateway, 
     model_gateway.text = json.dumps(
         {
             "category": "purchase",
-            "targetService": "none",
+            "targetService": "stripe",
             "description": "Buy a gift.",
+            "parameters": {
+                "merchant": "Gift Shop",
+                "amountCents": 9000,
+                "currency": "USD",
+            },
             "riskLevel": "high",
             "reversible": False,
             "costCents": 9000,
@@ -431,6 +457,12 @@ async def test_action_planning_without_identifiers_fails_closed_on_the_context_d
             "category": "scheduling",
             "targetService": "calendar",
             "description": "Book Tuesday at 10.",
+            "parameters": {
+                "title": "Coffee",
+                "startsAt": "2026-12-09T10:00:00Z",
+                "endsAt": "2026-12-09T10:30:00Z",
+                "participants": ["sam@example.com"],
+            },
             "riskLevel": "low",
             "reversible": True,
             "costCents": 0,
@@ -452,6 +484,12 @@ async def test_action_planning_allow_does_not_require_approval(pipeline, model_g
             "category": "scheduling",
             "targetService": "calendar",
             "description": "Book Tuesday at 10.",
+            "parameters": {
+                "title": "Coffee",
+                "startsAt": "2026-12-09T10:00:00Z",
+                "endsAt": "2026-12-09T10:30:00Z",
+                "participants": ["sam@example.com"],
+            },
             "riskLevel": "low",
             "reversible": True,
             "costCents": 0,
@@ -477,6 +515,12 @@ async def test_action_planning_policy_unavailable_is_a_typed_dependency_failure(
             "category": "scheduling",
             "targetService": "calendar",
             "description": "Book Tuesday at 10.",
+            "parameters": {
+                "title": "Coffee",
+                "startsAt": "2026-12-09T10:00:00Z",
+                "endsAt": "2026-12-09T10:30:00Z",
+                "participants": ["sam@example.com"],
+            },
             "riskLevel": "low",
             "reversible": True,
             "costCents": 0,

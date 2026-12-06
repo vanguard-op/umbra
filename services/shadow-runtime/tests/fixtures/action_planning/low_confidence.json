@@ -3,7 +3,7 @@
   "modelVersion": "gemini-2.5-pro-001",
   "output": {
     "kind": "generation",
-    "text": "{\"category\":\"scheduling\",\"targetService\":\"calendar\",\"description\":\"Book something soon.\",\"riskLevel\":\"low\",\"reversible\":true,\"costCents\":0,\"confidence\":0.21}",
+    "text": "{\"category\":\"scheduling\",\"targetService\":\"calendar\",\"description\":\"Book something soon.\",\"parameters\":{\"title\":\"Coffee\",\"startsAt\":\"2026-12-09T10:00:00Z\",\"endsAt\":\"2026-12-09T10:30:00Z\",\"participants\":[\"sam@example.com\"]},\"riskLevel\":\"low\",\"reversible\":true,\"costCents\":0,\"confidence\":0.21}",
     "finishReason": "stop"
   },
   "usage": {

@@ -31,6 +31,25 @@ _ARGUMENTS = {
     "riskLevel": "low",
     "reversible": True,
     "costCents": 0,
+    "parameters": {
+        "title": "Coffee",
+        "startsAt": "2026-12-09T10:00:00Z",
+        "endsAt": "2026-12-09T10:30:00Z",
+        "participants": ["sam@example.com"],
+    },
+}
+
+_PURCHASE_ARGUMENTS = {
+    "targetService": "stripe",
+    "description": "Buy two concert tickets.",
+    "riskLevel": "high",
+    "reversible": True,
+    "costCents": 6500,
+    "parameters": {
+        "merchant": "Ticketmaster",
+        "amountCents": 6500,
+        "currency": "USD",
+    },
 }
 
 
@@ -45,7 +64,7 @@ def dispatcher(catalog) -> ToolDispatcher:
 
 
 def test_every_catalog_entry_has_a_schema_file_and_a_known_handler(catalog, dispatcher):
-    assert catalog.schemaVersion == "v1"
+    assert catalog.schemaVersion == "v2"
     for entry in catalog.tools:
         admitted = dispatcher.admit(
             ToolCall(tool=entry.name, schemaVersion=entry.schemaVersion, arguments={})
@@ -82,7 +101,7 @@ def test_an_unknown_tool_is_rejected(dispatcher):
 def test_a_schema_version_mismatch_is_rejected(dispatcher):
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.admit(
-            ToolCall(tool="calendar.book_event", schemaVersion="v2", arguments={})
+            ToolCall(tool="calendar.book_event", schemaVersion="v1", arguments={})
         )
     assert failure.value.reason is ToolRejection.SCHEMA_VERSION_MISMATCH
 
@@ -90,7 +109,7 @@ def test_a_schema_version_mismatch_is_rejected(dispatcher):
 def test_an_admitted_call_runs_its_handler(dispatcher):
     proposal = dispatcher.dispatch(
         ToolCall(
-            tool="calendar.book_event", schemaVersion="v1", arguments=_ARGUMENTS
+            tool="calendar.book_event", schemaVersion="v2", arguments=_ARGUMENTS
         )
     )
 
@@ -98,6 +117,8 @@ def test_an_admitted_call_runs_its_handler(dispatcher):
     assert proposal.targetService == "calendar"
     assert proposal.description == "Book Tuesday at 10."
     assert proposal.reversible is True
+    assert proposal.parameters.title == "Coffee"
+    assert proposal.parameters.participants == ["sam@example.com"]
 
 
 def test_an_unknown_argument_field_is_rejected(dispatcher):
@@ -105,7 +126,7 @@ def test_an_unknown_argument_field_is_rejected(dispatcher):
 
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.dispatch(
-            ToolCall(tool="calendar.book_event", schemaVersion="v1", arguments=arguments)
+            ToolCall(tool="calendar.book_event", schemaVersion="v2", arguments=arguments)
         )
     assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
 
@@ -115,7 +136,7 @@ def test_a_missing_required_argument_is_rejected(dispatcher):
 
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.dispatch(
-            ToolCall(tool="calendar.book_event", schemaVersion="v1", arguments=arguments)
+            ToolCall(tool="calendar.book_event", schemaVersion="v2", arguments=arguments)
         )
     assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
 
@@ -129,7 +150,7 @@ def test_a_wrong_type_or_enum_is_rejected(dispatcher):
         with pytest.raises(ToolCallRejected):
             dispatcher.dispatch(
                 ToolCall(
-                    tool="calendar.book_event", schemaVersion="v1", arguments=arguments
+                    tool="calendar.book_event", schemaVersion="v2", arguments=arguments
                 )
             )
 
@@ -139,27 +160,66 @@ def test_a_tool_schema_rejects_a_target_service_it_does_not_cover(dispatcher):
         dispatcher.dispatch(
             ToolCall(
                 tool="email.send_message",
-                schemaVersion="v1",
+                schemaVersion="v2",
                 arguments={**_ARGUMENTS, "targetService": "calendar"},
             )
         )
 
 
-def test_a_purchase_requires_a_positive_cost(dispatcher):
-    with pytest.raises(ToolCallRejected):
+def test_a_purchase_charges_through_stripe_with_merchant_amount_and_currency(dispatcher):
+    proposal = dispatcher.dispatch(
+        ToolCall(
+            tool="purchase.charge",
+            schemaVersion="v2",
+            arguments=_PURCHASE_ARGUMENTS,
+        )
+    )
+
+    assert proposal.category == "purchase"
+    assert proposal.targetService == "stripe"
+    assert proposal.parameters.merchant == "Ticketmaster"
+    assert proposal.parameters.amountCents == 6500
+    assert proposal.parameters.currency == "USD"
+    assert proposal.costCents == 6500
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {
+            **_PURCHASE_ARGUMENTS,
+            "parameters": {"amountCents": 6500, "currency": "USD"},
+        },
+        {
+            **_PURCHASE_ARGUMENTS,
+            "parameters": {"merchant": "Ticketmaster", "currency": "USD"},
+        },
+        {
+            **_PURCHASE_ARGUMENTS,
+            "parameters": {"merchant": "Ticketmaster", "amountCents": 0, "currency": "USD"},
+            "costCents": 0,
+        },
+        {**_PURCHASE_ARGUMENTS, "targetService": "none"},
+        {
+            **_PURCHASE_ARGUMENTS,
+            "parameters": {
+                "merchant": "Ticketmaster",
+                "amountCents": 6500,
+                "currency": "usd",
+            },
+        },
+    ],
+)
+def test_a_purchase_missing_merchant_amount_or_a_valid_target_is_rejected(
+    dispatcher, arguments
+):
+    with pytest.raises(ToolCallRejected) as failure:
         dispatcher.dispatch(
             ToolCall(
-                tool="purchase.charge",
-                schemaVersion="v1",
-                arguments={
-                    "targetService": "none",
-                    "description": "Buy a coffee.",
-                    "riskLevel": "low",
-                    "reversible": False,
-                    "costCents": 0,
-                },
+                tool="purchase.charge", schemaVersion="v2", arguments=arguments
             )
         )
+    assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
 
 
 def test_a_tool_call_rejects_an_unknown_field():

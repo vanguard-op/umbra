@@ -10,8 +10,10 @@ becomes an executable action.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from shadow_runtime.models.domain import PolicyDecisionResponse
+from shadow_runtime.models.entities import ActionVersion
 from shadow_runtime.models.turns import ActionProposal
 from shadow_runtime.planning.handoff import HandoffDecision, policy_blocked
 from shadow_runtime.tools.handlers import ToolProposal
@@ -27,16 +29,31 @@ class PlanningOutcome:
     policy_decision_id: str | None = None
 
 
-def build_proposal(tool: ToolProposal) -> ActionProposal:
-    """Return the proposal for one admitted tool, closed until policy answers."""
+def build_proposal(
+    tool: ToolProposal, *, created_at: datetime | None = None
+) -> ActionProposal:
+    """Return the proposal for one admitted tool, closed until policy answers.
+
+    The proposed version is the immutable snapshot the executor records as
+    ``Action.versions[0]``: the description, the category parameters, and the
+    cost the owner sees (C-003 revision 2). The runtime never emits an approved
+    version.
+    """
+    version = ActionVersion(
+        versionNumber=1,
+        source="proposed",
+        description=tool.description,
+        parameters=tool.parameters,
+        costCents=tool.costCents,
+        createdAt=created_at or datetime.now(UTC),
+    )
     return ActionProposal(
         category=tool.category,
         targetService=tool.targetService,
-        description=tool.description,
         riskLevel=tool.riskLevel,
         reversible=tool.reversible,
-        costCents=tool.costCents,
         approvalRequired=True,
+        proposedVersion=version,
     )
 
 

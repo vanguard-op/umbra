@@ -75,6 +75,7 @@ async def plan_action(
                 risk_level=draft.riskLevel,
                 reversible=draft.reversible,
                 cost_cents=draft.costCents,
+                parameters=draft.parameters.model_dump(mode="json", exclude_none=True),
             )
         )
     except ToolCallRejected as exc:
