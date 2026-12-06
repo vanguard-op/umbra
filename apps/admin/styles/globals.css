@@ -1,7 +1,25 @@
 @import "tailwindcss";
 @import "@umbra/design/tokens.css";
 
+/*
+ * Theme bridge (Screen 19-21). `next/font` registers each loaded face under a
+ * CSS variable; the token layer names the families, so the two are joined here
+ * once instead of at every call site.
+ */
 @layer base {
+  :root {
+    --umbra-font-display: var(--font-newsreader, "Newsreader"), Georgia, serif;
+    --umbra-font-body: var(--font-inter, "Inter"), system-ui, sans-serif;
+    --umbra-font-mono: var(--font-jetbrains-mono, "JetBrains Mono"),
+      ui-monospace, monospace;
+
+    /*
+     * The case-detail reading column keeps a rail for hold and enforcement
+     * controls. It is composed from the spacing scale, never a literal length.
+     */
+    --umbra-admin-aside: calc(var(--umbra-space-8) * 5);
+  }
+
   html {
     background-color: var(--color-surface);
     color: var(--color-text-primary);
@@ -10,6 +28,15 @@
   body {
     background-color: var(--color-surface);
     color: var(--color-text-primary);
+  }
+
+  /*
+   * NFR-030: one visible focus ring from the token set. Every interactive
+   * element inherits it; components do not restate the ring.
+   */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: var(--umbra-focus-width) solid var(--umbra-focus-color);
+    outline-offset: var(--umbra-focus-offset);
   }
 
   ::selection {

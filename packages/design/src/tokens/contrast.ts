@@ -76,6 +76,25 @@ export function colorValue(
 }
 
 /**
+ * Shift a colour toward black (positive amount) or white (negative amount),
+ * matching the generated interaction-state tokens.
+ */
+export function darkenColor(value: string, amount: number): string {
+  if (amount === 0) {
+    return value;
+  }
+  const { r, g, b } = parseHex(value);
+  const target = amount > 0 ? 0 : 255;
+  const weight = Math.abs(amount);
+  const channel = (input: number) =>
+    Math.round(input * (1 - weight) + target * weight)
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  return `#${channel(r)}${channel(g)}${channel(b)}`;
+}
+
+/**
  * Evaluate the pairs the component and structural tables declare. Every pair is
  * tested in both modes; disabled pairs are reported as exempt instead of being
  * dropped, which keeps the check honest about what it skipped.
@@ -89,7 +108,10 @@ export function evaluateContrast(
   for (const pair of pairs) {
     for (const mode of ["light", "dark"] as const) {
       const foreground = colorValue(source, pair.foreground, mode);
-      const background = colorValue(source, pair.background, mode);
+      const background = darkenColor(
+        colorValue(source, pair.background, mode),
+        pair.backgroundDarken ?? 0,
+      );
       const ratio = contrastRatio(foreground, background);
       const rounded = Math.round(ratio * 100) / 100;
       const status = pair.exempt

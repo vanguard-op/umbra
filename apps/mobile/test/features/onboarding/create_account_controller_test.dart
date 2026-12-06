@@ -4,6 +4,7 @@ import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/features/onboarding/controllers/create_account_controller.dart';
 import 'package:umbra/features/onboarding/controllers/onboarding_draft_controller.dart';
 import 'package:umbra/features/onboarding/data/onboarding_providers.dart';
+import 'package:umbra/features/onboarding/data/passkey_authenticator.dart';
 
 import 'support/onboarding_fakes.dart';
 
@@ -96,6 +97,30 @@ void main() {
       expect(state.codeSent, isTrue);
       expect(api.sendCodeCalls, 1);
       expect(api.lastCodePurpose, 'registration');
+    },
+  );
+
+  test(
+    'a platform passkey failure falls back to the email code instead of a generic error',
+    () async {
+      container
+          .read(onboardingDraftProvider.notifier)
+          .setAttestationToken('attestation-1');
+      passkeys.failure = PasskeyFailure(Exception('platform failure'));
+
+      await container
+          .read(createAccountControllerProvider(AccountIntent.create).notifier)
+          .submit(email: 'ama@example.com', code: '');
+
+      final state = container.read(
+        createAccountControllerProvider(AccountIntent.create),
+      );
+      expect(state.phase, AccountPhase.emailCode);
+      expect(state.notice, AccountNotice.passkeyUnavailable);
+      expect(state.codeSent, isTrue);
+      expect(state.error, isNull);
+      expect(state.failure, isNull);
+      expect(api.sendCodeCalls, 1);
     },
   );
 

@@ -4,6 +4,72 @@
  * A thread row and an approval card show a relative time rather than a wall clock: the owner web
  * session has no time-zone field yet, and `Intl.RelativeTimeFormat` reads the same in every zone.
  */
+import type { components } from "../../../lib/api/schema";
+
+import { conversationsCopy, homeCopy } from "./copy";
+import type { ThreadRowData } from "./thread-row";
+
+type ThreadListItem = components["schemas"]["ThreadListItem"];
+type ActionRecord = components["schemas"]["Action"];
+
+/** A stable calendar-day key in the owner's zone, so "today" means the owner's today. */
+export function dayKey(iso: string, timeZone: string): string | null {
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return null;
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).format(new Date(time));
+  } catch {
+    return new Date(time).toISOString().slice(0, 10);
+  }
+}
+
+/** Actions that completed today in the owner's zone, most recent first (FEAT-012). */
+export function executedToday(
+  actions: readonly ActionRecord[],
+  now: Date,
+  timeZone: string,
+): ActionRecord[] {
+  const today = dayKey(now.toISOString(), timeZone);
+  if (today === null) return [];
+  return actions
+    .filter(
+      (action) =>
+        action.status === "executed" &&
+        action.executedAt !== undefined &&
+        dayKey(action.executedAt, timeZone) === today,
+    )
+    .sort(
+      (first, second) =>
+        Date.parse(second.executedAt ?? second.createdAt) -
+        Date.parse(first.executedAt ?? first.createdAt),
+    );
+}
+
+/** Threads closed today in the owner's zone; the schema has no separate resolved time. */
+export function resolvedToday(
+  items: readonly ThreadListItem[],
+  now: Date,
+  timeZone: string,
+): ThreadListItem[] {
+  const today = dayKey(now.toISOString(), timeZone);
+  if (today === null) return [];
+  return items
+    .filter(
+      (item) =>
+        item.thread.status === "closed" &&
+        dayKey(item.thread.lastMessageAt, timeZone) === today,
+    )
+    .sort(
+      (first, second) =>
+        Date.parse(second.thread.lastMessageAt) -
+        Date.parse(first.thread.lastMessageAt),
+    );
+}
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -114,4 +180,100 @@ export function pendingApprovals<
       (first, second) =>
         Date.parse(first.approval.expiresAt) - Date.parse(second.approval.expiresAt),
     );
+}
+
+const CURRENCY_BY_LOCALE: Readonly<Record<string, string>> = {
+  "en-US": "USD",
+  "en-GB": "GBP",
+};
+
+/** A cost in the launch locale's currency; zero reads as "No cost" beside the approval. */
+export function formatCost(costCents: number, locale: string | undefined): string {
+  if (!Number.isFinite(costCents) || costCents <= 0) return homeCopy.noCost;
+  const resolved = safeLocale(locale);
+  const currency = CURRENCY_BY_LOCALE[resolved] ?? "USD";
+  try {
+    return new Intl.NumberFormat(resolved, { style: "currency", currency }).format(
+      costCents / 100,
+    );
+  } catch {
+    return `${currency} ${(costCents / 100).toFixed(2)}`;
+  }
+}
+
+/**
+ * The digest hour is a local wall-clock hour in the owner's zone, so it is rendered on a neutral
+ * date with UTC as the zone: the label names the owner's own hour rather than the server's.
+ */
+export function formatDigestHour(hour: number, locale: string | undefined): string {
+  const resolved = safeLocale(locale);
+  const bounded = Math.min(23, Math.max(0, Math.trunc(hour)));
+  try {
+    return new Intl.DateTimeFormat(resolved, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(2020, 0, 1, bounded, 0)));
+  } catch {
+    return `${bounded}:00`;
+  }
+}
+
+export function approvalRiskLabel(riskLevel: "low" | "medium" | "high"): string {
+  return homeCopy.risk[riskLevel];
+}
+
+export function approvalCategoryLabel(
+  category: "messaging" | "scheduling" | "purchase" | "data_share",
+): string {
+  return homeCopy.categories[category];
+}
+
+function threadStatus(item: ThreadListItem): {
+  label: string;
+  tone: "accent" | "warning" | "neutral" | null;
+} {
+  if (item.waitingForOwner) {
+    return { label: conversationsCopy.rows.status.waiting, tone: "accent" };
+  }
+  if (item.thread.status === "paused") {
+    return { label: conversationsCopy.rows.status.paused, tone: "warning" };
+  }
+  if (item.thread.status === "closed") {
+    return { label: conversationsCopy.rows.status.closed, tone: "neutral" };
+  }
+  return { label: conversationsCopy.rows.status.active, tone: null };
+}
+
+/** One contract row projected into the presentation props both lists share. */
+export function threadRowFor(
+  item: ThreadListItem,
+  now: Date,
+  locale: string,
+): ThreadRowData {
+  const ownerShadow = item.thread.kind === "owner_shadow";
+  const name =
+    item.counterpart?.displayName ??
+    (ownerShadow ? conversationsCopy.rows.ownShadow : conversationsCopy.rows.fallbackName);
+  const status = threadStatus(item);
+  const preview = item.lastMessage?.message.body ?? conversationsCopy.rows.noMessage;
+  const timeLabel = formatRelative(
+    item.thread.lastMessageAt,
+    now,
+    locale,
+    conversationsCopy.rows.unknownTime,
+  );
+
+  return {
+    href: `/threads/${item.thread.id}`,
+    name,
+    preview,
+    timeLabel,
+    timeIso: item.thread.lastMessageAt,
+    status: item.thread.status,
+    statusLabel: status.label,
+    statusTone: status.tone,
+    waiting: item.waitingForOwner,
+    ariaLabel: conversationsCopy.rows.open(name, status.label),
+  };
 }

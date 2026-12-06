@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, Newsreader } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { ThemeScript } from "@/components/theme";
+import { getMessages } from "@/lib/messages";
 import { TelemetryProvider } from "@/lib/telemetry";
 
 import "../styles/globals.css";
@@ -26,9 +27,15 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+const messages = getMessages(undefined);
+
 export const metadata: Metadata = {
-  title: "Umbra — Owner web",
-  description: "Your shadow, in the room.",
+  title: {
+    default: messages.shell.productName,
+    template: `%s · ${messages.shell.productName}`,
+  },
+  description: messages.shell.productLine,
+  applicationName: messages.shell.productName,
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
   },

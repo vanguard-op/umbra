@@ -55,10 +55,9 @@ def decode_cursor(cursor: str) -> AuditCursor:
     return AuditCursor(created_at=created_at, event_id=event_id)
 
 
-def build_list_statement(query: AuditQuery) -> Select[tuple[AuditEvent]]:
-    """Build the newest-first filtered select, fetching one row past the page."""
-    statement = select(AuditEvent)
-    conditions = []
+def _filter_conditions(query: AuditQuery) -> list[object]:
+    """Build the filters shared by the paged read and the export read."""
+    conditions: list[object] = []
 
     if query.actor_role is not None:
         conditions.append(AuditEvent.actor_role == query.actor_role)
@@ -73,6 +72,12 @@ def build_list_statement(query: AuditQuery) -> Select[tuple[AuditEvent]]:
     if query.created_from is not None and query.created_to is not None:
         if query.created_from > query.created_to:
             raise AuditQueryError("The audit date range is inverted.")
+    return conditions
+
+
+def build_list_statement(query: AuditQuery) -> Select[tuple[AuditEvent]]:
+    """Build the newest-first filtered select, fetching one row past the page."""
+    conditions = _filter_conditions(query)
     if query.cursor is not None:
         cursor = decode_cursor(query.cursor)
         conditions.append(
@@ -85,10 +90,29 @@ def build_list_statement(query: AuditQuery) -> Select[tuple[AuditEvent]]:
             )
         )
 
+    statement = select(AuditEvent)
     if conditions:
         statement = statement.where(*conditions)
     return statement.order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(
         query.limit + 1
+    )
+
+
+def build_export_statement(
+    query: AuditQuery, *, limit: int
+) -> Select[tuple[AuditEvent]]:
+    """Build the newest-first export select for the same filters.
+
+    The export has no cursor: it returns the whole filtered range up to the
+    contract's cap. One row past ``limit`` is fetched so the caller can report
+    ``truncated`` when the range is larger (C-002 exportCap).
+    """
+    conditions = _filter_conditions(query)
+    statement = select(AuditEvent)
+    if conditions:
+        statement = statement.where(*conditions)
+    return statement.order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(
+        limit + 1
     )
 
 
@@ -106,11 +130,22 @@ async def list_events(session: AsyncSession, query: AuditQuery) -> Sequence[Audi
     return result.scalars().all()
 
 
+async def list_export(
+    session: AsyncSession, query: AuditQuery, *, limit: int
+) -> Sequence[AuditEvent]:
+    """Return at most ``limit + 1`` filtered rows for the JSON export."""
+    statement = build_export_statement(query, limit=limit)
+    result = await session.execute(statement)
+    return result.scalars().all()
+
+
 __all__ = [
     "AuditCursor",
     "AuditQueryError",
+    "build_export_statement",
     "build_list_statement",
     "decode_cursor",
     "encode_cursor",
     "list_events",
+    "list_export",
 ]

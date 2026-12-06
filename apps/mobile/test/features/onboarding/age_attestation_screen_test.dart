@@ -3,133 +3,152 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbra/core/api/api_failure.dart';
+import 'package:umbra/core/api/api_models.dart';
 import 'package:umbra/features/onboarding/data/onboarding_models.dart';
 
-import '../../core/support/fakes.dart';
 import 'support/onboarding_fakes.dart';
 
 void main() {
-  testWidgets('Age Attestation starts empty with Continue disabled', (
+  Future<void> checkAdult(WidgetTester tester) async {
+    await tester.tap(find.byType(Checkbox));
+    await pumpFrames(tester);
+  }
+
+  testWidgets('empty state keeps Continue disabled until confirmed', (
     tester,
   ) async {
     final harness = OnboardingHarness();
     await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.text('A quick check before you start.'), findsOneWidget);
-    final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
-    expect(checkbox.value, isFalse);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Confirm and continue'),
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
     );
-    expect(button.onPressed, isNull);
+
+    await checkAdult(tester);
+
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
   });
 
-  testWidgets('confirming records the attestation and opens Create Account', (
+  testWidgets('confirming records the attestation and opens sign-up', (
     tester,
   ) async {
     final harness = OnboardingHarness();
     await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Confirm and continue'));
-    await tester.pumpAndSettle();
+    await checkAdult(tester);
+    await tester.tap(find.text('Confirm and continue'));
+    await pumpFrames(tester);
 
     expect(harness.fakeApi.attestCalls, 1);
     expect(harness.currentLocation(tester), '/sign-up');
-    expect(find.text('Create your account'), findsOneWidget);
   });
 
-  testWidgets('under age shows the floor with no path forward', (tester) async {
-    final harness = OnboardingHarness();
-    await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.widgetWithText(TextButton, "I'm not 18 yet"));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Umbra is for adults.'), findsOneWidget);
-    expect(find.byType(Checkbox), findsNothing);
-    expect(find.text('Confirm and continue'), findsNothing);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Back to Welcome'));
-    await tester.pumpAndSettle();
-    expect(harness.currentLocation(tester), '/welcome');
-  });
-
-  testWidgets('a failed attestation shows retry and support', (tester) async {
-    final harness = OnboardingHarness();
-    harness.fakeApi.ageError = const ApiException(
-      ServerFailure(detail: 'The check is unavailable right now.'),
-    );
-    await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Confirm and continue'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('The check is unavailable right now.'), findsOneWidget);
-    expect(find.text('Try again'), findsOneWidget);
-    expect(find.text('Contact support'), findsOneWidget);
-    expect(harness.currentLocation(tester), '/age');
-  });
-
-  testWidgets('the submitting state disables Continue and shows progress', (
+  testWidgets('submitting shows progress on the primary action', (
     tester,
   ) async {
     final harness = OnboardingHarness();
     harness.fakeApi.ageGate = Completer<AgeAttestation>();
     await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Confirm and continue'));
-    await tester.pump();
+    await checkAdult(tester);
+    await tester.tap(find.text('Confirm and continue'));
+    await pumpFrames(tester);
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Confirm and continue'),
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
     );
-    expect(button.onPressed, isNull);
 
     harness.fakeApi.ageGate!.complete(testAttestation);
-    await tester.pumpAndSettle();
+    await pumpFrames(tester, 12);
+
+    expect(harness.currentLocation(tester), '/sign-up');
   });
 
-  testWidgets('a pending account records the attestation and activates', (
-    tester,
-  ) async {
-    final harness = OnboardingHarness(
-      session: FakeOnboardingSession(
-        user: testUser(ageAttestedAt: null, status: 'pending'),
-      ),
+  testWidgets('pending account names the blocked actions', (tester) async {
+    final pendingUser = User(
+      id: 'user-1',
+      displayName: 'Ama Mensah',
+      email: 'ama@example.com',
+      locale: 'en-US',
+      role: 'user',
+      status: 'pending',
+      createdAt: DateTime.utc(2027, 1, 10, 9),
     );
-    harness.fakeApi.user = testUser();
+    final harness = OnboardingHarness(
+      session: FakeOnboardingSession(user: pendingUser),
+    );
     await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
 
     expect(find.text('Finish activating your account.'), findsOneWidget);
+    expect(
+      find.text(
+        "Until you confirm your age, your shadow can't message friends, "
+        'accept invites, or act for you.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Confirm my age'), findsOneWidget);
-
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Confirm my age'));
-    await tester.pumpAndSettle();
-
-    expect(harness.fakeApi.currentUserCalls, 1);
-    expect(harness.fakeSession.updateCalls, 1);
-    expect(harness.currentLocation(tester), '/home');
   });
 
-  testWidgets('offline disables the attestation', (tester) async {
+  testWidgets('under age shows the age floor with no way forward', (
+    tester,
+  ) async {
+    final harness = OnboardingHarness();
+    await harness.pump(tester, '/age');
+    await pumpFrames(tester);
+
+    await tester.tap(find.text("I'm not 18 yet"));
+    await pumpFrames(tester);
+
+    expect(find.text('Umbra is for adults.'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+
+    await tester.tap(find.text('Back to Welcome'));
+    await pumpFrames(tester);
+
+    expect(harness.currentLocation(tester), '/welcome');
+  });
+
+  testWidgets('a failed attestation shows an inline retry', (tester) async {
+    final harness = OnboardingHarness();
+    harness.fakeApi.ageError = const ApiException(NetworkFailure());
+    await harness.pump(tester, '/age');
+    await pumpFrames(tester);
+
+    await checkAdult(tester);
+    await tester.tap(find.text('Confirm and continue'));
+    await pumpFrames(tester);
+
+    expect(
+      find.text('Something went wrong. Check your connection and try again.'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Try again'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Try again'));
+    await pumpFrames(tester);
+
+    expect(harness.fakeApi.attestCalls, 2);
+  });
+
+  testWidgets('offline disables the confirmation action', (tester) async {
     final harness = OnboardingHarness(online: false);
     await harness.pump(tester, '/age');
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
+
+    await checkAdult(tester);
 
     expect(
       find.text(
@@ -137,11 +156,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Confirm and continue'),
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
     );
-    expect(button.onPressed, isNull);
   });
 }

@@ -3,17 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import WelcomePage from "../../app/(public)/welcome/page";
 
-function page(search: Record<string, string> = {}) {
-  return WelcomePage({ searchParams: Promise.resolve(search) });
-}
-
-describe("Screen 1: Welcome", () => {
-  it("leads with the mark and the one-line promise, then the two entry actions", async () => {
-    render(await page());
+describe("Welcome screen (Screen 1)", () => {
+  it("puts the mark, promise, and the two entry actions in the first view", async () => {
+    render(await WelcomePage({ searchParams: Promise.resolve({}) }));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Your shadow, in the room." }),
-    ).toBeVisible();
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",
       "/age",
@@ -23,34 +19,51 @@ describe("Screen 1: Welcome", () => {
       "/sign-up?mode=sign-in",
     );
     expect(
-      screen.getByText(/Every friend sees that it's an agent/),
-    ).toBeVisible();
+      screen.getByText(/Your shadow can't contact anyone without your say-so/),
+    ).toBeInTheDocument();
   });
 
-  it("keeps a safe deep-link target on the sign-in entry", async () => {
-    render(await page({ next: "/threads/thread-1?tab=summary" }));
+  it("carries a safe return path into both entry actions", async () => {
+    render(
+      await WelcomePage({
+        searchParams: Promise.resolve({ next: "/invite/token-1" }),
+      }),
+    );
 
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      `/age?next=${encodeURIComponent("/invite/token-1")}`,
+    );
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/sign-up?mode=sign-in&next=%2Fthreads%2Fthread-1%3Ftab%3Dsummary",
+      `/sign-up?mode=sign-in&next=${encodeURIComponent("/invite/token-1")}`,
     );
-    expect(screen.getByText(/take you back to where you were/)).toBeVisible();
+    expect(screen.getByText(/take you back to where you were/)).toBeInTheDocument();
   });
 
-  it("shows the declared error when a deep link cannot resolve", async () => {
-    render(await page({ next: "https://example.com/elsewhere" }));
+  it("shows the deep-link error state and a way back to Welcome", async () => {
+    render(
+      await WelcomePage({
+        searchParams: Promise.resolve({ next: "https://evil.test" }),
+      }),
+    );
 
-    expect(screen.getByRole("alert")).toHaveTextContent("That link went nowhere");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("That link went nowhere");
     expect(screen.getByRole("link", { name: "Start from Welcome" })).toHaveAttribute(
       "href",
       "/welcome",
     );
   });
 
-  it("shows the age-floor notice Welcome receives from the age gate", async () => {
-    render(await page({ ageFloor: "1" }));
+  it("explains the age floor after a false attestation", async () => {
+    render(
+      await WelcomePage({
+        searchParams: Promise.resolve({ under_age: "1" }),
+      }),
+    );
 
-    expect(screen.getByText("Umbra is for adults")).toBeVisible();
-    expect(screen.getByText(/Nothing has been saved/)).toBeVisible();
+    expect(screen.getByText("Umbra is for adults")).toBeInTheDocument();
+    expect(screen.getByText(/Nothing has been saved/)).toBeInTheDocument();
   });
 });

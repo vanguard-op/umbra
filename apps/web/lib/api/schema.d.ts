@@ -14,8 +14,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record the visitor's adult attestation. Derived from User.ageAttestedAt, FEAT-001, and Screen 2.
-         * @description Public. A true statement returns a single-use attestation token that registration consumes. A false statement returns the age-floor problem and creates no account.
+         * Record the visitor's adult attestation. Derived from User, FEAT-001, Flow 1, and Screen 2.
+         * @description Accepts an anonymous visitor or a bearer session. A true statement returns a single-use attestation token that registration consumes. When a bearer session is present, the attestation is recorded on that account instead of waiting for a registration: User.ageAttestedAt is set, a pending account moves to active in the same session, and the actions FEAT-001 blocks become available. A false statement returns the age-floor problem and creates or activates no account.
          */
         post: operations["createAgeAttestation"];
         delete?: never;
@@ -54,8 +54,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create an adult account with a passkey. Derived from User, FEAT-001, and Screen 3.
-         * @description Public. Consumes the age-attestation token, verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
+         * Create an account with a passkey, active when the attestation is recorded. Derived from User, FEAT-001, and Screen 3.
+         * @description Public. Verifies the WebAuthn registration, creates the User, its Shadow, and the default policy, and returns a bearer session. A supplied attestation token is consumed and the account starts active; when the token is absent the account starts pending with User.ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C). An existing email resumes sign-in instead of creating a duplicate. timeZone is a valid IANA identifier and defaults to Etc/UTC when omitted.
          */
         post: operations["registerAccount"];
         delete?: never;
@@ -135,7 +135,7 @@ export interface paths {
         put?: never;
         /**
          * Complete sign-in or registration with an email code. Derived from FEAT-001, Flow 1 alternate path B, and Screen 3.
-         * @description Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, the age-attestation token is consumed and a User, Shadow, and default policy are created.
+         * @description Public. Verifies the one-time code and returns a bearer session. When the code completes a registration, a supplied age-attestation token is consumed and the account starts active; when the token is absent the account starts pending with User.ageAttestedAt null and the owner completes Age Attestation later (FEAT-001 alternate path C). A User, Shadow, and default policy are created either way.
          */
         post: operations["createEmailCodeSession"];
         delete?: never;
@@ -239,6 +239,46 @@ export interface paths {
          * @description Removes the stored photo, clears User.photoUrl, and returns the account to its placeholder avatar. Removing a photo that is already absent is a no-op and still returns 204.
          */
         delete: operations["removeCurrentUserPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the passkeys registered to the owner's account. Derived from PasskeyCredential, FEAT-001, NFR-019, and Screen 18.
+         * @description Returns the bearer session's own registered passkeys as a cursor page. Each item carries its authenticator transports, registration time, and last-used time; a passkey that has never completed a sign-in reports its registration time as lastUsedAt. The WebAuthn credential id, public key, and signature counter never leave the server.
+         */
+        get: operations["listPasskeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/passkeys/{passkeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one registered passkey from the owner's account. Derived from PasskeyCredential, FEAT-001, NFR-019, and Screen 18.
+         * @description Revokes the passkey so it can no longer complete a sign-in and drops it from the owner's device list. The owner's other passkeys and the one-time email code stay available. A passkey that the account does not own is reported as not found.
+         */
+        delete: operations["removePasskey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -757,14 +797,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read a thread's message history. Derived from Message and Screen 8.
-         * @description Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002.
+         * Read a thread's message history. Derived from Message, MessageHold, and Screen 8.
+         * @description Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002. Each item pairs the Message with its safety hold when the delivery gate withheld it, so the sender can render the held or blocked state and the self-harm crisis state (FEAT-011, Screen 8).
          */
         get: operations["listMessages"];
         put?: never;
         /**
-         * Send an owner message to a thread. Derived from Message, FEAT-004, and Screen 8.
-         * @description Sends a human message from the bearer session. The Idempotency-Key makes an offline replay safe; the same key returns the first Message.
+         * Send an owner message to a thread. Derived from Message, MessageHold, FEAT-004, and Screen 8.
+         * @description Sends a human message from the bearer session. The Idempotency-Key makes an offline replay safe; the same key returns the first result. The response pairs the created Message with its safety hold when the delivery gate withheld it (FEAT-011, Screen 8).
          */
         post: operations["createMessage"];
         delete?: never;
@@ -883,8 +923,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve or deny an action. Derived from Approval, FEAT-007, and Screen 8.
-         * @description Records the owner's decision against Approval.expiresAt. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. The Idempotency-Key makes a retry safe.
+         * Approve, edit, or deny an action. Derived from Approval, Action, FEAT-007, and Screen 8.
+         * @description Records the owner's decision against Approval.expiresAt. An approved decision may carry edits to Action.description and Action.costCents; the edited values replace the proposed ones and the response returns both versions. Edits are accepted only with an approved decision, must contain at least one editable parameter with a value different from the proposed one, and are validated against the Action schema. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. A pending approval is re-evaluated against the current policy before it commits; a block withdraws it with 409. The Idempotency-Key makes a retry safe, and its fingerprint includes the edits.
          */
         post: operations["decideApproval"];
         delete?: never;
@@ -1346,8 +1386,8 @@ export interface components {
             email: components["schemas"]["email"];
             /** @description IANA time zone identifier the device reports at registration, validated against the IANA database. Defaults to Etc/UTC when omitted; profile setup or Settings records the zone the owner confirms. */
             timeZone?: components["schemas"]["timeZone"];
-            /** @description Transport-only token returned by the age-attestation operation. */
-            attestationToken: string;
+            /** @description Transport-only token returned by the age-attestation operation. When present it is consumed and the account starts active; when omitted the account starts pending with ageAttestedAt null, and the owner records the attestation from Age Attestation before contact, messages, shadow consent, connections, or delegated actions (FEAT-001 alternate path C). */
+            attestationToken?: string;
             /** @description Transport-only challenge identifier returned by the registration-options operation. */
             challengeId: string;
             /** @description Transport-only WebAuthn registration credential JSON. */
@@ -1439,7 +1479,7 @@ export interface components {
             email: components["schemas"]["email"];
             /** @description Transport-only one-time email code. */
             code: string;
-            /** @description Transport-only age-attestation token; required when the code completes a registration. */
+            /** @description Transport-only age-attestation token. When it accompanies a registration code the account starts active; when it is absent the account starts pending and the owner completes Age Attestation later (FEAT-001 alternate path C). Ignored for sign-in. */
             attestationToken?: string;
         };
         RefreshRequest: {
@@ -1458,6 +1498,25 @@ export interface components {
              * @description Transport-only image part. JPEG, PNG, or WebP up to 5 MB (NFR-038).
              */
             photo: string;
+        };
+        /** @description Authenticator transports reported at registration, space separated. */
+        transports: string;
+        /**
+         * Format: date-time
+         * @description Time the passkey last completed sign-in, set to the creation time until the first sign-in. Personal data.
+         */
+        lastUsedAt: string;
+        /** @description One registered passkey projected to its owner. credentialId, publicKey, and signatureCounter are deliberately absent, so no credential secret or verification material reaches a client (NFR-013, NFR-019). lastUsedAt equals createdAt until the passkey first completes a sign-in (PasskeyCredential). */
+        PasskeyCredentialView: {
+            id: components["schemas"]["id"];
+            transports: components["schemas"]["transports"];
+            createdAt: components["schemas"]["createdAt"];
+            lastUsedAt: components["schemas"]["lastUsedAt"];
+        };
+        PasskeyCredentialPage: {
+            items: components["schemas"]["PasskeyCredentialView"][];
+            /** @description Transport-only cursor for the next page, or null on the last page. */
+            nextCursor: string | null;
         };
         /**
          * Shadow
@@ -1834,7 +1893,7 @@ export interface components {
              * @enum {string}
              */
             decision: "allow" | "ask" | "block";
-            /** @description Maximum spend in cents for an allowed purchase. */
+            /** @description Maximum spend in cents for one purchase; a purchase above it is not executed without an owner approval. */
             spendLimitCents?: number;
             /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
             quietStart?: string;
@@ -1865,7 +1924,7 @@ export interface components {
          * @enum {string}
          */
         decision: "allow" | "ask" | "block";
-        /** @description Maximum spend in cents for an allowed purchase. */
+        /** @description Maximum spend in cents for one purchase; a purchase above it is not executed without an owner approval. */
         spendLimitCents: number;
         /** @description Local wall-clock start of the rule's quiet window as HH:MM in 24-hour form in the owner's time zone. Set together with quietEnd. A start equal to quietEnd means no quiet window; a start later than quietEnd wraps midnight. */
         quietStart: string;
@@ -1977,10 +2036,50 @@ export interface components {
              */
             createdAt: string;
         };
+        /** @description Stable identifier; the hold identifier a reviewer uses to clear or block the message. */
+        "properties-id": string;
+        /** @description References the withheld Message. */
+        messageId: string;
+        /**
+         * @description Risk class that triggered the hold, or unclassified when the safety check could not run.
+         * @enum {string}
+         */
+        category: "self_harm" | "violence" | "sexual" | "coercion" | "unclassified";
+        /** @description Classifier score from 0 to 1; null when the safety check did not run. */
+        severity: number | null;
+        /** @description Short rationale shown to the sender and the reviewer. Contains no personal data. */
+        reason: string;
+        /**
+         * @description Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending.
+         * @enum {string}
+         */
+        "MessageHold_properties-status": "held" | "cleared" | "blocked";
+        /**
+         * Format: date-time
+         * @description Time a reviewer cleared or blocked the hold; null until then.
+         */
+        reviewedAt: string | null;
+        /** @description Sender-facing MessageHold projection for a withheld thread message. The identifier, category, severity, reason, status, and timestamps are visible to the sender; reviewedByUserId is deliberately absent so reviewer identity never reaches a client, and severity is the only classifier score exposed (FEAT-011, Screen 8, EVT-024, EVT-025). */
+        MessageHoldView: {
+            id: components["schemas"]["properties-id"];
+            messageId: components["schemas"]["messageId"];
+            category: components["schemas"]["category"];
+            severity?: components["schemas"]["severity"];
+            reason: components["schemas"]["reason"];
+            status: components["schemas"]["MessageHold_properties-status"];
+            reviewedAt?: components["schemas"]["reviewedAt"];
+            createdAt: components["schemas"]["createdAt"];
+        };
+        /** @description One Message in a thread history with the safety hold that withheld it. Message.status carries held or blocked and hold carries the case detail in the same projection; hold is present only while a MessageHold reviews the message, and reviewer identity is never included (FEAT-011, Screen 8). */
+        ThreadMessage: {
+            message: components["schemas"]["Message"];
+            /** @description The hold reviewing this message, present when Message.status is held or blocked. */
+            hold?: components["schemas"]["MessageHoldView"];
+        };
         ThreadListItem: {
             thread: components["schemas"]["Thread"];
             counterpart?: components["schemas"]["UserSummary"];
-            lastMessage?: components["schemas"]["Message"];
+            lastMessage?: components["schemas"]["ThreadMessage"];
             /** @description Transport-only view flag for threads with an Approval still pending and before its expiresAt; the Thread entity does not carry it. */
             waitingForOwner: boolean;
         };
@@ -2031,8 +2130,9 @@ export interface components {
             status?: components["schemas"]["Thread_properties-status"];
             disclosureState?: components["schemas"]["disclosureState"];
         };
+        /** @description Cursor page of a thread's message history. Each item pairs the Message with its MessageHold when the delivery gate withheld it (FEAT-011, Screen 8). */
         MessagePage: {
-            items: components["schemas"]["Message"][];
+            items: components["schemas"]["ThreadMessage"][];
             /** @description Transport-only cursor for the next, older page, or null when the first message is reached. */
             nextCursor: string | null;
         };
@@ -2047,10 +2147,10 @@ export interface components {
          */
         "Action_properties-status": "proposed" | "approved" | "denied" | "executed" | "failed" | "undone" | "cancelled";
         /**
-         * @description Action class.
+         * @description Action class; purchase is the only category Stripe executes.
          * @enum {string}
          */
-        category: "messaging" | "scheduling" | "purchase" | "data_share";
+        "properties-category": "messaging" | "scheduling" | "purchase" | "data_share";
         /**
          * Action
          * @description One proposed or executed action a shadow takes on the owner's behalf.
@@ -2065,15 +2165,15 @@ export interface components {
             /** @description References the User the shadow acts for. */
             ownerUserId: string;
             /**
-             * @description Action class.
+             * @description Action class; purchase is the only category Stripe executes.
              * @enum {string}
              */
             category: "messaging" | "scheduling" | "purchase" | "data_share";
             /**
-             * @description Connected service the action touches.
+             * @description Connected service the action touches; stripe marks a purchase paid through the owner's Stripe connection.
              * @enum {string}
              */
-            targetService: "email" | "calendar" | "none";
+            targetService: "email" | "calendar" | "stripe" | "none";
             /** @description Plain description of the action. */
             description: string;
             /**
@@ -2086,7 +2186,7 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "approved" | "denied" | "executed" | "failed" | "undone" | "cancelled";
-            /** @description Whether the provider allows the action to be undone. */
+            /** @description Whether the provider allows the action to be undone; a Stripe purchase is reversible only while a full refund is possible. */
             reversible: boolean;
             /** @description Expected or actual cost in cents. */
             costCents: number;
@@ -2115,7 +2215,7 @@ export interface components {
         "Approval_properties-status": "pending" | "approved" | "denied" | "expired";
         /**
          * Approval
-         * @description One owner decision required before an action may run.
+         * @description One owner decision required before an action may run. A purchase approval is single-use and bound to the merchant and amount shown when the owner decided.
          */
         Approval: {
             /** @description Stable identifier. */
@@ -2147,7 +2247,7 @@ export interface components {
              */
             decidedAt?: string;
         };
-        /** @description One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. */
+        /** @description One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. This list does not project a previous version of an edited action; the decision response carries previousAction at decision time, and durable previous-version history lands with the FEAT-008 action log (C-001 revision 6). */
         ApprovalListItem: {
             approval: components["schemas"]["Approval"];
             action: components["schemas"]["Action"];
@@ -2159,19 +2259,39 @@ export interface components {
         };
         /** @description Owner note or denial reason. Personal data. */
         note: string;
+        /** @description Plain description of the action. */
+        description: string;
+        /** @description Expected or actual cost in cents. */
+        costCents: number;
+        /** @description Transport-only envelope for the Action parameters the owner changes before approving (FEAT-007 AC3, Screen 8). At least one parameter is required. description carries the plan text, including the time, place, and recipient the sheet shows, so editing it is how the owner changes the time; costCents is the amount. Every other Action property is server-owned and cannot be edited. */
+        ApprovalActionEdits: {
+            /** @description The edited plan text, including the time, place, and recipient. An approved decision replaces Action.description with this value. */
+            description?: components["schemas"]["description"];
+            /** @description The edited amount in cents. An approved decision replaces Action.costCents with this value. */
+            costCents?: components["schemas"]["costCents"];
+        } | unknown | unknown;
+        /** @description The owner's decision on one approval. An approved decision may carry edits to the action's plan text or amount; a denied decision never does. */
         DecideApprovalRequest: {
             /** @description Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value. */
             status: components["schemas"]["Approval_properties-status"];
             note?: components["schemas"]["note"];
+            edits?: components["schemas"]["ApprovalActionEdits"];
+        } & unknown;
+        /** @description The recorded decision with the action it decided. previousAction is present only when the owner edited the action before approving, so the client can show both versions at decision time (FEAT-007). Durable previous-version history in the action log lands with FEAT-008. */
+        ApprovalDecision: {
+            approval: components["schemas"]["Approval"];
+            action: components["schemas"]["Action"];
+            /** @description Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. This response is the only pre-edit copy returned until the durable history lands with the FEAT-008 action log (C-001 revision 6). */
+            previousAction?: components["schemas"]["Action"];
         };
         /** @description References the User who granted access. */
         "properties-userId": string;
         /**
-         * @description External account provider.
+         * @description External account provider; stripe is the purchase and refund rail.
          * @enum {string}
          */
-        provider: "google" | "microsoft";
-        /** @description Granted scopes, space separated. */
+        provider: "google" | "microsoft" | "stripe";
+        /** @description Granted scopes, space separated; a stripe grant records the payment capabilities the owner approved. */
         scopes: string;
         /**
          * @description Grant state.
@@ -2276,18 +2396,18 @@ export interface components {
         /** @description References the reported Thread. */
         threadId: string;
         /** @description References the reported Message when one is named. */
-        messageId: string;
+        "properties-messageId": string;
         /**
          * @description Report class; safety marks a case the safety check opened, whose precise risk class is on the hold.
          * @enum {string}
          */
-        "properties-category": "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy" | "safety";
+        "Report_properties-category": "harassment" | "impersonation" | "sexual" | "self_harm" | "spam" | "privacy" | "safety";
         /** @description Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data. */
         detail: string;
         CreateReportRequest: {
             threadId?: components["schemas"]["threadId"];
-            messageId?: components["schemas"]["messageId"];
-            category: components["schemas"]["properties-category"];
+            messageId?: components["schemas"]["properties-messageId"];
+            category: components["schemas"]["Report_properties-category"];
             detail: components["schemas"]["detail"];
         };
         /**
@@ -2407,26 +2527,21 @@ export interface components {
             shadow?: components["schemas"]["Shadow"];
         };
         /** @description Why the actor took the action. Sensitive personal data. */
-        reason: string;
+        "properties-reason": string;
         AdminReportResolutionRequest: {
             /** @description Resolution envelope. Only resolved or dismissed are accepted here; the resulting Report carries the value. */
             status: components["schemas"]["Report_properties-status"];
             /** @description Reason recorded on the audit entry for this decision. */
-            reason: components["schemas"]["reason"];
+            reason: components["schemas"]["properties-reason"];
         };
-        /**
-         * @description Review state: held until a reviewer decides, cleared when the reviewer releases the message, or blocked when the reviewer keeps it from sending.
-         * @enum {string}
-         */
-        "MessageHold_properties-status": "held" | "cleared" | "blocked";
         AdminHoldDecisionRequest: {
             /** @description Decision envelope. Only cleared or blocked are accepted here; the resulting MessageHold carries the value. */
             status: components["schemas"]["MessageHold_properties-status"];
             /** @description Reason recorded on the audit entry for this decision. */
-            reason: components["schemas"]["reason"];
+            reason: components["schemas"]["properties-reason"];
         };
         AdminActionRequest: {
-            reason: components["schemas"]["reason"];
+            reason: components["schemas"]["properties-reason"];
         };
         /**
          * User
@@ -2556,6 +2671,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The access token is missing, expired, or invalid. */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description The request is well formed but a field value is not acceptable. */
         UnprocessableEntity: {
             headers: {
@@ -2587,15 +2711,6 @@ export interface components {
         };
         /** @description A dependency is unavailable and the operation cannot proceed. */
         ServiceUnavailable: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        /** @description The access token is missing, expired, or invalid. */
-        Unauthorized: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2636,6 +2751,8 @@ export interface components {
         Cursor: string;
         /** @description Maximum number of items to return. Transport-only paging control; a page never exceeds 100 items. */
         Limit: number;
+        /** @description Opaque PasskeyCredential identifier. It is never the WebAuthn credential id. */
+        PasskeyId: string;
         /** @description Opaque ShadowMemory identifier. */
         MemoryId: string;
         /** @description Opaque Friendship identifier. */
@@ -2686,7 +2803,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The adult attestation was recorded. */
+            /** @description The adult attestation was recorded. A bearer session also updates the caller's account. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2696,7 +2813,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            /** @description The visitor stated they are under 18; no account is created. */
+            401: components["responses"]["Unauthorized"];
+            /** @description The visitor stated they are under 18; no account is created or activated. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2753,7 +2871,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The account and its shadow were created. */
+            /** @description The account and its shadow were created. User.status is active when the attestation token was recorded and pending when it was not. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2885,7 +3003,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The code was accepted and a session was issued. */
+            /** @description The code was accepted and a session was issued. User.status is pending when a registration code completed without an attestation token. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3202,6 +3320,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPasskeys: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor returned as nextCursor by the previous page. Transport-only paging control. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Maximum number of items to return. Transport-only paging control; a page never exceeds 100 items. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the owner's passkey projections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyCredentialPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque PasskeyCredential identifier. It is never the WebAuthn credential id. */
+                passkeyId: components["parameters"]["PasskeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The passkey was removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -4507,7 +4681,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A page of Message entities, newest first. */
+            /** @description A page of ThreadMessage projections, newest first, each carrying its hold when the message is held or blocked. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4543,13 +4717,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The created Message. */
+            /** @description The created message with its safety hold when the delivery gate withheld it. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Message"];
+                    "application/json": components["schemas"]["ThreadMessage"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4589,7 +4763,7 @@ export interface operations {
                 /** @description Return actions in any of these states. */
                 status?: components["schemas"]["Action_properties-status"][];
                 /** @description Return only actions in this category. */
-                category?: components["schemas"]["category"];
+                category?: components["schemas"]["properties-category"];
                 /** @description Inclusive lower bound on createdAt. */
                 from?: string;
                 /** @description Inclusive upper bound on createdAt. */
@@ -4796,13 +4970,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The decided Approval. */
+            /** @description The recorded decision, its action, and the proposed action when the owner edited it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Approval"];
+                    "application/json": components["schemas"]["ApprovalDecision"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4817,7 +4991,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
-            /** @description The approval expired, was already decided, or the idempotency key is in use with a different payload. An expired approval is not decided and the action is not executed. */
+            /** @description The approval expired, policy withdrew it, it was already decided, or the idempotency key is in use with a different payload. An expired or withdrawn approval is not decided and the action is not executed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4826,7 +5000,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            422: components["responses"]["UnprocessableEntity"];
+            /** @description An edit accompanies a denied decision, omits both editable parameters, repeats the proposed values, or violates the Action schema; the approval stays pending. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -5165,7 +5347,7 @@ export interface operations {
                 /** @description Return only reports in this case state. */
                 status?: components["schemas"]["Report_properties-status"];
                 /** @description Return only reports in this category. */
-                category?: components["schemas"]["properties-category"];
+                category?: components["schemas"]["Report_properties-category"];
             };
             header?: never;
             path?: never;

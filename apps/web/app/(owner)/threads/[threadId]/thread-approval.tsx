@@ -1,335 +1,447 @@
+"use client";
+
 /**
- * Approval sheet for Screen 8 (FEAT-007; C-001 listApprovals and decideApproval).
+ * Screen 8's approval control (FEAT-007; Flow 3).
  *
- * The sheet shows the proposed action, its risk, cost, and expiry, and asks for one of the three
- * decisions the screen declares: approve, edit, or deny. Editing uses the revision-5 decision
- * envelope (`edits`) and the response's `previousAction` so the owner sees both versions after an
- * edited approval commits. A request past `expiresAt` is shown as expired and cannot be decided.
- * The Action Detail and Action Log exits stay disabled until FEAT-008 declares their routes.
+ * The latest agent message is followed by this control. The sheet carries the action, cost, expiry,
+ * and the three decisions; an edit sends only the fields the owner changed, and the result is
+ * announced politely after the server confirms it.
  */
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState, useTransition } from "react";
 
-import { Alert, Badge, Button, TextAreaField, TextField } from "../../../../components/primitives";
+import {
+  Alert,
+  Badge,
+  Button,
+  ButtonLink,
+  Dialog,
+  Field,
+  Input,
+  TextArea,
+} from "../../../../components/primitives";
+import { useTelemetry } from "../../../../lib/telemetry";
 
+import { decideThreadApproval, sendThreadMessage } from "./actions";
+import { useOnline } from "../../friends/use-online";
 import { threadCopy } from "./thread-copy";
 import {
   actionCategoryLabel,
   failureMessage,
   formatCost,
   formatDateTime,
+  isApprovalExpired,
+  newIdempotencyKey,
   riskLabel,
   riskTone,
 } from "./thread-format";
-import type {
-  ApprovalActionEdits,
-  ApprovalDecision,
-  ApprovalListItem,
-  SafeFailure,
-} from "./thread-types";
+import type { ApprovalActionEdits, ApprovalDecision, ApprovalListItem } from "./thread-types";
 
-export interface ApprovalSheetProps {
-  approval: ApprovalListItem;
-  locale: string;
-  timeZone: string;
-  nowMs: number;
-  expired: boolean;
-  deciding: boolean;
-  decision: "approved" | "denied" | null;
-  outcome: ApprovalDecision | null;
-  error: SafeFailure | null;
-  onDecide: (status: "approved" | "denied", edits?: ApprovalActionEdits) => void;
-  onRequestFresh: () => void;
+export interface ThreadApprovalProps {
+  readonly threadId: string;
+  readonly item: ApprovalListItem;
+  readonly locale: string;
+  readonly timeZone: string;
+  readonly initialNow: string;
 }
 
-function amountInputValue(costCents: number): string {
-  return (costCents / 100).toFixed(2);
+function changedEdits(
+  item: ApprovalListItem,
+  plan: string,
+  amount: string,
+): ApprovalActionEdits | null {
+  const edits: ApprovalActionEdits = {};
+  const description = plan.trim();
+  if (description.length === 0) return null;
+  if (description !== item.action.description) edits.description = description;
+
+  const parsed = Number.parseFloat(amount);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  const costCents = Math.round(parsed * 100);
+  if (costCents !== item.action.costCents) edits.costCents = costCents;
+
+  return edits.description === undefined && edits.costCents === undefined ? null : edits;
 }
 
-export function ApprovalSheet({
-  approval,
+export function ThreadApproval({
+  threadId,
+  item,
   locale,
   timeZone,
-  nowMs,
-  expired,
-  deciding,
-  decision,
-  outcome,
-  error,
-  onDecide,
-  onRequestFresh,
-}: ApprovalSheetProps) {
-  const { action } = approval;
-  const isExpired = expired || Date.parse(approval.approval.expiresAt) <= nowMs;
-
+  initialNow,
+}: ThreadApprovalProps) {
+  const router = useRouter();
+  const telemetry = useTelemetry();
+  const online = useOnline();
+  const [now, setNow] = useState(() => Date.parse(initialNow));
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [plan, setPlan] = useState(action.description);
-  const [amount, setAmount] = useState(amountInputValue(action.costCents));
-  const [editError, setEditError] = useState<string | null>(null);
+  const [plan, setPlan] = useState(item.action.description);
+  const [amount, setAmount] = useState(String(item.action.costCents / 100));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<ApprovalDecision | null>(null);
+  const [freshSent, setFreshSent] = useState(false);
+  const [, startTransition] = useTransition();
+  const formId = useId();
 
-  // A different action is a fresh edit surface; a previous draft must not leak into it.
   useEffect(() => {
-    setEditing(false);
-    setPlan(action.description);
-    setAmount(amountInputValue(action.costCents));
-    setEditError(null);
-  }, [action.id, action.description, action.costCents]);
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  function submitEdit(): void {
-    const description = plan.trim();
-    if (description.length === 0) {
-      setEditError(threadCopy.approval.editPlanEmpty);
-      return;
-    }
-    if (description.length > 500) {
-      setEditError(threadCopy.approval.editPlanTooLong);
-      return;
-    }
+  const expired = isApprovalExpired(item.approval, now);
 
-    const amountValue = Number(amount.trim());
-    if (amount.trim().length === 0 || !Number.isFinite(amountValue) || amountValue < 0) {
-      setEditError(threadCopy.approval.editAmountInvalid);
-      return;
-    }
-    const costCents = Math.round(amountValue * 100);
-
-    const edits: ApprovalActionEdits = {};
-    if (description !== action.description) edits.description = description;
-    if (costCents !== action.costCents) edits.costCents = costCents;
-    if (edits.description === undefined && edits.costCents === undefined) {
-      setEditError(threadCopy.approval.editNoChange);
-      return;
-    }
-
-    setEditError(null);
-    onDecide("approved", edits);
+  function refresh() {
+    startTransition(() => {
+      router.refresh();
+    });
   }
 
-  const previous = outcome?.previousAction;
-  const decidedAction = outcome?.action ?? null;
-  const planChanged =
-    previous !== undefined &&
-    decidedAction !== null &&
-    decidedAction.description !== previous.description;
-  const amountChanged =
-    previous !== undefined && decidedAction !== null && decidedAction.costCents !== previous.costCents;
+  async function decide(status: "approved" | "denied") {
+    setError(null);
+    setPlanError(null);
+    setAmountError(null);
+
+    let edits: ApprovalActionEdits | undefined;
+    if (status === "approved" && editing) {
+      const description = plan.trim();
+      if (description.length === 0) {
+        setPlanError(threadCopy.approval.editPlanEmpty);
+        return;
+      }
+      if (description.length > 500) {
+        setPlanError(threadCopy.approval.editPlanTooLong);
+        return;
+      }
+      const parsed = Number.parseFloat(amount);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        setAmountError(threadCopy.approval.editAmountInvalid);
+        return;
+      }
+      const changed = changedEdits(item, plan, amount);
+      if (changed === null) {
+        setError(threadCopy.approval.editNoChange);
+        return;
+      }
+      edits = changed;
+    }
+
+    setBusy(true);
+    const result = await decideThreadApproval({
+      threadId,
+      approvalId: item.approval.id,
+      status,
+      idempotencyKey: newIdempotencyKey(),
+      ...(edits === undefined ? {} : { edits }),
+    });
+    setBusy(false);
+
+    if (!result.ok) {
+      setError(failureMessage(result.failure));
+      return;
+    }
+
+    telemetry.dispatch(
+      status === "approved" ? "action_approved" : "action_denied",
+      { category: item.action.category, riskLevel: item.action.riskLevel },
+    );
+    setOutcome(result.data);
+    setOpen(false);
+    setEditing(false);
+    refresh();
+  }
+
+  async function requestFresh() {
+    setBusy(true);
+    setError(null);
+    const result = await sendThreadMessage({
+      threadId,
+      body: threadCopy.approval.freshMessage,
+      idempotencyKey: newIdempotencyKey(),
+    });
+    setBusy(false);
+    if (!result.ok) {
+      setError(failureMessage(result.failure));
+      return;
+    }
+    setFreshSent(true);
+    refresh();
+  }
+
+  if (outcome !== null) {
+    const edited = outcome.previousAction !== undefined;
+    return (
+      <section aria-labelledby="thread-approval-result" className="flex flex-col gap-3">
+        <Alert
+          tone="success"
+          title={
+            edited
+              ? threadCopy.approval.edited
+              : outcome.approval.status === "denied"
+                ? threadCopy.approval.denied
+                : threadCopy.approval.approved
+          }
+        >
+          {edited ? (
+            <dl className="flex flex-col gap-2">
+              <div>
+                <dt className="text-caption text-text-secondary">
+                  {threadCopy.approval.updatedPlan}
+                </dt>
+                <dd>{outcome.action.description}</dd>
+              </div>
+              <div>
+                <dt className="text-caption text-text-secondary">
+                  {threadCopy.approval.previousPlan}
+                </dt>
+                <dd>{outcome.previousAction?.description}</dd>
+              </div>
+            </dl>
+          ) : (
+            item.action.description
+          )}
+        </Alert>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink
+            variant="outline"
+            href={`/activity/${outcome.action.id}`}
+          >
+            {threadCopy.approval.viewDetail}
+          </ButtonLink>
+          <ButtonLink variant="ghost" href="/activity">
+            {threadCopy.approval.viewLog}
+          </ButtonLink>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
-      aria-label={threadCopy.approval.regionLabel}
-      className="rounded-lg border border-border bg-surface-secondary p-4 text-text-primary shadow-2"
+      id="thread-approval"
+      aria-labelledby="thread-approval-heading"
+      className="flex flex-col gap-4 rounded-md border border-dusk-300 bg-dusk-100 p-5 text-dusk-900 tablet:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-body text-caption text-text-secondary">
-            {actionCategoryLabel(action.category)}
-          </p>
-          <h2 className="mt-1 font-display text-heading-2">{threadCopy.approval.title}</h2>
-          <p className="mt-1 max-w-prose font-body text-body text-text-secondary">
-            {threadCopy.approval.body}
-          </p>
-        </div>
-        <Badge tone={riskTone(action.riskLevel)}>{riskLabel(action.riskLevel)}</Badge>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-mono text-caption text-dusk-700">
+          {threadCopy.approval.regionLabel}
+        </p>
+        <time
+          dateTime={item.approval.expiresAt}
+          className="font-mono text-caption text-dusk-900"
+        >
+          {threadCopy.approval.expires}{" "}
+          {formatDateTime(item.approval.expiresAt, locale, timeZone)}
+        </time>
       </div>
 
-      <p className="mt-4 border-l-2 border-dusk-300 pl-3 font-body text-body-lg text-text-primary">
-        {action.description}
-      </p>
+      <h2 id="thread-approval-heading" className="text-heading-1 text-dusk-900">
+        {expired ? threadCopy.approval.expiredTitle : threadCopy.approval.title}
+      </h2>
 
-      <dl className="mt-3 grid gap-3 tablet:grid-cols-3">
-        <div>
-          <dt className="font-body text-caption text-text-secondary">
-            {threadCopy.approval.cost}
-          </dt>
-          <dd className="mt-1 font-body text-label font-medium">
-            {formatCost(action.costCents, locale)}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-body text-caption text-text-secondary">
-            {threadCopy.approval.expires}
-          </dt>
-          <dd className="mt-1 font-body text-label font-medium">
-            <time dateTime={approval.approval.expiresAt}>
-              {formatDateTime(approval.approval.expiresAt, locale, timeZone)}
-            </time>
-          </dd>
-        </div>
-        <div>
-          <dt className="font-body text-caption text-text-secondary">
-            {threadCopy.approval.risk}
-          </dt>
-          <dd className="mt-1 font-body text-label font-medium">
-            {riskLabel(action.riskLevel)}
-          </dd>
-        </div>
-      </dl>
-
-      {error === null ? null : (
-        <div className="mt-4">
-          <Alert tone="danger" title={threadCopy.actions.generic}>
-            <p>{failureMessage(error)}</p>
-          </Alert>
-        </div>
-      )}
-
-      <div className="mt-4" aria-live="polite">
-        {decision === "approved" ? (
-          previous === undefined || decidedAction === null ? (
-            <Alert tone="success" title={threadCopy.approval.approved} />
+      {expired ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-body text-dusk-900">{threadCopy.approval.expiredBody}</p>
+          {freshSent ? (
+            <p role="status" aria-live="polite" className="text-body text-sage-900">
+              {threadCopy.approval.freshSent}
+            </p>
           ) : (
-            <Alert tone="success" title={threadCopy.approval.edited}>
-              <dl className="grid gap-3 tablet:grid-cols-2">
-                {planChanged ? (
-                  <div>
-                    <dt className="font-body text-caption text-text-secondary">
-                      {threadCopy.approval.updatedPlan}
-                    </dt>
-                    <dd className="mt-1 font-body text-body">{decidedAction.description}</dd>
-                    <dt className="mt-2 font-body text-caption text-text-secondary">
-                      {threadCopy.approval.previousPlan}
-                    </dt>
-                    <dd className="mt-1 font-body text-body">{previous.description}</dd>
-                  </div>
-                ) : null}
-                {amountChanged ? (
-                  <div>
-                    <dt className="font-body text-caption text-text-secondary">
-                      {threadCopy.approval.updatedAmount}
-                    </dt>
-                    <dd className="mt-1 font-body text-body">
-                      {formatCost(decidedAction.costCents, locale)}
-                    </dd>
-                    <dt className="mt-2 font-body text-caption text-text-secondary">
-                      {threadCopy.approval.previousAmount}
-                    </dt>
-                    <dd className="mt-1 font-body text-body">
-                      {formatCost(previous.costCents, locale)}
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-            </Alert>
-          )
-        ) : null}
-        {decision === "denied" ? (
-          <Alert tone="warning" title={threadCopy.approval.denied} />
-        ) : null}
-
-        {decision === null && editing && !isExpired ? (
-          <form
-            className="flex flex-col gap-3 rounded-md border border-border bg-surface p-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitEdit();
-            }}
-          >
             <div>
-              <h3 className="font-display text-heading-2">{threadCopy.approval.editTitle}</h3>
-              <p className="mt-1 max-w-prose font-body text-body text-text-secondary">
-                {threadCopy.approval.editIntro}
-              </p>
-            </div>
-            <TextAreaField
-              label={threadCopy.approval.editPlan}
-              value={plan}
-              onChange={(event) => {
-                setPlan(event.target.value);
-                if (editError !== null) setEditError(null);
-              }}
-              error={
-                editError === threadCopy.approval.editPlanEmpty ||
-                editError === threadCopy.approval.editPlanTooLong
-                  ? editError
-                  : undefined
-              }
-              rows={3}
-              maxLength={500}
-              disabled={deciding}
-            />
-            <TextField
-              label={threadCopy.approval.editAmount}
-              hint={threadCopy.approval.editAmountHint}
-              value={amount}
-              onChange={(event) => {
-                setAmount(event.target.value);
-                if (editError !== null) setEditError(null);
-              }}
-              error={editError === threadCopy.approval.editAmountInvalid ? editError : undefined}
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              disabled={deciding}
-            />
-            {editError === threadCopy.approval.editNoChange ? (
-              <p className="font-body text-caption text-crimson-700" role="alert">
-                {editError}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={deciding} disabled={deciding}>
-                {threadCopy.approval.editApprove}
-              </Button>
               <Button
                 variant="outline"
-                disabled={deciding}
+                isPending={busy}
+                disabled={!online}
+                onClick={() => void requestFresh()}
+              >
+                {threadCopy.approval.requestFresh}
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <p className="text-body text-dusk-900">{threadCopy.approval.body}</p>
+
+          <div className="flex flex-col gap-2 border-t border-dusk-300 pt-4">
+            <p className="text-body-lg text-text-primary">{item.action.description}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge tone={riskTone(item.action.riskLevel)}>
+                {riskLabel(item.action.riskLevel)}
+              </Badge>
+              <span className="text-caption text-text-secondary">
+                {actionCategoryLabel(item.action.category)}
+              </span>
+              <span className="font-mono text-caption text-text-primary">
+                {formatCost(item.action.costCents, locale)}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <Button onClick={() => setOpen(true)} disabled={!online}>
+              {threadCopy.approval.review}
+            </Button>
+          </div>
+          {online ? null : (
+            <p className="text-caption text-dusk-900">{threadCopy.header.connectToChange}</p>
+          )}
+        </>
+      )}
+
+      {error === null ? null : (
+        <Alert tone="error" title={threadCopy.actions.generic}>
+          {error}
+        </Alert>
+      )}
+
+      <Dialog
+        open={open}
+        onClose={() => {
+          if (busy) return;
+          setOpen(false);
+          setEditing(false);
+          setError(null);
+        }}
+        title={threadCopy.approval.title}
+        description={threadCopy.approval.body}
+        dismissLabel={threadCopy.approval.editCancel}
+        footer={
+          editing ? (
+            <>
+              <Button
+                variant="ghost"
+                disabled={busy}
                 onClick={() => {
                   setEditing(false);
-                  setPlan(action.description);
-                  setAmount(amountInputValue(action.costCents));
-                  setEditError(null);
+                  setPlan(item.action.description);
+                  setAmount(String(item.action.costCents / 100));
+                  setError(null);
+                  setPlanError(null);
+                  setAmountError(null);
                 }}
               >
                 {threadCopy.approval.editCancel}
               </Button>
-            </div>
+              <Button
+                form={formId}
+                type="submit"
+                isPending={busy}
+                disabled={!online}
+              >
+                {threadCopy.approval.editApprove}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" disabled={busy} onClick={() => void decide("denied")}>
+                {threadCopy.approval.deny}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(true);
+                  setPlan(item.action.description);
+                  setAmount(String(item.action.costCents / 100));
+                  setError(null);
+                  setPlanError(null);
+                  setAmountError(null);
+                }}
+              >
+                {threadCopy.approval.edit}
+              </Button>
+              <Button isPending={busy} disabled={!online} onClick={() => void decide("approved")}>
+                {threadCopy.approval.approve}
+              </Button>
+            </>
+          )
+        }
+      >
+        {error === null ? null : <Alert tone="error">{error}</Alert>}
+
+        <dl className="grid grid-cols-1 gap-2 text-body phablet:grid-cols-2">
+          <div>
+            <dt className="text-caption text-text-secondary">{threadCopy.approval.category}</dt>
+            <dd>{actionCategoryLabel(item.action.category)}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-text-secondary">{threadCopy.approval.risk}</dt>
+            <dd>{riskLabel(item.action.riskLevel)}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-text-secondary">{threadCopy.approval.cost}</dt>
+            <dd className="font-mono">{formatCost(item.action.costCents, locale)}</dd>
+          </div>
+          <div>
+            <dt className="text-caption text-text-secondary">{threadCopy.approval.expires}</dt>
+            <dd>{formatDateTime(item.approval.expiresAt, locale, timeZone)}</dd>
+          </div>
+        </dl>
+
+        <p className="text-body-lg text-text-primary">{item.action.description}</p>
+
+        {editing ? (
+          <form
+            noValidate
+            id={formId}
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void decide("approved");
+            }}
+          >
+            <p className="text-body text-text-secondary">{threadCopy.approval.editIntro}</p>
+            <Field
+              id={`${formId}-plan`}
+              label={threadCopy.approval.editPlan}
+              {...(planError === null ? {} : { error: planError })}
+            >
+              {(control) => (
+                <TextArea
+                  {...control}
+                  value={plan}
+                  onChange={(event) => {
+                    setPlan(event.target.value);
+                    setPlanError(null);
+                  }}
+                  maxLength={500}
+                />
+              )}
+            </Field>
+            <Field
+              id={`${formId}-amount`}
+              label={threadCopy.approval.editAmount}
+              hint={threadCopy.approval.editAmountHint}
+              {...(amountError === null ? {} : { error: amountError })}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={amount}
+                  onChange={(event) => {
+                    setAmount(event.target.value);
+                    setAmountError(null);
+                  }}
+                />
+              )}
+            </Field>
           </form>
         ) : null}
 
-        {decision === null && !editing && !isExpired ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              loading={deciding}
-              disabled={deciding}
-              onClick={() => onDecide("approved")}
-            >
-              {threadCopy.approval.approve}
-            </Button>
-            <Button variant="secondary" disabled={deciding} onClick={() => setEditing(true)}>
-              {threadCopy.approval.edit}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={deciding}
-              onClick={() => onDecide("denied")}
-            >
-              {threadCopy.approval.deny}
-            </Button>
-          </div>
-        ) : null}
-
-        {decision === null && !editing && isExpired ? (
-          <div>
-            <Alert tone="warning" title={threadCopy.approval.expiredTitle}>
-              <p>{threadCopy.approval.expiredBody}</p>
-            </Alert>
-            <div className="mt-3">
-              <Button variant="secondary" onClick={onRequestFresh}>
-                {threadCopy.approval.requestFresh}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-        <Button variant="ghost" disabled title={threadCopy.approval.unavailableUntilLog}>
-          {threadCopy.approval.viewDetail}
-        </Button>
-        <Button variant="ghost" disabled title={threadCopy.approval.unavailableUntilLog}>
-          {threadCopy.approval.viewLog}
-        </Button>
-      </div>
+        {online ? null : (
+          <p role="status" className="text-caption text-text-secondary">
+            {threadCopy.header.connectToChange}
+          </p>
+        )}
+      </Dialog>
     </section>
   );
 }

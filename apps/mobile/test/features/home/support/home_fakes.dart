@@ -35,16 +35,28 @@ class FakeHomeApi implements HomeApi {
   FakeHomeApi({
     this.threads = const [],
     this.approvals = const [],
+    this.actions = const [],
     this.threadsError = false,
     this.approvalsError = false,
+    this.actionsError = false,
+    this.digestHour = 9,
+    this.digestNotFound = false,
+    this.digestError = false,
   });
 
   List<ThreadListItem> threads;
   List<ApprovalListItem> approvals;
+  List<ActionEntity> actions;
   bool threadsError;
   bool approvalsError;
+  bool actionsError;
+  int? digestHour;
+  bool digestNotFound;
+  bool digestError;
   int threadCalls = 0;
   int approvalCalls = 0;
+  int actionCalls = 0;
+  int digestCalls = 0;
 
   @override
   Future<ThreadPage> listThreads({String? cursor, int limit = 100}) async {
@@ -66,17 +78,46 @@ class FakeHomeApi implements HomeApi {
     }
     return ApprovalPage(items: approvals, nextCursor: null);
   }
+
+  @override
+  Future<int?> getDigestHour() async {
+    digestCalls++;
+    if (digestError) {
+      throw const ApiException(NetworkFailure());
+    }
+    if (digestNotFound) {
+      return null;
+    }
+    return digestHour;
+  }
+
+  @override
+  Future<ActionPage> listActions({
+    DateTime? from,
+    DateTime? to,
+    int limit = 100,
+  }) async {
+    actionCalls++;
+    if (actionsError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return ActionPage(items: actions, nextCursor: null);
+  }
 }
 
 /// An in-memory [HomeCache] so a widget test never touches the preferences
 /// plugin.
 class FakeHomeCache implements HomeCache {
-  FakeHomeCache({this.threads, this.approvals});
+  FakeHomeCache({this.threads, this.approvals, this.actions, this.digest});
 
   ThreadPage? threads;
   ApprovalPage? approvals;
+  ActionPage? actions;
+  HomeDigestPreference? digest;
   int threadWrites = 0;
   int approvalWrites = 0;
+  int actionWrites = 0;
+  int digestWrites = 0;
 
   @override
   Future<ThreadPage?> readThreads() async => threads;
@@ -94,6 +135,24 @@ class FakeHomeCache implements HomeCache {
   Future<void> writeApprovals(ApprovalPage page) async {
     approvals = page;
     approvalWrites++;
+  }
+
+  @override
+  Future<ActionPage?> readActions() async => actions;
+
+  @override
+  Future<void> writeActions(ActionPage page) async {
+    actions = page;
+    actionWrites++;
+  }
+
+  @override
+  Future<HomeDigestPreference?> readDigest() async => digest;
+
+  @override
+  Future<void> writeDigest(HomeDigestPreference preference) async {
+    digest = preference;
+    digestWrites++;
   }
 }
 
@@ -187,5 +246,33 @@ ApprovalListItem approvalItem(
       costCents: costCents,
       createdAt: created,
     ),
+  );
+}
+
+/// One action for the digest summary tests.
+ActionEntity homeAction(
+  String id, {
+  String status = 'executed',
+  String category = 'scheduling',
+  String targetService = 'calendar',
+  String description = 'Move the planning call to ten',
+  DateTime? createdAt,
+  DateTime? executedAt,
+}) {
+  final created = createdAt ?? DateTime.utc(2026, 12, 5, 9);
+  return ActionEntity(
+    id: id,
+    threadId: 'thread-1',
+    actorShadowId: 'shadow-1',
+    ownerUserId: 'user-1',
+    category: category,
+    targetService: targetService,
+    description: description,
+    riskLevel: 'low',
+    status: status,
+    reversible: true,
+    costCents: 0,
+    createdAt: created,
+    executedAt: executedAt ?? (status == 'executed' ? created : null),
   );
 }

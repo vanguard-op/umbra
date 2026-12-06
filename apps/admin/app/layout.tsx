@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 
 import "../styles/globals.css";
 
-// The token layer names these families and their fallbacks; next/font registers
-// the loaded faces under the same family names, so every type utility resolves
-// to the loaded face without a second mapping.
+// next/font registers each loaded face under a CSS variable; the theme bridge in
+// styles/globals.css maps the token families to those variables, so every type
+// utility resolves to the loaded face without a second family mapping.
 const display = Newsreader({
   subsets: ["latin"],
   variable: "--font-newsreader",

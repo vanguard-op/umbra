@@ -1,74 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/umbra_theme.dart';
-import '../../../../core/api/api_failure.dart';
-import '../../../../core/widgets/umbra_state_views.dart';
+import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../theme/generated/umbra_tokens.dart';
 import '../../controllers/thread_controller.dart';
 import '../../data/thread_models.dart';
 import '../../data/thread_selection.dart';
 import '../thread_format.dart';
-import 'thread_notices.dart';
 
-/// The approval sheet for Screen 8 (FEAT-007; C-001 listApprovals and
-/// decideApproval).
+/// What the owner decided in the approval sheet.
+enum ApprovalSheetOutcome { approved, edited, denied, queued, fresh }
+
+/// The approval overlay (Screen 8 Approval bottom sheet).
 ///
-/// Shows the proposed action, its risk, cost, and expiry, and asks for one of
-/// the three declared decisions: approve, edit, or deny. A request past its
-/// expiry is shown as expired and cannot be decided. The Action Detail and
-/// Action Log exits stay disabled until FEAT-008.
-class ThreadApprovalSheet extends StatefulWidget {
-  const ThreadApprovalSheet({
+/// Every decision records through the thread controller; the sheet keeps its
+/// own submitting and validation state, and closes with the outcome the
+/// screen turns into a live notice (FEAT-007).
+class ApprovalSheet extends ConsumerStatefulWidget {
+  const ApprovalSheet({
     super.key,
-    required this.data,
+    required this.threadId,
+    required this.item,
     required this.now,
-    required this.onDecide,
-    required this.onRequestFresh,
   });
 
-  final ThreadData data;
+  final String threadId;
+  final ThreadApprovalListItem item;
   final DateTime now;
-  final Future<ThreadActionResult<ThreadApprovalDecision>> Function({
-    required String status,
-    ApprovalActionEdits? edits,
-  })
-  onDecide;
-  final VoidCallback onRequestFresh;
+
+  static Future<ApprovalSheetOutcome?> show(
+    BuildContext context, {
+    required String threadId,
+    required ThreadApprovalListItem item,
+    required DateTime now,
+  }) {
+    return showModalBottomSheet<ApprovalSheetOutcome>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) =>
+          ApprovalSheet(threadId: threadId, item: item, now: now),
+    );
+  }
 
   @override
-  State<ThreadApprovalSheet> createState() => _ThreadApprovalSheetState();
+  ConsumerState<ApprovalSheet> createState() => _ApprovalSheetState();
 }
 
-class _ThreadApprovalSheetState extends State<ThreadApprovalSheet> {
-  late final TextEditingController _plan;
-  late final TextEditingController _amount;
+class _ApprovalSheetState extends ConsumerState<ApprovalSheet> {
+  late final TextEditingController _plan = TextEditingController(
+    text: widget.item.action.description,
+  );
+  late final TextEditingController _amount = TextEditingController(
+    text: (widget.item.action.costCents / 100).toStringAsFixed(2),
+  );
+
   bool _editing = false;
-  bool _busy = false;
-  bool _expiredByServer = false;
-  String? _editError;
-  ApiFailure? _failure;
-
-  @override
-  void initState() {
-    super.initState();
-    final action = widget.data.approval?.action;
-    _plan = TextEditingController(text: action?.description ?? '');
-    _amount = TextEditingController(text: _amountValue(action?.costCents ?? 0));
-  }
-
-  @override
-  void didUpdateWidget(covariant ThreadApprovalSheet oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final action = widget.data.approval?.action;
-    if (action != null && oldWidget.data.approval?.action.id != action.id) {
-      _plan.text = action.description;
-      _amount.text = _amountValue(action.costCents);
-      _editing = false;
-      _editError = null;
-      _failure = null;
-    }
-  }
+  bool _submitting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -77,525 +68,275 @@ class _ThreadApprovalSheetState extends State<ThreadApprovalSheet> {
     super.dispose();
   }
 
-  String _amountValue(int costCents) => (costCents / 100).toStringAsFixed(2);
-
-  Future<void> _decide(String status, {ApprovalActionEdits? edits}) async {
-    if (_busy) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _failure = null;
-    });
-    final result = await widget.onDecide(status: status, edits: edits);
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _busy = false;
-      _failure = result.failure;
-      if (result.isSuccess) {
-        _editing = false;
-      } else if (result.failure is ConflictFailure) {
-        // The server expires a request its clock considers past `expiresAt`.
-        _expiredByServer = true;
-        _editing = false;
-      }
-    });
-  }
-
-  void _submitEdit() {
-    final l10n = AppLocalizations.of(context);
-    final action = widget.data.approval?.action;
-    if (action == null) {
-      return;
-    }
-    final description = _plan.text.trim();
-    if (description.isEmpty) {
-      setState(() => _editError = l10n.threadApprovalEditPlanEmpty);
-      return;
-    }
-    if (description.length > 500) {
-      setState(() => _editError = l10n.threadApprovalEditPlanTooLong);
-      return;
-    }
-    final rawAmount = _amount.text.trim();
-    final amount = double.tryParse(rawAmount);
-    if (rawAmount.isEmpty || amount == null || amount < 0) {
-      setState(() => _editError = l10n.threadApprovalEditAmountInvalid);
-      return;
-    }
-    final costCents = (amount * 100).round();
-    final edits = ApprovalActionEdits(
-      description: description == action.description ? null : description,
-      costCents: costCents == action.costCents ? null : costCents,
-    );
-    if (edits.description == null && edits.costCents == null) {
-      setState(() => _editError = l10n.threadApprovalEditNoChange);
-      return;
-    }
-    setState(() => _editError = null);
-    _decide('approved', edits: edits);
-  }
+  bool get _expired => isApprovalExpired(widget.item.approval, widget.now);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final approval = widget.data.approval;
-    if (approval == null) {
-      return const SizedBox.shrink();
-    }
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final inset = space.space4;
-    final handleGap = space.space3;
-    final railInset = space.space3;
-    final type = tokens.typography;
-    final action = approval.action;
-    final expired =
-        _expiredByServer || isApprovalExpired(approval.approval, widget.now);
-    final decided = widget.data.decision;
-    final approved = approval.approval.status == 'approved';
-    final denied = approval.approval.status == 'denied';
-    final cost = formatThreadCost(action.costCents, l10n.localeName);
+    final spacing = context.umbraSpace;
 
-    return Semantics(
-      container: true,
-      label: l10n.threadApprovalRegion,
-      child: Container(
-        padding: EdgeInsets.all(inset),
-        decoration: BoxDecoration(
-          color: colors.surfaceSecondary,
-          borderRadius: BorderRadius.circular(UmbraRadii.lg),
-          border: Border.all(color: colors.border),
-          boxShadow: [...tokens.shadows.shadow3],
-        ),
+    if (_expired) {
+      return UmbraSheet(
+        title: l10n.threadApprovalExpiredTitle,
+        subtitle: l10n.threadApprovalExpiredBody,
+        actions: [
+          UmbraButton(
+            label: l10n.threadApprovalRequestFresh,
+            onPressed: _submitting ? null : _requestFresh,
+            variant: UmbraButtonVariant.secondary,
+          ),
+        ],
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: space.space8,
-                height: space.space1,
-                margin: EdgeInsets.only(bottom: handleGap),
-                decoration: BoxDecoration(
-                  color: colors.ink300,
-                  borderRadius: BorderRadius.circular(UmbraRadii.full),
-                ),
-              ),
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        threadActionCategoryLabel(l10n, action.category),
-                        style: type.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                      SizedBox(height: space.space1),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          l10n.threadApprovalTitle,
-                          style: type.heading2.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: space.space1),
-                      Text(
-                        l10n.threadApprovalBody,
-                        style: type.body.copyWith(color: colors.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: space.space3),
-                UmbraStatusBadge(
-                  label: threadRiskLabel(l10n, action.riskLevel),
-                  tone: switch (action.riskLevel) {
-                    'low' => UmbraBadgeTone.success,
-                    'high' => UmbraBadgeTone.danger,
-                    _ => UmbraBadgeTone.warning,
-                  },
-                ),
-              ],
-            ),
-            SizedBox(height: space.space4),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.only(left: railInset),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: colors.dusk300, width: 2),
-                ),
-              ),
-              child: Text(
-                action.description,
-                style: type.bodyLg.copyWith(color: colors.textPrimary),
-              ),
-            ),
-            SizedBox(height: space.space4),
-            Wrap(
-              spacing: space.space5,
-              runSpacing: space.space3,
-              children: [
-                _Fact(
-                  label: l10n.threadApprovalCost,
-                  value: cost.isEmpty ? l10n.threadApprovalNoCost : cost,
-                ),
-                _Fact(
-                  label: l10n.threadApprovalExpires,
-                  value: formatThreadDateTime(
-                    context,
-                    approval.approval.expiresAt,
-                  ),
-                ),
-                _Fact(
-                  label: l10n.threadApprovalRisk,
-                  value: threadRiskLabel(l10n, action.riskLevel),
-                ),
-              ],
-            ),
-            if (_failure != null) ...[
-              SizedBox(height: space.space4),
-              ThreadNoticeCard(
-                title: l10n.threadActionGeneric,
-                body: threadFailureMessage(l10n, _failure!),
-                tone: ThreadNoticeTone.danger,
-              ),
-            ],
-            if (widget.data.approvalQueued) ...[
-              SizedBox(height: space.space4),
-              ThreadNoticeCard(
-                title: l10n.threadApprovalQueued,
-                tone: ThreadNoticeTone.warning,
-              ),
-            ],
-            if (decided != null || approved || denied) ...[
-              SizedBox(height: space.space4),
-              _DecisionResult(
-                decision: decided,
-                approved: approved,
-                denied: denied,
-                locale: l10n.localeName,
-              ),
-            ] else if (expired) ...[
-              SizedBox(height: space.space4),
-              ThreadNoticeCard(
-                title: l10n.threadApprovalExpiredTitle,
-                body: l10n.threadApprovalExpiredBody,
-                tone: ThreadNoticeTone.warning,
-              ),
-              SizedBox(height: space.space3),
-              OutlinedButton(
-                onPressed: widget.onRequestFresh,
-                child: Text(l10n.threadApprovalRequestFresh),
-              ),
-            ] else if (_editing) ...[
-              SizedBox(height: space.space4),
-              _EditForm(
-                plan: _plan,
-                amount: _amount,
-                error: _editError,
-                busy: _busy,
-                onSubmit: _submitEdit,
-                onCancel: () {
-                  setState(() {
-                    _editing = false;
-                    _editError = null;
-                    _plan.text = action.description;
-                    _amount.text = _amountValue(action.costCents);
-                  });
-                },
-              ),
-            ] else ...[
-              SizedBox(height: space.space4),
-              Wrap(
-                spacing: space.space2,
-                runSpacing: space.space2,
-                children: [
-                  FilledButton(
-                    onPressed: _busy ? null : () => _decide('approved'),
-                    child: _busy
-                        ? const _ButtonProgress()
-                        : Text(l10n.threadApprovalApprove),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() => _editing = true),
-                    child: Text(l10n.threadApprovalEdit),
-                  ),
-                  OutlinedButton(
-                    onPressed: _busy ? null : () => _decide('denied'),
-                    child: Text(l10n.threadApprovalDeny),
-                  ),
-                ],
-              ),
-            ],
-            SizedBox(height: space.space3),
-            Divider(color: colors.border, height: 1),
-            SizedBox(height: space.space1),
-            Wrap(
-              spacing: space.space1,
-              children: [
-                Tooltip(
-                  message: l10n.threadApprovalUnavailable,
-                  child: TextButton(
-                    onPressed: null,
-                    child: Text(l10n.threadApprovalViewDetail),
-                  ),
-                ),
-                Tooltip(
-                  message: l10n.threadApprovalUnavailable,
-                  child: TextButton(
-                    onPressed: null,
-                    child: Text(l10n.threadApprovalViewLog),
-                  ),
-                ),
-              ],
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _details(context, l10n),
+        ),
+      );
+    }
+
+    return UmbraSheet(
+      title: _editing ? l10n.threadApprovalEditTitle : l10n.threadApprovalTitle,
+      subtitle: _editing
+          ? l10n.threadApprovalEditIntro
+          : l10n.threadApprovalBody,
+      actions: _editing
+          ? _editActions(context, l10n)
+          : _readyActions(context, l10n),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_editing)
+            _editForm(context, l10n)
+          else
+            ..._details(context, l10n),
+          if (_error != null) ...[
+            SizedBox(height: spacing.space3),
+            UmbraInlineNotice(
+              message: _error!,
+              tone: UmbraNoticeTone.danger,
+              liveRegion: true,
             ),
           ],
-        ),
+        ],
       ),
     );
   }
+
+  List<Widget> _details(BuildContext context, AppLocalizations l10n) {
+    final location = context.umbraSpace;
+    final action = widget.item.action;
+    return [
+      _DetailRow(
+        label: l10n.threadApprovalAction,
+        value: actionCategoryLabel(l10n, action.category),
+      ),
+      SizedBox(height: location.space2),
+      _DetailRow(
+        label: l10n.threadApprovalCost,
+        value: costLabel(l10n, action.costCents),
+      ),
+      SizedBox(height: location.space2),
+      _DetailRow(
+        label: l10n.threadApprovalRisk,
+        value: approvalRiskLabel(l10n, action.riskLevel),
+      ),
+      SizedBox(height: location.space2),
+      _DetailRow(
+        label: l10n.threadApprovalExpires,
+        value: relativeFuture(l10n, widget.item.approval.expiresAt, widget.now),
+      ),
+    ];
+  }
+
+  Widget _editForm(BuildContext context, AppLocalizations l10n) {
+    final spacing = context.umbraSpace;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        UmbraField(
+          controller: _plan,
+          label: l10n.threadApprovalEditPlan,
+          maxLines: 4,
+          minLines: 2,
+          maxLength: 500,
+          enabled: !_submitting,
+        ),
+        SizedBox(height: spacing.space3),
+        UmbraField(
+          controller: _amount,
+          label: l10n.threadApprovalEditAmount,
+          hint: l10n.threadApprovalEditAmountHint,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          enabled: !_submitting,
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _readyActions(BuildContext context, AppLocalizations l10n) {
+    return [
+      UmbraButton(
+        label: l10n.threadApprovalApprove,
+        onPressed: _submitting ? null : () => _decide('approved'),
+        loading: _submitting,
+      ),
+      UmbraButton(
+        label: l10n.threadApprovalEdit,
+        onPressed: _submitting ? null : _startEdit,
+        variant: UmbraButtonVariant.secondary,
+      ),
+      UmbraButton(
+        label: l10n.threadApprovalDeny,
+        onPressed: _submitting ? null : () => _decide('denied'),
+        variant: UmbraButtonVariant.ghost,
+      ),
+    ];
+  }
+
+  List<Widget> _editActions(BuildContext context, AppLocalizations l10n) {
+    return [
+      UmbraButton(
+        label: l10n.threadApprovalEditApprove,
+        onPressed: _submitting ? null : _approveEdit,
+        loading: _submitting,
+      ),
+      UmbraButton(
+        label: l10n.threadApprovalEditCancel,
+        onPressed: _submitting ? null : _cancelEdit,
+        variant: UmbraButtonVariant.ghost,
+      ),
+    ];
+  }
+
+  void _startEdit() {
+    setState(() {
+      _editing = true;
+      _error = null;
+    });
+  }
+
+  void _cancelEdit() {
+    setState(() {
+      _editing = false;
+      _error = null;
+      _plan.text = widget.item.action.description;
+      _amount.text = (widget.item.action.costCents / 100).toStringAsFixed(2);
+    });
+  }
+
+  Future<void> _decide(String status) async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final result = await ref
+        .read(threadControllerProvider(widget.threadId).notifier)
+        .decideApproval(approvalId: widget.item.approval.id, status: status);
+    _finish(
+      result: result,
+      success: status == 'approved'
+          ? ApprovalSheetOutcome.approved
+          : ApprovalSheetOutcome.denied,
+      l10n: l10n,
+    );
+  }
+
+  Future<void> _approveEdit() async {
+    final l10n = AppLocalizations.of(context);
+    final plan = _plan.text.trim();
+    final amount = double.tryParse(_amount.text.trim().replaceAll(',', '.'));
+    final originalCents = widget.item.action.costCents;
+    final nextCents = amount == null ? null : (amount * 100).round();
+
+    String? validation;
+    if (plan.isEmpty) {
+      validation = l10n.threadApprovalEditPlanEmpty;
+    } else if (plan.length > 500) {
+      validation = l10n.threadApprovalEditPlanTooLong;
+    } else if (nextCents == null || nextCents < 0) {
+      validation = l10n.threadApprovalEditAmountInvalid;
+    } else if (plan == widget.item.action.description &&
+        nextCents == originalCents) {
+      validation = l10n.threadApprovalEditNoChange;
+    }
+    if (validation != null) {
+      setState(() => _error = validation);
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final result = await ref
+        .read(threadControllerProvider(widget.threadId).notifier)
+        .decideApproval(
+          approvalId: widget.item.approval.id,
+          status: 'approved',
+          edits: ApprovalActionEdits(description: plan, costCents: nextCents),
+        );
+    _finish(result: result, success: ApprovalSheetOutcome.edited, l10n: l10n);
+  }
+
+  Future<void> _requestFresh() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final result = await ref
+        .read(threadControllerProvider(widget.threadId).notifier)
+        .sendMessage(l10n.threadApprovalFreshMessage);
+    _finish(result: result, success: ApprovalSheetOutcome.fresh, l10n: l10n);
+  }
+
+  void _finish({
+    required ThreadActionResult<Object?> result,
+    required ApprovalSheetOutcome success,
+    required AppLocalizations l10n,
+  }) {
+    if (!mounted) {
+      return;
+    }
+    if (result.failure != null) {
+      setState(() {
+        _submitting = false;
+        _error = failureMessage(l10n, result.failure!);
+      });
+      return;
+    }
+    Navigator.of(context)
+        .pop(result.isQueued ? ApprovalSheetOutcome.queued : success);
+  }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value});
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
 
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final type = tokens.typography;
-    return Column(
+    final colors = context.umbraColors;
+    final type = context.umbraType;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: type.caption.copyWith(color: colors.textSecondary)),
-        SizedBox(height: space.space1),
-        Text(
-          value,
-          style: type.label.copyWith(
-            color: colors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DecisionResult extends StatelessWidget {
-  const _DecisionResult({
-    required this.decision,
-    required this.approved,
-    required this.denied,
-    required this.locale,
-  });
-
-  final ThreadApprovalDecision? decision;
-  final bool approved;
-  final bool denied;
-  final String locale;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final type = tokens.typography;
-    final previous = decision?.previousAction;
-    final action = decision?.action;
-
-    if (denied) {
-      return ThreadNoticeCard(
-        title: l10n.threadApprovalDenied,
-        tone: ThreadNoticeTone.warning,
-      );
-    }
-    if (previous == null || action == null) {
-      return ThreadNoticeCard(
-        title: l10n.threadApprovalApproved,
-        tone: ThreadNoticeTone.success,
-      );
-    }
-    final planChanged = previous.description != action.description;
-    final amountChanged = previous.costCents != action.costCents;
-    return ThreadNoticeCard(
-      title: l10n.threadApprovalEdited,
-      tone: ThreadNoticeTone.success,
-      action: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (planChanged) ...[
-            Text(
-              l10n.threadApprovalUpdatedPlan,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-            Text(
-              action.description,
-              style: type.body.copyWith(color: colors.textPrimary),
-            ),
-            SizedBox(height: space.space2),
-            Text(
-              l10n.threadApprovalPreviousPlan,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-            Text(
-              previous.description,
-              style: type.body.copyWith(color: colors.textPrimary),
-            ),
-          ],
-          if (amountChanged) ...[
-            SizedBox(height: space.space2),
-            Text(
-              l10n.threadApprovalUpdatedAmount,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-            Text(
-              formatThreadCost(action.costCents, locale),
-              style: type.body.copyWith(color: colors.textPrimary),
-            ),
-            SizedBox(height: space.space2),
-            Text(
-              l10n.threadApprovalPreviousAmount,
-              style: type.caption.copyWith(color: colors.textSecondary),
-            ),
-            Text(
-              formatThreadCost(previous.costCents, locale),
-              style: type.body.copyWith(color: colors.textPrimary),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _EditForm extends StatelessWidget {
-  const _EditForm({
-    required this.plan,
-    required this.amount,
-    required this.error,
-    required this.busy,
-    required this.onSubmit,
-    required this.onCancel,
-  });
-
-  final TextEditingController plan;
-  final TextEditingController amount;
-  final String? error;
-  final bool busy;
-  final VoidCallback onSubmit;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final space = tokens.spacing;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
+        SizedBox(
+          width: context.umbraSpace.space8,
           child: Text(
-            l10n.threadApprovalEditTitle,
-            style: tokens.typography.heading2.copyWith(
-              color: tokens.colors.textPrimary,
-            ),
+            label,
+            style: type.caption.copyWith(color: colors.textSecondary),
           ),
         ),
-        SizedBox(height: space.space1),
-        Text(
-          l10n.threadApprovalEditIntro,
-          style: tokens.typography.body.copyWith(
-            color: tokens.colors.textSecondary,
+        Expanded(
+          child: Text(
+            value,
+            style: type.body.copyWith(color: colors.textPrimary),
           ),
-        ),
-        SizedBox(height: space.space3),
-        TextField(
-          controller: plan,
-          maxLength: 500,
-          maxLines: 3,
-          minLines: 2,
-          enabled: !busy,
-          decoration: InputDecoration(
-            labelText: l10n.threadApprovalEditPlan,
-            errorText:
-                error == l10n.threadApprovalEditPlanEmpty ||
-                    error == l10n.threadApprovalEditPlanTooLong
-                ? error
-                : null,
-          ),
-        ),
-        SizedBox(height: space.space2),
-        TextField(
-          controller: amount,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          enabled: !busy,
-          decoration: InputDecoration(
-            labelText: l10n.threadApprovalEditAmount,
-            helperText: l10n.threadApprovalEditAmountHint,
-            errorText: error == l10n.threadApprovalEditAmountInvalid
-                ? error
-                : null,
-          ),
-        ),
-        if (error == l10n.threadApprovalEditNoChange) ...[
-          SizedBox(height: space.space1),
-          Text(
-            error!,
-            style: tokens.typography.caption.copyWith(
-              color: tokens.colors.crimson700,
-            ),
-          ),
-        ],
-        SizedBox(height: space.space3),
-        Wrap(
-          spacing: space.space2,
-          runSpacing: space.space2,
-          children: [
-            FilledButton(
-              onPressed: busy ? null : onSubmit,
-              child: busy
-                  ? const _ButtonProgress()
-                  : Text(l10n.threadApprovalEditApprove),
-            ),
-            OutlinedButton(
-              onPressed: busy ? null : onCancel,
-              child: Text(l10n.threadApprovalEditCancel),
-            ),
-          ],
         ),
       ],
-    );
-  }
-}
-
-class _ButtonProgress extends StatelessWidget {
-  const _ButtonProgress();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: context.umbraSize.iconSm,
-      height: context.umbraSize.iconSm,
-      child: const CircularProgressIndicator(strokeWidth: 2),
     );
   }
 }

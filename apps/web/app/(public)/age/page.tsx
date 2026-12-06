@@ -1,47 +1,67 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { getSessionApi } from "../../../lib/api/server";
-import { DEFAULT_AUTHENTICATED_PATH, ageDestinationFor } from "../../../lib/auth/return-path";
+import { ageDestinationFor, sanitizeReturnPath } from "@/lib/auth/return-path";
+import { readSession } from "@/lib/auth/session";
+import { getSessionApi } from "@/lib/api/server";
 
 import { getOnboardingCopy } from "../onboarding-copy";
-import { FlowHeader } from "../flow-header";
-
 import { AgeForm } from "./age-form";
 
-/**
- * Screen 2: Age Attestation (`/age`), FEAT-001.
- *
- * A signed-in pending account can reach this screen to finish its attestation, so the page reads
- * the session when one exists and asks the form for the pending copy. A signed-in account whose
- * status is already settled returns to Home, which is where the flow goes next. A signed-out
- * visitor gets the public entry copy. The app bar names the step and returns to Welcome.
- */
-export default async function AgePage() {
-  const copy = getOnboardingCopy();
-  const session = await getSessionApi();
+export const metadata: Metadata = {
+  title: "Age confirmation",
+};
 
+interface AgePageProps {
+  readonly searchParams: Promise<{
+    readonly next?: string | string[];
+  }>;
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/**
+ * Screen 2: Age Attestation (FEAT-001, Flow 1).
+ *
+ * The confirmation control and the age-floor explanation own the screen. A signed-in account is
+ * checked against the gateway: a settled account returns to the authenticated default, while a
+ * pending account stays here and records the attestation that unblocks the rest of the product.
+ */
+export default async function AgePage({ searchParams }: AgePageProps) {
+  const params = await searchParams;
+  const next = sanitizeReturnPath(first(params.next));
+  const copy = getOnboardingCopy();
+
+  const session = await readSession();
   let pending = false;
+
   if (session !== null) {
-    const user = await session.client.call("getCurrentUser");
-    if (!user.ok) {
-      // A signed-in account cannot attest without its status; send it inward instead of showing
-      // the public entry copy to an owner who is already past this step.
-      redirect(DEFAULT_AUTHENTICATED_PATH);
+    const api = await getSessionApi();
+    if (api !== null) {
+      const current = await api.client.call("getCurrentUser");
+      if (current.ok) {
+        const destination = ageDestinationFor(current.data.status);
+        if (destination !== null) redirect(destination);
+        pending = true;
+      }
     }
-    const destination = ageDestinationFor(user.data.status);
-    if (destination !== null) redirect(destination);
-    pending = true;
   }
 
   return (
-    <>
-      <FlowHeader step={copy.age.step} stepCount={copy.age.stepCount} backHref="/welcome" />
-      <main
-        id="flow-main"
-        className="mx-auto w-full max-w-5xl px-4 pb-12 pt-8 tablet:px-6 tablet:pt-10"
-      >
-        <AgeForm pending={pending} />
-      </main>
-    </>
+    <section className="mx-auto flex w-full max-w-xl flex-col gap-7 py-4 tablet:py-6 desktop:py-8">
+      <div className="flex flex-col gap-3">
+        <p className="text-caption text-text-secondary">{copy.age.stepCount}</p>
+        <h1 className="text-display-2 text-text-primary">
+          {pending ? copy.age.pendingTitle : copy.age.title}
+        </h1>
+        <p className="text-body-lg text-text-secondary">
+          {pending ? copy.age.pendingBody : copy.age.lede}
+        </p>
+      </div>
+
+      <AgeForm pending={pending} {...(next === null ? {} : { next })} />
+    </section>
   );
 }

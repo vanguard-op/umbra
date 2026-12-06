@@ -1,137 +1,246 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../l10n/app_localizations.dart';
+import '../data/thread_models.dart';
+import '../data/thread_selection.dart';
 
-/// Pure presentation helpers for Screen 8.
-///
-/// Dates, numbers, and currency go through the platform locale APIs
-/// (`docs/Umbra/branding.md` Internationalization), and every failure maps to a
-/// screen-owned sentence so no provider message reaches the owner.
-String formatThreadMessageTime(BuildContext context, DateTime value) {
-  final local = value.toLocal();
-  return MaterialLocalizations.of(context).formatTimeOfDay(
-    TimeOfDay.fromDateTime(local),
-    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+/// The thread's own copy and formatting rules (Screen 8; FEAT-004, FEAT-009,
+/// FEAT-010, FEAT-011). Keeping them here lets the header, list, notices, and
+/// approval sheet agree on one name and one relative time.
+String threadTitle(
+  ThreadData data,
+  String currentUserId,
+  AppLocalizations l10n,
+) {
+  if (data.thread.kind == 'owner_shadow') {
+    final shadow = _ownerShadow(data, currentUserId);
+    final name = shadow?.name.trim() ?? '';
+    return name.isEmpty ? l10n.threadYourShadow : name;
+  }
+  return threadFriendName(data, currentUserId, l10n);
+}
+
+String threadFriendName(
+  ThreadData data,
+  String currentUserId,
+  AppLocalizations l10n,
+) {
+  for (final user in data.detail.users) {
+    if (user.id != currentUserId) {
+      return user.displayName;
+    }
+  }
+  return l10n.threadFallbackFriend;
+}
+
+String threadOwnerName(
+  ThreadData data,
+  String currentUserId,
+  AppLocalizations l10n,
+) {
+  for (final user in data.detail.users) {
+    if (user.id == currentUserId) {
+      return user.displayName;
+    }
+  }
+  return l10n.threadFallbackOwner;
+}
+
+({String title, String body}) threadDisclosure(
+  ThreadData data,
+  String currentUserId,
+  AppLocalizations l10n,
+) {
+  if (data.thread.kind == 'owner_shadow') {
+    final shadow = _ownerShadow(data, currentUserId);
+    final name = shadow?.name.trim() ?? '';
+    return (
+      title: l10n.threadDisclosureOwnerTitle,
+      body: l10n.threadDisclosureOwnerBody(
+        name.isEmpty ? l10n.threadYourShadow : name,
+      ),
+    );
+  }
+  return (
+    title: l10n.threadDisclosureShadowTitle,
+    body: l10n.threadDisclosureShadowBody(
+      threadOwnerName(data, currentUserId, l10n),
+      threadFriendName(data, currentUserId, l10n),
+    ),
   );
 }
 
-String formatThreadDateTime(BuildContext context, DateTime value) {
-  final local = value.toLocal();
-  final date = MaterialLocalizations.of(context).formatMediumDate(local);
-  final time = formatThreadMessageTime(context, value);
-  return '$date, $time';
+String threadSenderLabel(
+  ThreadMessageItem item,
+  ThreadData data,
+  String currentUserId,
+  AppLocalizations l10n,
+) {
+  final message = item.message;
+  if (message.senderType == 'system') {
+    return l10n.threadSystemSender;
+  }
+  if (isOwnMessage(message, currentUserId, data.detail.shadows)) {
+    return l10n.threadYouSender;
+  }
+  if (message.senderType == 'shadow') {
+    final label = message.disclosureLabel.trim();
+    if (label.isNotEmpty) {
+      return label;
+    }
+    final shadow = _shadowFor(message.senderShadowId, data);
+    final name = shadow?.name.trim() ?? '';
+    return name.isEmpty ? l10n.threadAgentBadge : name;
+  }
+  final user = _userFor(message.senderUserId, data);
+  return user?.displayName ?? l10n.threadFallbackOwner;
 }
 
-String formatThreadCost(int costCents, String locale) {
-  if (costCents <= 0) {
-    return '';
+/// The person a shadow speaks for, shown beside its message (FEAT-009).
+String? threadShadowOwner(
+  ThreadMessageItem item,
+  ThreadData data,
+  AppLocalizations l10n,
+) {
+  if (item.message.senderType != 'shadow') {
+    return null;
   }
-  final currency = locale.startsWith('en-GB') ? 'GBP' : 'USD';
-  return NumberFormat.simpleCurrency(
-    locale: locale,
-    name: currency,
-  ).format(costCents / 100);
+  final shadow = _shadowFor(item.message.senderShadowId, data);
+  final owner = _userFor(shadow?.userId, data);
+  if (owner == null) {
+    return null;
+  }
+  return l10n.threadForOwner(owner.displayName);
 }
 
-String formatThreadSeverity(double? severity, String locale) {
-  if (severity == null || !severity.isFinite) {
-    return '';
+String relativePast(AppLocalizations l10n, DateTime time, DateTime now) {
+  final delta = now.difference(time);
+  if (delta.inMinutes < 1) {
+    return l10n.timeJustNow;
   }
-  return NumberFormat.percentPattern(locale).format(severity);
+  if (delta.inHours < 1) {
+    return l10n.timeMinutesAgo(delta.inMinutes);
+  }
+  if (delta.inDays < 1) {
+    return l10n.timeHoursAgo(delta.inHours);
+  }
+  return l10n.timeDaysAgo(delta.inDays);
 }
 
-String threadHoldCategoryLabel(AppLocalizations l10n, String? category) {
-  switch (category) {
-    case 'self_harm':
-      return l10n.threadHoldSelfHarm;
-    case 'violence':
-      return l10n.threadHoldViolence;
-    case 'sexual':
-      return l10n.threadHoldSexual;
-    case 'coercion':
-      return l10n.threadHoldCoercion;
-    case 'unclassified':
-      return l10n.threadHoldUnclassified;
-    default:
-      return l10n.threadGenericCategory;
+String relativeFuture(AppLocalizations l10n, DateTime time, DateTime now) {
+  final delta = time.difference(now);
+  if (delta.inMinutes <= 1) {
+    return l10n.timeInMinutes(1);
   }
+  if (delta.inHours < 1) {
+    return l10n.timeInMinutes(delta.inMinutes);
+  }
+  if (delta.inDays < 1) {
+    return l10n.timeInHours(delta.inHours);
+  }
+  return l10n.timeInDays(delta.inDays);
 }
 
-String threadHoldStatusLabel(AppLocalizations l10n, String status) {
-  switch (status) {
-    case 'blocked':
-      return l10n.threadBlocked;
-    case 'cleared':
-      return l10n.threadCleared;
-    default:
-      return l10n.threadHeld;
-  }
+String holdCategoryLabel(AppLocalizations l10n, String category) {
+  return switch (category) {
+    'self_harm' => l10n.threadHoldSelfHarm,
+    'violence' => l10n.threadHoldViolence,
+    'sexual' => l10n.threadHoldSexual,
+    'coercion' => l10n.threadHoldCoercion,
+    'unclassified' => l10n.threadHoldUnclassified,
+    _ => l10n.threadGenericCategory,
+  };
 }
 
-String threadRiskLabel(AppLocalizations l10n, String riskLevel) {
-  switch (riskLevel) {
-    case 'low':
-      return l10n.threadApprovalRiskLow;
-    case 'high':
-      return l10n.threadApprovalRiskHigh;
-    default:
-      return l10n.threadApprovalRiskMedium;
-  }
+String holdStatusLabel(AppLocalizations l10n, String status) {
+  return switch (status) {
+    'blocked' => l10n.threadBlocked,
+    'cleared' => l10n.threadCleared,
+    _ => l10n.threadHeld,
+  };
 }
 
-String threadActionCategoryLabel(AppLocalizations l10n, String category) {
-  switch (category) {
-    case 'messaging':
-      return l10n.threadActionMessaging;
-    case 'purchase':
-      return l10n.threadActionPurchase;
-    case 'data_share':
-      return l10n.threadActionDataShare;
-    default:
-      return l10n.threadActionScheduling;
-  }
+String messageStatusLabel(AppLocalizations l10n, String status) {
+  return switch (status) {
+    'held' => l10n.threadHeld,
+    'blocked' => l10n.threadBlocked,
+    'delivered' || 'sent' => l10n.threadStatusActive,
+    _ => l10n.threadSending,
+  };
 }
 
-String threadReportCategoryLabel(AppLocalizations l10n, String category) {
-  switch (category) {
-    case 'impersonation':
-      return l10n.threadReportImpersonation;
-    case 'sexual':
-      return l10n.threadReportSexual;
-    case 'self_harm':
-      return l10n.threadReportSelfHarm;
-    case 'spam':
-      return l10n.threadReportSpam;
-    case 'privacy':
-      return l10n.threadReportPrivacy;
-    default:
-      return l10n.threadReportHarassment;
-  }
+String actionCategoryLabel(AppLocalizations l10n, String category) {
+  return switch (category) {
+    'scheduling' => l10n.threadActionScheduling,
+    'purchase' => l10n.threadActionPurchase,
+    'data_share' => l10n.threadActionDataShare,
+    _ => l10n.threadActionMessaging,
+  };
 }
 
-String threadFailureMessage(AppLocalizations l10n, ApiFailure failure) {
-  if (failure is UnauthorizedFailure) {
-    return l10n.threadActionSignedOut;
+String approvalRiskLabel(AppLocalizations l10n, String riskLevel) {
+  return switch (riskLevel) {
+    'low' => l10n.threadApprovalRiskLow,
+    'high' => l10n.threadApprovalRiskHigh,
+    _ => l10n.threadApprovalRiskMedium,
+  };
+}
+
+String costLabel(AppLocalizations l10n, int cents) {
+  if (cents <= 0) {
+    return l10n.threadApprovalNoCost;
   }
-  if (failure is ForbiddenFailure) {
-    return l10n.threadActionForbidden;
+  return NumberFormat.currency(
+    locale: l10n.localeName,
+    decimalDigits: 2,
+  ).format(cents / 100);
+}
+
+/// A write failure the screen owns, as the owner-facing sentence the area
+/// catalog declares. A server detail string never reaches the UI.
+String failureMessage(AppLocalizations l10n, ApiFailure failure) {
+  return switch (failure) {
+    UnauthorizedFailure() => l10n.threadActionSignedOut,
+    ForbiddenFailure() => l10n.threadActionForbidden,
+    ConflictFailure() => l10n.threadActionConflict,
+    NotFoundFailure() => l10n.threadActionNotFound,
+    NetworkFailure() => l10n.threadActionOffline,
+    ValidationFailure() => l10n.threadActionValidation,
+    RateLimitedFailure() => l10n.threadActionRateLimited,
+    _ => l10n.threadActionGeneric,
+  };
+}
+
+ThreadShadow? _ownerShadow(ThreadData data, String currentUserId) {
+  for (final shadow in data.detail.shadows) {
+    if (shadow.userId == currentUserId) {
+      return shadow;
+    }
   }
-  if (failure is ConflictFailure) {
-    return l10n.threadActionConflict;
+  return null;
+}
+
+ThreadShadow? _shadowFor(String? shadowId, ThreadData data) {
+  if (shadowId == null) {
+    return null;
   }
-  if (failure is NotFoundFailure) {
-    return l10n.threadActionNotFound;
+  for (final shadow in data.detail.shadows) {
+    if (shadow.id == shadowId) {
+      return shadow;
+    }
   }
-  if (failure is NetworkFailure || failure is ServerFailure) {
-    return l10n.threadActionOffline;
+  return null;
+}
+
+ThreadUserSummary? _userFor(String? userId, ThreadData data) {
+  if (userId == null) {
+    return null;
   }
-  if (failure is ValidationFailure) {
-    return l10n.threadActionValidation;
+  for (final user in data.detail.users) {
+    if (user.id == userId) {
+      return user;
+    }
   }
-  if (failure is RateLimitedFailure) {
-    return l10n.threadActionRateLimited;
-  }
-  return l10n.threadActionGeneric;
+  return null;
 }

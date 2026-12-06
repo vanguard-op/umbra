@@ -130,13 +130,13 @@ abstract class AppLocalizations {
   /// **'Activity'**
   String get tabActivity;
 
-  /// Headline for the Activity tab's Phase 1 empty state (Screen 15, FEAT-008).
+  /// Screen 15 empty-state headline when no action exists.
   ///
   /// In en, this message translates to:
-  /// **'Nothing has been acted on yet.'**
+  /// **'No action recorded yet.'**
   String get activityEmptyHeadline;
 
-  /// Supporting line for the Activity tab's Phase 1 empty state.
+  /// Screen 15 empty-state supporting line.
   ///
   /// In en, this message translates to:
   /// **'When your shadow proposes, completes, or reverses something, it will appear here.'**
@@ -1029,6 +1029,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t load your home. Check your connection and try again.'**
   String get homeGenericError;
+
+  /// Screen 6 digest section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily digest'**
+  String get homeDigestHeading;
+
+  /// Screen 6 digest body when a digest hour is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your digest arrives around {time}.'**
+  String homeDigestArrives(String time);
+
+  /// Screen 6 digest body when no preference is saved (404).
+  ///
+  /// In en, this message translates to:
+  /// **'Your digest is off. Notification settings can turn it back on.'**
+  String get homeDigestOff;
+
+  /// Screen 6 link to the notification choice in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings'**
+  String get homeDigestSettings;
+
+  /// Screen 6 inline error when the digest section fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The digest schedule could not load. Check your connection and try again.'**
+  String get homeDigestError;
 
   /// Screen 7 app bar title.
   ///
@@ -3903,6 +3933,1002 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings could not load. Check your connection and try again.'**
   String get settingsLoadError;
+
+  /// Screen 18 notification section heading and visual focus.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotificationHeading;
+
+  /// Screen 18 notification section explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose when your digest arrives and when non-urgent messages should wait.'**
+  String get settingsNotificationIntro;
+
+  /// Screen 18 notification loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading notification settings'**
+  String get settingsNotificationLoading;
+
+  /// Screen 18 notification read failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings could not load.'**
+  String get settingsNotificationLoadError;
+
+  /// Screen 18 notification Empty state showing defaults.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t set a digest yet. These defaults apply until you save.'**
+  String get settingsNotificationMissing;
+
+  /// Screen 18 digest hour select label.
+  ///
+  /// In en, this message translates to:
+  /// **'Digest hour'**
+  String get settingsDigestHourLabel;
+
+  /// Screen 18 digest hour helper naming the profile time zone.
+  ///
+  /// In en, this message translates to:
+  /// **'Evaluated in {zone}.'**
+  String settingsDigestHourZone(String zone);
+
+  /// Screen 18 notification channels label.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery channels'**
+  String get settingsChannelsLabel;
+
+  /// Screen 18 notification channels helper.
+  ///
+  /// In en, this message translates to:
+  /// **'The digest can arrive as a push, an email, both, or not at all.'**
+  String get settingsChannelsHint;
+
+  /// Screen 18 notification channel option.
+  ///
+  /// In en, this message translates to:
+  /// **'Push'**
+  String get settingsChannelPush;
+
+  /// Screen 18 notification channel option.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get settingsChannelEmail;
+
+  /// Screen 18 notification channel option.
+  ///
+  /// In en, this message translates to:
+  /// **'Push and email'**
+  String get settingsChannelBoth;
+
+  /// Screen 18 notification channel option.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsChannelNone;
+
+  /// Screen 18 quiet hours heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours'**
+  String get settingsQuietHeading;
+
+  /// Screen 18 quiet hours explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-urgent notifications wait until the window ends.'**
+  String get settingsQuietIntro;
+
+  /// Screen 18 quiet window start field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts'**
+  String get settingsQuietStartLabel;
+
+  /// Screen 18 quiet window end field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get settingsQuietEndLabel;
+
+  /// Screen 18 quiet time field format hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 24-hour time, like 22:30.'**
+  String get settingsQuietHint;
+
+  /// Screen 18 quiet hours Not set state.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiet window applies.'**
+  String get settingsQuietNotSet;
+
+  /// Screen 18 quiet hours Equal state.
+  ///
+  /// In en, this message translates to:
+  /// **'Start and end match, so no quiet window applies.'**
+  String get settingsQuietEqual;
+
+  /// Screen 18 quiet hours Overnight state.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours run overnight and end the next day.'**
+  String get settingsQuietOvernight;
+
+  /// Screen 18 quiet hours in-range summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet hours run from {start} to {end}.'**
+  String settingsQuietDaytime(String start, String end);
+
+  /// Screen 18 quiet time malformed validation message.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a time like 22:30.'**
+  String get settingsQuietInvalid;
+
+  /// Screen 18 quiet time single-field validation message.
+  ///
+  /// In en, this message translates to:
+  /// **'Set both times or leave both empty.'**
+  String get settingsQuietInvalidOne;
+
+  /// Screen 18 notification save action.
+  ///
+  /// In en, this message translates to:
+  /// **'Save notifications'**
+  String get settingsSaveNotification;
+
+  /// Screen 18 confirmation after a notification save.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings saved.'**
+  String get settingsNotificationSaved;
+
+  /// Screen 18 notification save failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your notification settings could not be saved.'**
+  String get settingsNotificationError;
+
+  /// Screen 18 device section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered devices'**
+  String get settingsDevicesHeading;
+
+  /// Screen 18 device section explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys that can sign in to your account.'**
+  String get settingsDevicesIntro;
+
+  /// Screen 18 device loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading registered devices'**
+  String get settingsDevicesLoading;
+
+  /// Screen 18 device read failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered devices could not load.'**
+  String get settingsDevicesLoadError;
+
+  /// Screen 18 device Offline state with no cached list.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered devices can\'t be checked while you\'re offline.'**
+  String get settingsDevicesOffline;
+
+  /// Screen 18 device Empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'No device registered'**
+  String get settingsDevicesEmptyTitle;
+
+  /// Screen 18 device Empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in uses a one-time email code until you add a passkey.'**
+  String get settingsDevicesEmptyBody;
+
+  /// Screen 18 device row when transports are empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport not reported'**
+  String get settingsDeviceUnknownTransport;
+
+  /// Screen 18 device row for the internal authenticator transport.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get settingsTransportInternal;
+
+  /// Screen 18 device row for the hybrid authenticator transport.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone or tablet'**
+  String get settingsTransportHybrid;
+
+  /// Screen 18 device row for the USB authenticator transport.
+  ///
+  /// In en, this message translates to:
+  /// **'USB security key'**
+  String get settingsTransportUsb;
+
+  /// Screen 18 device row for the NFC authenticator transport.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC security key'**
+  String get settingsTransportNfc;
+
+  /// Screen 18 device row for the Bluetooth authenticator transport.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth security key'**
+  String get settingsTransportBle;
+
+  /// Screen 18 device row for the smart-card authenticator transport.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart card'**
+  String get settingsTransportSmartCard;
+
+  /// Screen 18 device row last-used detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {date}.'**
+  String settingsDeviceLastUsedDetail(String date);
+
+  /// Screen 18 device row Never used state, showing registration time.
+  ///
+  /// In en, this message translates to:
+  /// **'Never used. Registered {date}.'**
+  String settingsDeviceNeverUsedDetail(String date);
+
+  /// Screen 18 device row remove action.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove device'**
+  String get settingsDeviceRemove;
+
+  /// Screen 18 remove-device confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this device?'**
+  String get settingsDeviceRemoveTitle;
+
+  /// Screen 18 remove-device confirmation body.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey will stop signing in. Your other passkeys and the one-time email code stay available.'**
+  String get settingsDeviceRemoveBody;
+
+  /// Screen 18 remove-device confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove device'**
+  String get settingsDeviceRemoveConfirm;
+
+  /// Screen 18 remove-device cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep device'**
+  String get settingsDeviceRemoveCancel;
+
+  /// Screen 18 confirmation after a device is removed.
+  ///
+  /// In en, this message translates to:
+  /// **'Device removed.'**
+  String get settingsDeviceRemoved;
+
+  /// Screen 18 device removal failure message.
+  ///
+  /// In en, this message translates to:
+  /// **'The device could not be removed.'**
+  String get settingsDeviceRemoveError;
+
+  /// Screen 18 control path that opens Screen 14.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get settingsConnectionsTitle;
+
+  /// Screen 18 supporting line for the Connections path.
+  ///
+  /// In en, this message translates to:
+  /// **'Email and calendar accounts'**
+  String get settingsConnectionsAction;
+
+  /// Screen 15 app bar title and Activity tab destination label.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get activityTitle;
+
+  /// Screen 15 supporting line under the app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Every action your shadow proposed, completed, or reversed.'**
+  String get activitySubtitle;
+
+  /// Screen 15 app bar search action and field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Search activity'**
+  String get activitySearchLabel;
+
+  /// Screen 15 search field placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search actions'**
+  String get activitySearchHint;
+
+  /// Screen 15 action that closes the search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get activitySearchClose;
+
+  /// Screen 15 status filter group label.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get activityFilterStatusLabel;
+
+  /// Screen 15 category filter group label.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get activityFilterCategoryLabel;
+
+  /// Screen 15 filter value that clears the status or category selection.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get activityFilterAll;
+
+  /// Screen 15 badge and filter label for proposed or approved actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get activityStatusPending;
+
+  /// Screen 15 badge and filter label for executed actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Executed'**
+  String get activityStatusExecuted;
+
+  /// Screen 15 badge and filter label for failed or cancelled actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get activityStatusFailed;
+
+  /// Screen 15 badge and filter label for undone actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get activityStatusUndone;
+
+  /// Screen 15 badge label for an action the owner denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get activityStatusDenied;
+
+  /// Screen 15 label on the most recent action that owns the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Most recent'**
+  String get activityLatestLabel;
+
+  /// Screen 15 inline error headline when the action list fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity couldn\'t load. Check your connection and try again.'**
+  String get activityLoadError;
+
+  /// Screen 15 stale notice above the cached action list.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the last saved activity.'**
+  String get activityOffline;
+
+  /// Screen 15 no-match headline when the status, category, or search returns nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No action matches these filters.'**
+  String get activityNoMatchHeadline;
+
+  /// Screen 15 no-match supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different status, category, or search.'**
+  String get activityNoMatchBody;
+
+  /// Screen 15 action that clears every filter and the search.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get activityNoMatchClear;
+
+  /// Screen 15 action that fetches the next page of actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get activityLoadMore;
+
+  /// Screen 15 inline notice when a later page fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Older actions couldn\'t load. Try again.'**
+  String get activityLoadMoreError;
+
+  /// Screen 15 heading above the rows after the most recent action.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier activity'**
+  String get activityEarlierHeading;
+
+  /// Screen 16 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Action detail'**
+  String get actionDetailTitle;
+
+  /// Screen 16 summary card heading.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened'**
+  String get actionDetailSummaryHeading;
+
+  /// Screen 16 policy card heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Why it ran'**
+  String get actionDetailPolicyHeading;
+
+  /// Screen 16 approval history heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval history'**
+  String get actionDetailApprovalHeading;
+
+  /// Screen 16 policy card when the action required no owner decision.
+  ///
+  /// In en, this message translates to:
+  /// **'No approval was needed. Your policy allowed this action.'**
+  String get actionDetailNoApproval;
+
+  /// Screen 16 inline error when the approval read fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The approval history couldn\'t load.'**
+  String get actionDetailApprovalsError;
+
+  /// Screen 16 inline error when the action read fails.
+  ///
+  /// In en, this message translates to:
+  /// **'This action couldn\'t load. Check your connection and try again.'**
+  String get actionDetailLoadError;
+
+  /// Screen 16 empty-state headline when the action record is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'This action isn\'t available.'**
+  String get actionDetailNotFound;
+
+  /// Screen 16 empty-state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been removed. Open your activity log to find another.'**
+  String get actionDetailNotFoundBody;
+
+  /// Screen 16 empty-state action that returns to Screen 15.
+  ///
+  /// In en, this message translates to:
+  /// **'Open activity'**
+  String get actionDetailOpenLog;
+
+  /// Screen 16 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading action'**
+  String get actionDetailLoading;
+
+  /// Screen 16 summary fact label for the target service.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get actionDetailService;
+
+  /// Screen 16 target service value for email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get actionDetailServiceEmail;
+
+  /// Screen 16 target service value for calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get actionDetailServiceCalendar;
+
+  /// Screen 16 target service value when the action touched no provider.
+  ///
+  /// In en, this message translates to:
+  /// **'No external service'**
+  String get actionDetailServiceNone;
+
+  /// Screen 16 summary fact label for the risk level.
+  ///
+  /// In en, this message translates to:
+  /// **'Risk'**
+  String get actionDetailRisk;
+
+  /// Screen 16 summary fact label for the cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Cost'**
+  String get actionDetailCost;
+
+  /// Screen 16 summary fact label for the provider reference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get actionDetailReference;
+
+  /// Screen 16 summary fact label for the execution time.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get actionDetailCompleted;
+
+  /// Screen 16 summary fact label for the creation time.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed'**
+  String get actionDetailProposed;
+
+  /// Screen 16 undo section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get actionDetailUndoHeading;
+
+  /// Screen 16 primary undo action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo this action'**
+  String get actionDetailUndo;
+
+  /// Screen 16 undo confirmation dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo this action?'**
+  String get actionDetailUndoTitle;
+
+  /// Screen 16 undo confirmation dialog body.
+  ///
+  /// In en, this message translates to:
+  /// **'This reverses the change in {service}. If the service has already changed, the undo may fail.'**
+  String actionDetailUndoBody(String service);
+
+  /// Screen 16 undo confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get actionDetailUndoConfirm;
+
+  /// Screen 16 undo confirmation cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get actionDetailUndoCancel;
+
+  /// Screen 16 undo action while the request is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Undoing…'**
+  String get actionDetailUndoing;
+
+  /// Screen 16 success notice after an undo.
+  ///
+  /// In en, this message translates to:
+  /// **'The action was undone.'**
+  String get actionDetailUndoSucceeded;
+
+  /// Screen 16 failure notice when the provider rejects the undo.
+  ///
+  /// In en, this message translates to:
+  /// **'The undo didn\'t go through. The action is still in place.'**
+  String get actionDetailUndoFailed;
+
+  /// Screen 16 recovery note after a failed undo.
+  ///
+  /// In en, this message translates to:
+  /// **'You can correct it directly in {service}.'**
+  String actionDetailUndoRecovery(String service);
+
+  /// Screen 16 undo confirmation body when the action touched no provider.
+  ///
+  /// In en, this message translates to:
+  /// **'This reverses the change. If the source has already changed, the undo may fail.'**
+  String get actionDetailUndoBodyNoService;
+
+  /// Screen 16 recovery note after a failed undo when no provider is involved.
+  ///
+  /// In en, this message translates to:
+  /// **'You can correct it directly in the conversation.'**
+  String get actionDetailUndoRecoveryNoService;
+
+  /// Screen 16 non-reversible state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'This action can\'t be undone here.'**
+  String get actionDetailUndoUnavailable;
+
+  /// Screen 16 manual recovery path when the provider does not allow undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change it yourself in {service}.'**
+  String actionDetailManualPath(String service);
+
+  /// Screen 16 manual recovery path when the action touched no provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct it yourself in the conversation.'**
+  String get actionDetailManualPathNoService;
+
+  /// Screen 16 undo section when the action is already undone.
+  ///
+  /// In en, this message translates to:
+  /// **'This action was undone.'**
+  String get actionDetailAlreadyUndone;
+
+  /// Screen 16 undo section when the action has not completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Only completed actions can be undone.'**
+  String get actionDetailOnlyExecuted;
+
+  /// Screen 16 secondary action that returns to the thread.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the conversation'**
+  String get actionDetailOpenThread;
+
+  /// Screen 16 approval history label for the owner note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get actionDetailNoteLabel;
+
+  /// Screen 16 approval history line for a decision time.
+  ///
+  /// In en, this message translates to:
+  /// **'Decided {time}'**
+  String actionDetailDecided(String time);
+
+  /// Screen 16 approval history line for a pending decision.
+  ///
+  /// In en, this message translates to:
+  /// **'Still waiting for you'**
+  String get actionDetailWaiting;
+
+  /// Approval status label for pending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get approvalStatusPending;
+
+  /// Approval status label for approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get approvalStatusApproved;
+
+  /// Approval status label for denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get approvalStatusDenied;
+
+  /// Approval status label for expired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get approvalStatusExpired;
+
+  /// Screen 14 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get connectionsTitle;
+
+  /// Screen 14 supporting line under the app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Email and calendar accounts your shadow may act in.'**
+  String get connectionsIntro;
+
+  /// Screen 14 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading connections'**
+  String get connectionsLoading;
+
+  /// Screen 14 inline error headline when the grant read fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections couldn\'t load. Check your connection and try again.'**
+  String get connectionsLoadError;
+
+  /// Screen 14 stale notice above the cached provider cards.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the last saved connections.'**
+  String get connectionsOffline;
+
+  /// Screen 14 empty-state headline when no grant exists.
+  ///
+  /// In en, this message translates to:
+  /// **'No account is connected.'**
+  String get connectionsEmptyHeadline;
+
+  /// Screen 14 empty-state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.'**
+  String get connectionsEmptyBody;
+
+  /// Screen 14 Google provider name.
+  ///
+  /// In en, this message translates to:
+  /// **'Google'**
+  String get connectionsProviderGoogle;
+
+  /// Screen 14 Microsoft provider name.
+  ///
+  /// In en, this message translates to:
+  /// **'Microsoft'**
+  String get connectionsProviderMicrosoft;
+
+  /// Screen 14 Stripe provider name.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe'**
+  String get connectionsProviderStripe;
+
+  /// Screen 14 grant status for an active connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get connectionsStatusActive;
+
+  /// Screen 14 grant status for an expired or revoked connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect needed'**
+  String get connectionsStatusReconnect;
+
+  /// Screen 14 grant status when no connection exists for a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get connectionsStatusDisconnected;
+
+  /// Screen 14 scope list label.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get connectionsScopesLabel;
+
+  /// Screen 14 scope label for email scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Read and send email'**
+  String get connectionsScopeMail;
+
+  /// Screen 14 scope label for calendar scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and change calendar events'**
+  String get connectionsScopeCalendar;
+
+  /// Screen 14 scope label for Stripe payment scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the saved payment method and charge an approved amount'**
+  String get connectionsScopePayments;
+
+  /// Screen 14 scope label for Stripe refund scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund a charge to the original payment method'**
+  String get connectionsScopeRefunds;
+
+  /// Screen 14 last-good time for an active grant.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected {date}'**
+  String connectionsConnectedSince(String date);
+
+  /// Screen 14 last-good time for a connection that needs reconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Last connected {date}'**
+  String connectionsLastConnected(String date);
+
+  /// Screen 14 action that starts the provider consent flow.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect {provider}'**
+  String connectionsConnect(String provider);
+
+  /// Screen 14 action that restarts an expired consent flow.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect {provider}'**
+  String connectionsReconnect(String provider);
+
+  /// Screen 14 action that revokes a grant.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect {provider}'**
+  String connectionsDisconnect(String provider);
+
+  /// Screen 14 connect action while the consent URL is requested and opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {provider}…'**
+  String connectionsOpening(String provider);
+
+  /// Screen 14 inline failure when the authorization request fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the {provider} connection. Try again.'**
+  String connectionsConnectError(String provider);
+
+  /// Screen 14 inline failure when the provider URL cannot open in the system browser.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser couldn\'t open. Try again.'**
+  String get connectionsLaunchError;
+
+  /// Screen 14 notice after the consent URL opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish connecting {provider} in your browser, then refresh.'**
+  String connectionsAwaiting(String provider);
+
+  /// Screen 14 action that reloads the grant list after browser consent.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get connectionsRefresh;
+
+  /// Screen 14 disconnect confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect {provider}?'**
+  String connectionsDisconnectTitle(String provider);
+
+  /// Screen 14 disconnect confirmation for email and calendar scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} will stop sending email and changing your calendar.'**
+  String connectionsDisconnectStopBoth(String provider);
+
+  /// Screen 14 disconnect confirmation for calendar scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} will stop creating and changing calendar events.'**
+  String connectionsDisconnectStopCalendar(String provider);
+
+  /// Screen 14 disconnect confirmation for email scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} will stop sending email.'**
+  String connectionsDisconnectStopMail(String provider);
+
+  /// Screen 14 disconnect confirmation when the granted scopes are unknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} will stop carrying out actions in this account.'**
+  String connectionsDisconnectStopGeneric(String provider);
+
+  /// Screen 14 disconnect confirmation for Stripe payment scopes.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} will stop making purchases and refunds until you reconnect.'**
+  String connectionsDisconnectStopPayments(String provider);
+
+  /// Screen 14 disconnect confirmation note about cancelled and completed actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions that rely on this account will be cancelled. Anything already done stays in your activity log.'**
+  String get connectionsDisconnectStopNote;
+
+  /// Screen 14 disconnect confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get connectionsDisconnectConfirm;
+
+  /// Screen 14 disconnect confirmation cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep connected'**
+  String get connectionsDisconnectCancel;
+
+  /// Screen 14 success notice after revoking a grant.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} is disconnected.'**
+  String connectionsRevoked(String provider);
+
+  /// Screen 14 disconnect action while the revocation is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnecting {provider}…'**
+  String connectionsDisconnecting(String provider);
+
+  /// Screen 14 failure notice when revocation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} couldn\'t be disconnected. Try again.'**
+  String connectionsRevokeError(String provider);
+
+  /// Screen 14 scope chip for a scope the client does not recognise.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional access'**
+  String get connectionsScopeUnknown;
+
+  /// Screen 6 digest summary label for today's executed actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions completed'**
+  String get homeDigestActionsLabel;
+
+  /// Screen 6 digest summary label for today's closed threads.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations resolved'**
+  String get homeDigestResolvedLabel;
+
+  /// Screen 6 digest summary label for pending approvals.
+  ///
+  /// In en, this message translates to:
+  /// **'Approvals waiting'**
+  String get homeDigestApprovalsLabel;
+
+  /// Screen 6 digest summary line when the day has no action, resolved thread, or approval.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has happened yet today.'**
+  String get homeDigestNothingToday;
+
+  /// Screen 6 digest action that opens Screen 15.
+  ///
+  /// In en, this message translates to:
+  /// **'Open activity'**
+  String get homeDigestOpenActivity;
+
+  /// Screen 6 inline error when the digest summary action read fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s actions couldn\'t load. Check your connection and try again.'**
+  String get homeDigestActionsError;
 }
 
 class _AppLocalizationsDelegate

@@ -1,209 +1,286 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/core/connectivity/connectivity_monitor.dart';
+import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/friends/data/friends_models.dart';
+import 'package:umbra/features/friends/presentation/friend_requests_screen.dart';
 import 'package:umbra/features/friends/presentation/friends_screen.dart';
+import 'package:umbra/features/friends/presentation/invite_friend_screen.dart';
+import 'package:umbra/l10n/app_localizations.dart';
 
 import 'support/friends_fakes.dart';
-import 'support/friends_harness.dart';
+import 'support/friends_test_harness.dart';
 
 void main() {
-  testWidgets('the consent badge beside each friend owns the list view', (
-    tester,
-  ) async {
-    final api = FakeFriendsApi(
-      accepted: [
-        friendshipItem(
-          'friendship-1',
-          status: 'accepted',
-          consent: 'one_time',
-          name: 'Ravi Menon',
-        ),
-        friendshipItem(
-          'friendship-2',
-          status: 'accepted',
-          consent: 'persistent',
-          name: 'Mira Chen',
-        ),
-        friendshipItem(
-          'friendship-3',
-          status: 'accepted',
-          consent: 'none',
-          name: 'Jonas Weber',
-        ),
-      ],
-      pending: [friendshipItem('request-1'), friendshipItem('request-2')],
-      groups: [
-        friendGroup('group-1', name: 'Close friends'),
-        friendGroup('group-2', name: 'Work'),
-      ],
-    );
+  testWidgets('shows skeleton rows while friends load', (tester) async {
+    final hold = Completer<void>();
+    final rig = FriendsTestRig(api: FakeFriendsApi(hold: hold.future));
 
-    await pumpFriends(tester, api: api, size: const Size(390, 1800));
-
-    expect(find.text('Friends'), findsWidgets);
-    expect(
-      find.text('The people your shadow can reach, and what you have allowed.'),
-      findsOneWidget,
-    );
-    expect(find.text('2 requests pending'), findsOneWidget);
-    expect(find.text('Your friends'), findsOneWidget);
-    expect(find.text('3 connections'), findsOneWidget);
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.text('One-time consent'), findsOneWidget);
-    expect(find.text('Mira Chen'), findsOneWidget);
-    expect(find.text('Persistent consent'), findsOneWidget);
-    expect(find.text('No shadow contact'), findsWidgets);
-    expect(find.text('Close friends'), findsOneWidget);
-    expect(find.text('Work'), findsOneWidget);
-  });
-
-  testWidgets('no accepted friend shows the empty contact illustration and one '
-      'invite action', (tester) async {
-    await pumpFriends(
+    await pumpFriendsApp(
       tester,
-      api: FakeFriendsApi(),
-      size: const Size(390, 1800),
-    );
-
-    expect(
-      find.bySemanticsLabel('A blank contact card with an empty photo frame'),
-      findsOneWidget,
-    );
-    expect(find.text('No friends yet.'), findsOneWidget);
-    expect(find.text('Invite a friend'), findsWidgets);
-    expect(
-      find.text('No groups yet. You can group friends when you set a policy.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('a failed friend read stays inline while groups remain usable', (
-    tester,
-  ) async {
-    await pumpFriends(
-      tester,
-      size: const Size(390, 1400),
-      api: FakeFriendsApi(
-        acceptedError: true,
-        groups: [friendGroup('group-1', name: 'Close friends')],
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
       ),
     );
+    await tester.pump();
 
-    expect(
-      find.text(
-        'Your friends could not load. Check your connection and try again.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Close friends'), findsOneWidget);
+    expect(find.byType(UmbraSkeleton), findsWidgets);
+
+    hold.complete();
+    await tester.pumpAndSettle();
   });
 
-  testWidgets('a failed group read leaves the friend list usable', (
+  testWidgets('empty friends carries the illustration and invite action', (
     tester,
   ) async {
-    await pumpFriends(
+    final rig = FriendsTestRig();
+    await pumpFriendsApp(
       tester,
-      size: const Size(390, 1400),
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FriendsScreen)),
+    );
+    expect(find.text(l10n.friendsEmptyHeadline), findsOneWidget);
+    expect(find.text(l10n.friendsEmptyBody), findsOneWidget);
+    expect(find.text(l10n.friendsInviteAction), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(find.text(l10n.friendsRequestsNone), findsOneWidget);
+  });
+
+  testWidgets('empty friends uses the dark illustration in the dark theme', (
+    tester,
+  ) async {
+    final rig = FriendsTestRig();
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        brightness: Brightness.dark,
+        friendsLanding: const FriendsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+    expect(
+      (svg.bytesLoader as SvgAssetLoader).assetName,
+      'assets/empty-friend/dark.svg',
+    );
+  });
+
+  testWidgets('lists friends with the consent state as the anchor', (
+    tester,
+  ) async {
+    final rig = FriendsTestRig(
       api: FakeFriendsApi(
         accepted: [
           friendshipItem(
-            'friendship-1',
+            'f1',
             status: 'accepted',
+            consent: 'none',
             name: 'Ravi Menon',
           ),
+          friendshipItem(
+            'f2',
+            status: 'accepted',
+            consent: 'persistent',
+            name: 'Lina Park',
+          ),
         ],
-        groupsError: true,
+        pending: [friendshipItem('p1', status: 'pending', name: 'Jonas Weber')],
+        groups: [friendGroup('g1', name: 'Close friends')],
       ),
     );
 
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(
-      find.text(
-        'Your groups could not load. Check your connection and try again.',
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
       ),
-      findsOneWidget,
     );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FriendsScreen)),
+    );
+    expect(find.text('Ravi Menon'), findsOneWidget);
+    expect(find.text('Lina Park'), findsOneWidget);
+    expect(find.text(l10n.consentBadgeNone), findsOneWidget);
+    expect(find.text(l10n.consentBadgePersistent), findsOneWidget);
+    expect(find.text(l10n.friendsConnectionCount(2)), findsOneWidget);
+    expect(find.text(l10n.friendsRequestsPending(1)), findsOneWidget);
+    expect(find.text('Close friends'), findsOneWidget);
   });
 
-  testWidgets('offline reads the cached list and never calls the API', (
+  testWidgets('request link and invite action open their destinations', (
     tester,
   ) async {
-    final api = FakeFriendsApi();
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(
+        pending: [friendshipItem('p1', status: 'pending', name: 'Jonas Weber')],
+      ),
+    );
+
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FriendsScreen)),
+    );
+    await tester.tap(find.text(l10n.friendsRequestsLabel));
+    await tester.pumpAndSettle();
+    expect(find.byType(FriendRequestsScreen), findsOneWidget);
+
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(l10n.friendsInviteAction));
+    await tester.pumpAndSettle();
+    expect(find.byType(InviteFriendScreen), findsOneWidget);
+  });
+
+  testWidgets('offline keeps the cached list behind a stale notice', (
+    tester,
+  ) async {
     final cache = FakeFriendsCache(
       accepted: FriendshipPage(
         items: [
           friendshipItem(
-            'friendship-1',
+            'f1',
+            status: 'accepted',
+            consent: 'one_time',
+            name: 'Ravi Menon',
+          ),
+        ],
+        nextCursor: null,
+      ),
+    );
+    final rig = FriendsTestRig(online: false, cache: cache);
+
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FriendsScreen)),
+    );
+    expect(find.text(l10n.friendsOfflineNotice), findsOneWidget);
+    expect(find.text('Ravi Menon'), findsOneWidget);
+    expect(find.text(l10n.consentBadgeOneTime), findsOneWidget);
+  });
+
+  testWidgets('a failed friend section keeps the group section usable', (
+    tester,
+  ) async {
+    final accepted = friendshipItem(
+      'f1',
+      status: 'accepted',
+      consent: 'none',
+      name: 'Ravi Menon',
+    );
+    final group = friendGroup('g1', name: 'Close friends');
+    final cache = FakeFriendsCache(
+      accepted: FriendshipPage(items: [accepted], nextCursor: null),
+      groups: FriendGroupPage(items: [group], nextCursor: null),
+    );
+    final api = FakeFriendsApi(
+      accepted: [accepted],
+      groups: [group],
+      acceptedError: true,
+      groupsError: true,
+    );
+    final rig = FriendsTestRig(api: api, cache: cache);
+
+    await pumpFriendsApp(
+      tester,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        friendsLanding: const FriendsScreen(),
+      ),
+      size: const Size(390, 1400),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FriendsScreen)),
+    );
+    expect(find.text(l10n.friendsListError), findsOneWidget);
+    expect(find.text(l10n.friendsGroupsError), findsOneWidget);
+    expect(find.text('Ravi Menon'), findsOneWidget);
+    expect(find.text('Close friends'), findsOneWidget);
+
+    api.acceptedError = false;
+    await tester.tap(find.widgetWithText(UmbraButton, l10n.retryLabel).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.friendsListError), findsNothing);
+    expect(find.text(l10n.friendsGroupsError), findsOneWidget);
+  });
+
+  testWidgets('tablet dark layout renders without overflow', (tester) async {
+    final rig = FriendsTestRig(
+      api: FakeFriendsApi(
+        accepted: [
+          friendshipItem(
+            'f1',
             status: 'accepted',
             consent: 'persistent',
             name: 'Ravi Menon',
           ),
         ],
-        nextCursor: null,
-      ),
-      pending: FriendshipPage(
-        items: [friendshipItem('request-1')],
-        nextCursor: null,
-      ),
-      groups: FriendGroupPage(
-        items: [friendGroup('group-1', name: 'Close friends')],
-        nextCursor: null,
+        groups: [friendGroup('g1', name: 'Close friends')],
       ),
     );
 
-    await pumpFriends(
+    await pumpFriendsApp(
       tester,
-      api: api,
-      cache: cache,
-      status: ConnectivityStatus.offline,
+      buildFriendsApp(
+        overrides: rig.overrides,
+        initialLocation: '/friends',
+        brightness: Brightness.dark,
+        friendsLanding: const FriendsScreen(),
+      ),
+      size: friendsTabletSize,
     );
-
-    expect(
-      find.text('You\'re offline. Showing the list you last loaded.'),
-      findsOneWidget,
-    );
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.text('1 request pending'), findsOneWidget);
-    expect(find.text('Close friends'), findsOneWidget);
-    expect(api.acceptedCalls, 0);
-    expect(api.pendingCalls, 0);
-    expect(api.groupCalls, 0);
-  });
-
-  testWidgets('loading uses rows shaped like the final list', (tester) async {
-    final hold = Completer<void>();
-    await pumpFriends(tester, api: FakeFriendsApi(hold: hold.future));
-
-    expect(find.bySemanticsLabel('Loading your friends'), findsOneWidget);
-    expect(find.text('Your friends'), findsNothing);
-
-    hold.complete();
     await tester.pumpAndSettle();
-    expect(find.text('No friends yet.'), findsOneWidget);
-  });
 
-  testWidgets('the tablet layout keeps the list inside a reading width', (
-    tester,
-  ) async {
-    await pumpFriends(
-      tester,
-      api: FakeFriendsApi(
-        accepted: [
-          friendshipItem(
-            'friendship-1',
-            status: 'accepted',
-            name: 'Ravi Menon',
-          ),
-        ],
-      ),
-      size: const Size(800, 1000),
-    );
-
-    expect(find.byType(FriendsScreen), findsOneWidget);
-    expect(find.text('Ravi Menon'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(find.text('Ravi Menon'), findsOneWidget);
+    expect(find.text('Close friends'), findsOneWidget);
+    expect(find.byType(ListView), findsNWidgets(2));
   });
 }

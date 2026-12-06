@@ -4,20 +4,29 @@ import { cx } from "../../lib/cn";
 
 export interface EmptyStateProps {
   title: string;
-  children?: ReactNode;
+  description: string;
   action?: ReactNode;
   className?: string;
 }
 
-/** Quiet empty state: one explanation and the single action the screen declares. */
-export function EmptyState({ title, children, action, className }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  description,
+  action,
+  className,
+}: EmptyStateProps) {
   return (
-    <section className={cx("flex flex-col items-center gap-4 px-4 py-8 text-center", className)}>
-      <h2 className="font-display text-heading-2 text-text-primary">{title}</h2>
-      {children === undefined ? null : (
-        <div className="max-w-prose text-body text-text-secondary">{children}</div>
+    <div
+      className={cx(
+        "flex max-w-2xl flex-col items-start gap-3 border-y border-l-2 border-border border-l-dusk-500 py-6 pl-4 pr-4",
+        className,
       )}
-      {action === undefined ? null : <div className="pt-2">{action}</div>}
-    </section>
+    >
+      <div>
+        <h2 className="font-display text-heading-2 text-text-primary">{title}</h2>
+        <p className="mt-1 max-w-prose text-body text-text-secondary">{description}</p>
+      </div>
+      {action}
+    </div>
   );
 }

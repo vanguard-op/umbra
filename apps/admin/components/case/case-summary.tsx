@@ -1,70 +1,76 @@
-import { formatAge, formatUtc, reportCategoryLabel, reportSourceLabel, reportStatusLabel } from "../../lib/format";
-import type { Report } from "../../lib/server/admin-api";
-
-import { Badge } from "../ui";
+import type { AdminCaseDetail } from "../../lib/server/admin-api";
+import {
+  formatAge,
+  formatUtc,
+  reportCategoryLabel,
+  reportSourceLabel,
+  reportStatusLabel,
+} from "../../lib/format";
+import {
+  priorityFor,
+  priorityLabel,
+  priorityTone,
+  reportStatusTone,
+} from "../signals";
+import { Alert } from "../ui/alert";
+import { Badge } from "../ui/badge";
+import { Section } from "../ui/card";
 
 export interface CaseSummaryProps {
-  report: Report;
-  reporterAccountDeleted: boolean;
-  /** Request time, so case age is server-computed rather than read from a client clock. */
+  detail: AdminCaseDetail;
   now: Date;
 }
 
-function statusTone(status: Report["status"]): "accent" | "success" | "neutral" {
-  if (status === "open") return "accent";
-  if (status === "triaged") return "neutral";
-  return "success";
-}
+/** Report class, detail, age, source, and the reporter reference (Screen 21). */
+export function CaseSummary({ detail, now }: CaseSummaryProps) {
+  const { report } = detail;
+  const priority = priorityFor(report.category);
 
-/**
- * Case summary (Screen 21): report class, detail, age, source, and the reporter
- * reference. A deleted reporter shows the pseudonymous reference and a notice,
- * never a name, email, or photo (NFR-036).
- */
-export function CaseSummary({ report, reporterAccountDeleted, now }: CaseSummaryProps) {
   return (
-    <section aria-labelledby="case-summary-heading" className="flex flex-col gap-3">
+    <Section title="Case summary">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="case-summary-heading" className="font-display text-heading-2">
-          {reportCategoryLabel(report.category)}
-        </h2>
-        <Badge tone={statusTone(report.status)}>{reportStatusLabel(report.status)}</Badge>
-        <span className="font-mono text-caption text-text-secondary">
-          {formatAge(report.createdAt, now)} old
-        </span>
+        <Badge tone={priorityTone(priority)} dot>
+          {priorityLabel(priority)}
+        </Badge>
+        <Badge tone={reportStatusTone(report.status)} dot>
+          {reportStatusLabel(report.status)}
+        </Badge>
+        <Badge tone="neutral">{reportCategoryLabel(report.category)}</Badge>
       </div>
 
-      <p className="max-w-prose font-body text-body-lg text-text-primary">
-        {report.detail.length > 0 ? report.detail : "No description was provided with this case."}
+      <p className="mt-3 max-w-prose whitespace-pre-wrap text-body text-text-primary">
+        {report.detail}
       </p>
 
-      <dl className="grid gap-x-6 gap-y-1 font-body text-caption text-text-secondary tablet:grid-cols-2">
-        <div className="flex flex-wrap gap-2">
-          <dt>Source</dt>
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-caption">
+        <div>
+          <dt className="text-text-secondary">Source</dt>
           <dd className="text-text-primary">{reportSourceLabel(report.source)}</dd>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <dt>Reporter reference</dt>
+        <div>
+          <dt className="text-text-secondary">Age</dt>
           <dd className="font-mono text-text-primary">
-            {report.reporterRef ?? "No reporter reference"}
+            {formatAge(report.createdAt, now)}
           </dd>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <dt>Opened</dt>
-          <dd className="text-text-primary">{formatUtc(report.createdAt)}</dd>
+        <div>
+          <dt className="text-text-secondary">Opened</dt>
+          <dd className="font-mono text-text-primary">{formatUtc(report.createdAt)}</dd>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <dt>Case</dt>
-          <dd className="font-mono text-text-primary">{report.id}</dd>
+        <div>
+          <dt className="text-text-secondary">Reporter reference</dt>
+          <dd className="font-mono text-text-primary">
+            {report.reporterRef ?? "Not provided"}
+          </dd>
         </div>
       </dl>
 
-      {reporterAccountDeleted ? (
-        <p className="rounded-md border border-border bg-ink-200 px-3 py-2 font-body text-caption text-text-secondary">
-          The reporter&apos;s account was deleted. The pseudonymous reference above is kept so the
-          case stays traceable without identity.
-        </p>
+      {detail.reporterAccountDeleted ? (
+        <Alert tone="info" className="mt-4" title="Reporter account deleted">
+          The reporter&rsquo;s account was deleted. Only the pseudonymous reference is kept;
+          no name, email, or photo is available.
+        </Alert>
       ) : null}
-    </section>
+    </Section>
   );
 }

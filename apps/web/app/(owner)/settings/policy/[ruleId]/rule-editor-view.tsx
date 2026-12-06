@@ -1,25 +1,25 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 
-import {
-  Alert,
-  Button,
-  Card,
-  Dialog,
-  SelectField,
-  TextField,
-} from "../../../../../components/primitives";
-import { cx } from "../../../../../lib/cn";
-import { useTelemetry } from "../../../../../lib/telemetry";
+import { Alert } from "@/components/primitives/alert";
+import { Button, ButtonLink } from "@/components/primitives/button";
+import { Dialog } from "@/components/primitives/dialog";
+import { EmptyState } from "@/components/primitives/empty-state";
+import { Field } from "@/components/primitives/field";
+import { Input } from "@/components/primitives/input";
+import { Select } from "@/components/primitives/select";
+import { cx } from "@/lib/cn";
 
+import { ScreenHeader } from "../../screen-header";
 import { ruleEditorCopy } from "../../copy";
 import {
+  POLICY_CATEGORIES,
   categoryLabel,
   decisionLabel,
   formatSpend,
+  isValidClock,
   moreSpecificRule,
   optional,
   quietWindow,
@@ -30,496 +30,575 @@ import {
   type PolicyScopeType,
   type ScopeNames,
 } from "../../format";
-import { deleteRuleAction, saveRuleAction } from "../rule-actions";
-
-const DECISIONS: readonly PolicyDecision[] = ["allow", "ask", "block"];
-
-interface ScopeOption {
-  value: string;
-  label: string;
-}
-
-function scopeValue(type: PolicyScopeType, id: string | null | undefined): string {
-  if (type === "global") return "global";
-  if (type === "category") return "category";
-  return `${type}:${id ?? ""}`;
-}
-
-function parseScope(value: string): { type: PolicyScopeType; id: string | null } {
-  if (value === "global") return { type: "global", id: null };
-  if (value === "category") return { type: "category", id: null };
-  const [kind, id] = value.split(":", 2);
-  if (kind === "group" && id !== undefined) return { type: "group", id };
-  return { type: "relationship", id: id === undefined || id.length === 0 ? null : id };
-}
-
-function initialScope(rule: PolicyRule | undefined): string {
-  if (rule === undefined) return "global";
-  return scopeValue(rule.scopeType, optional(rule.scopeId));
-}
+import { useOnline } from "../../use-online";
+import type { RuleInput } from "../rule-actions";
+import type { ActionResult } from "../../types";
 
 export interface RuleEditorViewProps {
-  rule?: PolicyRule;
-  /** `missing` is a 404 for an existing id; `error` is a failed read. */
-  loadError?: "missing" | "error";
-  rules: readonly PolicyRule[];
-  friendships: readonly { id: string; name: string }[];
-  groups: readonly { id: string; name: string }[];
-  locale: string;
-  timeZone: string;
+  readonly rule: PolicyRule | null;
+  readonly rules: readonly PolicyRule[];
+  readonly scopes: ScopeNames;
+  readonly timeZone: string;
+  readonly locale: string;
+  readonly missing: boolean;
+  readonly loadFailed: boolean;
+  readonly retryHref: string;
+  readonly onSave: (input: RuleInput) => Promise<ActionResult>;
+  readonly onDelete: (ruleId: string) => Promise<ActionResult>;
 }
 
-/**
- * Screen 13: the rule editor.
- *
- * The decision control and the summary beneath it share the first view; the summary is the live
- * answer to "what will this rule do". The quiet-hours note and the field errors are derived from
- * the pair, never from the last edited field, so the four declared quiet states cannot drift.
- */
-export function RuleEditorView({
-  rule,
-  loadError,
-  rules,
-  friendships,
-  groups,
-  locale,
-  timeZone,
-}: RuleEditorViewProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const telemetry = useTelemetry();
+const DECISIONS: readonly PolicyDecision[] = ["allow", "ask", "block"];
+const DECISION_BODY: Readonly<Record<PolicyDecision, string>> = {
+  allow: ruleEditorCopy.decision.allowBody,
+  ask: ruleEditorCopy.decision.askBody,
+  block: ruleEditorCopy.decision.blockBody,
+};
+const DECISION_LABEL: Readonly<Record<PolicyDecision, string>> = {
+  allow: ruleEditorCopy.decision.allow,
+  ask: ruleEditorCopy.decision.ask,
+  block: ruleEditorCopy.decision.block,
+};
 
-  const [scopeSelection, setScopeSelection] = useState(initialScope(rule));
-  const [category, setCategory] = useState<PolicyActionCategory | "">(
-    rule?.actionCategory ?? "",
-  );
-  const [decision, setDecision] = useState<PolicyDecision>(rule?.decision ?? "ask");
-  const initialSpend = optional(rule?.spendLimitCents);
-  const [spend, setSpend] = useState(
-    initialSpend === undefined ? "" : String(initialSpend),
-  );
-  const [quietStart, setQuietStart] = useState(rule?.quietStart ?? "");
-  const [quietEnd, setQuietEnd] = useState(rule?.quietEnd ?? "");
-  const [error, setError] = useState<string | undefined>();
-  const [conflictOnSave, setConflictOnSave] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | undefined>();
-  const [pending, startSave] = useTransition();
-  const [deletePending, startDelete] = useTransition();
+interface ScopeOption {
+  readonly value: string;
+  readonly label: string;
+}
 
-  const scope = parseScope(scopeSelection);
-  const names: ScopeNames = {
-    friendships: Object.fromEntries(friendships.map((friend) => [friend.id, friend.name])),
-    groups: Object.fromEntries(groups.map((group) => [group.id, group.name])),
-  };
-
+function scopeOptions(
+  current: { scopeType: PolicyScopeType; scopeId: string },
+  scopes: ScopeNames,
+): readonly ScopeOption[] {
   const options: ScopeOption[] = [
     { value: "global", label: ruleEditorCopy.scope.options.global },
   ];
-  if (rule?.scopeType === "category") {
+  if (current.scopeType === "category") {
     options.push({ value: "category", label: ruleEditorCopy.scope.options.category });
   }
-  for (const friend of friendships) {
-    options.push({
-      value: `relationship:${friend.id}`,
-      label: ruleEditorCopy.scope.friendOption(friend.name),
-    });
+  for (const [id, name] of Object.entries(scopes.friendships)) {
+    options.push({ value: `relationship:${id}`, label: ruleEditorCopy.scope.friendOption(name) });
   }
-  for (const group of groups) {
-    options.push({
-      value: `group:${group.id}`,
-      label: ruleEditorCopy.scope.groupOption(group.name),
-    });
-  }
-  const ruleScopeId = optional(rule?.scopeId);
-  if (
-    rule !== undefined &&
-    ruleScopeId !== undefined &&
-    ((rule.scopeType === "relationship" && names.friendships[ruleScopeId] === undefined) ||
-      (rule.scopeType === "group" && names.groups[ruleScopeId] === undefined))
-  ) {
-    options.push({
-      value: scopeValue(rule.scopeType, ruleScopeId),
-      label: ruleEditorCopy.scope.removedOption,
-    });
-  }
-  if (!options.some((option) => option.value === scopeSelection)) {
-    options.push({ value: scopeSelection, label: ruleEditorCopy.scope.removedOption });
+  for (const [id, name] of Object.entries(scopes.groups)) {
+    options.push({ value: `group:${id}`, label: ruleEditorCopy.scope.groupOption(name) });
   }
 
+  const currentValue =
+    current.scopeType === "relationship"
+      ? `relationship:${current.scopeId}`
+      : current.scopeType === "group"
+        ? `group:${current.scopeId}`
+        : current.scopeType;
+  const present = options.some((option) => option.value === currentValue);
+  if (!present && current.scopeType !== "global" && current.scopeType !== "category") {
+    options.push({ value: currentValue, label: ruleEditorCopy.scope.removedOption });
+  }
+  return options;
+}
+
+function parseScope(value: string): { scopeType: PolicyScopeType; scopeId: string } {
+  if (value.startsWith("relationship:")) {
+    return { scopeType: "relationship", scopeId: value.slice("relationship:".length) };
+  }
+  if (value.startsWith("group:")) {
+    return { scopeType: "group", scopeId: value.slice("group:".length) };
+  }
+  if (value === "category") return { scopeType: "category", scopeId: "" };
+  return { scopeType: "global", scopeId: "" };
+}
+
+/**
+ * Screen 13: one rule's scope, action, decision, spend limit, and quiet hours.
+ *
+ * The live summary and the decision control occupy the first view; supporting fields follow. The
+ * summary is a polite live region so a keyboard user hears the consequence of a change without
+ * moving focus. Quiet hours and spend are validated here for the disabled Save and again by the
+ * action before it writes (FEAT-005).
+ */
+export function RuleEditorView({
+  rule,
+  rules,
+  scopes,
+  timeZone,
+  locale,
+  missing,
+  loadFailed,
+  retryHref,
+  onSave,
+  onDelete,
+}: RuleEditorViewProps) {
+  const router = useRouter();
+  const online = useOnline();
+  const summaryHeadingId = useId();
+  const decisionLegendId = useId();
+  const scopeSelectId = useId();
+  const spendId = useId();
+  const quietStartId = useId();
+  const quietEndId = useId();
+
+  const initialScope = {
+    scopeType: rule?.scopeType ?? "global",
+    scopeId: optional(rule?.scopeId) ?? "",
+  };
+  const [scopeType, setScopeType] = useState<PolicyScopeType>(initialScope.scopeType);
+  const [scopeRef, setScopeRef] = useState(initialScope.scopeId);
+  const [category, setCategory] = useState<PolicyActionCategory | "">(
+    rule?.actionCategory ?? "",
+  );
+  const [decision, setDecision] = useState<PolicyDecision>(rule?.decision ?? "allow");
+  const [spend, setSpend] = useState(
+    optional(rule?.spendLimitCents) === undefined
+      ? ""
+      : String(rule?.spendLimitCents),
+  );
+  const [quietStart, setQuietStart] = useState(optional(rule?.quietStart) ?? "");
+  const [quietEnd, setQuietEnd] = useState(optional(rule?.quietEnd) ?? "");
+  const [pending, setPending] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveConflict, setSaveConflict] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
   const quiet = quietWindow(quietStart, quietEnd);
-  const quietInvalid = quiet.state === "invalid";
-  const spendNumber = spend.trim().length === 0 ? null : Number(spend.trim());
-  const spendInvalid =
-    spendNumber !== null && (!Number.isSafeInteger(spendNumber) || spendNumber < 0);
-  const spendClearing = spendNumber === null && optional(rule?.spendLimitCents) !== undefined;
-  const categoryMissing = category === "";
-  const scopeMissing =
-    (scope.type === "relationship" || scope.type === "group") && scope.id === null;
+  const hasWindow = quiet.state === "overnight" || quiet.state === "daytime";
+  const startInvalid = quiet.state === "invalid" && (quietStart === "" || !isValidClock(quietStart));
+  const endInvalid = quiet.state === "invalid" && (quietEnd === "" || !isValidClock(quietEnd));
+  const spendValid = spend === "" || /^\d+$/u.test(spend);
+  const hasScopedRef =
+    (scopeType !== "relationship" && scopeType !== "group") || scopeRef.length > 0;
   const canSave =
-    !categoryMissing &&
-    !spendInvalid &&
-    !quietInvalid &&
-    !scopeMissing &&
-    !pending;
+    online &&
+    !pending &&
+    !deleting &&
+    category !== "" &&
+    hasScopedRef &&
+    spendValid &&
+    quiet.state !== "invalid";
+
+  const currentScopeValue =
+    scopeType === "relationship"
+      ? `relationship:${scopeRef}`
+      : scopeType === "group"
+        ? `group:${scopeRef}`
+        : scopeType;
+  const options = scopeOptions({ scopeType, scopeId: scopeRef }, scopes);
+
+  const categoryLabelValue = category === "" ? undefined : categoryLabel(category);
+  const scopeSummary =
+    scopeType === "global"
+      ? ruleEditorCopy.summary.scopeGlobal
+      : scopeType === "category"
+        ? categoryLabelValue === undefined
+          ? ruleEditorCopy.summary.choose
+          : ruleEditorCopy.summary.scopeCategory(categoryLabelValue)
+        : scopeType === "relationship"
+          ? scopes.friendships[scopeRef] === undefined
+            ? ruleEditorCopy.scope.removedOption
+            : ruleEditorCopy.summary.scopeFriend(scopes.friendships[scopeRef])
+          : scopes.groups[scopeRef] === undefined
+            ? ruleEditorCopy.scope.removedOption
+            : ruleEditorCopy.summary.scopeGroup(scopes.groups[scopeRef]);
 
   const conflict =
     category === ""
       ? undefined
       : moreSpecificRule(rules, {
           id: rule?.id ?? "",
-          scopeType: scope.type,
+          scopeType,
           actionCategory: category,
         });
 
-  const scopeSummary =
-    scope.type === "global"
-      ? ruleEditorCopy.summary.scopeGlobal
-      : scope.type === "category"
-        ? ruleEditorCopy.summary.scopeCategory(
-            category === "" ? ruleEditorCopy.category.label : categoryLabel(category),
-          )
-        : scope.type === "relationship"
-          ? ruleEditorCopy.summary.scopeFriend(
-              scope.id === null
-                ? ruleEditorCopy.scope.removedOption
-                : (names.friendships[scope.id] ?? ruleEditorCopy.scope.removedOption),
-            )
-          : ruleEditorCopy.summary.scopeGroup(
-              scope.id === null
-                ? ruleEditorCopy.scope.removedOption
-                : (names.groups[scope.id] ?? ruleEditorCopy.scope.removedOption),
-            );
+  const title = rule === null ? ruleEditorCopy.newTitle : ruleEditorCopy.editTitle;
 
-  const summary =
-    category === ""
-      ? ruleEditorCopy.summary.choose
-      : [
-          scopeSummary,
-          ruleEditorCopy.summary.decision(decisionLabel(decision), categoryLabel(category)),
-          ...(spendNumber === null || spendInvalid
-            ? []
-            : [ruleEditorCopy.summary.spend(formatSpend(spendNumber, locale))]),
-          quiet.window === undefined
-            ? quiet.state === "invalid"
-              ? ruleEditorCopy.summary.quietInvalid
-              : ruleEditorCopy.summary.noWindow
-            : ruleEditorCopy.summary.quiet(quiet.window),
-        ].join(" · ");
+  function markDirty(): void {
+    setSaveFailed(false);
+    setSaveConflict(false);
+  }
 
-  const quietNote = (() => {
-    if (quiet.state === "not-set") return ruleEditorCopy.quiet.notSet;
-    if (quiet.state === "equal") return ruleEditorCopy.quiet.equal;
-    if (quiet.state === "overnight") return ruleEditorCopy.quiet.overnight;
-    if (quiet.state === "daytime") return ruleEditorCopy.quiet.daytime;
-    return ruleEditorCopy.quiet.invalid;
-  })();
+  function buildInput(): RuleInput {
+    const hadSpend = rule?.spendLimitCents !== undefined && rule.spendLimitCents !== null;
+    const hadWindow =
+      optional(rule?.quietStart) !== undefined && optional(rule?.quietEnd) !== undefined;
+    return {
+      ruleId: rule?.id ?? null,
+      scopeType,
+      scopeId:
+        scopeType === "relationship" || scopeType === "group" ? scopeRef : null,
+      actionCategory: category === "" ? "messaging" : category,
+      decision,
+      spendLimitCents: spend === "" ? null : Number.parseInt(spend, 10),
+      quietStart: hasWindow ? quietStart : null,
+      quietEnd: hasWindow ? quietEnd : null,
+      clearQuietWindow: hadWindow && !hasWindow,
+      clearSpendLimit: hadSpend && spend === "",
+    };
+  }
 
-  const reauthenticate = () => {
-    router.push(`/welcome?next=${encodeURIComponent(pathname)}`);
-  };
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!canSave) return;
 
-  const hadQuietWindow =
-    optional(rule?.quietStart) !== undefined || optional(rule?.quietEnd) !== undefined;
-  const clearingQuiet = quiet.state === "not-set" && hadQuietWindow;
+    setPending(true);
+    setSaveFailed(false);
+    setSaveConflict(false);
+    const result = await onSave(buildInput());
+    setPending(false);
 
-  const submit = () => {
-    const activeCategory = category;
-    if (!canSave || activeCategory === "") return;
-    setError(undefined);
-    setConflictOnSave(false);
+    if (result.ok) {
+      router.push("/settings/policy?saved=1");
+      return;
+    }
+    if (result.code === "conflict") {
+      setSaveConflict(true);
+      return;
+    }
+    setSaveFailed(true);
+  }
 
-    startSave(async () => {
-      const result = await saveRuleAction({
-        ruleId: rule?.id ?? null,
-        scopeType: scope.type,
-        scopeId: scope.id,
-        actionCategory: activeCategory,
-        decision,
-        spendLimitCents: spendInvalid ? null : spendNumber,
-        quietStart: quiet.state === "invalid" || quiet.state === "not-set" ? null : quietStart,
-        quietEnd: quiet.state === "invalid" || quiet.state === "not-set" ? null : quietEnd,
-        clearQuietWindow: clearingQuiet,
-        clearSpendLimit: spendClearing,
-      });
+  async function confirmDelete(): Promise<void> {
+    if (rule === null || deleting) return;
+    setDeleting(true);
+    setDeleteFailed(false);
+    const result = await onDelete(rule.id);
+    setDeleting(false);
+    if (result.ok) {
+      router.push("/settings/policy?deleted=1");
+      return;
+    }
+    setDeleteFailed(true);
+    setDeleteOpen(false);
+  }
 
-      if (result.ok) {
-        telemetry.dispatch("policy_rule_changed", {
-          actionCategory: activeCategory,
-          decision,
-          scopeType: scope.type,
-        });
-        router.push("/settings/policy");
-        router.refresh();
-        return;
-      }
-      if (result.code === "unauthenticated") {
-        reauthenticate();
-        return;
-      }
-      if (result.code === "conflict") {
-        setConflictOnSave(true);
-        return;
-      }
-      setError(ruleEditorCopy.errors.saveTitle);
-    });
-  };
-
-  const confirmDelete = () => {
-    if (rule === undefined) return;
-    setDeleteError(undefined);
-    startDelete(async () => {
-      const result = await deleteRuleAction(rule.id);
-      if (result.ok) {
-        telemetry.dispatch("policy_rule_changed", {
-          actionCategory: rule.actionCategory,
-          decision: rule.decision,
-          scopeType: rule.scopeType,
-        });
-        router.push("/settings/policy");
-        router.refresh();
-        return;
-      }
-      if (result.code === "unauthenticated") {
-        reauthenticate();
-        return;
-      }
-      setDeleteError(ruleEditorCopy.errors.deleteTitle);
-    });
-  };
-
-  const header = (
-    <header className="flex flex-col gap-2">
-      <Link
-        href="/settings/policy"
-        className="w-fit rounded-sm font-body text-label text-dusk-700 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-      >
-        {ruleEditorCopy.back}
-      </Link>
-      <h1 className="font-display text-display-2">
-        {rule === undefined
-          ? ruleEditorCopy.newTitle
-          : `${categoryLabel(rule.actionCategory)} rule`}
-      </h1>
-      <p className="max-w-2xl font-body text-body text-text-secondary">
-        {ruleEditorCopy.intro}
-      </p>
-    </header>
-  );
-
-  if (loadError !== undefined) {
+  if (missing) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-16 tablet:pb-0">
-        {header}
-        <Alert
-          tone="danger"
-          title={
-            loadError === "missing"
-              ? ruleEditorCopy.errors.missingTitle
-              : ruleEditorCopy.errors.loadTitle
-          }
+      <div className="flex flex-col gap-8">
+        <ScreenHeader
+          backHref="/settings/policy"
+          backLabel={ruleEditorCopy.back}
+          title={ruleEditorCopy.editTitle}
+        />
+        <EmptyState
+          headingLevel={2}
+          title={ruleEditorCopy.errors.missingTitle}
+          body={ruleEditorCopy.errors.missingBody}
           action={
-            <Link
-              href="/settings/policy"
-              className="rounded-sm font-body text-label text-dusk-700 underline underline-offset-4"
-            >
+            <ButtonLink href="/settings/policy" variant="secondary">
               {ruleEditorCopy.back}
-            </Link>
+            </ButtonLink>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="flex flex-col gap-8">
+        <ScreenHeader
+          backHref="/settings/policy"
+          backLabel={ruleEditorCopy.back}
+          title={ruleEditorCopy.editTitle}
+        />
+        <Alert
+          tone="error"
+          title={ruleEditorCopy.errors.loadTitle}
+          action={
+            <ButtonLink href={retryHref} variant="outline">
+              {ruleEditorCopy.errors.retry}
+            </ButtonLink>
           }
         >
-          {loadError === "missing"
-            ? ruleEditorCopy.errors.missingBody
-            : ruleEditorCopy.errors.loadBody}
+          {ruleEditorCopy.errors.loadBody}
         </Alert>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-16 tablet:pb-0">
-      {header}
+    <div className="flex flex-col gap-8">
+      <ScreenHeader
+        backHref="/settings/policy"
+        backLabel={ruleEditorCopy.back}
+        title={title}
+        intro={ruleEditorCopy.intro}
+      />
 
-      {conflict === undefined ? null : (
-        <Alert tone="warning" title={ruleEditorCopy.conflict.title}>
-          {ruleEditorCopy.conflict.body(scopeLabel(conflict, names), categoryLabel(conflict.actionCategory))}
+      {online ? null : (
+        <Alert tone="warning" title={ruleEditorCopy.offline.title}>
+          {ruleEditorCopy.offline.body}
         </Alert>
       )}
 
-      <Card>
+      <div className="grid items-start gap-8 desktop:grid-cols-5">
+        <div className="flex flex-col gap-6 desktop:order-2 desktop:col-span-2 desktop:sticky desktop:top-6">
+          <section
+            aria-labelledby={summaryHeadingId}
+            className="flex flex-col gap-2 rounded-lg bg-dusk-100 p-5 text-dusk-900"
+          >
+            <h2 id={summaryHeadingId} className="text-label text-dusk-700">
+              {ruleEditorCopy.summaryLabel}
+            </h2>
+            <p className="font-display text-heading-2" aria-live="polite">
+              {categoryLabelValue === undefined
+                ? ruleEditorCopy.summary.choose
+                : ruleEditorCopy.summary.decision(decisionLabel(decision), categoryLabelValue)}
+            </p>
+            <p className="text-body">{scopeSummary}</p>
+            <ul className="flex flex-wrap gap-x-3 text-caption">
+              {spend !== "" && spendValid ? (
+                <li>{ruleEditorCopy.summary.spend(formatSpend(Number.parseInt(spend, 10), locale))}</li>
+              ) : null}
+              <li>
+                {quiet.state === "invalid"
+                  ? ruleEditorCopy.summary.quietInvalid
+                  : quiet.window === undefined
+                    ? ruleEditorCopy.summary.noWindow
+                    : ruleEditorCopy.summary.quiet(quiet.window)}
+              </li>
+            </ul>
+          </section>
+        </div>
+
         <form
-          className="flex flex-col gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
+          className="flex flex-col gap-6 desktop:order-1 desktop:col-span-3"
+          onSubmit={submit}
+          noValidate
         >
-          <div className="grid gap-4 tablet:grid-cols-2">
-            <SelectField
-              label={ruleEditorCopy.scope.label}
-              value={scopeSelection}
-              disabled={pending}
-              onChange={(event) => setScopeSelection(event.target.value)}
-            >
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </SelectField>
-
-            <SelectField
-              label={ruleEditorCopy.category.label}
-              value={category}
-              disabled={pending}
-              onChange={(event) => {
-                const value = event.target.value;
-                setCategory(value === "" ? "" : (value as PolicyActionCategory));
-                setConflictOnSave(false);
-              }}
-            >
-              <option value="">{ruleEditorCopy.category.placeholder}</option>
-              <option value="messaging">{categoryLabel("messaging")}</option>
-              <option value="scheduling">{categoryLabel("scheduling")}</option>
-              <option value="purchases">{categoryLabel("purchases")}</option>
-              <option value="data_sharing">{categoryLabel("data_sharing")}</option>
-            </SelectField>
-          </div>
-
-          <fieldset className="flex flex-col gap-2">
-            <legend className="font-body text-label font-medium text-text-primary">
+          <fieldset aria-labelledby={decisionLegendId} className="flex flex-col gap-3">
+            <legend id={decisionLegendId} className="text-label text-text-secondary">
               {ruleEditorCopy.decision.legend}
             </legend>
-            <div className="grid gap-2 tablet:grid-cols-3">
-              {DECISIONS.map((option) => {
-                const selected = decision === option;
-                const label =
-                  option === "allow"
-                    ? ruleEditorCopy.decision.allow
-                    : option === "ask"
-                      ? ruleEditorCopy.decision.ask
-                      : ruleEditorCopy.decision.block;
-                const body =
-                  option === "allow"
-                    ? ruleEditorCopy.decision.allowBody
-                    : option === "ask"
-                      ? ruleEditorCopy.decision.askBody
-                      : ruleEditorCopy.decision.blockBody;
+            <div className="grid gap-2 phablet:grid-cols-3">
+              {DECISIONS.map((value) => {
+                const selected = decision === value;
                 return (
                   <label
-                    key={option}
+                    key={value}
                     className={cx(
-                      "flex min-h-12 cursor-pointer flex-col gap-1 rounded-md border px-3 py-2 transition-colors motion-reduce:transition-none",
+                      "flex min-h-button-height cursor-pointer items-start gap-3 rounded-md border px-4 py-3",
                       selected
-                        ? "border-dusk-500 bg-dusk-100"
-                        : "border-border hover:bg-ink-200",
+                        ? "border-dusk-500 bg-dusk-100 text-dusk-900"
+                        : "border-border bg-surface text-text-primary hover:bg-surface-secondary",
                     )}
                   >
-                    <span className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name="decision"
-                        value={option}
-                        checked={selected}
-                        disabled={pending}
-                        onChange={() => setDecision(option)}
-                        className="h-icon-sm w-icon-sm accent-dusk-700"
-                      />
-                      <span className="font-body text-label font-medium text-text-primary">
-                        {label}
-                      </span>
+                    <input
+                      type="radio"
+                      name="decision"
+                      value={value}
+                      checked={selected}
+                      disabled={pending || deleting}
+                      onChange={() => {
+                        setDecision(value);
+                        markDirty();
+                      }}
+                      className="mt-1 size-4 accent-dusk-700"
+                    />
+                    <span className="flex flex-col gap-1">
+                      <span className="text-label">{DECISION_LABEL[value]}</span>
+                      <span className="text-caption">{DECISION_BODY[value]}</span>
                     </span>
-                    <span className="font-body text-caption text-text-secondary">{body}</span>
                   </label>
                 );
               })}
             </div>
           </fieldset>
 
-          <div
-            aria-live="polite"
-            className="rounded-md border border-dusk-300 bg-dusk-100 p-4"
-          >
-            <p className="font-body text-label font-medium text-dusk-700">
-              {ruleEditorCopy.summaryLabel}
-            </p>
-            <p className="mt-1 font-body text-body-lg text-text-primary">{summary}</p>
+          <div className="grid gap-5 phablet:grid-cols-2">
+            <Field id={scopeSelectId} label={ruleEditorCopy.scope.label}>
+              {(control) => (
+                <Select
+                  {...control}
+                  name="scope"
+                  value={currentScopeValue}
+                  disabled={pending || deleting}
+                  onChange={(event) => {
+                    const next = parseScope(event.target.value);
+                    setScopeType(next.scopeType);
+                    setScopeRef(next.scopeId);
+                    markDirty();
+                  }}
+                >
+                  {options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+
+            <fieldset className="flex flex-col gap-2">
+              <legend className="text-label text-text-primary">
+                {ruleEditorCopy.category.label}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {POLICY_CATEGORIES.map((value) => {
+                  const selected = category === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={pending || deleting}
+                      onClick={() => {
+                        setCategory(value);
+                        markDirty();
+                      }}
+                      className={cx(
+                        "inline-flex min-h-button-height items-center rounded-full border px-4 text-label transition-colors duration-150 motion-reduce:transition-none",
+                        selected
+                          ? "border-dusk-500 bg-dusk-100 text-dusk-900"
+                          : "border-border bg-surface text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
+                      )}
+                    >
+                      {categoryLabel(value)}
+                    </button>
+                  );
+                })}
+              </div>
+              {category === "" ? (
+                <p className="text-caption text-text-secondary">
+                  {ruleEditorCopy.category.placeholder}
+                </p>
+              ) : null}
+            </fieldset>
           </div>
 
-          <TextField
+          <Field
+            id={spendId}
             label={ruleEditorCopy.spend.label}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            value={spend}
-            disabled={pending}
-            hint={spendClearing ? ruleEditorCopy.spend.removeHint : ruleEditorCopy.spend.hint}
-            error={spendInvalid ? ruleEditorCopy.spend.error : undefined}
-            onChange={(event) => setSpend(event.target.value)}
-          />
-
-          <fieldset className="flex flex-col gap-3">
-            <legend className="font-body text-heading-2 font-display">
-              {ruleEditorCopy.quiet.heading}
-            </legend>
-            <p className="font-body text-caption text-text-secondary">
-              {ruleEditorCopy.quiet.intro} {ruleEditorCopy.quiet.timeZone(timeZone)}
-            </p>
-            <div className="grid gap-4 tablet:grid-cols-2">
-              <TextField
-                label={ruleEditorCopy.quiet.start}
-                type="time"
-                value={quietStart}
-                disabled={pending}
-                error={quietInvalid ? ruleEditorCopy.quiet.invalid : undefined}
-                onChange={(event) => setQuietStart(event.target.value)}
+            hint={
+              optional(rule?.spendLimitCents) === undefined
+                ? ruleEditorCopy.spend.hint
+                : spend === ""
+                  ? ruleEditorCopy.spend.removeHint
+                  : ruleEditorCopy.spend.hint
+            }
+            {...(spendValid ? {} : { error: ruleEditorCopy.spend.error })}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="spendLimit"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={spend}
+                disabled={pending || deleting}
+                onChange={(event) => {
+                  setSpend(event.target.value);
+                  markDirty();
+                }}
               />
-              <TextField
-                label={ruleEditorCopy.quiet.end}
-                type="time"
-                value={quietEnd}
-                disabled={pending}
-                error={quietInvalid ? ruleEditorCopy.quiet.invalid : undefined}
-                onChange={(event) => setQuietEnd(event.target.value)}
-              />
-            </div>
-            {quietInvalid ? null : (
-              <p className="font-body text-caption text-text-secondary">{quietNote}</p>
             )}
-          </fieldset>
+          </Field>
 
-          {conflictOnSave ? (
+          <div className="flex flex-col gap-3 border-t border-border pt-5">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-display text-heading-2 text-text-primary">
+                {ruleEditorCopy.quiet.heading}
+              </h2>
+              <p className="text-body text-text-secondary">{ruleEditorCopy.quiet.intro}</p>
+              <p className="text-caption text-text-secondary">
+                {ruleEditorCopy.quiet.timeZone(timeZone)}
+              </p>
+            </div>
+
+            <div className="grid gap-5 phablet:grid-cols-2">
+              <Field
+                id={quietStartId}
+                label={ruleEditorCopy.quiet.start}
+                {...(startInvalid ? { error: ruleEditorCopy.quiet.invalid } : {})}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="quietStart"
+                    type="time"
+                    value={quietStart}
+                    disabled={pending || deleting}
+                    onChange={(event) => {
+                      setQuietStart(event.target.value);
+                      markDirty();
+                    }}
+                  />
+                )}
+              </Field>
+              <Field
+                id={quietEndId}
+                label={ruleEditorCopy.quiet.end}
+                {...(endInvalid ? { error: ruleEditorCopy.quiet.invalid } : {})}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    name="quietEnd"
+                    type="time"
+                    value={quietEnd}
+                    disabled={pending || deleting}
+                    onChange={(event) => {
+                      setQuietEnd(event.target.value);
+                      markDirty();
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+            <p className="text-caption text-text-secondary" aria-live="polite">
+              {quiet.state === "not-set"
+                ? ruleEditorCopy.quiet.notSet
+                : quiet.state === "equal"
+                  ? ruleEditorCopy.quiet.equal
+                  : quiet.state === "overnight"
+                    ? ruleEditorCopy.quiet.overnight
+                    : quiet.state === "daytime"
+                      ? ruleEditorCopy.quiet.daytime
+                      : ruleEditorCopy.quiet.invalid}
+            </p>
+          </div>
+
+          {conflict === undefined ? null : (
+            <Alert tone="warning" title={ruleEditorCopy.conflict.title}>
+              {ruleEditorCopy.conflict.body(
+                scopeLabel(conflict, scopes),
+                categoryLabel(conflict.actionCategory),
+              )}
+            </Alert>
+          )}
+
+          {saveConflict ? (
             <Alert tone="warning" title={ruleEditorCopy.conflictOnSave.title}>
               {ruleEditorCopy.conflictOnSave.body}
             </Alert>
           ) : null}
 
-          {error === undefined ? null : (
+          {saveFailed ? (
             <Alert
-              tone="danger"
-              title={error}
+              tone="error"
+              title={ruleEditorCopy.errors.saveTitle}
               action={
-                <Button type="button" variant="outline" onClick={submit} disabled={!canSave}>
+                <Button variant="outline" type="submit" disabled={!canSave}>
                   {ruleEditorCopy.errors.retry}
                 </Button>
               }
             >
               {ruleEditorCopy.errors.saveBody}
             </Alert>
-          )}
+          ) : null}
 
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" loading={pending} disabled={!canSave}>
+          {deleteFailed ? (
+            <Alert tone="error">{ruleEditorCopy.errors.deleteTitle}</Alert>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" isPending={pending} disabled={!canSave}>
               {pending ? ruleEditorCopy.saving : ruleEditorCopy.save}
             </Button>
-            {rule === undefined ? null : (
+            {rule === null ? null : (
               <Button
                 type="button"
-                variant="outline"
-                className="text-crimson-700"
-                disabled={pending}
+                variant="ghost"
+                disabled={pending || deleting}
                 onClick={() => {
-                  setDeleteError(undefined);
+                  setDeleteFailed(false);
                   setDeleteOpen(true);
                 }}
               >
@@ -528,22 +607,29 @@ export function RuleEditorView({
             )}
           </div>
         </form>
-      </Card>
+      </div>
 
-      {deleteOpen ? (
       <Dialog
         open={deleteOpen}
-        className="m-auto"
         onClose={() => {
-          if (!deletePending) setDeleteOpen(false);
+          if (!deleting) setDeleteOpen(false);
         }}
         title={ruleEditorCopy.deleteDialog.title}
+        description={
+          rule === null
+            ? ruleEditorCopy.deleteDialog.title
+            : ruleEditorCopy.deleteDialog.body(
+                scopeLabel(rule, scopes),
+                categoryLabel(rule.actionCategory),
+              )
+        }
+        dismissLabel={ruleEditorCopy.deleteDialog.cancel}
         footer={
-          <>
+          <div className="flex flex-col gap-2 phablet:flex-row phablet:justify-end">
             <Button
-              type="button"
               variant="ghost"
-              disabled={deletePending}
+              type="button"
+              disabled={deleting}
               onClick={() => setDeleteOpen(false)}
             >
               {ruleEditorCopy.deleteDialog.cancel}
@@ -551,27 +637,15 @@ export function RuleEditorView({
             <Button
               type="button"
               variant="destructive"
-              loading={deletePending}
+              isPending={deleting}
+              disabled={!online || deleting}
               onClick={confirmDelete}
             >
-              {deletePending ? ruleEditorCopy.deleting : ruleEditorCopy.deleteDialog.confirm}
+              {deleting ? ruleEditorCopy.deleting : ruleEditorCopy.deleteDialog.confirm}
             </Button>
-          </>
+          </div>
         }
-      >
-        <p>
-          {ruleEditorCopy.deleteDialog.body(
-            rule === undefined ? ruleEditorCopy.scope.options.global : scopeLabel(rule, names),
-            rule === undefined
-              ? ruleEditorCopy.category.label
-              : categoryLabel(rule.actionCategory),
-          )}
-        </p>
-        {deleteError === undefined ? null : (
-          <Alert tone="danger" title={deleteError} className="mt-3" />
-        )}
-      </Dialog>
-      ) : null}
+      />
     </div>
   );
 }

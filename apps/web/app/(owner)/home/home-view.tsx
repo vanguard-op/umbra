@@ -1,249 +1,361 @@
 import Link from "next/link";
 
-import { Alert, EmptyState, Skeleton, SkeletonText } from "../../../components/primitives";
-import buttonStyles from "../../../components/primitives/button.module.css";
+import {
+  Alert,
+  Badge,
+  ButtonLink,
+  Card,
+  EmptyState,
+  focusRing,
+  type BadgeTone,
+} from "../../../components/primitives";
 import { cx } from "../../../lib/cn";
-import type { components } from "../../../lib/api/schema";
 
-import { ConnectionNotice } from "./connection-notice";
 import { homeCopy } from "./copy";
-import { formatRelative, pendingApprovals, recentThreads } from "./format";
-import { ThreadRow, TrackedThreadLink } from "./thread-row";
+import { DigestTelemetry } from "./digest-telemetry";
+import { OfflineNotice, RetryButton } from "./notices";
+import { ThreadRow, type ThreadRowData } from "./thread-row";
 
-type ApprovalListItem = components["schemas"]["ApprovalListItem"];
-type ThreadListItem = components["schemas"]["ThreadListItem"];
+export interface HomeDecisionView {
+  readonly threadId: string;
+  readonly description: string;
+  readonly categoryLabel: string;
+  readonly costLabel: string;
+  readonly riskLabel: string;
+  readonly riskTone: BadgeTone;
+  readonly expiresLabel: string;
+  readonly count: number;
+}
+
+export interface HomeDigestItemView {
+  readonly id: string;
+  readonly label: string;
+  readonly href: string;
+  readonly meta?: string;
+}
+
+export interface HomeDigestView {
+  readonly timeLabel: string | null;
+  readonly digestHour: number | null;
+  readonly actions: readonly HomeDigestItemView[];
+  readonly threads: readonly HomeDigestItemView[];
+  readonly waiting: {
+    readonly count: number;
+    readonly href: string | null;
+  };
+  readonly hasActivity: boolean;
+  readonly moreHref: string;
+  readonly actionsError: boolean;
+}
 
 export interface HomeViewProps {
-  displayName?: string;
-  locale?: string;
-  approvals: readonly ApprovalListItem[];
-  /** All readable threads; Home lists the active ones and resolves the decision card's thread kind. */
-  threads: readonly ThreadListItem[];
-  approvalsError: boolean;
-  threadsError: boolean;
-  now: Date;
-  /** The retry target for a failed section; the coordinating page supplies the current path. */
-  retryHref?: string;
+  readonly displayName: string | undefined;
+  readonly decision: HomeDecisionView | null;
+  readonly decisionError: boolean;
+  readonly threads: readonly ThreadRowData[];
+  readonly threadsError: boolean;
+  readonly digest: HomeDigestView;
+  readonly digestError: boolean;
+  readonly empty: boolean;
 }
 
-function nextActionLabel(item: ThreadListItem): string {
-  if (item.waitingForOwner) return homeCopy.rows.status.waiting;
-  return homeCopy.rows.status[item.thread.status];
+const DIGEST_PREVIEW = 3;
+
+function DigestItem({ item }: { readonly item: HomeDigestItemView }) {
+  return (
+    <li>
+      <Link
+        href={item.href}
+        className={cx("flex flex-col gap-1 rounded-sm py-1", focusRing)}
+      >
+        <span className="line-clamp-2 text-body text-text-primary">{item.label}</span>
+        {item.meta === undefined ? null : (
+          <span className="font-mono text-caption text-text-secondary">{item.meta}</span>
+        )}
+      </Link>
+    </li>
+  );
 }
 
-function rowName(item: ThreadListItem): string {
-  return item.counterpart?.displayName ?? homeCopy.rows.fallbackName;
+function DigestMore({
+  href,
+  label,
+}: {
+  readonly href: string;
+  readonly label: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cx("w-fit text-label text-dusk-500 underline-offset-2 rounded-sm hover:underline", focusRing)}
+    >
+      {label}
+    </Link>
+  );
 }
 
 /**
- * Screen 6: Home.
- *
- * The single card that needs a decision owns the first view. Active threads stay quiet beneath it.
- * The header keeps the invitation action quiet until the empty state makes it the one next step.
- * The digest card is FEAT-012 and arrives with its phase.
+ * Screen 6, Home. The one card that needs a decision owns the first view (Screen 6 → Visual
+ * Focus); the active threads and the day's digest follow at section scale, and each failed
+ * section retries in place without taking the rest of the screen down (FEAT-012).
  */
 export function HomeView({
   displayName,
-  locale,
-  approvals,
+  decision,
+  decisionError,
   threads,
-  approvalsError,
   threadsError,
-  now,
-  retryHref = "/home",
+  digest,
+  digestError,
+  empty,
 }: HomeViewProps) {
-  const pending = pendingApprovals(approvals, now);
-  const first = pending[0];
-  const recent = recentThreads(
-    threads.filter((item) => item.thread.status === "active"),
-    now,
-  ).slice(0, 5);
-  const firstThread =
-    first === undefined
-      ? undefined
-      : threads.find((item) => item.thread.id === first.action.threadId);
-  const isEmpty = !approvalsError && !threadsError && pending.length === 0 && recent.length === 0;
+  const completedPreview = digest.actions.slice(0, DIGEST_PREVIEW);
+  const resolvedPreview = digest.threads.slice(0, DIGEST_PREVIEW);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-16 tablet:pb-0">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-display-2">{homeCopy.greeting(displayName)}</h1>
-          <p className="mt-1 font-body text-body text-text-secondary">{homeCopy.subtitle}</p>
-        </div>
-        {isEmpty ? null : (
-          <Link
-            href="/friends/invite"
-            className={cx(buttonStyles.button, buttonStyles.secondary)}
-          >
-            {homeCopy.invite}
-          </Link>
-        )}
+    <div className="flex flex-col gap-8">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-heading-1 text-text-primary">{homeCopy.greeting(displayName)}</h1>
+        <p className="text-body text-text-secondary">{homeCopy.subtitle}</p>
       </header>
 
-      <ConnectionNotice title={homeCopy.offline.title} body={homeCopy.offline.body} />
+      <OfflineNotice title={homeCopy.offline.title} body={homeCopy.offline.body} />
 
-      {isEmpty ? (
+      {empty ? (
         <EmptyState
           title={homeCopy.empty.title}
+          body={homeCopy.empty.body}
+          headingLevel={2}
           action={
-            <Link
-              href="/friends/invite"
-              className={cx(buttonStyles.button, buttonStyles.primary)}
-            >
-              {homeCopy.empty.action}
-            </Link>
+            <ButtonLink href="/friends/invite">{homeCopy.empty.action}</ButtonLink>
           }
-        >
-          {homeCopy.empty.body}
-        </EmptyState>
+        />
       ) : (
-        <div className="flex flex-col gap-6">
-          {approvalsError ? (
-            <Alert
-              tone="danger"
-              title={homeCopy.errors.approvalsTitle}
-              action={
-                <Link
-                  href={retryHref}
-                  className={cx(buttonStyles.button, buttonStyles.outline)}
-                >
-                  {homeCopy.errors.retry}
-                </Link>
-              }
-            >
-              {homeCopy.errors.body}
-            </Alert>
-          ) : first === undefined ? null : (
-            <section
-              aria-label={homeCopy.decision.label}
-              className="rounded-md border border-dusk-300 bg-dusk-100 p-6 shadow-2"
-            >
-              <p className="font-body text-label font-medium text-dusk-700">
-                {homeCopy.decision.label}
+        <>
+          <section aria-labelledby="home-decision-heading" className="flex flex-col gap-3">
+            <h2 id="home-decision-heading" className="sr-only">
+              {homeCopy.decision.label}
+            </h2>
+
+            {decisionError ? (
+              <Alert
+                tone="error"
+                title={homeCopy.errors.approvalsTitle}
+                action={<RetryButton label={homeCopy.errors.retry} />}
+              >
+                {homeCopy.errors.body}
+              </Alert>
+            ) : decision === null ? (
+              <p className="text-body text-text-secondary">
+                {homeCopy.decision.none}{" "}
+                <span className="text-text-primary">{homeCopy.decision.noneBody}</span>
               </p>
-              <h2 className="mt-2 font-display text-heading-1 text-text-primary">
-                {first.action.description}
-              </h2>
-              <p className="mt-2 font-body text-body text-text-secondary">
-                {homeCopy.decision.detail}
-              </p>
-              <p className="mt-1 font-body text-caption text-text-secondary">
-                {homeCopy.decision.expires(
-                  formatRelative(first.approval.expiresAt, now, locale),
-                )}
-              </p>
-              <div className="mt-4">
-                <TrackedThreadLink
-                  href={`/threads/${encodeURIComponent(first.action.threadId)}`}
-                  kind={firstThread?.thread.kind}
-                  className={cx(buttonStyles.button, buttonStyles.primary)}
-                >
-                  {homeCopy.decision.review(pending.length)}
-                </TrackedThreadLink>
-              </div>
-            </section>
-          )}
+            ) : (
+              <Card className="flex flex-col gap-4 border-dusk-300 p-5 tablet:p-6 desktop:p-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-mono text-caption text-dusk-700">
+                    {homeCopy.decision.label}
+                  </p>
+                  <p className="font-mono text-caption text-text-secondary">
+                    {homeCopy.decision.count(decision.count)}
+                  </p>
+                </div>
+
+                <h3 className="max-w-2xl text-display-2 text-text-primary">
+                  {decision.description}
+                </h3>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge tone={decision.riskTone}>{decision.riskLabel}</Badge>
+                  <span className="text-caption text-text-secondary">
+                    {decision.categoryLabel}
+                  </span>
+                  <span className="font-mono text-caption text-text-primary">
+                    {decision.costLabel}
+                  </span>
+                  <span className="font-mono text-caption text-text-secondary">
+                    {decision.expiresLabel}
+                  </span>
+                </div>
+
+                <p className="text-body text-text-secondary">{homeCopy.decision.detail}</p>
+
+                <div>
+                  <ButtonLink href={`/threads/${decision.threadId}`}>
+                    {homeCopy.decision.review(decision.count)}
+                  </ButtonLink>
+                </div>
+              </Card>
+            )}
+          </section>
 
           <section aria-labelledby="home-threads-heading" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="home-threads-heading" className="font-display text-heading-2">
+              <h2 id="home-threads-heading" className="text-heading-2 text-text-primary">
                 {homeCopy.threads.heading}
               </h2>
-              <Link
-                href="/threads"
-                className="rounded-sm font-body text-label text-dusk-700 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-              >
+              <ButtonLink variant="ghost" href="/threads">
                 {homeCopy.threads.all}
-              </Link>
+              </ButtonLink>
             </div>
 
             {threadsError ? (
               <Alert
-                tone="danger"
+                tone="error"
                 title={homeCopy.errors.threadsTitle}
-                action={
-                  <Link
-                    href={retryHref}
-                    className={cx(buttonStyles.button, buttonStyles.outline)}
-                  >
-                    {homeCopy.errors.retry}
-                  </Link>
-                }
+                action={<RetryButton label={homeCopy.errors.retry} />}
               >
                 {homeCopy.errors.body}
               </Alert>
-            ) : recent.length === 0 ? (
-              <div className="rounded-md border border-border bg-surface-secondary p-4">
-                <p className="font-body text-body text-text-secondary">{homeCopy.threads.empty}</p>
-                <Link
-                  href="/friends"
-                  className="mt-2 inline-block rounded-sm font-body text-label text-dusk-700 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-                >
+            ) : threads.length === 0 ? (
+              <p className="text-body text-text-secondary">
+                {homeCopy.threads.empty}{" "}
+                <ButtonLink variant="ghost" href="/friends" className="px-0">
                   {homeCopy.threads.friends}
-                </Link>
-              </div>
+                </ButtonLink>
+              </p>
             ) : (
-              <ul className="flex flex-col gap-3">
-                {recent.map((item) => {
-                  const name = rowName(item);
-                  const action = nextActionLabel(item);
-                  return (
-                    <ThreadRow
-                      key={item.thread.id}
-                      href={`/threads/${encodeURIComponent(item.thread.id)}`}
-                      kind={item.thread.kind}
-                      status={item.thread.status}
-                      name={name}
-                      preview={item.lastMessage?.body ?? homeCopy.rows.noMessage}
-                      when={formatRelative(
-                        item.thread.lastMessageAt,
-                        now,
-                        locale,
-                        homeCopy.rows.unknownTime,
-                      )}
-                      whenIso={item.thread.lastMessageAt}
-                      waitingForOwner={item.waitingForOwner}
-                      nextAction={action}
-                      openLabel={
-                        item.counterpart === undefined
-                          ? homeCopy.rows.openFallback(action)
-                          : homeCopy.rows.open(name, action)
-                      }
-                      compact
-                    />
-                  );
-                })}
+              <ul className="flex flex-col border-t border-border">
+                {threads.map((row) => (
+                  <ThreadRow key={row.href} row={row} />
+                ))}
               </ul>
             )}
           </section>
-        </div>
-      )}
-    </div>
-  );
-}
 
-/** Loading skeleton in the shape of the composed screen; the live region announces the wait. */
-export function HomeSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6" aria-busy="true">
-      <p role="status" className="sr-only">
-        {homeCopy.loading}
-      </p>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-4 w-56" />
-        </div>
-        <Skeleton className="h-12 w-32" />
-      </div>
-      <Skeleton className="h-40 w-full" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-7 w-40" />
-        <SkeletonText lines={2} />
-        <SkeletonText lines={2} />
-        <SkeletonText lines={2} />
-      </div>
+          <section aria-labelledby="home-digest-heading" className="flex flex-col gap-3">
+            <h2 id="home-digest-heading" className="sr-only">
+              {homeCopy.digest.label}
+            </h2>
+
+            {digestError ? (
+              <Alert
+                tone="error"
+                title={homeCopy.errors.digestTitle}
+                action={<RetryButton label={homeCopy.errors.retry} />}
+              >
+                {homeCopy.errors.body}
+              </Alert>
+            ) : null}
+
+            <Card tone="secondary" className="flex flex-col gap-4">
+              {digest.digestHour === null ? null : (
+                <DigestTelemetry
+                  digestHour={digest.digestHour}
+                  enabled={digest.hasActivity}
+                />
+              )}
+              <div className="flex flex-col gap-1">
+                <p className="font-mono text-caption text-text-secondary">
+                  {homeCopy.digest.label}
+                </p>
+                <h3 className="text-heading-2 text-text-primary">{homeCopy.digest.title}</h3>
+                <p className="text-body text-text-secondary">
+                  {digestError
+                    ? homeCopy.digest.scheduleUnknown
+                    : digest.timeLabel === null
+                      ? homeCopy.digest.disabled
+                      : homeCopy.digest.body(digest.timeLabel)}
+                </p>
+              </div>
+
+              {digest.hasActivity ? (
+                <div className="grid gap-5 phablet:grid-cols-3">
+                  <section
+                    aria-labelledby="home-digest-waiting"
+                    className="flex min-w-0 flex-col gap-2"
+                  >
+                    <h4 id="home-digest-waiting" className="text-label text-text-primary">
+                      {homeCopy.digest.waiting}
+                    </h4>
+                    {digest.waiting.count === 0 || digest.waiting.href === null ? (
+                      <p className="text-body text-text-secondary">
+                        {homeCopy.digest.waitingEmpty}
+                      </p>
+                    ) : (
+                      <DigestMore
+                        href={digest.waiting.href}
+                        label={homeCopy.digest.waitingLink(digest.waiting.count)}
+                      />
+                    )}
+                  </section>
+
+                  <section
+                    aria-labelledby="home-digest-completed"
+                    className="flex min-w-0 flex-col gap-2"
+                  >
+                    <h4 id="home-digest-completed" className="text-label text-text-primary">
+                      {homeCopy.digest.completed}
+                    </h4>
+                    {digest.actionsError ? (
+                      <Alert
+                        tone="error"
+                        title={homeCopy.digest.completedError}
+                        action={<RetryButton label={homeCopy.errors.retry} />}
+                      >
+                        {homeCopy.errors.body}
+                      </Alert>
+                    ) : digest.actions.length === 0 ? (
+                      <p className="text-body text-text-secondary">
+                        {homeCopy.digest.completedEmpty}
+                      </p>
+                    ) : digest.actions.length > 20 ? (
+                      <p className="text-body text-text-secondary">
+                        {homeCopy.digest.grouped(digest.actions.length)}
+                      </p>
+                    ) : (
+                      <>
+                        <ul className="flex flex-col gap-1">
+                          {completedPreview.map((item) => (
+                            <DigestItem key={item.id} item={item} />
+                          ))}
+                        </ul>
+                        {digest.actions.length > DIGEST_PREVIEW ? (
+                          <DigestMore
+                            href={digest.moreHref}
+                            label={homeCopy.digest.completedMore(digest.actions.length)}
+                          />
+                        ) : null}
+                      </>
+                    )}
+                  </section>
+
+                  <section
+                    aria-labelledby="home-digest-resolved"
+                    className="flex min-w-0 flex-col gap-2"
+                  >
+                    <h4 id="home-digest-resolved" className="text-label text-text-primary">
+                      {homeCopy.digest.resolved}
+                    </h4>
+                    {digest.threads.length === 0 ? (
+                      <p className="text-body text-text-secondary">
+                        {homeCopy.digest.resolvedEmpty}
+                      </p>
+                    ) : (
+                      <ul className="flex flex-col gap-1">
+                        {resolvedPreview.map((item) => (
+                          <DigestItem key={item.id} item={item} />
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </div>
+              ) : (
+                <p className="text-body text-text-secondary">{homeCopy.digest.nothingYet}</p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink variant="ghost" href={digest.moreHref} className="px-0">
+                  {homeCopy.digest.actionLog}
+                </ButtonLink>
+                <ButtonLink variant="ghost" href="/settings" className="px-0">
+                  {homeCopy.digest.settings}
+                </ButtonLink>
+              </div>
+            </Card>
+          </section>
+        </>
+      )}
     </div>
   );
 }

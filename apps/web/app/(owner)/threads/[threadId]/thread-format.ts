@@ -59,6 +59,31 @@ export function formatDateTime(iso: string, locale: string, timeZone: string): s
   }).format(date);
 }
 
+/** The day separator inside a long thread, in the owner's zone. */
+export function formatDay(iso: string, locale: string, timeZone: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return formatter(locale, timeZone, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
+/** A stable day key for grouping; the label comes from `formatDay`. */
+export function dayKey(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
 export function formatCost(costCents: number, locale: string): string {
   if (!Number.isFinite(costCents) || costCents <= 0) return threadCopy.approval.noCost;
   const currency = CURRENCY_BY_LOCALE[locale] ?? "USD";
@@ -190,6 +215,14 @@ export function failureMessage(failure: SafeFailure): string {
     default:
       return threadCopy.actions.generic;
   }
+}
+
+/** A client-generated key for C-001 idempotent writes, stable across a retry of one submission. */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `key-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 /** Oldest first, so the latest message and the control after it sit at the end of the list. */

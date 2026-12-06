@@ -1,6 +1,6 @@
 import { RuleEditorSkeleton } from "../../skeletons";
 
-/** Route-level fallback for the rule read (Screen 13 loading state). */
+/** Screen 13 loading: the summary and fields hold their shape while Save stays disabled. */
 export default function RuleEditorLoading() {
   return <RuleEditorSkeleton />;
 }

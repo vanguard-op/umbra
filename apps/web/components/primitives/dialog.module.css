@@ -1,0 +1,63 @@
+.dialog {
+  width: calc(100% - (var(--spacing-6) * 2));
+  max-width: calc(var(--spacing-8) * 8);
+  margin: auto;
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+  color: inherit;
+}
+
+.panel {
+  max-height: calc(100svh - (var(--spacing-8) * 2));
+}
+
+.dialog::backdrop {
+  background-color: color-mix(in srgb, var(--color-ink-900) 45%, transparent);
+}
+
+/* The scrim must darken in both themes; the ink roles flip, so dark mode uses its page shade. */
+:root[data-theme="dark"] .dialog::backdrop {
+  background-color: color-mix(in srgb, var(--color-ink-100) 75%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .dialog::backdrop {
+    background-color: color-mix(in srgb, var(--color-ink-100) 75%, transparent);
+  }
+}
+
+.dialog[open] {
+  animation: dialog-enter 160ms ease-out;
+}
+
+.dialog[open]::backdrop {
+  animation: backdrop-enter 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open],
+  .dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-2));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

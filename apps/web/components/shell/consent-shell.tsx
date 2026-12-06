@@ -1,41 +1,33 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { getMessages } from "../../lib/messages";
+import { Brand } from "./brand";
+import { SkipLink } from "./skip-link";
+
+export interface ConsentShellLabels {
+  readonly skipToContent: string;
+  readonly productName: string;
+}
 
 export interface ConsentShellProps {
-  locale?: string;
-  children: ReactNode;
+  readonly labels: ConsentShellLabels;
+  readonly children: ReactNode;
 }
 
 /**
- * Minimal chrome for the one-off recipient consent route. A recipient arrives from an invite link
- * with no install and possibly no account, so there is no owner navigation and no session bound to
- * the shell; the route task owns the consent screen itself.
+ * Recipient invitation and consent chrome. It is deliberately smaller than the owner shell: the
+ * visitor is not signed in, installs nothing, and sees only the task in front of them.
  */
-export function ConsentShell({ locale, children }: ConsentShellProps) {
-  const messages = getMessages(locale);
-
+export function ConsentShell({ labels, children }: ConsentShellProps) {
   return (
-    <div className="min-h-svh bg-surface text-text-primary">
-      <a
-        href="#consent-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-label focus:text-text-primary focus:shadow-2"
-      >
-        {messages.shell.skipToContent}
-      </a>
-      <header className="px-4 py-6 tablet:px-6">
-        <Link
-          href="/welcome"
-          className="rounded-sm font-display text-heading-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-        >
-          Umbra
-        </Link>
+    <div className="flex min-h-svh flex-col bg-surface text-text-primary">
+      <SkipLink label={labels.skipToContent} />
+      <header className="mx-auto flex w-full max-w-2xl justify-center px-4 py-4 tablet:px-6">
+        <Brand name={labels.productName} />
       </header>
       <main
-        id="consent-main"
+        id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-2xl px-4 pb-12 tablet:px-6"
+        className="mx-auto w-full max-w-xl flex-1 px-4 pb-8 focus:outline-none tablet:px-6"
       >
         {children}
       </main>

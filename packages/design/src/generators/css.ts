@@ -1,4 +1,4 @@
-import type { ButtonVariant, Device, TokenSet } from "../tokens/types.ts";
+import { DEVICES, type ButtonVariant, type Device, type TokenSet } from "../tokens/types.ts";
 import { cssStem } from "./naming.ts";
 
 function ref(tokenName: string): string {
@@ -109,12 +109,20 @@ function scaleDeclarations(
   });
 }
 
-function componentColor(value: string | null): string {
-  return value === null ? "transparent" : ref(value);
+function componentColor(value: string | null, darken = 0): string {
+  if (value === null) {
+    return "transparent";
+  }
+  if (darken === 0) {
+    return ref(value);
+  }
+  const weight = Math.abs(darken) * 100;
+  const toward = darken > 0 ? "black" : "white";
+  return `color-mix(in srgb, ${ref(value)} ${number(100 - weight)}%, ${toward})`;
 }
 
-function borderColor(value: string | null): string {
-  return value === null ? "transparent" : ref(value);
+function borderColor(value: string | null, darken = 0): string {
+  return componentColor(value, darken);
 }
 
 function buttonDeclarations(variant: ButtonVariant, indent: string): string[] {
@@ -140,7 +148,7 @@ function buttonDeclarations(variant: ButtonVariant, indent: string): string[] {
     declaration(
       indent,
       `--umbra-button-${stem}-hover-background`,
-      componentColor(variant.hover.background),
+      componentColor(variant.hover.background, variant.hover.backgroundDarken),
     ),
     declaration(
       indent,
@@ -150,12 +158,12 @@ function buttonDeclarations(variant: ButtonVariant, indent: string): string[] {
     declaration(
       indent,
       `--umbra-button-${stem}-hover-border-color`,
-      borderColor(variant.hover.border),
+      borderColor(variant.hover.border, variant.hover.borderDarken),
     ),
     declaration(
       indent,
       `--umbra-button-${stem}-pressed-background`,
-      componentColor(variant.pressed.background),
+      componentColor(variant.pressed.background, variant.pressed.backgroundDarken),
     ),
     declaration(
       indent,
@@ -165,7 +173,7 @@ function buttonDeclarations(variant: ButtonVariant, indent: string): string[] {
     declaration(
       indent,
       `--umbra-button-${stem}-pressed-border-color`,
-      borderColor(variant.pressed.border),
+      borderColor(variant.pressed.border, variant.pressed.borderDarken),
     ),
     declaration(
       indent,
@@ -364,7 +372,7 @@ export function renderCss(tokenSet: TokenSet): string {
     "",
     ...darkMediaBlock(tokenSet),
   ];
-  for (const device of ["tablet", "desktop"] as const) {
+  for (const device of DEVICES.slice(1)) {
     const block = deviceBlock(tokenSet, device);
     if (block.length > 0) {
       lines.push("", ...block);

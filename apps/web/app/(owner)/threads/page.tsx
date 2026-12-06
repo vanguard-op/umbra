@@ -1,18 +1,36 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
-import { ConversationsScreen, type SearchParams } from "../home/conversations-screen";
-import { ConversationsSkeleton } from "../home/conversations-view";
+import { getSessionApi } from "../../../lib/api/server";
+
+import { conversationsCopy } from "../home/copy";
+import { ConversationsView } from "../home/conversations-view";
+import { conversationThreads, threadRowFor } from "../home/format";
 
 export const metadata: Metadata = {
-  title: "Conversations — Umbra",
+  title: conversationsCopy.title,
 };
 
-/** Screen 7: the thread list with search, filters, and every declared state (FEAT-004). */
-export default function ThreadsPage({ searchParams }: { searchParams: SearchParams }) {
-  return (
-    <Suspense fallback={<ConversationsSkeleton />}>
-      <ConversationsScreen searchParams={searchParams} />
-    </Suspense>
-  );
+/**
+ * Screen 7, Conversations. The list read and the owner's locale arrive together; the client view
+ * owns only the search, the filter, and the connection notice.
+ */
+export default async function ConversationsPage() {
+  const api = await getSessionApi();
+  if (api === null) redirect("/welcome");
+
+  const now = new Date();
+  const [user, threads] = await Promise.all([
+    api.client.call("getCurrentUser"),
+    api.client.call("listThreads", { query: { limit: 100 } }),
+  ]);
+
+  const locale = user.ok ? user.data.locale : "en-US";
+  const rows = threads.ok
+    ? conversationThreads(threads.data.items).map((item) =>
+        threadRowFor(item, now, locale),
+      )
+    : [];
+
+  return <ConversationsView rows={rows} loadError={!threads.ok} />;
 }

@@ -1,59 +1,109 @@
-import { formatUtc, reportStatusLabel } from "../../lib/format";
-import type { Report } from "../../lib/server/admin-api";
+"use client";
 
-import { ResolutionActions } from "./resolution-actions";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { formatUtc, reportStatusLabel } from "../../lib/format";
+import type { ReportStatus } from "../../lib/server/admin-api";
+import type { ResolutionStatus } from "../../lib/enforcement";
+import { reportStatusTone } from "../signals";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Section } from "../ui/card";
+import type { ResolveCaseAction } from "./actions";
+import { ResolutionDialog } from "./resolution-dialog";
 
 export interface EnforcementPanelProps {
-  report: Report;
   caseId: string;
+  status: ReportStatus;
+  resolvedAt: string | null;
   canResolve: boolean;
+  action: ResolveCaseAction;
 }
 
-const DECIDED: ReadonlySet<Report["status"]> = new Set(["resolved", "dismissed"]);
-
 /**
- * Resolution panel (Screen 21; FEAT-014).
- *
- * A decided case reads as read-only with its resolution time. An open case
- * offers Resolve and Dismiss only to a role that may enforce; Support keeps the
- * read-only view and the staff banner states the boundary once.
+ * The case decision controls. A Support view renders no control at all; the
+ * shell states the role boundary once instead of showing a disabled button.
  */
-export function EnforcementPanel({ report, caseId, canResolve }: EnforcementPanelProps) {
-  const decided = DECIDED.has(report.status);
+export function EnforcementPanel({
+  caseId,
+  status,
+  resolvedAt,
+  canResolve,
+  action,
+}: EnforcementPanelProps) {
+  const router = useRouter();
+  const [dialog, setDialog] = useState<ResolutionStatus | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const isOpen = status === "open" || status === "triaged";
+  const live = (
+    <p
+      role="status"
+      aria-live="polite"
+      className={message === null ? "sr-only" : "text-caption text-text-secondary"}
+    >
+      {message ?? ""}
+    </p>
+  );
+
+  function onSuccess(resolution: ResolutionStatus): void {
+    setMessage(
+      resolution === "resolved"
+        ? "Case resolved. The audit entry is written."
+        : "Case dismissed. The audit entry is written.",
+    );
+    setDialog(null);
+    router.refresh();
+  }
+
+  if (!isOpen) {
+    return (
+      <Section title="Decision">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={reportStatusTone(status)} dot>
+            {reportStatusLabel(status)}
+          </Badge>
+          {resolvedAt !== null ? (
+            <span className="font-mono text-caption text-text-secondary">
+              {formatUtc(resolvedAt)}
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-2 text-caption text-text-secondary">
+          This case is closed. The context is read-only.
+        </p>
+        {live}
+      </Section>
+    );
+  }
+
+  if (!canResolve) return null;
 
   return (
-    <section aria-labelledby="resolution-heading" className="flex flex-col gap-3">
-      <h2 id="resolution-heading" className="font-display text-heading-2">
-        Resolution
-      </h2>
-
-      {decided ? (
-        <div className="flex flex-col gap-1">
-          <p className="font-body text-label font-medium text-text-primary">
-            {reportStatusLabel(report.status)}
-          </p>
-          <p className="font-body text-caption text-text-secondary">
-            {report.resolvedAt === null
-              ? "Resolution time is unavailable."
-              : `Closed ${formatUtc(report.resolvedAt)}`}
-          </p>
-          <p className="font-body text-caption text-text-secondary">
-            This case is read-only.
-          </p>
-        </div>
-      ) : canResolve ? (
-        <div className="flex flex-col gap-3">
-          <p className="font-body text-body text-text-secondary">
-            Close the case after the reviewing action is complete, or dismiss it when no action is
-            needed.
-          </p>
-          <ResolutionActions caseId={caseId} />
-        </div>
-      ) : (
-        <p className="font-body text-body text-text-secondary">
-          Your role can read this case but cannot resolve it.
-        </p>
-      )}
-    </section>
+    <Section title="Decision">
+      <p className="text-body text-text-secondary">
+        Close the case with a reason. The decision is audited before it takes effect.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setDialog("resolved")}>
+          Resolve case
+        </Button>
+        <Button variant="outline" onClick={() => setDialog("dismissed")}>
+          Dismiss case
+        </Button>
+      </div>
+      {live}
+      {dialog !== null ? (
+        <ResolutionDialog
+          open
+          caseId={caseId}
+          status={dialog}
+          action={action}
+          onClose={() => setDialog(null)}
+          onSuccess={() => onSuccess(dialog)}
+        />
+      ) : null}
+    </Section>
   );
 }

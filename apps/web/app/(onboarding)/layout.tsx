@@ -1,24 +1,48 @@
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { getOnboardingCopy } from "../(public)/onboarding-copy";
+import { OnboardingShell } from "@/components/shell";
+import { hasUsableSession, readSession } from "@/lib/auth";
+import { getMessages } from "@/lib/messages";
 
 /**
- * Authenticated onboarding surface (Screens 4–5). Middleware already redirects a signed-out visitor;
- * each page repeats the session check on the server so a direct server render cannot skip it. The
- * group deliberately has no owner shell: onboarding runs before Home and its navigation.
+ * Authenticated pre-shell (Screens 4 and 5). The session gate repeats the middleware check on the
+ * server so an onboarding route can never render without a usable refresh credential; middleware
+ * owns the return-path redirect for a signed-out deep link.
  */
-export default function OnboardingFlowLayout({ children }: { children: ReactNode }) {
-  const copy = getOnboardingCopy();
+export default async function OnboardingLayout({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
+  const session = await readSession();
+  if (session === null || !hasUsableSession(session)) {
+    redirect("/welcome");
+  }
+
+  const messages = getMessages(undefined);
+  const steps = [
+    {
+      path: "/onboarding/profile",
+      name: messages.onboarding.stepNames.profile,
+      count: messages.onboarding.stepCounts.profile,
+    },
+    {
+      path: "/onboarding/shadow",
+      name: messages.onboarding.stepNames.shadow,
+      count: messages.onboarding.stepCounts.shadow,
+    },
+  ] as const;
 
   return (
-    <div className="min-h-svh bg-surface text-text-primary">
-      <a
-        href="#flow-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-label focus:text-text-primary focus:shadow-2"
-      >
-        {copy.common.skipToContent}
-      </a>
+    <OnboardingShell
+      steps={steps}
+      labels={{
+        skipToContent: messages.shell.skipToContent,
+        back: messages.shell.back,
+      }}
+    >
       {children}
-    </div>
+    </OnboardingShell>
   );
 }

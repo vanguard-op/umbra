@@ -49,7 +49,10 @@ export async function ownerClient(): Promise<OwnerClient> {
   };
 }
 
-export function actionFailure(failure: ApiFailure): ActionResult {
+/** The failure branch of `ActionResult`; a mapped API failure never succeeds. */
+export type ActionFailureResult = Extract<ActionResult, { ok: false }>;
+
+export function actionFailure(failure: ApiFailure): ActionFailureResult {
   return {
     ok: false,
     code: failure.code,

@@ -1,14 +1,23 @@
 import type { ReactNode } from "react";
 
-import { ConsentShell } from "../../components/shell";
+import { ConsentShell } from "@/components/shell";
+import { getMessages } from "@/lib/messages";
 
 /**
- * Chrome for the recipient invitation and consent group (Flow 2: Friend Invitation and Consent).
- *
- * The consent route must complete for a signed-out visitor who has no install and may have no
- * account, so this layout renders the minimal shell for everyone: no session gate, no owner
- * navigation, and no product telemetry.
+ * Recipient invitation and consent chrome. The invite link opens for a signed-out visitor, needs
+ * no install, and never shows the owner shell.
  */
-export default function ConsentLayout({ children }: { children: ReactNode }) {
-  return <ConsentShell>{children}</ConsentShell>;
+export default function ConsentLayout({ children }: { readonly children: ReactNode }) {
+  const messages = getMessages(undefined);
+
+  return (
+    <ConsentShell
+      labels={{
+        skipToContent: messages.shell.skipToContent,
+        productName: messages.shell.productName,
+      }}
+    >
+      {children}
+    </ConsentShell>
+  );
 }

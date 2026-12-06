@@ -28,7 +28,7 @@ describe("contrast", () => {
       tokenSet.contrast.find(
         (pair) => pair.name === "Focus ring on surface" && pair.mode === "light",
       ),
-    ).toMatchObject({ ratio: 4.39, target: 3, status: "pass" });
+    ).toMatchObject({ ratio: 4.81, target: 3, status: "pass" });
     expect(
       tokenSet.contrast.find(
         (pair) => pair.name === "Destructive button" && pair.mode === "dark",

@@ -4,33 +4,15 @@ export interface SkeletonProps {
   className?: string;
 }
 
-/** Loading placeholder in the shape of the final layout. */
+/**
+ * A quiet placeholder shaped like the block it replaces. Reduced-motion users
+ * get the same geometry without the pulse.
+ */
 export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={cx(
-        "animate-pulse rounded-md bg-ink-300/60 motion-reduce:animate-none",
-        className,
-      )}
+      className={cx("rounded-sm bg-ink-200 motion-safe:animate-pulse", className)}
     />
-  );
-}
-
-export interface SkeletonTextProps {
-  lines?: number;
-  className?: string;
-}
-
-export function SkeletonText({ lines = 3, className }: SkeletonTextProps) {
-  return (
-    <div className={cx("flex flex-col gap-2", className)}>
-      {Array.from({ length: lines }, (_, index) => (
-        <Skeleton
-          key={index}
-          className={cx("h-4", index === lines - 1 ? "w-2/3" : "w-full")}
-        />
-      ))}
-    </div>
   );
 }

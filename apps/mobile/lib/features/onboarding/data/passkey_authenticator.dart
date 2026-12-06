@@ -90,7 +90,9 @@ class DevicePasskeyAuthenticator implements OnboardingPasskeyAuthenticator {
       NoCredentialsAvailableException() ||
       MissingGoogleSignInException() ||
       SyncAccountNotAvailableException() ||
-      DomainNotAssociatedException() => const PasskeyUnavailable(),
+      DomainNotAssociatedException() ||
+      TimeoutException() ||
+      UnhandledAuthenticatorException() => const PasskeyUnavailable(),
       _ => PasskeyFailure(error),
     };
   }

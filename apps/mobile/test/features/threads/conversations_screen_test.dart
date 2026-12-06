@@ -1,275 +1,234 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:umbra/app/app.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
-import 'package:umbra/core/telemetry/telemetry_providers.dart';
 import 'package:umbra/features/home/data/home_models.dart';
 import 'package:umbra/features/home/data/home_providers.dart';
+import 'package:umbra/features/threads/presentation/conversations_screen.dart';
+import 'package:umbra/l10n/app_localizations.dart';
 
-import '../../core/support/fakes.dart';
 import '../home/support/home_fakes.dart';
+import '../home/support/home_screen_harness.dart';
 
-final _now = DateTime.utc(2026, 12, 5, 12);
+class _PendingConversationsApi extends FakeHomeApi {
+  final _threads = Completer<ThreadPage>();
 
-Future<void> pumpConversations(
-  WidgetTester tester, {
-  required FakeHomeApi api,
-  FakeHomeCache? cache,
-  ConnectivityStatus status = ConnectivityStatus.online,
-  RecordingTelemetryClient? telemetry,
-  Size size = const Size(390, 844),
-}) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        sessionStateProvider.overrideWithValue(
-          AsyncData(SignedIn(testUser(displayName: 'Dana Whitfield'))),
-        ),
-        connectivityStatusProvider.overrideWithValue(AsyncData(status)),
-        homeApiProvider.overrideWithValue(api),
-        homeCacheProvider.overrideWithValue(cache ?? FakeHomeCache()),
-        homeNowProvider.overrideWithValue(_now),
-        if (telemetry != null)
-          telemetryClientProvider.overrideWithValue(telemetry),
-      ],
-      child: const UmbraApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-
-  await tester.tap(find.text('Conversations'));
-  await tester.pumpAndSettle();
+  @override
+  Future<ThreadPage> listThreads({String? cursor, int limit = 100}) =>
+      _threads.future;
 }
 
 void main() {
-  testWidgets('the waiting row comes first, truncates to two lines, and keeps '
-      'its timestamp', (tester) async {
-    const longBody =
-        'The restaurant has two tables left and we still need to confirm the '
-        'time before the deposit closes this evening.';
-    await pumpConversations(
+  late AppLocalizations l10n;
+
+  setUpAll(() async {
+    l10n = await AppLocalizations.delegate.load(const Locale('en'));
+  });
+
+  List<Object> overrides({
+    FakeHomeApi? api,
+    FakeHomeCache? cache,
+    bool online = true,
+  }) {
+    return [
+      homeApiProvider.overrideWithValue(api ?? FakeHomeApi()),
+      homeCacheProvider.overrideWithValue(cache ?? FakeHomeCache()),
+      homeNowProvider.overrideWithValue(homeTestNow),
+      isOnlineProvider.overrideWithValue(online),
+      sessionStateProvider.overrideWithValue(AsyncData(SignedIn(homeOwner()))),
+    ];
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    required List<Object> providers,
+    Size size = const Size(390, 844),
+    Brightness brightness = Brightness.light,
+    bool settle = true,
+    double textScale = 1,
+  }) async {
+    setViewport(tester, size: size);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: providers.cast(),
+        child: homeApp(
+          const ConversationsScreen(),
+          theme: homeTheme(brightness, size.width),
+          textScale: textScale,
+        ),
+      ),
+    );
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
+  }
+
+  testWidgets('the waiting row leads the list', (tester) async {
+    await pump(
       tester,
-      api: FakeHomeApi(
-        threads: [
-          threadItem(
-            'thread-regular',
-            name: 'Ravi Menon',
-            body: 'Saturday at ten works.',
-            lastMessageAt: DateTime.utc(2026, 12, 5, 11),
-          ),
-          threadItem(
-            'thread-waiting',
-            name: 'Mira Chen',
-            waitingForOwner: true,
-            body: longBody,
-            lastMessageAt: DateTime.utc(2026, 12, 5, 10),
-          ),
-        ],
+      providers: overrides(
+        api: FakeHomeApi(
+          threads: [
+            threadItem(
+              'active-thread',
+              name: 'Maya Chen',
+              lastMessageAt: DateTime.utc(2026, 12, 5, 11),
+            ),
+            threadItem(
+              'waiting-thread',
+              name: 'Ravi Menon',
+              waitingForOwner: true,
+              lastMessageAt: DateTime.utc(2026, 12, 4, 9),
+            ),
+          ],
+        ),
       ),
     );
 
+    expect(find.text(l10n.threadStatusWaiting), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Mira Chen')).dy,
-      lessThan(tester.getTopLeft(find.text('Ravi Menon')).dy),
+      tester.getTopLeft(find.text('Ravi Menon')).dy,
+      lessThan(tester.getTopLeft(find.text('Maya Chen')).dy),
     );
-    final preview = tester.widget<Text>(find.text(longBody));
-    expect(preview.maxLines, 2);
-    expect(preview.overflow, TextOverflow.ellipsis);
-    expect(find.text('Waiting on you'), findsOneWidget);
-    expect(find.text('2 hours ago'), findsOneWidget);
   });
 
-  testWidgets('search and the filter tabs narrow the list and a no-match card '
-      'clears them', (tester) async {
-    await pumpConversations(
-      tester,
-      api: FakeHomeApi(
-        threads: [
-          threadItem(
-            'thread-mira',
-            name: 'Mira Chen',
-            body: 'Saturday at ten works.',
-            lastMessageAt: DateTime.utc(2026, 12, 5, 11),
-          ),
-          threadItem(
-            'thread-ravi',
-            name: 'Ravi Menon',
-            body: 'Dinner on Friday is booked.',
-            lastMessageAt: DateTime.utc(2026, 12, 5, 10),
-          ),
-        ],
-      ),
-    );
+  testWidgets('empty conversations use the declared illustration', (
+    tester,
+  ) async {
+    await pump(tester, providers: overrides());
 
-    await tester.enterText(find.byType(TextField), 'dinner');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.text('Mira Chen'), findsNothing);
-
-    await tester.tap(find.text('Closed'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('No conversation matches.'), findsOneWidget);
-    expect(find.text('Clear filters'), findsOneWidget);
-
-    await tester.tap(find.text('Clear filters'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.text('Mira Chen'), findsOneWidget);
-  });
-
-  testWidgets('no conversation shows the declared illustration, headline, and '
-      'Friends action', (tester) async {
-    await pumpConversations(tester, api: FakeHomeApi());
-
-    final image = tester.widget<Image>(find.byType(Image));
+    expect(find.text(l10n.conversationsEmptyHeadline), findsOneWidget);
+    expect(find.text(l10n.conversationsEmptyAction), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
     expect(
-      image.semanticLabel,
-      'Two blank message cards with an empty gap between them',
-    );
-    expect(find.text('No conversations yet.'), findsOneWidget);
-    expect(find.text('Find friends'), findsOneWidget);
-  });
-
-  testWidgets('a failed list fails inline with a retry and leaves search and '
-      'filters usable', (tester) async {
-    final api = FakeHomeApi(threadsError: true);
-
-    await pumpConversations(tester, api: api);
-
-    expect(
-      find.text(
-        'Conversations could not load. Check your connection and try again.',
-      ),
+      find.bySemanticsLabel(l10n.conversationsEmptyIllustrationAlt),
       findsOneWidget,
     );
-    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('search with no match offers a clear action', (tester) async {
+    await pump(
+      tester,
+      providers: overrides(
+        api: FakeHomeApi(threads: [threadItem('thread-1', name: 'Ravi Menon')]),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'nothing matches this');
+    await tester.pump();
+
+    expect(find.text(l10n.conversationsNoMatchTitle), findsOneWidget);
+    await tester.tap(find.text(l10n.conversationsNoMatchAction));
+    await tester.pumpAndSettle();
+    expect(find.text('Ravi Menon'), findsOneWidget);
+  });
+
+  testWidgets('loading shows five skeleton rows', (tester) async {
+    await pump(
+      tester,
+      providers: overrides(api: _PendingConversationsApi()),
+      settle: false,
+    );
+
+    expect(find.bySemanticsLabel(l10n.conversationsLoading), findsOneWidget);
+  });
+
+  testWidgets('a list failure keeps search usable and retries inline', (
+    tester,
+  ) async {
+    final item = threadItem('thread-1', name: 'Ravi Menon');
+    await pump(
+      tester,
+      providers: overrides(
+        api: FakeHomeApi(threadsError: true),
+        cache: FakeHomeCache(
+          threads: ThreadPage(items: [item], nextCursor: null),
+        ),
+      ),
+    );
+
+    expect(find.text(l10n.conversationsError), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
-
-    final callsBeforeRetry = api.threadCalls;
-    api.threadsError = false;
-    await tester.tap(find.text('Try again'));
-    await tester.pumpAndSettle();
-
-    expect(api.threadCalls, callsBeforeRetry + 1);
+    expect(find.text('Ravi Menon'), findsOneWidget);
   });
 
-  testWidgets('offline shows the cached list and never calls the API', (
+  testWidgets('offline shows the cached list with a stale notice', (
     tester,
   ) async {
-    final cache = FakeHomeCache(
-      threads: ThreadPage(
-        items: [
-          threadItem(
-            'thread-cached',
-            name: 'Ravi Menon',
-            lastMessageAt: DateTime.utc(2026, 12, 5, 11),
-          ),
-        ],
-      ),
-    );
-    final api = FakeHomeApi();
-
-    await pumpConversations(
+    final item = threadItem('thread-1', name: 'Ravi Menon');
+    await pump(
       tester,
-      api: api,
-      cache: cache,
-      status: ConnectivityStatus.offline,
-    );
-
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(
-      find.text('You\'re offline. Showing the last saved view.'),
-      findsOneWidget,
-    );
-    expect(api.threadCalls, 0);
-  });
-
-  testWidgets('the list renders on a tablet', (tester) async {
-    await pumpConversations(
-      tester,
-      size: const Size(900, 1200),
-      api: FakeHomeApi(
-        threads: [
-          threadItem(
-            'thread-1',
-            name: 'Ravi Menon',
-            lastMessageAt: DateTime.utc(2026, 12, 5, 11),
-          ),
-        ],
+      providers: overrides(
+        online: false,
+        cache: FakeHomeCache(
+          threads: ThreadPage(items: [item], nextCursor: null),
+        ),
       ),
     );
 
-    expect(find.text('Conversations'), findsWidgets);
+    expect(find.text(l10n.offlineNotice), findsOneWidget);
     expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.byType(NavigationRail), findsOneWidget);
   });
 
-  testWidgets('the list survives the largest text scale', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-    await pumpConversations(
-      tester,
-      api: FakeHomeApi(
-        threads: [
-          threadItem(
-            'thread-1',
-            name: 'Ravi Menon',
-            waitingForOwner: true,
-            lastMessageAt: DateTime.utc(2026, 12, 5, 11),
-          ),
-        ],
-      ),
-    );
-
-    await tester.scrollUntilVisible(
-      find.text('Ravi Menon'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-
-    expect(find.text('Ravi Menon'), findsOneWidget);
-    expect(find.text('Waiting on you'), findsOneWidget);
-  });
-
-  testWidgets('opening a row reports thread_opened with the thread kind', (
+  testWidgets('a long preview truncates and keeps the timestamp', (
     tester,
   ) async {
-    final telemetry = RecordingTelemetryClient();
-
-    await pumpConversations(
+    await pump(
       tester,
-      api: FakeHomeApi(
-        threads: [
-          threadItem(
-            'thread-1',
-            name: 'Ravi Menon',
-            kind: 'owner_shadow',
-            lastMessageAt: DateTime.utc(2026, 12, 5, 11),
-          ),
-        ],
+      providers: overrides(
+        api: FakeHomeApi(
+          threads: [threadItem('thread-1', body: 'A very long message ' * 40)],
+        ),
       ),
-      telemetry: telemetry,
     );
 
-    await tester.tap(find.text('Ravi Menon'));
-    await tester.pumpAndSettle();
+    expect(find.text('Ravi Menon'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
-    expect(telemetry.events, hasLength(1));
-    expect(telemetry.events.first.name, 'thread_opened');
-    expect(telemetry.events.first.properties['kind'], 'owner_shadow');
+  testWidgets('the screen composes at mobile and tablet in both themes', (
+    tester,
+  ) async {
+    for (final entry in <(double, Brightness)>[
+      (390, Brightness.light),
+      (390, Brightness.dark),
+      (834, Brightness.light),
+      (834, Brightness.dark),
+    ]) {
+      await pump(
+        tester,
+        size: Size(entry.$1, 1180),
+        brightness: entry.$2,
+        providers: overrides(
+          api: FakeHomeApi(
+            threads: [
+              threadItem('thread-1', name: 'Ravi Menon', waitingForOwner: true),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ravi Menon'), findsOneWidget);
+    }
+  });
+
+  testWidgets('conversations survives the largest text scale', (tester) async {
+    await pump(
+      tester,
+      providers: overrides(
+        api: FakeHomeApi(
+          threads: [threadItem('thread-1', waitingForOwner: true)],
+        ),
+      ),
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

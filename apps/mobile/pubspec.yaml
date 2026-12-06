@@ -45,11 +45,18 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/master.svg
-    - assets/empty-contact/master.png
-    - assets/empty-thread/master.png
-    - assets/name-card/master.png
+    - assets/brand/dark.svg
+    - assets/empty-friend/master.svg
+    - assets/empty-friend/dark.svg
+    - assets/empty-thread/master.svg
+    - assets/empty-thread/dark.svg
+    - assets/icon-set/set.svg
+    - assets/icon-set/dark.svg
+    - assets/name-card/master.svg
+    - assets/name-card/dark.svg
     - assets/fonts/OFL-Newsreader.txt
     - assets/fonts/OFL-Inter.txt
+    - assets/fonts/OFL-JetBrainsMono.txt
   fonts:
     - family: Newsreader
       fonts:
@@ -65,3 +72,9 @@ flutter:
           weight: 500
         - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-Medium.ttf
+          weight: 500

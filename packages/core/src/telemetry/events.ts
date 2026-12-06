@@ -21,7 +21,7 @@ export type ActionStatus =
   | "undone"
   | "cancelled";
 export type RiskLevel = "low" | "medium" | "high";
-export type Provider = "google" | "microsoft";
+export type Provider = "google" | "microsoft" | "stripe";
 export type ReportCategory =
   | "harassment"
   | "impersonation"

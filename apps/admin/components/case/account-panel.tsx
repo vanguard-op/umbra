@@ -1,61 +1,92 @@
-import { shadowStatusLabel, userStatusLabel } from "../../lib/format";
-import type { AdminUserView, ShadowView } from "../../lib/server/admin-api";
+import type {
+  AdminCaseDetail,
+  ShadowStatus,
+  UserStatus,
+} from "../../lib/server/admin-api";
+import {
+  shadowStatusLabel,
+  userStatusLabel,
+} from "../../lib/format";
+import type { BadgeTone } from "../ui/badge";
+import { Badge } from "../ui/badge";
+import { Section } from "../ui/card";
 
-import { Badge } from "../ui";
+function userTone(status: UserStatus): BadgeTone {
+  switch (status) {
+    case "active":
+      return "success";
+    case "suspended":
+      return "danger";
+    case "pending":
+      return "warning";
+    case "deleted":
+      return "neutral";
+  }
+}
+
+function shadowTone(status: ShadowStatus): BadgeTone {
+  switch (status) {
+    case "active":
+      return "success";
+    case "paused":
+      return "warning";
+    case "revoked":
+      return "danger";
+  }
+}
 
 export interface AccountPanelProps {
-  owner?: AdminUserView | null;
-  shadow?: ShadowView | null;
+  detail: AdminCaseDetail;
 }
 
-function accountTone(status: AdminUserView["status"]): "success" | "warning" | "danger" | "neutral" {
-  if (status === "active") return "success";
-  if (status === "suspended") return "danger";
-  if (status === "pending") return "warning";
-  return "neutral";
-}
+/** Owner and shadow status for the case (Screen 21). Reads are read-only. */
+export function AccountPanel({ detail }: AccountPanelProps) {
+  const { owner, shadow } = detail;
 
-/** Account panel (Screen 21): the owner and shadow status for the case thread. */
-export function AccountPanel({ owner, shadow }: AccountPanelProps) {
   return (
-    <section aria-labelledby="account-heading" className="flex flex-col gap-3">
-      <h2 id="account-heading" className="font-display text-heading-2">
-        Accounts
-      </h2>
-
-      {owner === undefined || owner === null ? (
-        <p className="font-body text-body text-text-secondary">
-          No owner account is attached to this case.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-1">
-          <span className="font-body text-caption text-text-secondary">Owner</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-body text-label font-medium text-text-primary">
-              {owner.displayName}
-            </span>
-            <Badge tone={accountTone(owner.status)}>{userStatusLabel(owner.status)}</Badge>
-          </div>
-          <span className="font-mono text-caption text-text-secondary">{owner.id}</span>
+    <Section title="Accounts">
+      <dl className="flex flex-col gap-3 text-caption">
+        <div>
+          <dt className="text-text-secondary">Owner</dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-2">
+            {owner !== null && owner !== undefined ? (
+              <>
+                <span className="text-body text-text-primary">{owner.displayName}</span>
+                <Badge tone={userTone(owner.status)} dot>
+                  {userStatusLabel(owner.status)}
+                </Badge>
+                <span className="font-mono text-text-secondary">{owner.id}</span>
+              </>
+            ) : (
+              <span className="text-text-secondary">Owner account not available.</span>
+            )}
+          </dd>
         </div>
-      )}
 
-      {shadow === undefined || shadow === null ? null : (
-        <div className="flex flex-col gap-1 border-t border-border pt-3">
-          <span className="font-body text-caption text-text-secondary">Shadow</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-body text-label font-medium text-text-primary">
-              {shadow.name}
-            </span>
-            <Badge tone={shadow.status === "active" ? "success" : "warning"}>
-              {shadowStatusLabel(shadow.status)}
-            </Badge>
-          </div>
-          <span className="font-mono text-caption text-text-secondary">
-            Model {shadow.modelVersion}
-          </span>
+        <div>
+          <dt className="text-text-secondary">Shadow</dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-2">
+            {shadow !== null && shadow !== undefined ? (
+              <>
+                <span className="text-body text-text-primary">{shadow.name}</span>
+                <Badge tone={shadowTone(shadow.status)} dot>
+                  {shadowStatusLabel(shadow.status)}
+                </Badge>
+                <span className="font-mono text-text-secondary">{shadow.id}</span>
+              </>
+            ) : (
+              <span className="text-text-secondary">No shadow is attached to this case.</span>
+            )}
+          </dd>
         </div>
-      )}
-    </section>
+
+        {shadow !== null && shadow !== undefined ? (
+          <div>
+            <dt className="text-text-secondary">Shadow model</dt>
+            <dd className="mt-1 font-mono text-text-primary">{shadow.modelVersion}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </Section>
   );
 }

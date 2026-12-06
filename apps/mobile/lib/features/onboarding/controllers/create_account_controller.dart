@@ -245,11 +245,21 @@ class CreateAccountController extends Notifier<CreateAccountState> {
         return;
       }
       state = state.copyWith(submitting: false);
-    } on PasskeyFailure catch (error) {
+    } on PasskeyFailure {
       if (!ref.mounted) {
         return;
       }
-      state = state.copyWith(submitting: false, error: error.cause);
+      // A platform authenticator can fail after the user finishes the sheet,
+      // for example when the device credential service is unavailable. Offer
+      // the one-time email code fallback instead of a misleading network error.
+      state = state.copyWith(
+        submitting: false,
+        phase: AccountPhase.emailCode,
+        notice: AccountNotice.passkeyUnavailable,
+        clearFailure: true,
+        clearError: true,
+      );
+      await sendCode(email);
     } on ApiException catch (error) {
       _handleApiFailure(error.failure);
     } catch (error) {

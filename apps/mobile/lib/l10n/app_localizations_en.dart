@@ -28,7 +28,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabActivity => 'Activity';
 
   @override
-  String get activityEmptyHeadline => 'Nothing has been acted on yet.';
+  String get activityEmptyHeadline => 'No action recorded yet.';
 
   @override
   String get activityEmptyBody =>
@@ -535,6 +535,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get homeGenericError =>
       'We couldn\'t load your home. Check your connection and try again.';
+
+  @override
+  String get homeDigestHeading => 'Daily digest';
+
+  @override
+  String homeDigestArrives(String time) {
+    return 'Your digest arrives around $time.';
+  }
+
+  @override
+  String get homeDigestOff =>
+      'Your digest is off. Notification settings can turn it back on.';
+
+  @override
+  String get homeDigestSettings => 'Notification settings';
+
+  @override
+  String get homeDigestError =>
+      'The digest schedule could not load. Check your connection and try again.';
 
   @override
   String get conversationsTitle => 'Conversations';
@@ -2221,4 +2240,587 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsLoadError =>
       'Settings could not load. Check your connection and try again.';
+
+  @override
+  String get settingsNotificationHeading => 'Notifications';
+
+  @override
+  String get settingsNotificationIntro =>
+      'Choose when your digest arrives and when non-urgent messages should wait.';
+
+  @override
+  String get settingsNotificationLoading => 'Loading notification settings';
+
+  @override
+  String get settingsNotificationLoadError =>
+      'Notification settings could not load.';
+
+  @override
+  String get settingsNotificationMissing =>
+      'You haven\'t set a digest yet. These defaults apply until you save.';
+
+  @override
+  String get settingsDigestHourLabel => 'Digest hour';
+
+  @override
+  String settingsDigestHourZone(String zone) {
+    return 'Evaluated in $zone.';
+  }
+
+  @override
+  String get settingsChannelsLabel => 'Delivery channels';
+
+  @override
+  String get settingsChannelsHint =>
+      'The digest can arrive as a push, an email, both, or not at all.';
+
+  @override
+  String get settingsChannelPush => 'Push';
+
+  @override
+  String get settingsChannelEmail => 'Email';
+
+  @override
+  String get settingsChannelBoth => 'Push and email';
+
+  @override
+  String get settingsChannelNone => 'Off';
+
+  @override
+  String get settingsQuietHeading => 'Quiet hours';
+
+  @override
+  String get settingsQuietIntro =>
+      'Non-urgent notifications wait until the window ends.';
+
+  @override
+  String get settingsQuietStartLabel => 'Starts';
+
+  @override
+  String get settingsQuietEndLabel => 'Ends';
+
+  @override
+  String get settingsQuietHint => 'Use 24-hour time, like 22:30.';
+
+  @override
+  String get settingsQuietNotSet => 'No quiet window applies.';
+
+  @override
+  String get settingsQuietEqual =>
+      'Start and end match, so no quiet window applies.';
+
+  @override
+  String get settingsQuietOvernight =>
+      'Quiet hours run overnight and end the next day.';
+
+  @override
+  String settingsQuietDaytime(String start, String end) {
+    return 'Quiet hours run from $start to $end.';
+  }
+
+  @override
+  String get settingsQuietInvalid => 'Enter a time like 22:30.';
+
+  @override
+  String get settingsQuietInvalidOne => 'Set both times or leave both empty.';
+
+  @override
+  String get settingsSaveNotification => 'Save notifications';
+
+  @override
+  String get settingsNotificationSaved => 'Notification settings saved.';
+
+  @override
+  String get settingsNotificationError =>
+      'Your notification settings could not be saved.';
+
+  @override
+  String get settingsDevicesHeading => 'Registered devices';
+
+  @override
+  String get settingsDevicesIntro =>
+      'Passkeys that can sign in to your account.';
+
+  @override
+  String get settingsDevicesLoading => 'Loading registered devices';
+
+  @override
+  String get settingsDevicesLoadError => 'Registered devices could not load.';
+
+  @override
+  String get settingsDevicesOffline =>
+      'Registered devices can\'t be checked while you\'re offline.';
+
+  @override
+  String get settingsDevicesEmptyTitle => 'No device registered';
+
+  @override
+  String get settingsDevicesEmptyBody =>
+      'Sign-in uses a one-time email code until you add a passkey.';
+
+  @override
+  String get settingsDeviceUnknownTransport => 'Transport not reported';
+
+  @override
+  String get settingsTransportInternal => 'This device';
+
+  @override
+  String get settingsTransportHybrid => 'Phone or tablet';
+
+  @override
+  String get settingsTransportUsb => 'USB security key';
+
+  @override
+  String get settingsTransportNfc => 'NFC security key';
+
+  @override
+  String get settingsTransportBle => 'Bluetooth security key';
+
+  @override
+  String get settingsTransportSmartCard => 'Smart card';
+
+  @override
+  String settingsDeviceLastUsedDetail(String date) {
+    return 'Last used $date.';
+  }
+
+  @override
+  String settingsDeviceNeverUsedDetail(String date) {
+    return 'Never used. Registered $date.';
+  }
+
+  @override
+  String get settingsDeviceRemove => 'Remove device';
+
+  @override
+  String get settingsDeviceRemoveTitle => 'Remove this device?';
+
+  @override
+  String get settingsDeviceRemoveBody =>
+      'This passkey will stop signing in. Your other passkeys and the one-time email code stay available.';
+
+  @override
+  String get settingsDeviceRemoveConfirm => 'Remove device';
+
+  @override
+  String get settingsDeviceRemoveCancel => 'Keep device';
+
+  @override
+  String get settingsDeviceRemoved => 'Device removed.';
+
+  @override
+  String get settingsDeviceRemoveError => 'The device could not be removed.';
+
+  @override
+  String get settingsConnectionsTitle => 'Connections';
+
+  @override
+  String get settingsConnectionsAction => 'Email and calendar accounts';
+
+  @override
+  String get activityTitle => 'Activity';
+
+  @override
+  String get activitySubtitle =>
+      'Every action your shadow proposed, completed, or reversed.';
+
+  @override
+  String get activitySearchLabel => 'Search activity';
+
+  @override
+  String get activitySearchHint => 'Search actions';
+
+  @override
+  String get activitySearchClose => 'Close search';
+
+  @override
+  String get activityFilterStatusLabel => 'Status';
+
+  @override
+  String get activityFilterCategoryLabel => 'Category';
+
+  @override
+  String get activityFilterAll => 'All';
+
+  @override
+  String get activityStatusPending => 'Pending';
+
+  @override
+  String get activityStatusExecuted => 'Executed';
+
+  @override
+  String get activityStatusFailed => 'Failed';
+
+  @override
+  String get activityStatusUndone => 'Undone';
+
+  @override
+  String get activityStatusDenied => 'Denied';
+
+  @override
+  String get activityLatestLabel => 'Most recent';
+
+  @override
+  String get activityLoadError =>
+      'Activity couldn\'t load. Check your connection and try again.';
+
+  @override
+  String get activityOffline =>
+      'You\'re offline. Showing the last saved activity.';
+
+  @override
+  String get activityNoMatchHeadline => 'No action matches these filters.';
+
+  @override
+  String get activityNoMatchBody =>
+      'Try a different status, category, or search.';
+
+  @override
+  String get activityNoMatchClear => 'Clear filters';
+
+  @override
+  String get activityLoadMore => 'Load more';
+
+  @override
+  String get activityLoadMoreError =>
+      'Older actions couldn\'t load. Try again.';
+
+  @override
+  String get activityEarlierHeading => 'Earlier activity';
+
+  @override
+  String get actionDetailTitle => 'Action detail';
+
+  @override
+  String get actionDetailSummaryHeading => 'What happened';
+
+  @override
+  String get actionDetailPolicyHeading => 'Why it ran';
+
+  @override
+  String get actionDetailApprovalHeading => 'Approval history';
+
+  @override
+  String get actionDetailNoApproval =>
+      'No approval was needed. Your policy allowed this action.';
+
+  @override
+  String get actionDetailApprovalsError =>
+      'The approval history couldn\'t load.';
+
+  @override
+  String get actionDetailLoadError =>
+      'This action couldn\'t load. Check your connection and try again.';
+
+  @override
+  String get actionDetailNotFound => 'This action isn\'t available.';
+
+  @override
+  String get actionDetailNotFoundBody =>
+      'It may have been removed. Open your activity log to find another.';
+
+  @override
+  String get actionDetailOpenLog => 'Open activity';
+
+  @override
+  String get actionDetailLoading => 'Loading action';
+
+  @override
+  String get actionDetailService => 'Service';
+
+  @override
+  String get actionDetailServiceEmail => 'Email';
+
+  @override
+  String get actionDetailServiceCalendar => 'Calendar';
+
+  @override
+  String get actionDetailServiceNone => 'No external service';
+
+  @override
+  String get actionDetailRisk => 'Risk';
+
+  @override
+  String get actionDetailCost => 'Cost';
+
+  @override
+  String get actionDetailReference => 'Reference';
+
+  @override
+  String get actionDetailCompleted => 'Completed';
+
+  @override
+  String get actionDetailProposed => 'Proposed';
+
+  @override
+  String get actionDetailUndoHeading => 'Undo';
+
+  @override
+  String get actionDetailUndo => 'Undo this action';
+
+  @override
+  String get actionDetailUndoTitle => 'Undo this action?';
+
+  @override
+  String actionDetailUndoBody(String service) {
+    return 'This reverses the change in $service. If the service has already changed, the undo may fail.';
+  }
+
+  @override
+  String get actionDetailUndoConfirm => 'Undo';
+
+  @override
+  String get actionDetailUndoCancel => 'Keep it';
+
+  @override
+  String get actionDetailUndoing => 'Undoing…';
+
+  @override
+  String get actionDetailUndoSucceeded => 'The action was undone.';
+
+  @override
+  String get actionDetailUndoFailed =>
+      'The undo didn\'t go through. The action is still in place.';
+
+  @override
+  String actionDetailUndoRecovery(String service) {
+    return 'You can correct it directly in $service.';
+  }
+
+  @override
+  String get actionDetailUndoBodyNoService =>
+      'This reverses the change. If the source has already changed, the undo may fail.';
+
+  @override
+  String get actionDetailUndoRecoveryNoService =>
+      'You can correct it directly in the conversation.';
+
+  @override
+  String get actionDetailUndoUnavailable =>
+      'This action can\'t be undone here.';
+
+  @override
+  String actionDetailManualPath(String service) {
+    return 'Change it yourself in $service.';
+  }
+
+  @override
+  String get actionDetailManualPathNoService =>
+      'Correct it yourself in the conversation.';
+
+  @override
+  String get actionDetailAlreadyUndone => 'This action was undone.';
+
+  @override
+  String get actionDetailOnlyExecuted =>
+      'Only completed actions can be undone.';
+
+  @override
+  String get actionDetailOpenThread => 'Open the conversation';
+
+  @override
+  String get actionDetailNoteLabel => 'Note';
+
+  @override
+  String actionDetailDecided(String time) {
+    return 'Decided $time';
+  }
+
+  @override
+  String get actionDetailWaiting => 'Still waiting for you';
+
+  @override
+  String get approvalStatusPending => 'Waiting for you';
+
+  @override
+  String get approvalStatusApproved => 'Approved';
+
+  @override
+  String get approvalStatusDenied => 'Denied';
+
+  @override
+  String get approvalStatusExpired => 'Expired';
+
+  @override
+  String get connectionsTitle => 'Connections';
+
+  @override
+  String get connectionsIntro =>
+      'Email and calendar accounts your shadow may act in.';
+
+  @override
+  String get connectionsLoading => 'Loading connections';
+
+  @override
+  String get connectionsLoadError =>
+      'Connections couldn\'t load. Check your connection and try again.';
+
+  @override
+  String get connectionsOffline =>
+      'You\'re offline. Showing the last saved connections.';
+
+  @override
+  String get connectionsEmptyHeadline => 'No account is connected.';
+
+  @override
+  String get connectionsEmptyBody =>
+      'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.';
+
+  @override
+  String get connectionsProviderGoogle => 'Google';
+
+  @override
+  String get connectionsProviderMicrosoft => 'Microsoft';
+
+  @override
+  String get connectionsProviderStripe => 'Stripe';
+
+  @override
+  String get connectionsStatusActive => 'Connected';
+
+  @override
+  String get connectionsStatusReconnect => 'Reconnect needed';
+
+  @override
+  String get connectionsStatusDisconnected => 'Not connected';
+
+  @override
+  String get connectionsScopesLabel => 'Access';
+
+  @override
+  String get connectionsScopeMail => 'Read and send email';
+
+  @override
+  String get connectionsScopeCalendar => 'Create and change calendar events';
+
+  @override
+  String get connectionsScopePayments =>
+      'Use the saved payment method and charge an approved amount';
+
+  @override
+  String get connectionsScopeRefunds =>
+      'Refund a charge to the original payment method';
+
+  @override
+  String connectionsConnectedSince(String date) {
+    return 'Connected $date';
+  }
+
+  @override
+  String connectionsLastConnected(String date) {
+    return 'Last connected $date';
+  }
+
+  @override
+  String connectionsConnect(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String connectionsReconnect(String provider) {
+    return 'Reconnect $provider';
+  }
+
+  @override
+  String connectionsDisconnect(String provider) {
+    return 'Disconnect $provider';
+  }
+
+  @override
+  String connectionsOpening(String provider) {
+    return 'Opening $provider…';
+  }
+
+  @override
+  String connectionsConnectError(String provider) {
+    return 'Couldn\'t start the $provider connection. Try again.';
+  }
+
+  @override
+  String get connectionsLaunchError => 'The browser couldn\'t open. Try again.';
+
+  @override
+  String connectionsAwaiting(String provider) {
+    return 'Finish connecting $provider in your browser, then refresh.';
+  }
+
+  @override
+  String get connectionsRefresh => 'Refresh';
+
+  @override
+  String connectionsDisconnectTitle(String provider) {
+    return 'Disconnect $provider?';
+  }
+
+  @override
+  String connectionsDisconnectStopBoth(String provider) {
+    return '$provider will stop sending email and changing your calendar.';
+  }
+
+  @override
+  String connectionsDisconnectStopCalendar(String provider) {
+    return '$provider will stop creating and changing calendar events.';
+  }
+
+  @override
+  String connectionsDisconnectStopMail(String provider) {
+    return '$provider will stop sending email.';
+  }
+
+  @override
+  String connectionsDisconnectStopGeneric(String provider) {
+    return '$provider will stop carrying out actions in this account.';
+  }
+
+  @override
+  String connectionsDisconnectStopPayments(String provider) {
+    return '$provider will stop making purchases and refunds until you reconnect.';
+  }
+
+  @override
+  String get connectionsDisconnectStopNote =>
+      'Actions that rely on this account will be cancelled. Anything already done stays in your activity log.';
+
+  @override
+  String get connectionsDisconnectConfirm => 'Disconnect';
+
+  @override
+  String get connectionsDisconnectCancel => 'Keep connected';
+
+  @override
+  String connectionsRevoked(String provider) {
+    return '$provider is disconnected.';
+  }
+
+  @override
+  String connectionsDisconnecting(String provider) {
+    return 'Disconnecting $provider…';
+  }
+
+  @override
+  String connectionsRevokeError(String provider) {
+    return '$provider couldn\'t be disconnected. Try again.';
+  }
+
+  @override
+  String get connectionsScopeUnknown => 'Additional access';
+
+  @override
+  String get homeDigestActionsLabel => 'Actions completed';
+
+  @override
+  String get homeDigestResolvedLabel => 'Conversations resolved';
+
+  @override
+  String get homeDigestApprovalsLabel => 'Approvals waiting';
+
+  @override
+  String get homeDigestNothingToday => 'Nothing has happened yet today.';
+
+  @override
+  String get homeDigestOpenActivity => 'Open activity';
+
+  @override
+  String get homeDigestActionsError =>
+      'Today\'s actions couldn\'t load. Check your connection and try again.';
 }

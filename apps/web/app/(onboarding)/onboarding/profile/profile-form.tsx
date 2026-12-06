@@ -1,215 +1,213 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   Alert,
   Button,
-  SelectField,
-  TextField,
-} from "../../../../components/primitives";
+  ButtonLink,
+  Field,
+  Icon,
+  Input,
+  Select,
+} from "@/components/primitives";
+import { cx } from "@/lib/cn";
 
 import { getOnboardingCopy } from "../../../(public)/onboarding-copy";
-
 import { saveProfile, type ProfileFailureCode } from "./actions";
+import { DEFAULT_TIME_ZONE } from "./time-zones";
 
-export interface ProfileFormProps {
-  initialDisplayName: string;
-  initialLocale: "en-US" | "en-GB";
-  initialTimeZone: string;
-  /** The IANA identifiers the selector offers, with the default first. */
-  timeZones: readonly string[];
-  initialPhoto?: string;
-  showPhoto?: boolean;
-  locale?: string;
+export interface ProfileInitialValues {
+  readonly displayName: string;
+  readonly locale: "en-US" | "en-GB";
+  readonly timeZone: string;
 }
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+export interface ProfileFormProps {
+  readonly initial: ProfileInitialValues | null;
+  readonly timeZones: readonly string[];
+  readonly loadError: boolean;
+  /** A safe internal route carried through onboarding for an invite or deep-link return. */
+  readonly next?: string;
+}
 
-function initialsFor(name: string): string {
-  const trimmed = name.trim();
-  return trimmed.length === 0 ? "U" : trimmed.slice(0, 1).toUpperCase();
+const ALLOWED_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_NAME_LENGTH = 80;
+
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+const onlineSnapshot = (): boolean => navigator.onLine;
+const serverSnapshot = (): boolean => true;
+
+function nextStep(destination: string, next: string | undefined): string {
+  if (next === undefined) return destination;
+  return `${destination}?next=${encodeURIComponent(next)}`;
 }
 
 /**
- * Profile Setup (Screen 4, FEAT-001, EVT-004).
+ * Screen 4: Profile Setup (FEAT-001, NFR-038).
  *
- * The photo preview and the name field share the first view. A failed photo never discards the
- * entered name or locale: the action saves the text profile first, then returns the declared photo
- * error with retry and continue-without-photo paths. A name over 80 characters shows the declared
- * count and disables the primary action.
+ * The name field and the photo preview own the screen; locale and time zone sit below them as a
+ * quieter pair. A new profile starts on the device's IANA zone when the account still holds the
+ * default UTC, and a photo failure never discards the text the owner already entered.
  */
-export function ProfileForm({
-  initialDisplayName,
-  initialLocale,
-  initialTimeZone,
-  timeZones,
-  initialPhoto,
-  showPhoto = false,
-  locale,
-}: ProfileFormProps) {
-  const copy = getOnboardingCopy(locale);
+export function ProfileForm({ initial, timeZones, loadError, next }: ProfileFormProps) {
+  const copy = getOnboardingCopy();
   const router = useRouter();
-  const fileInput = useRef<HTMLInputElement>(null);
+  const online = useSyncExternalStore(subscribe, onlineSnapshot, serverSnapshot);
+  const formRef = useRef<HTMLFormElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const [displayName, setDisplayName] = useState(initialDisplayName);
-  const [selectedLocale, setSelectedLocale] = useState(initialLocale);
-  const [selectedTimeZone, setSelectedTimeZone] = useState(initialTimeZone);
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
+  const [locale, setLocale] = useState<"en-US" | "en-GB">(initial?.locale ?? "en-US");
+  const [timeZone, setTimeZone] = useState(initial?.timeZone ?? DEFAULT_TIME_ZONE);
   const [photo, setPhoto] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | undefined>(
-    showPhoto ? initialPhoto : undefined,
-  );
+  const [preview, setPreview] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ProfileFailureCode | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [photoSavedWithout, setPhotoSavedWithout] = useState(false);
 
   useEffect(() => {
-    if (photo === null) return;
+    if (loadError || initial === null) return;
+    if (initial.timeZone !== DEFAULT_TIME_ZONE) return;
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected.length > 0 && timeZones.includes(detected)) setTimeZone(detected);
+    } catch {
+      // A runtime without an IANA database keeps the contract's UTC default.
+    }
+  }, [initial, loadError, timeZones]);
+
+  useEffect(() => {
+    if (photo === null) {
+      setPreview(null);
+      return;
+    }
     const url = URL.createObjectURL(photo);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
-  const overLong = displayName.length > 80;
-  const canContinue = displayName.trim().length > 0 && !overLong && !saving;
-
   const choosePhoto = (file: File | null) => {
+    setPhotoSavedWithout(false);
     setFailure(null);
-    setPhotoError(null);
     if (file === null) {
       setPhoto(null);
-      setPreview(showPhoto ? initialPhoto : undefined);
+      setPhotoError(null);
+      return;
+    }
+    if (!ALLOWED_PHOTO_TYPES.has(file.type)) {
+      setPhoto(null);
+      setPhotoError(copy.profile.photoTypeError);
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
       setPhoto(null);
-      setPreview(showPhoto ? initialPhoto : undefined);
       setPhotoError(copy.profile.photoSizeError);
       return;
     }
-    if (file.type.length > 0 && !ALLOWED_PHOTO_TYPES.has(file.type)) {
-      setPhoto(null);
-      setPreview(showPhoto ? initialPhoto : undefined);
-      setPhotoError(copy.profile.photoTypeError);
-      return;
-    }
+    setPhotoError(null);
     setPhoto(file);
   };
 
-  const submit = async (includePhoto: boolean) => {
-    setSaving(true);
-    setFailure(null);
-    try {
-      const body = new FormData();
-      body.set("displayName", displayName.trim());
-      body.set("locale", selectedLocale);
-      body.set("timeZone", selectedTimeZone);
-      if (includePhoto && photo !== null) body.set("photo", photo);
+  const submit = async () => {
+    if (busy || !online || loadError) return;
+    const trimmedName = displayName.trim();
+    if (trimmedName.length === 0 || trimmedName.length > MAX_NAME_LENGTH) return;
 
-      const outcome = await saveProfile(body);
-      if (outcome.ok) {
-        router.push(outcome.destination);
-        router.refresh();
-        return;
-      }
-      setFailure(outcome.code);
-    } catch {
-      setFailure("server");
-    } finally {
-      setSaving(false);
+    const form = formRef.current;
+    if (form === null) return;
+    const data = new FormData(form);
+    data.set("displayName", trimmedName);
+    data.set("locale", locale);
+    data.set("timeZone", timeZone);
+    if (photo !== null) data.set("photo", photo);
+
+    setBusy(true);
+    setFailure(null);
+    setPhotoSavedWithout(false);
+    const outcome = await saveProfile(data);
+    setBusy(false);
+
+    if (outcome.ok) {
+      router.push(nextStep("/onboarding/shadow", next));
+      return;
     }
+    if (outcome.code === "photo" && outcome.profileSaved === true) {
+      setPhotoSavedWithout(true);
+      setFailure("photo");
+      return;
+    }
+    setFailure(outcome.code);
   };
 
-  const failureBody =
-    failure === "photo"
-      ? copy.profile.photoErrorBody
-      : failure === "network"
-        ? copy.common.networkError
-        : failure === "rate_limited"
-          ? copy.common.rateLimited
-          : failure === "unauthenticated"
-            ? copy.common.sessionExpired
-            : copy.profile.saveErrorBody;
+  const nameTooLong = displayName.length > MAX_NAME_LENGTH;
+  const canSubmit =
+    online && !busy && !loadError && !nameTooLong && displayName.trim().length > 0;
+  const photoDescribedBy =
+    photoError === null ? "profile-photo-hint" : "profile-photo-hint profile-photo-error";
 
-  return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <header className="flex flex-col gap-3">
-        <h1 className="text-balance font-display text-display-2 text-text-primary">
-          {copy.profile.title}
-        </h1>
-        <p className="text-pretty text-body text-text-secondary">{copy.profile.lede}</p>
-      </header>
-
-      {failure === "photo" ? (
+  if (loadError) {
+    return (
+      <section className="mx-auto flex w-full max-w-xl flex-col gap-7 py-4 tablet:py-6">
+        <div className="flex flex-col gap-3">
+          <p className="text-caption text-text-secondary">{copy.profile.stepCount}</p>
+          <h1 className="text-display-2 text-text-primary">{copy.profile.title}</h1>
+        </div>
         <Alert
-          tone="danger"
-          title={copy.profile.photoErrorTitle}
+          tone="error"
+          title={copy.profile.loadErrorTitle}
           action={
-            <div className="flex flex-wrap gap-3">
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  void submit(true);
-                }}
-                loading={saving}
-                disabled={photo === null}
-              >
-                {copy.profile.retryPhoto}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  void submit(false);
-                }}
-                loading={saving}
-              >
-                {copy.profile.skipPhoto}
-              </Button>
-            </div>
-          }
-        >
-          {failureBody}
-        </Alert>
-      ) : failure === null ? null : (
-        <Alert
-          tone="danger"
-          title={copy.profile.saveErrorTitle}
-          action={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void submit(photo !== null);
-              }}
-              loading={saving}
-            >
+            <Button variant="outline" onClick={() => router.refresh()}>
               {copy.common.retry}
             </Button>
           }
         >
-          {failureBody}
+          {copy.profile.loadErrorBody}
         </Alert>
-      )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto flex w-full max-w-xl flex-col gap-7 py-4 tablet:py-6 desktop:py-8">
+      <div className="flex flex-col gap-3">
+        <p className="text-caption text-text-secondary">{copy.profile.stepCount}</p>
+        <h1 className="text-display-2 text-text-primary">{copy.profile.title}</h1>
+        <p className="text-body-lg text-text-secondary">{copy.profile.lede}</p>
+      </div>
 
       <form
+        ref={formRef}
+        noValidate
         className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit(photo !== null);
+          void submit();
         }}
       >
-        <div className="flex flex-col gap-5 tablet:flex-row tablet:items-start tablet:gap-6">
-          <div className="flex flex-col items-center gap-3 tablet:items-start">
-            <div className="size-24 overflow-hidden rounded-full border border-border bg-dusk-100">
-              {preview === undefined ? (
-                <div
-                  aria-hidden="true"
-                  className="flex size-full items-center justify-center font-display text-display-2 text-dusk-700"
-                >
-                  {initialsFor(displayName)}
-                </div>
+        <div className="flex flex-col gap-5 tablet:flex-row tablet:items-start">
+          <div className="flex shrink-0 flex-col items-start gap-2">
+            <div
+              className={cx(
+                "flex size-8 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-secondary",
+                photoError === null ? null : "border-crimson-500",
+              )}
+            >
+              {preview === null ? (
+                <Icon name="friends" size="lg" className="text-text-secondary" />
               ) : (
+                // The preview is a local object URL; it never leaves the browser.
                 <img
                   src={preview}
                   alt={copy.profile.photoAlt}
@@ -218,87 +216,169 @@ export function ProfileForm({
               )}
             </div>
             <input
-              ref={fileInput}
-              id="profile-photo"
+              ref={fileRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              tabIndex={-1}
               className="sr-only"
-              aria-label={copy.profile.photoLabel}
+              tabIndex={-1}
               aria-hidden="true"
-              disabled={saving}
               onChange={(event) => {
                 choosePhoto(event.target.files?.[0] ?? null);
                 event.target.value = "";
               }}
             />
             <Button
+              type="button"
               variant="secondary"
-              onClick={() => fileInput.current?.click()}
-              disabled={saving}
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              aria-describedby={photoDescribedBy}
             >
-              {preview === undefined ? copy.profile.addPhoto : copy.profile.changePhoto}
+              {preview === null ? copy.profile.addPhoto : copy.profile.changePhoto}
             </Button>
-            <p className="max-w-40 text-center text-caption text-text-secondary tablet:text-left">
+            <p id="profile-photo-hint" className="text-caption text-text-secondary">
               {copy.profile.photoHint}
             </p>
             {photoError === null ? null : (
-              <p role="alert" className="text-center text-caption text-crimson-700 tablet:text-left">
+              <p id="profile-photo-error" role="alert" className="text-caption text-crimson-500">
                 {photoError}
               </p>
             )}
           </div>
 
-          <TextField
-            className="flex-1"
+          <Field
+            id="profile-name"
             label={copy.profile.nameLabel}
-            hint={
-              overLong ? copy.profile.longName : copy.profile.nameCount(displayName.length)
-            }
-            error={overLong ? copy.profile.longNameCount(displayName.length) : undefined}
-            type="text"
-            name="displayName"
-            autoComplete="name"
-            value={displayName}
-            disabled={saving}
-            onChange={(event) => setDisplayName(event.target.value)}
-            placeholder={copy.profile.namePlaceholder}
-            required
-          />
+            hint={copy.profile.nameCount(displayName.length)}
+            {...(nameTooLong ? { error: copy.profile.longName } : {})}
+            className="flex-1"
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="displayName"
+                autoComplete="name"
+                placeholder={copy.profile.namePlaceholder}
+                value={displayName}
+                disabled={busy}
+                onChange={(event) => setDisplayName(event.target.value)}
+              />
+            )}
+          </Field>
         </div>
 
-        <SelectField
-          label={copy.profile.localeLabel}
-          value={selectedLocale}
-          disabled={saving}
-          onChange={(event) => {
-            const value = event.target.value;
-            if (value === "en-US" || value === "en-GB") setSelectedLocale(value);
-          }}
-        >
-          <option value="en-US">{copy.profile.localeOptions.enUS}</option>
-          <option value="en-GB">{copy.profile.localeOptions.enGB}</option>
-        </SelectField>
+        <div className="grid gap-5 tablet:grid-cols-2">
+          <Field id="profile-locale" label={copy.profile.localeLabel}>
+            {(control) => (
+              <Select
+                {...control}
+                name="locale"
+                value={locale}
+                disabled={busy}
+                onChange={(event) =>
+                  setLocale(event.target.value === "en-GB" ? "en-GB" : "en-US")
+                }
+              >
+                <option value="en-US">{copy.profile.localeOptions.enUS}</option>
+                <option value="en-GB">{copy.profile.localeOptions.enGB}</option>
+              </Select>
+            )}
+          </Field>
 
-        <SelectField
-          label={copy.profile.timeZoneLabel}
-          hint={copy.profile.timeZoneHint}
-          name="timeZone"
-          value={selectedTimeZone}
-          disabled={saving}
-          onChange={(event) => setSelectedTimeZone(event.target.value)}
-        >
-          {timeZones.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone}
-            </option>
-          ))}
-        </SelectField>
+          <Field
+            id="profile-time-zone"
+            label={copy.profile.timeZoneLabel}
+            hint={copy.profile.timeZoneHint}
+          >
+            {(control) => (
+              <Select
+                {...control}
+                name="timeZone"
+                value={timeZone}
+                disabled={busy}
+                onChange={(event) => setTimeZone(event.target.value)}
+              >
+                {timeZones.map((zone) => (
+                  <option key={zone} value={zone}>
+                    {zone}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
 
-        <Button type="submit" loading={saving} disabled={!canContinue} fullWidth>
+        {photoSavedWithout ? (
+          <Alert
+            tone="warning"
+            title={copy.profile.photoErrorTitle}
+            action={
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => formRef.current?.requestSubmit()}
+                  disabled={busy || !online}
+                >
+                  {copy.profile.retryPhoto}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => router.push(nextStep("/onboarding/shadow", next))}
+                >
+                  {copy.profile.skipPhoto}
+                </Button>
+              </>
+            }
+          >
+            {copy.profile.photoErrorBody}
+          </Alert>
+        ) : null}
+
+        {failure !== null && !(failure === "photo" && photoSavedWithout) ? (
+          <Alert
+            tone="error"
+            title={
+              failure === "photo" ? copy.profile.photoErrorTitle : copy.profile.saveErrorTitle
+            }
+            action={
+              failure === "unauthenticated" ? (
+                <ButtonLink href="/welcome" variant="outline">
+                  {copy.common.sessionExpired}
+                </ButtonLink>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() => formRef.current?.requestSubmit()}
+                  disabled={busy || !online}
+                >
+                  {failure === "photo" ? copy.profile.retryPhoto : copy.common.retry}
+                </Button>
+              )
+            }
+          >
+            {failure === "network"
+              ? copy.common.networkError
+              : failure === "photo"
+                ? copy.profile.photoErrorBody
+                : copy.profile.saveErrorBody}
+          </Alert>
+        ) : null}
+
+        {online ? null : (
+          <Alert tone="info" title={copy.welcome.offlineTitle}>
+            {copy.welcome.offlineBody}
+          </Alert>
+        )}
+
+        <Button
+          type="submit"
+          isPending={busy}
+          disabled={!canSubmit}
+          className="w-full tablet:w-auto"
+        >
           {copy.profile.continue}
         </Button>
       </form>
-    </div>
+    </section>
   );
 }

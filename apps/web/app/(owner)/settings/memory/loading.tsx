@@ -1,6 +1,6 @@
 import { MemorySkeleton } from "../skeletons";
 
-/** Route-level fallback for the memory read (Screen 17 loading state). */
+/** Screen 17 loading: skeleton rows carry the kind labels' width. */
 export default function MemoryLoading() {
   return <MemorySkeleton />;
 }

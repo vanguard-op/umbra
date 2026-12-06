@@ -1,27 +1,32 @@
 "use client";
 
-import { Button } from "../../../../../components/ui";
+import { Alert } from "../../../../../components/ui/alert";
+import { Button, ButtonLink } from "../../../../../components/ui/button";
 
-/**
- * Declared error boundary for an unexpected case-load failure (Screen 21,
- * Error). The retry re-renders the segment; the rendered inline failure in the
- * page covers the expected gateway failures.
- */
-export default function CaseError({ reset }: { error: Error; reset: () => void }) {
+/** Screen 21 unexpected failure: inline, with retry and a way back to the queue. */
+export default function CaseDetailError({
+  reset,
+}: Readonly<{ error: Error; reset: () => void }>) {
   return (
-    <div className="flex flex-col gap-4 rounded-md border border-crimson-300 bg-crimson-100 p-4 text-crimson-900">
-      <p role="alert" className="font-body text-label font-medium">
-        The case could not be rendered
-      </p>
-      <p className="font-body text-body">
-        Something went wrong while drawing this case. Try again; if it keeps failing, quote the time
-        to Support.
-      </p>
-      <div>
-        <Button variant="secondary" onClick={reset}>
-          Try again
-        </Button>
-      </div>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 tablet:px-6 desktop:px-8">
+      <Alert
+        tone="danger"
+        title="Case unavailable"
+        live="assertive"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={reset}>
+              Try again
+            </Button>
+            <ButtonLink variant="ghost" href="/admin">
+              Back to cases
+            </ButtonLink>
+          </div>
+        }
+      >
+        This case could not be shown. Nothing was changed. Try again or return to the
+        queue.
+      </Alert>
     </div>
   );
 }

@@ -5,16 +5,20 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_route.dart';
 import '../../../app/theme/umbra_theme.dart';
 import '../../../core/connectivity/connectivity_monitor.dart';
+import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/profile_setup_controller.dart';
 import '../data/onboarding_providers.dart';
+import '../data/photo_picker.dart';
+import '../data/time_zone_service.dart';
 import 'widgets/onboarding_layout.dart';
 
-/// Screen 4: Profile Setup.
+/// Screen 4: the owner's display name, photo, locale, and time zone
+/// (FEAT-001, NFR-038, Flow 1).
 ///
-/// The display name and the photo preview own the first view; locale and time
-/// zone stay quieter (FEAT-001, NFR-038, Screen 4).
+/// The name field and the photo preview own the screen; the locale and time
+/// zone stay as a quieter grouped section below them.
 class ProfileSetupScreen extends ConsumerStatefulWidget {
   const ProfileSetupScreen({super.key});
 
@@ -23,19 +27,14 @@ class ProfileSetupScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
-  static const _defaultDisplayName = 'New owner';
-
-  late final TextEditingController _name;
-  bool _nameTouched = false;
+  final _name = TextEditingController();
+  bool _touched = false;
+  bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
-    final user = ref.read(onboardingSessionProvider).user;
-    final initial = user?.displayName ?? '';
-    _name = TextEditingController(
-      text: initial == _defaultDisplayName ? '' : initial,
-    );
+    _name.text = ref.read(onboardingSessionProvider).user?.displayName ?? '';
     ref.read(profileSetupControllerProvider.notifier).load();
   }
 
@@ -45,305 +44,255 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     super.dispose();
   }
 
+  Future<void> _pickTimeZone(ProfileSetupState state) async {
+    final l10n = AppLocalizations.of(context);
+    final selected = await UmbraSheet.show<String>(
+      context,
+      title: l10n.timeZonePickerTitle,
+      child: _TimeZonePicker(zones: state.zones, current: state.timeZone),
+    );
+    if (selected != null && selected != state.timeZone) {
+      ref.read(profileSetupControllerProvider.notifier).setTimeZone(selected);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final state = ref.watch(profileSetupControllerProvider);
-    final online = ref.watch(isOnlineProvider) != false;
-    final name = _name.text.trim();
-    final nameLength = _name.text.characters.length;
-    final nameTooLong = nameLength > 80;
-    final nameValid = name.isNotEmpty && !nameTooLong;
-    final busy = state.saving;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
 
-    ref.listen(profileSetupControllerProvider, (previous, next) {
-      if (next.saved) {
+    final state = ref.watch(profileSetupControllerProvider);
+    final online = ref.watch(isOnlineProvider) ?? true;
+
+    ref.listen<ProfileSetupState>(profileSetupControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (next.saved && !_navigated) {
+        _navigated = true;
         context.go(AppRoute.shadowIntro.path);
       }
     });
 
-    final photoError = _photoErrorText(l10n, state);
-    final failure = state.failure;
+    final name = _name.text;
+    final count = name.runes.length;
+    final tooLong = count > 80;
+    final empty = name.trim().isEmpty;
+    final nameError = tooLong
+        ? l10n.displayNameTooLong
+        : (_touched && empty ? l10n.profileNameRequired : null);
+    final saving = state.saving;
+    final canSave = !empty && !tooLong && !saving && online;
 
-    return OnboardingScaffold(
-      title: l10n.profileTitle,
-      maxWidth: tokens.spacing.space8 * 14,
-      onBack: () => context.go(AppRoute.home.path),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!online) ...[
-            const OnboardingOfflineNotice(),
-            SizedBox(height: tokens.spacing.space5),
-          ],
-          OnboardingHeading(
-            headline: l10n.profileHeadline,
-            body: l10n.profileBody,
-          ),
-          SizedBox(height: tokens.spacing.space7),
-          _ProfileBody(
-            state: state,
-            nameController: _name,
-            nameLength: nameLength,
-            nameTooLong: nameTooLong,
-            showNameError: _nameTouched && !nameValid,
-            onNameChanged: () {
-              setState(() => _nameTouched = true);
-            },
-            onPickPhoto: busy
-                ? null
-                : () => ref
-                      .read(profileSetupControllerProvider.notifier)
-                      .pickPhoto(),
-            onRemovePhoto: busy
-                ? null
-                : () => ref
-                      .read(profileSetupControllerProvider.notifier)
-                      .removePhoto(),
-            onLocaleChanged: (locale) {
-              if (locale != null) {
-                ref
-                    .read(profileSetupControllerProvider.notifier)
-                    .setLocale(locale);
-              }
-            },
-            onTimeZoneTap: busy || state.loadingDefaults
-                ? null
-                : () => _pickTimeZone(state),
-          ),
-          if (photoError != null) ...[
-            SizedBox(height: tokens.spacing.space4),
-            OnboardingError(
-              message: photoError,
-              onRetry: busy
-                  ? null
-                  : () => ref
-                        .read(profileSetupControllerProvider.notifier)
-                        .pickPhoto(),
-            ),
-          ],
-          if (failure != null) ...[
-            SizedBox(height: tokens.spacing.space4),
-            OnboardingError(
-              message: state.photoStepFailed
-                  ? l10n.photoUploadFailed
-                  : (failure.detail ?? l10n.profileSaveFailed),
-              onRetry: busy ? null : _save,
-              actionLabel: state.photoStepFailed
-                  ? l10n.saveWithoutPhotoAction
-                  : null,
-              onAction: state.photoStepFailed
-                  ? () => ref
-                        .read(profileSetupControllerProvider.notifier)
-                        .saveWithoutPhoto(displayName: _name.text)
-                  : null,
-            ),
-          ] else if (state.error != null) ...[
-            SizedBox(height: tokens.spacing.space4),
-            OnboardingError(
-              message: l10n.profileSaveFailed,
-              onRetry: busy ? null : _save,
-            ),
-          ],
-          SizedBox(height: tokens.spacing.space6),
-          OnboardingPrimaryButton(
-            label: l10n.profileContinue,
-            busy: busy,
-            busyLabel: l10n.profileSavingLabel,
-            onPressed:
-                !online ||
-                    !nameValid ||
-                    state.loadingDefaults ||
-                    state.pickingPhoto
-                ? null
-                : _save,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _save() {
-    final name = _name.text.trim();
-    if (name.isEmpty || _name.text.characters.length > 80) {
-      setState(() => _nameTouched = true);
-      return;
+    void save() {
+      ref
+          .read(profileSetupControllerProvider.notifier)
+          .save(displayName: _name.text);
     }
-    ref.read(profileSetupControllerProvider.notifier).save(displayName: name);
-  }
 
-  String? _photoErrorText(AppLocalizations l10n, ProfileSetupState state) {
-    return switch (state.photoError) {
+    final photoError = switch (state.photoError) {
       ProfilePhotoError.unsupportedType => l10n.photoUnsupported,
       ProfilePhotoError.tooLarge => l10n.photoTooLarge,
       ProfilePhotoError.picker => l10n.photoPickerFailed,
       null => null,
     };
-  }
 
-  Future<void> _pickTimeZone(ProfileSetupState state) async {
-    final selected = await showTimeZonePicker(
-      context,
-      zones: state.zones,
-      selected: state.timeZone,
-    );
-    if (selected == null || !mounted) {
-      return;
-    }
-    ref.read(profileSetupControllerProvider.notifier).setTimeZone(selected);
-  }
-}
-
-class _ProfileBody extends StatelessWidget {
-  const _ProfileBody({
-    required this.state,
-    required this.nameController,
-    required this.nameLength,
-    required this.nameTooLong,
-    required this.showNameError,
-    required this.onNameChanged,
-    required this.onPickPhoto,
-    required this.onRemovePhoto,
-    required this.onLocaleChanged,
-    required this.onTimeZoneTap,
-  });
-
-  final ProfileSetupState state;
-  final TextEditingController nameController;
-  final int nameLength;
-  final bool nameTooLong;
-  final bool showNameError;
-  final VoidCallback onNameChanged;
-  final VoidCallback? onPickPhoto;
-  final VoidCallback? onRemovePhoto;
-  final ValueChanged<String?> onLocaleChanged;
-  final VoidCallback? onTimeZoneTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final width = MediaQuery.sizeOf(context).width;
-    final deviceClass = umbraDeviceClassForWidth(width);
-
-    final photo = _PhotoCard(
-      state: state,
-      onPickPhoto: onPickPhoto,
-      onRemovePhoto: onRemovePhoto,
-    );
-    final fields = _ProfileFields(
-      state: state,
-      nameController: nameController,
-      nameLength: nameLength,
-      nameTooLong: nameTooLong,
-      showNameError: showNameError,
-      onNameChanged: onNameChanged,
-      onLocaleChanged: onLocaleChanged,
-      onTimeZoneTap: onTimeZoneTap,
-    );
-
-    if (deviceClass == UmbraDeviceClass.mobile) {
-      return Column(
+    return OnboardingLayout(
+      appBar: UmbraAppBar(
+        title: l10n.profileTitle,
+        leading: OnboardingBackButton(fallbackPath: AppRoute.signUp.path),
+      ),
+      footer: UmbraButton(
+        label: saving ? l10n.profileSavingLabel : l10n.profileContinue,
+        expand: true,
+        loading: saving,
+        onPressed: canSave ? save : null,
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          photo,
-          SizedBox(height: tokens.spacing.space5),
-          fields,
-        ],
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: tokens.spacing.space8 * 3.75, child: photo),
-        SizedBox(width: tokens.spacing.space5),
-        Expanded(child: fields),
-      ],
-    );
-  }
-}
-
-class _PhotoCard extends StatelessWidget {
-  const _PhotoCard({
-    required this.state,
-    required this.onPickPhoto,
-    required this.onRemovePhoto,
-  });
-
-  final ProfileSetupState state;
-  final VoidCallback? onPickPhoto;
-  final VoidCallback? onRemovePhoto;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final photo = state.photo;
-    final size = tokens.spacing.space8 * 1.75;
-
-    return OnboardingCard(
-      child: Column(
-        children: [
-          Semantics(
-            image: true,
+          OnboardingStepHeader(
+            title: l10n.profileHeadline,
+            body: l10n.profileBody,
+          ),
+          SizedBox(height: spacing.space6),
+          UmbraField(
+            controller: _name,
+            label: l10n.displayNameLabel,
+            hint: l10n.displayNameHint,
+            errorText: nameError,
+            enabled: !saving,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => setState(() => _touched = true),
+          ),
+          SizedBox(height: spacing.space1),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              l10n.displayNameCounter(count),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
+          SizedBox(height: spacing.space6),
+          OnboardingFieldGroup(
             label: l10n.photoLabel,
-            child: ClipOval(
-              child: SizedBox(
-                width: size,
-                height: size,
-                child: photo == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          border: Border.all(color: colors.border),
-                        ),
-                        child: Icon(
-                          Icons.person_outline,
-                          size: size / 2,
-                          color: colors.textSecondary,
-                        ),
-                      )
-                    : Image.memory(
-                        photo.bytes,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
+            helper: state.photo == null ? l10n.photoEmptyNote : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    _PhotoPreview(
+                      photo: state.photo,
+                      size: sizing.buttonHeight * 1.75,
+                    ),
+                    SizedBox(width: spacing.space4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          UmbraButton(
+                            label: state.photo == null
+                                ? l10n.photoAddAction
+                                : l10n.photoChangeAction,
+                            variant: UmbraButtonVariant.secondary,
+                            loading: state.pickingPhoto,
+                            onPressed: saving || state.pickingPhoto
+                                ? null
+                                : () => ref
+                                      .read(
+                                        profileSetupControllerProvider.notifier,
+                                      )
+                                      .pickPhoto(),
+                          ),
+                          if (state.photo != null) ...[
+                            SizedBox(height: spacing.space1),
+                            UmbraButton(
+                              label: l10n.photoRemoveAction,
+                              variant: UmbraButtonVariant.ghost,
+                              onPressed: saving
+                                  ? null
+                                  : () => ref
+                                        .read(
+                                          profileSetupControllerProvider
+                                              .notifier,
+                                        )
+                                        .removePhoto(),
+                            ),
+                          ],
+                        ],
                       ),
-              ),
+                    ),
+                  ],
+                ),
+                if (photoError != null) ...[
+                  SizedBox(height: spacing.space3),
+                  UmbraInlineNotice(
+                    message: photoError,
+                    tone: UmbraNoticeTone.danger,
+                    liveRegion: true,
+                  ),
+                ],
+              ],
             ),
           ),
-          SizedBox(height: tokens.spacing.space4),
-          OutlinedButton.icon(
-            onPressed: state.pickingPhoto ? null : onPickPhoto,
-            icon: state.pickingPhoto
-                ? SizedBox(
-                    width: tokens.sizing.iconSm,
-                    height: tokens.sizing.iconSm,
-                    child: const CircularProgressIndicator(),
-                  )
-                : Icon(Icons.photo_camera_outlined, size: tokens.sizing.iconMd),
-            label: Text(
-              photo == null ? l10n.photoAddAction : l10n.photoChangeAction,
+          if (state.photoStepFailed) ...[
+            SizedBox(height: spacing.space4),
+            UmbraErrorState(
+              headline: l10n.onboardingGenericError,
+              body: l10n.photoUploadFailed,
+              retryLabel: l10n.photoRetryAction,
+              onRetry: canSave ? save : null,
             ),
-          ),
-          if (photo != null)
-            TextButton(
-              onPressed: state.saving ? null : onRemovePhoto,
-              style: TextButton.styleFrom(
-                minimumSize: Size(0, tokens.sizing.buttonHeight),
+            SizedBox(height: spacing.space2),
+            UmbraButton(
+              label: l10n.saveWithoutPhotoAction,
+              variant: UmbraButtonVariant.ghost,
+              expand: true,
+              onPressed: canSave
+                  ? () => ref
+                        .read(profileSetupControllerProvider.notifier)
+                        .saveWithoutPhoto(displayName: _name.text)
+                  : null,
+            ),
+          ],
+          if (!state.photoStepFailed &&
+              (state.failure != null || state.error != null)) ...[
+            SizedBox(height: spacing.space4),
+            UmbraErrorState(
+              headline: l10n.onboardingGenericError,
+              body: l10n.profileSaveFailed,
+              retryLabel: l10n.retryLabel,
+              onRetry: canSave ? save : null,
+            ),
+          ],
+          SizedBox(height: spacing.space6),
+          if (state.loadingDefaults)
+            _ProfileOptionsSkeleton(spacing: spacing, sizing: sizing)
+          else ...[
+            OnboardingFieldGroup(
+              label: l10n.localeLabel,
+              child: Wrap(
+                spacing: spacing.space2,
+                runSpacing: spacing.space2,
+                children: [
+                  _ChoicePill(
+                    label: l10n.localeEnUs,
+                    selected: state.locale == 'en-US',
+                    onTap: saving
+                        ? null
+                        : () => ref
+                              .read(profileSetupControllerProvider.notifier)
+                              .setLocale('en-US'),
+                  ),
+                  _ChoicePill(
+                    label: l10n.localeEnGb,
+                    selected: state.locale == 'en-GB',
+                    onTap: saving
+                        ? null
+                        : () => ref
+                              .read(profileSetupControllerProvider.notifier)
+                              .setLocale('en-GB'),
+                  ),
+                ],
               ),
-              child: Text(l10n.photoRemoveAction),
             ),
-          if (photo == null) ...[
-            SizedBox(height: tokens.spacing.space2),
-            Text(
-              l10n.photoEmptyNote,
-              textAlign: TextAlign.center,
-              style: tokens.typography.caption.copyWith(
-                color: colors.textSecondary,
+            SizedBox(height: spacing.space5),
+            OnboardingFieldGroup(
+              label: l10n.timeZoneLabel,
+              child: UmbraSurface(
+                tone: UmbraSurfaceTone.secondary,
+                border: true,
+                child: UmbraListRow(
+                  title: state.timeZone == DeviceTimeZoneService.utc
+                      ? l10n.timeZoneUtcLabel
+                      : state.timeZone,
+                  subtitle: l10n.timeZoneHint,
+                  leading: Icon(
+                    Icons.public,
+                    size: sizing.iconMd,
+                    color: colors.textSecondary,
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: sizing.iconMd,
+                    color: colors.textSecondary,
+                  ),
+                  onTap: saving ? null : () => _pickTimeZone(state),
+                ),
               ),
             ),
+            if (state.timeZoneDefaulted) ...[
+              SizedBox(height: spacing.space3),
+              UmbraInlineNotice(
+                message: l10n.timeZoneDefaulted,
+                tone: UmbraNoticeTone.info,
+                liveRegion: true,
+              ),
+            ],
           ],
         ],
       ),
@@ -351,160 +300,151 @@ class _PhotoCard extends StatelessWidget {
   }
 }
 
-class _ProfileFields extends StatelessWidget {
-  const _ProfileFields({
-    required this.state,
-    required this.nameController,
-    required this.nameLength,
-    required this.nameTooLong,
-    required this.showNameError,
-    required this.onNameChanged,
-    required this.onLocaleChanged,
-    required this.onTimeZoneTap,
-  });
+class _ProfileOptionsSkeleton extends StatelessWidget {
+  const _ProfileOptionsSkeleton({required this.spacing, required this.sizing});
 
-  final ProfileSetupState state;
-  final TextEditingController nameController;
-  final int nameLength;
-  final bool nameTooLong;
-  final bool showNameError;
-  final VoidCallback onNameChanged;
-  final ValueChanged<String?> onLocaleChanged;
-  final VoidCallback? onTimeZoneTap;
+  final UmbraSpacing spacing;
+  final UmbraSizing sizing;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-
-    return OnboardingCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OnboardingField(
-            label: l10n.displayNameLabel,
-            error: showNameError
-                ? (nameTooLong
-                      ? l10n.displayNameTooLong
-                      : l10n.profileNameRequired)
-                : null,
-            helper: nameLength >= 70 && !nameTooLong
-                ? l10n.displayNameCounter(nameLength)
-                : null,
-            trailing: nameLength > 80
-                ? Text(
-                    l10n.displayNameCounter(nameLength),
-                    style: tokens.typography.caption.copyWith(
-                      color: tokens.colors.crimson700,
-                    ),
-                  )
-                : null,
-            child: TextField(
-              controller: nameController,
-              enabled: !state.saving,
-              textInputAction: TextInputAction.next,
-              maxLines: 1,
-              decoration: InputDecoration(hintText: l10n.displayNameHint),
-              onChanged: (_) => onNameChanged(),
+    return Semantics(
+      label: l10n.loadingLabel,
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            UmbraSkeleton(
+              width: sizing.buttonHeight * 2,
+              height: spacing.space3,
             ),
-          ),
-          SizedBox(height: tokens.spacing.space5),
-          OnboardingField(
-            label: l10n.localeLabel,
-            child: DropdownButtonFormField<String>(
-              key: ValueKey('locale-${state.locale}'),
-              initialValue: state.locale,
-              isExpanded: true,
-              decoration: const InputDecoration(),
-              items: [
-                DropdownMenuItem(value: 'en-US', child: Text(l10n.localeEnUs)),
-                DropdownMenuItem(value: 'en-GB', child: Text(l10n.localeEnGb)),
+            SizedBox(height: spacing.space3),
+            Row(
+              children: [
+                UmbraSkeleton(
+                  width: sizing.buttonHeight * 2,
+                  height: sizing.buttonHeight,
+                  borderRadius: UmbraRadii.md,
+                ),
+                SizedBox(width: spacing.space2),
+                UmbraSkeleton(
+                  width: sizing.buttonHeight * 2,
+                  height: sizing.buttonHeight,
+                  borderRadius: UmbraRadii.md,
+                ),
               ],
-              onChanged: state.saving ? null : onLocaleChanged,
             ),
-          ),
-          SizedBox(height: tokens.spacing.space5),
-          OnboardingField(
-            label: l10n.timeZoneLabel,
-            helper: state.timeZoneDefaulted
-                ? l10n.timeZoneDefaulted
-                : l10n.timeZoneHint,
-            child: _TimeZoneField(
-              timeZone: state.timeZone,
-              loading: state.loadingDefaults,
-              onTap: onTimeZoneTap,
+            SizedBox(height: spacing.space5),
+            UmbraSkeleton(
+              width: sizing.buttonHeight * 2,
+              height: spacing.space3,
             ),
-          ),
-        ],
+            SizedBox(height: spacing.space3),
+            UmbraSkeleton(
+              height: sizing.inputHeight,
+              borderRadius: UmbraRadii.md,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _TimeZoneField extends StatelessWidget {
-  const _TimeZoneField({
-    required this.timeZone,
-    required this.loading,
+class _PhotoPreview extends StatelessWidget {
+  const _PhotoPreview({required this.photo, required this.size});
+
+  final PickedProfilePhoto? photo;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceSecondary,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Icons.person_outline,
+        size: sizing.iconLg,
+        color: colors.ink300,
+      ),
+    );
+
+    return Semantics(
+      image: true,
+      label: l10n.photoLabel,
+      child: ExcludeSemantics(
+        child: ClipOval(
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: photo == null
+                ? placeholder
+                : Image.memory(photo!.bytes, fit: BoxFit.cover),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
-  final String timeZone;
-  final bool loading;
+  final String label;
+  final bool selected;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final inputs = tokens.inputs;
-    final horizontal = tokens.spacing.space4;
-    final label = timeZone == 'Etc/UTC' ? l10n.timeZoneUtcLabel : timeZone;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
 
     return Semantics(
       button: true,
-      label: '${l10n.timeZoneLabel}: $label',
-      child: Material(
-        color: inputs.defaultState.backgroundColor,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(inputs.borderRadius),
-          side: BorderSide(color: inputs.defaultState.borderColor),
-        ),
-        child: InkWell(
-          onTap: loading ? null : onTap,
-          child: SizedBox(
-            height: inputs.height,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: horizontal),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tokens.typography.body.copyWith(
-                        color: loading
-                            ? inputs.disabled.textColor
-                            : inputs.defaultState.textColor,
-                      ),
-                    ),
+      selected: selected,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+        child: UmbraSurface(
+          tone: selected ? UmbraSurfaceTone.secondary : UmbraSurfaceTone.canvas,
+          border: true,
+          onTap: onTap,
+          padding: EdgeInsets.symmetric(
+            horizontal: spacing.space4,
+            vertical: spacing.space3,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(
+                  Icons.check_circle,
+                  size: sizing.iconSm,
+                  color: colors.dusk700,
+                ),
+                SizedBox(width: spacing.space2),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: type.label.copyWith(
+                    color: selected ? colors.textPrimary : colors.textSecondary,
                   ),
-                  if (loading)
-                    SizedBox(
-                      width: tokens.sizing.iconSm,
-                      height: tokens.sizing.iconSm,
-                      child: const CircularProgressIndicator(),
-                    )
-                  else
-                    Icon(
-                      Icons.expand_more,
-                      size: tokens.sizing.iconMd,
-                      color: tokens.colors.textSecondary,
-                    ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -512,71 +452,19 @@ class _TimeZoneField extends StatelessWidget {
   }
 }
 
-/// Opens the searchable IANA picker; a sheet on phones and a dialog on wider
-/// screens (branding.md responsive posture).
-Future<String?> showTimeZonePicker(
-  BuildContext context, {
-  required List<String> zones,
-  required String selected,
-}) {
-  final width = MediaQuery.sizeOf(context).width;
-  final compact = umbraDeviceClassForWidth(width) == UmbraDeviceClass.mobile;
-  final content = _TimeZonePickerContent(zones: zones, selected: selected);
-
-  if (compact) {
-    return showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.86,
-            child: content,
-          ),
-        );
-      },
-    );
-  }
-
-  return showDialog<String>(
-    context: context,
-    builder: (context) {
-      return Dialog(
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: MediaQuery.sizeOf(context).width * 0.45,
-          height: MediaQuery.sizeOf(context).height * 0.75,
-          child: content,
-        ),
-      );
-    },
-  );
-}
-
-class _TimeZonePickerContent extends StatefulWidget {
-  const _TimeZonePickerContent({required this.zones, required this.selected});
+class _TimeZonePicker extends StatefulWidget {
+  const _TimeZonePicker({required this.zones, required this.current});
 
   final List<String> zones;
-  final String selected;
+  final String current;
 
   @override
-  State<_TimeZonePickerContent> createState() => _TimeZonePickerContentState();
+  State<_TimeZonePicker> createState() => _TimeZonePickerState();
 }
 
-class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
-  late final TextEditingController _search;
-  late List<String> _filtered;
-
-  @override
-  void initState() {
-    super.initState();
-    _search = TextEditingController();
-    _filtered = widget.zones;
-  }
+class _TimeZonePickerState extends State<_TimeZonePicker> {
+  final _search = TextEditingController();
+  String _query = '';
 
   @override
   void dispose() {
@@ -584,104 +472,73 @@ class _TimeZonePickerContentState extends State<_TimeZonePickerContent> {
     super.dispose();
   }
 
-  void _filter(String value) {
-    final query = value.trim().toLowerCase().replaceAll(' ', '_');
-    setState(() {
-      _filtered = query.isEmpty
-          ? widget.zones
-          : widget.zones
-                .where((zone) => zone.toLowerCase().contains(query))
-                .toList(growable: false);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final inset = tokens.spacing.space5;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
 
-    return Material(
-      color: colors.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final matches = _query.isEmpty
+        ? widget.zones
+        : widget.zones
+              .where(
+                (zone) => zone.toLowerCase().contains(_query.toLowerCase()),
+              )
+              .toList();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        UmbraField(
+          controller: _search,
+          hint: l10n.timeZoneSearchHint,
+          onChanged: (value) => setState(() => _query = value.trim()),
+          suffixIcon: Icon(
+            Icons.search,
+            size: context.umbraSize.iconMd,
+            color: colors.textSecondary,
+          ),
+        ),
+        SizedBox(height: spacing.space3),
+        if (matches.isEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              inset,
-              inset,
-              inset,
-              tokens.spacing.space3,
+            padding: EdgeInsets.symmetric(vertical: spacing.space5),
+            child: Text(
+              l10n.timeZoneNoResults,
+              textAlign: TextAlign.center,
+              style: type.body.copyWith(color: colors.textSecondary),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.timeZonePickerTitle,
-                      style: tokens.typography.heading2.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.backLabel,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: inset),
-            child: TextField(
-              controller: _search,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: l10n.timeZoneSearchHint,
-                prefixIcon: const Icon(Icons.search),
-              ),
-              onChanged: _filter,
+          )
+        else
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: spacing.space8 * 6),
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: matches.length,
+              separatorBuilder: (context, index) =>
+                  Divider(height: spacing.space1, color: colors.border),
+              itemBuilder: (context, index) {
+                final zone = matches[index];
+                final selected = zone == widget.current;
+                return UmbraListRow(
+                  title: zone == DeviceTimeZoneService.utc
+                      ? l10n.timeZoneUtcLabel
+                      : zone,
+                  trailing: selected
+                      ? Icon(
+                          Icons.check,
+                          size: context.umbraSize.iconMd,
+                          color: colors.dusk700,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(context).pop(zone),
+                );
+              },
             ),
           ),
-          SizedBox(height: tokens.spacing.space3),
-          Expanded(
-            child: _filtered.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(inset),
-                      child: Text(
-                        l10n.timeZoneNoResults,
-                        textAlign: TextAlign.center,
-                        style: tokens.typography.body.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: _filtered.length,
-                    itemBuilder: (context, index) {
-                      final zone = _filtered[index];
-                      final selected = zone == widget.selected;
-                      return ListTile(
-                        title: Text(
-                          zone == 'Etc/UTC' ? l10n.timeZoneUtcLabel : zone,
-                        ),
-                        trailing: selected
-                            ? Icon(Icons.check, color: colors.dusk700)
-                            : null,
-                        selected: selected,
-                        onTap: () => Navigator.of(context).pop(zone),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

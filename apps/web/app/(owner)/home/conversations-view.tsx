@@ -1,261 +1,183 @@
-import Image from "next/image";
-import Link from "next/link";
+"use client";
+
+/**
+ * Screen 7, Conversations. The waiting row with the clearest next action sorts first, while the
+ * search and the filter tabs stay quieter than the list (Screen 7 → Visual Focus).
+ */
+import { useMemo, useState } from "react";
 
 import {
   Alert,
   Button,
+  ButtonLink,
   EmptyState,
-  Skeleton,
-  TextField,
+  Icon,
+  Input,
 } from "../../../components/primitives";
-import buttonStyles from "../../../components/primitives/button.module.css";
-import { cx } from "../../../lib/cn";
-import type { components } from "../../../lib/api/schema";
 
-import emptyThread from "../../../../../.assets/empty-thread/master.png";
-
-import { ConnectionNotice } from "./connection-notice";
 import { conversationsCopy } from "./copy";
-import { conversationThreads, formatRelative } from "./format";
-import { ThreadRow } from "./thread-row";
+import { OfflineNotice, RetryButton } from "./notices";
+import { ThreadRow, type ThreadRowData } from "./thread-row";
 
-type ThreadListItem = components["schemas"]["ThreadListItem"];
+type Filter = "active" | "waiting" | "closed";
 
-export type ConversationsTab = "active" | "waiting" | "closed";
+const FILTERS: readonly Filter[] = ["active", "waiting", "closed"];
 
-const TABS: readonly ConversationsTab[] = ["active", "waiting", "closed"];
+const FILTER_LABELS: Readonly<Record<Filter, string>> = {
+  active: conversationsCopy.tabs.active,
+  waiting: conversationsCopy.tabs.waiting,
+  closed: conversationsCopy.tabs.closed,
+};
 
-function tabHref(tab: ConversationsTab, query: string): string {
-  const params = new URLSearchParams({ tab });
-  if (query.length > 0) params.set("q", query);
-  return `/threads?${params.toString()}`;
+export interface ConversationsViewProps {
+  readonly rows: readonly ThreadRowData[];
+  readonly loadError: boolean;
 }
 
-function tabStyle(tab: ConversationsTab, activeTab: ConversationsTab): string {
-  return cx(
-    "block rounded-md px-3 py-2 font-body text-label transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500 motion-reduce:transition-none",
-    tab === activeTab
-      ? "bg-dusk-100 font-medium text-dusk-900"
-      : "text-text-secondary hover:bg-ink-200 hover:text-text-primary",
+function matchesFilter(row: ThreadRowData, filter: Filter): boolean {
+  if (filter === "waiting") return row.waiting;
+  if (filter === "closed") return row.status === "closed";
+  return row.status !== "closed";
+}
+
+function matchesSearch(row: ThreadRowData, query: string): boolean {
+  if (query.length === 0) return true;
+  const needle = query.toLocaleLowerCase();
+  return (
+    row.name.toLocaleLowerCase().includes(needle) ||
+    row.preview.toLocaleLowerCase().includes(needle)
   );
 }
 
-function nextActionLabel(item: ThreadListItem): string {
-  if (item.waitingForOwner) return conversationsCopy.rows.status.waiting;
-  return conversationsCopy.rows.status[item.thread.status];
-}
+export function ConversationsView({ rows, loadError }: ConversationsViewProps) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("active");
 
-function rowName(item: ThreadListItem): string {
-  return item.counterpart?.displayName ?? conversationsCopy.rows.fallbackName;
-}
+  const filtered = useMemo(
+    () =>
+      rows.filter(
+        (row) => matchesFilter(row, filter) && matchesSearch(row, query.trim()),
+      ),
+    [rows, filter, query],
+  );
 
-export interface ConversationsViewProps {
-  threads: readonly ThreadListItem[];
-  error: boolean;
-  query: string;
-  tab: ConversationsTab;
-  nextCursor: string | null;
-  locale?: string;
-  now: Date;
-}
-
-/**
- * Screen 7: Conversations.
- *
- * The row with the clearest next action owns the first view, so a thread waiting on the owner sorts
- * above the rest and carries the tinted step. Search and filters are URL state and the list itself
- * is rendered on the server; the only client leaves are the row's EVT-009 report and the offline
- * notice.
- */
-export function ConversationsView({
-  threads,
-  error,
-  query,
-  tab,
-  nextCursor,
-  locale,
-  now,
-}: ConversationsViewProps) {
-  const ordered = conversationThreads(threads);
-  const filtered = query.length > 0 || tab !== "active";
-  const nextHref = (() => {
-    if (nextCursor === null) return null;
-    const params = new URLSearchParams({ tab, cursor: nextCursor });
-    if (query.length > 0) params.set("q", query);
-    return `/threads?${params.toString()}`;
-  })();
+  const filtering = query.trim().length > 0 || filter !== "active";
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-16 tablet:pb-0">
-      <header>
-        <h1 className="font-display text-display-2">{conversationsCopy.title}</h1>
-        <p className="mt-1 font-body text-body text-text-secondary">
-          {conversationsCopy.subtitle}
-        </p>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <h1 className="text-display-2 text-text-primary">{conversationsCopy.title}</h1>
+        <p className="text-body text-text-secondary">{conversationsCopy.subtitle}</p>
       </header>
 
-      <ConnectionNotice
+      <OfflineNotice
         title={conversationsCopy.offline.title}
         body={conversationsCopy.offline.body}
       />
 
-      <search>
-        <form action="/threads" method="get" className="flex flex-wrap items-end gap-2">
-          <TextField
-            className="min-w-0 flex-1"
-            label={conversationsCopy.searchLabel}
-            name="q"
-            type="search"
-            defaultValue={query}
-            placeholder={conversationsCopy.searchPlaceholder}
-            autoComplete="off"
-          />
-          {tab === "active" ? null : <input type="hidden" name="tab" value={tab} />}
-          <Button type="submit" variant="secondary">
-            {conversationsCopy.searchAction}
-          </Button>
-        </form>
-      </search>
-
-      <nav aria-label={conversationsCopy.filtersLabel}>
-        <ul className="flex flex-wrap gap-1">
-          {TABS.map((entry) => (
-            <li key={entry}>
-              <Link
-                replace
-                href={tabHref(entry, query)}
-                aria-current={entry === tab ? "page" : undefined}
-                className={tabStyle(entry, tab)}
-              >
-                {conversationsCopy.tabs[entry]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      {error ? (
+      {loadError ? (
         <Alert
-          tone="danger"
+          tone="error"
           title={conversationsCopy.errors.title}
-          action={
-            <Link
-              href={`/threads?${new URLSearchParams({
-                tab,
-                ...(query.length === 0 ? {} : { q: query }),
-              }).toString()}`}
-              className={cx(buttonStyles.button, buttonStyles.outline)}
-            >
-              {conversationsCopy.errors.retry}
-            </Link>
-          }
+          action={<RetryButton label={conversationsCopy.errors.retry} />}
         >
           {conversationsCopy.errors.body}
         </Alert>
-      ) : ordered.length === 0 ? (
-        filtered ? (
-          <section className="rounded-md border border-border bg-surface-secondary p-6">
-            <h2 className="font-display text-heading-2">{conversationsCopy.noMatch.title}</h2>
-            <p className="mt-1 font-body text-body text-text-secondary">
-              {conversationsCopy.noMatch.body}
-            </p>
-            <Link
-              href="/threads"
-              className="mt-3 inline-block rounded-sm font-body text-label text-dusk-700 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-            >
-              {conversationsCopy.noMatch.action}
-            </Link>
-          </section>
-        ) : (
-          <EmptyState
-            title={conversationsCopy.empty.title}
-            illustration={
-              <Image
-                src={emptyThread}
-                alt={conversationsCopy.empty.illustrationAlt}
-                width={1600}
-                height={1200}
-                className="h-auto w-full max-w-xs"
-              />
-            }
-            action={
-              <Link
-                href="/friends"
-                className={cx(buttonStyles.button, buttonStyles.primary)}
-              >
-                {conversationsCopy.empty.action}
-              </Link>
-            }
-          >
-            {conversationsCopy.empty.body}
-          </EmptyState>
-        )
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title={conversationsCopy.empty.title}
+          body={conversationsCopy.empty.body}
+          headingLevel={2}
+          illustration={
+            // The declared Empty thread asset; the headline carries the meaning for a reader.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/empty-thread.svg"
+              alt={conversationsCopy.empty.illustrationAlt}
+              className="w-full max-w-md"
+              width={480}
+              height={360}
+            />
+          }
+          action={<ButtonLink href="/friends">{conversationsCopy.empty.action}</ButtonLink>}
+        />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {ordered.map((item) => {
-            const name = rowName(item);
-            const action = nextActionLabel(item);
-            return (
-              <ThreadRow
-                key={item.thread.id}
-                href={`/threads/${encodeURIComponent(item.thread.id)}`}
-                kind={item.thread.kind}
-                status={item.thread.status}
-                name={name}
-                preview={item.lastMessage?.body ?? conversationsCopy.rows.noMessage}
-                when={formatRelative(
-                  item.thread.lastMessageAt,
-                  now,
-                  locale,
-                  conversationsCopy.rows.unknownTime,
-                )}
-                whenIso={item.thread.lastMessageAt}
-                waitingForOwner={item.waitingForOwner}
-                nextAction={action}
-                openLabel={
-                  item.counterpart === undefined
-                    ? conversationsCopy.rows.openFallback(action)
-                    : conversationsCopy.rows.open(name, action)
-                }
+        <>
+          <div className="flex flex-col gap-4">
+            <div className="relative">
+              <label htmlFor="conversation-search" className="sr-only">
+                {conversationsCopy.searchLabel}
+              </label>
+              <Icon
+                name="search"
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-secondary"
               />
-            );
-          })}
-        </ul>
-      )}
+              <Input
+                id="conversation-search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={conversationsCopy.searchPlaceholder}
+                className="pl-10"
+              />
+            </div>
 
-      {nextHref === null ? null : (
-        <div>
-          <Link
-            href={nextHref}
-            className={cx(buttonStyles.button, buttonStyles.outline)}
-          >
-            {conversationsCopy.nextPage}
-          </Link>
-        </div>
-      )}
-    </div>
-  );
-}
+            <div
+              role="group"
+              aria-label={conversationsCopy.filtersLabel}
+              className="flex flex-wrap gap-2"
+            >
+              {FILTERS.map((candidate) => (
+                <Button
+                  key={candidate}
+                  variant={filter === candidate ? "secondary" : "ghost"}
+                  aria-pressed={filter === candidate}
+                  onClick={() => setFilter(candidate)}
+                >
+                  {FILTER_LABELS[candidate]}
+                </Button>
+              ))}
+            </div>
 
-/** Five skeleton rows, the shape Screen 7 declares for its loading state. */
-export function ConversationsSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6" aria-busy="true">
-      <p role="status" className="sr-only">
-        {conversationsCopy.loading}
-      </p>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-4 w-72" />
-      </div>
-      <Skeleton className="h-12 w-full" />
-      <div className="flex flex-col gap-3">
-        {["one", "two", "three", "four", "five"].map((row) => (
-          <div key={row} data-testid="thread-skeleton-row">
-            <Skeleton className="h-24 w-full" />
+            <p className="font-mono text-caption text-text-secondary">
+              {conversationsCopy.count(filtered.length)}
+            </p>
           </div>
-        ))}
-      </div>
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              title={conversationsCopy.noMatch.title}
+              body={conversationsCopy.noMatch.body}
+              headingLevel={2}
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("active");
+                  }}
+                >
+                  {conversationsCopy.noMatch.action}
+                </Button>
+              }
+            />
+          ) : (
+            <ul className="flex flex-col border-t border-border">
+              {filtered.map((row) => (
+                <ThreadRow key={row.href} row={row} />
+              ))}
+            </ul>
+          )}
+
+          {filtering && query.length > 0 ? (
+            <div>
+              <Button variant="ghost" onClick={() => setQuery("")}>
+                {conversationsCopy.searchClear}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

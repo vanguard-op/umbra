@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.persistence.models.actions import Action
@@ -23,10 +23,16 @@ from app.persistence.models.conversations import (
     Thread,
     ThreadParticipant,
 )
-from app.persistence.models.enums import MessageHoldStatus, ReportStatus
+from app.persistence.models.enums import (
+    ActionStatus,
+    MessageHoldStatus,
+    ReportCategory,
+    ReportStatus,
+)
 from app.persistence.models.identity import Shadow, User
 from app.persistence.models.safety import Report
 from app.persistence.models.social import Friendship
+from app.safety.pagination import decode_cursor
 
 
 class AdminUserRepository:
@@ -60,6 +66,72 @@ class AdminCaseRepository:
 
     async def get_report(self, report_id: str) -> Report | None:
         return await self._session.get(Report, report_id)
+
+    async def list_reports(
+        self,
+        *,
+        status: ReportStatus | None,
+        category: ReportCategory | None,
+        cursor: str | None,
+        limit: int,
+    ) -> Sequence[Report]:
+        """Return one oldest-first page of cases, fetching one row past it.
+
+        The queue orders open cases by age and keeps every other state in the
+        same order, so a cursor stays stable across the whole queue. The cursor
+        is a keyset position rather than an offset.
+        """
+        statement = select(Report)
+        if status is not None:
+            statement = statement.where(Report.status == status)
+        if category is not None:
+            statement = statement.where(Report.category == category)
+        if cursor is not None:
+            position = decode_cursor(cursor)
+            statement = statement.where(
+                or_(
+                    Report.created_at > position.created_at,
+                    and_(
+                        Report.created_at == position.created_at,
+                        Report.id > position.report_id,
+                    ),
+                )
+            )
+        statement = statement.order_by(
+            Report.created_at.asc(), Report.id.asc()
+        ).limit(limit + 1)
+        return list((await self._session.scalars(statement)).all())
+
+    async def count_open_reports(self) -> int:
+        """Count reports in the open state (Screen 20 metrics card)."""
+        return await self._count(
+            select(func.count()).select_from(Report).where(
+                Report.status == ReportStatus.OPEN
+            )
+        )
+
+    async def count_held_holds(self) -> int:
+        """Count safety holds still awaiting a reviewer (Screen 20)."""
+        return await self._count(
+            select(func.count()).select_from(MessageHold).where(
+                MessageHold.status == MessageHoldStatus.HELD
+            )
+        )
+
+    async def count_failed_actions(self) -> int:
+        """Count actions in the failed or cancelled state (Screen 20)."""
+        return await self._count(
+            select(func.count()).select_from(Action).where(
+                Action.status.in_((ActionStatus.FAILED, ActionStatus.CANCELLED))
+            )
+        )
+
+    async def _count(self, statement: object) -> int:
+        value = await self._session.scalar(statement)
+        return int(value or 0)
+
+    async def get_shadow_by_id(self, shadow_id: str) -> Shadow | None:
+        return await self._session.get(Shadow, shadow_id)
 
     async def get_thread(self, thread_id: str) -> Thread | None:
         return await self._session.get(Thread, thread_id)

@@ -2,418 +2,271 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router/app_route.dart';
 import '../../../app/theme/umbra_theme.dart';
-import '../../../core/widgets/umbra_state_views.dart';
+import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/memory_controller.dart';
 import '../data/memory_format.dart';
 import '../data/memory_models.dart';
 import '../data/memory_providers.dart';
-import 'widgets/memory_delete_dialog.dart';
 import 'widgets/memory_editor_sheet.dart';
+import 'widgets/memory_row.dart';
 
-/// Screen 17: Shadow Memory (FEAT-002).
+/// Screen 17: read, correct, add, and delete what the shadow remembers.
 ///
-/// The memory statement and its source own the list; kind, status, and the last
-/// change stay quiet metadata. The same sheet adds and edits, and a delete
-/// confirms before the shadow stops citing the memory.
-class ShadowMemoryScreen extends ConsumerWidget {
+/// The memory statement and its source own each row; grouping, overlays, and
+/// the add action stay quiet around them (FEAT-002, C-001).
+class ShadowMemoryScreen extends ConsumerStatefulWidget {
   const ShadowMemoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShadowMemoryScreen> createState() => _ShadowMemoryScreenState();
+}
+
+class _ShadowMemoryScreenState extends ConsumerState<ShadowMemoryScreen> {
+  MemoryEditorResult? _notice;
+
+  Future<void> _openEditor({ShadowMemory? memory}) async {
+    setState(() => _notice = null);
+    final result = await MemoryEditorSheet.show(context, memory: memory);
+    if (!mounted || result == null) {
+      return;
+    }
+    setState(() => _notice = result);
+  }
+
+  void _openSource(String threadId) {
+    context.push('${AppRoute.conversations.path}/$threadId');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final data = ref.watch(memoryControllerProvider);
     final locale = ref.watch(memoryLocaleProvider);
     final timeZone = ref.watch(memoryTimeZoneProvider);
-    final device = umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width);
-    final horizontal = device == UmbraDeviceClass.mobile
-        ? context.umbraSpace.space5
-        : context.umbraSpace.space6;
-    final maxWidth = switch (device) {
-      UmbraDeviceClass.mobile => double.infinity,
-      UmbraDeviceClass.tablet => context.umbraSpace.space8 * 12,
-      UmbraDeviceClass.desktop => context.umbraSpace.space8 * 14,
-    };
+    final async = ref.watch(memoryControllerProvider);
+    final offline = async.asData?.value.offline ?? false;
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: l10n.backLabel,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => _back(context),
-        ),
-        title: Text(l10n.memoryTitle),
+    return UmbraScaffold(
+      appBar: UmbraAppBar(
+        title: l10n.memoryTitle,
+        backTooltip: l10n.backLabel,
+        actions: [
+          IconButton(
+            tooltip: l10n.memoryAdd,
+            icon: const Icon(Icons.add),
+            onPressed: offline ? null : () => _openEditor(),
+          ),
+        ],
       ),
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: data.when(
-              skipLoadingOnRefresh: true,
-              loading: () => _MemorySkeleton(horizontal: horizontal),
-              error: (error, stack) => _MemoryFailure(
-                horizontal: horizontal,
-                onRetry: () =>
-                    ref.read(memoryControllerProvider.notifier).retry(),
-              ),
-              data: (value) => _MemoryContent(
-                data: value,
-                locale: locale,
-                timeZone: timeZone,
-                horizontal: horizontal,
-                onAdd: value.offline ? null : () => _openEditor(context, ref),
-                onOpen: (memory) => _openEditor(context, ref, memory: memory),
-                onRetry: () =>
-                    ref.read(memoryControllerProvider.notifier).retry(),
-              ),
-            ),
+      body: async.when(
+        loading: () => const _MemorySkeleton(),
+        error: (error, stack) => _MemoryFrame(
+          child: UmbraErrorState(
+            headline: l10n.memoryLoadError,
+            body: l10n.memoryIntro,
+            retryLabel: l10n.retryLabel,
+            onRetry: () => ref.read(memoryControllerProvider.notifier).retry(),
+          ),
+        ),
+        data: (data) => _MemoryFrame(
+          child: _MemoryList(
+            memories: data.memories,
+            failed: data.failed,
+            offline: data.offline,
+            locale: locale,
+            timeZone: timeZone,
+            notice: _notice,
+            onAdd: () => _openEditor(),
+            onOpen: (memory) => _openEditor(memory: memory),
+            onOpenSource: (threadId) => _openSource(threadId),
+            onRetry: () => ref.read(memoryControllerProvider.notifier).retry(),
           ),
         ),
       ),
     );
-  }
-
-  void _back(BuildContext context) {
-    if (context.canPop()) {
-      context.pop();
-      return;
-    }
-    context.go('/settings');
-  }
-
-  Future<void> _openEditor(
-    BuildContext context,
-    WidgetRef ref, {
-    ShadowMemory? memory,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final result = await showModalBottomSheet<MemorySheetResult>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => MemoryEditorSheet(memory: memory),
-    );
-    if (!context.mounted || result == null) {
-      return;
-    }
-    switch (result) {
-      case MemorySaved():
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.memorySaved)));
-      case MemoryDeleteRequested(:final memory):
-        final deleted = await showDialog<bool>(
-          context: context,
-          builder: (context) => MemoryDeleteDialog(
-            memory: memory,
-            onConfirm: () async {
-              final outcome = await ref
-                  .read(memoryControllerProvider.notifier)
-                  .delete(memory);
-              return outcome.failure;
-            },
-          ),
-        );
-        if (deleted == true && context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.memoryDeleted)));
-        }
-      case MemoryOpenSource(:final threadId):
-        context.go('/threads/${Uri.encodeComponent(threadId)}');
-    }
   }
 }
 
-class _MemoryContent extends StatelessWidget {
-  const _MemoryContent({
-    required this.data,
+class _MemoryFrame extends StatelessWidget {
+  const _MemoryFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.umbraSpace;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: spacing.space4,
+        vertical: spacing.space4,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: spacing.space8 * 10),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _MemoryList extends StatelessWidget {
+  const _MemoryList({
+    required this.memories,
+    required this.failed,
+    required this.offline,
     required this.locale,
     required this.timeZone,
-    required this.horizontal,
+    required this.notice,
     required this.onAdd,
     required this.onOpen,
+    required this.onOpenSource,
     required this.onRetry,
   });
 
-  final MemoryData data;
+  final List<ShadowMemory> memories;
+  final bool failed;
+  final bool offline;
   final String locale;
   final String timeZone;
-  final double horizontal;
-  final VoidCallback? onAdd;
+  final MemoryEditorResult? notice;
+  final VoidCallback onAdd;
   final ValueChanged<ShadowMemory> onOpen;
+  final ValueChanged<String> onOpenSource;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final space = context.umbraSpace;
-    final showEmpty = !data.failed && data.memories.isEmpty;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        space.space5,
-        horizontal,
-        space.space8,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Intro(onAdd: onAdd),
-          if (data.offline) ...[
-            SizedBox(height: space.space4),
-            UmbraOfflineNotice(
-              message: '${l10n.memoryOfflineTitle}. ${l10n.memoryOfflineBody}',
-            ),
-          ],
-          if (data.failed) ...[
-            SizedBox(height: space.space4),
-            UmbraInlineError(
-              message: l10n.memoryLoadError,
-              retryLabel: l10n.retryLabel,
-              onRetry: onRetry,
-            ),
-          ],
-          SizedBox(height: space.space5),
-          if (showEmpty)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.memoryIntro,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+        if (notice != null) ...[
+          SizedBox(height: spacing.space4),
+          UmbraInlineNotice(
+            message: notice == MemoryEditorResult.deleted
+                ? l10n.memoryDeleted
+                : l10n.memorySaved,
+            tone: UmbraNoticeTone.success,
+            liveRegion: true,
+          ),
+        ],
+        if (offline) ...[
+          SizedBox(height: spacing.space4),
+          UmbraInlineNotice(
+            message: l10n.memoryOfflineBody,
+            tone: UmbraNoticeTone.warning,
+            icon: Icons.cloud_off_outlined,
+          ),
+        ],
+        if (failed) ...[
+          SizedBox(height: spacing.space4),
+          UmbraErrorState(
+            headline: l10n.memoryLoadError,
+            body: l10n.memoryIntro,
+            retryLabel: l10n.retryLabel,
+            onRetry: onRetry,
+          ),
+        ],
+        if (memories.isEmpty) ...[
+          if (!failed) ...[
+            SizedBox(height: spacing.space5),
             UmbraEmptyState(
-              icon: Icons.auto_stories_outlined,
+              icon: Icons.psychology_alt_outlined,
               headline: l10n.memoryEmptyTitle,
               body: l10n.memoryEmptyBody,
               actionLabel: l10n.memoryEmptyAction,
-              onAction: onAdd,
-            )
-          else
-            for (final memory in data.memories) ...[
-              _MemoryRow(
-                key: ValueKey('memory-row-${memory.id}'),
-                memory: memory,
-                locale: locale,
-                timeZone: timeZone,
-                onTap: data.offline ? null : () => onOpen(memory),
-              ),
-              SizedBox(height: space.space2),
-            ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Intro extends StatelessWidget {
-  const _Intro({required this.onAdd});
-
-  final VoidCallback? onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: space.space4,
-      runSpacing: space.space3,
-      children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: space.space8 * 8),
-          child: Text(
-            l10n.memoryIntro,
-            style: tokens.typography.body.copyWith(color: colors.textSecondary),
-          ),
-        ),
-        OutlinedButton(onPressed: onAdd, child: Text(l10n.memoryAdd)),
-      ],
-    );
-  }
-}
-
-class _MemoryRow extends StatelessWidget {
-  const _MemoryRow({
-    super.key,
-    required this.memory,
-    required this.locale,
-    required this.timeZone,
-    required this.onTap,
-  });
-
-  final ShadowMemory memory;
-  final String locale;
-  final String timeZone;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final kind = memoryKindLabel(l10n, memory.kind);
-    final status = memoryStatusLabel(l10n, memory.status);
-    final source = hasMemorySource(memory);
-
-    return Semantics(
-      button: onTap != null,
-      label: l10n.memoryRowOpen(kind),
-      excludeSemantics: onTap != null,
-      child: Material(
-        color: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UmbraRadii.md),
-          side: BorderSide(color: colors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: tokens.sizing.buttonHeight),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space4,
-                vertical: space.space3,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    memory.content,
-                    style: tokens.typography.bodyLg.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  SizedBox(height: space.space2),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: space.space2,
-                    runSpacing: space.space1,
-                    children: [
-                      Text(
-                        kind,
-                        style: tokens.typography.label.copyWith(
-                          color: colors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (status != null)
-                        UmbraStatusBadge(
-                          label: status,
-                          tone: memory.status == 'proposed'
-                              ? UmbraBadgeTone.accent
-                              : UmbraBadgeTone.warning,
-                        ),
-                      if (source)
-                        Text(
-                          l10n.memorySource,
-                          style: tokens.typography.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
-                  SizedBox(height: space.space1),
-                  Text(
-                    l10n.memoryUpdated(
-                      formatMemoryUpdated(memory.updatedAt, locale, timeZone),
-                    ),
-                    style: tokens.typography.caption.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+              onAction: offline ? null : onAdd,
             ),
-          ),
-        ),
-      ),
+          ],
+        ] else ...[
+          SizedBox(height: spacing.space4),
+          for (final memory in memories)
+            MemoryRow(
+              memory: memory,
+              kindLabel: memoryKindLabel(l10n, memory.kind),
+              statusLabel: memoryStatusLabel(l10n, memory.status),
+              updatedLabel: l10n.memoryUpdated(
+                formatMemoryUpdated(memory.updatedAt, locale, timeZone),
+              ),
+              onOpen: offline ? null : () => onOpen(memory),
+              onOpenSource: memory.sourceThreadId == null
+                  ? null
+                  : () => onOpenSource(memory.sourceThreadId!),
+            ),
+        ],
+      ],
     );
   }
 }
 
 class _MemorySkeleton extends StatelessWidget {
-  const _MemorySkeleton({required this.horizontal});
-
-  final double horizontal;
+  const _MemorySkeleton();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final space = context.umbraSpace;
-    final inset = space.space4;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
 
     return Semantics(
+      container: true,
       label: l10n.memoryLoading,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          horizontal,
-          space.space5,
-          horizontal,
-          space.space8,
-        ),
-        children: [
-          UmbraSkeletonBox(height: space.space3),
-          SizedBox(height: space.space2),
-          UmbraSkeletonBox(height: space.space3, width: space.space8 * 4),
-          SizedBox(height: space.space5),
-          for (var index = 0; index < 3; index++) ...[
-            Container(
-              padding: EdgeInsets.all(inset),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(UmbraRadii.md),
-                border: Border.all(color: context.umbraColors.border),
-              ),
+      child: ExcludeSemantics(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: spacing.space4,
+            vertical: spacing.space4,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: spacing.space8 * 10),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  UmbraSkeletonBox(width: space.space8, height: space.space2),
-                  SizedBox(height: space.space3),
-                  UmbraSkeletonBox(height: space.space3),
-                  SizedBox(height: space.space2),
-                  UmbraSkeletonBox(
-                    height: space.space3,
-                    width: space.space8 * 3,
-                  ),
+                  for (var index = 0; index < 4; index++) ...[
+                    Row(
+                      children: [
+                        UmbraSkeleton(
+                          width: spacing.space8,
+                          height: sizing.buttonHeight / 2,
+                          borderRadius: UmbraRadii.full,
+                        ),
+                        const Spacer(),
+                        UmbraSkeleton(
+                          width: spacing.space5,
+                          height: sizing.iconSm,
+                          borderRadius: UmbraRadii.sm,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: spacing.space3),
+                    UmbraSkeleton(height: spacing.space3),
+                    SizedBox(height: spacing.space2),
+                    FractionallySizedBox(
+                      widthFactor: 0.7,
+                      alignment: Alignment.centerLeft,
+                      child: UmbraSkeleton(height: spacing.space2),
+                    ),
+                    SizedBox(height: spacing.space4),
+                  ],
                 ],
               ),
             ),
-            SizedBox(height: space.space2),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MemoryFailure extends StatelessWidget {
-  const _MemoryFailure({required this.horizontal, required this.onRetry});
-
-  final double horizontal;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final space = context.umbraSpace;
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        space.space5,
-        horizontal,
-        space.space8,
-      ),
-      children: [
-        UmbraEmptyState(
-          icon: Icons.cloud_off_outlined,
-          headline: l10n.memoryLoadError,
-          actionLabel: l10n.retryLabel,
-          onAction: onRetry,
+          ),
         ),
-      ],
+      ),
     );
   }
 }

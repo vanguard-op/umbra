@@ -122,7 +122,7 @@ export interface SendThreadMessageInput {
 /** Sends the owner's message; the idempotency key makes an offline replay safe (C-001). */
 export async function sendThreadMessage(
   input: SendThreadMessageInput,
-): Promise<ActionResult<Message>> {
+): Promise<ActionResult<{ message: Message; hold?: unknown }>> {
   const body = typeof input.body === "string" ? input.body.trim() : "";
   if (!validThreadId(input.threadId) || body.length === 0 || body.length > 4000) return invalid();
   if (typeof input.idempotencyKey !== "string" || input.idempotencyKey.length === 0) return invalid();

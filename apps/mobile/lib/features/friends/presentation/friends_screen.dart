@@ -3,522 +3,337 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/umbra_theme.dart';
-import '../../../core/widgets/umbra_state_views.dart';
+import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/friends_controller.dart';
-import '../data/friends_models.dart';
 import '../friends_routes.dart';
-import 'friends_layout.dart';
-import 'widgets/friend_marks.dart';
+import 'widgets/friend_rows.dart';
+import 'widgets/screen_lead.dart';
 
-/// Screen 9: Friends (FEAT-003).
+/// Screen 9: accepted friends, their shadow consent, and the groups policy uses.
 ///
-/// The consent state beside each friend owns the first view: the row stays
-/// quiet and the scope badge is the one saturated element. Groups sit below the
-/// list as a secondary surface, and the empty state makes the invite action the
-/// single next step.
+/// The consent badge beside each friend is the screen's visual focus
+/// (`docs/Umbra/screens/09-friends.md`); the name, avatar, groups, and request
+/// link stay quieter. Loading, empty, error, and offline all compose around the
+/// same layout.
 class FriendsScreen extends ConsumerWidget {
   const FriendsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(friendsControllerProvider);
-    final horizontal = friendsHorizontalInset(context);
+    final l10n = AppLocalizations.of(context);
+    final state = ref.watch(friendsControllerProvider);
 
-    return SafeArea(
-      bottom: false,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: friendsContentWidth(context)),
-          child: data.when(
-            skipLoadingOnRefresh: true,
-            loading: () => _FriendsSkeleton(horizontal: horizontal),
-            error: (error, stack) => _FriendsFailure(
-              horizontal: horizontal,
-              onRetry: () => ref.invalidate(friendsControllerProvider),
-            ),
-            data: (value) =>
-                _FriendsContent(data: value, horizontal: horizontal),
+    return UmbraScaffold(
+      appBar: UmbraAppBar(
+        title: l10n.friendsTitle,
+        showBack: false,
+        actions: [
+          IconButton(
+            tooltip: l10n.friendsInviteAction,
+            icon: const Icon(Icons.person_add_alt_1_outlined),
+            onPressed: () => _go(context, FriendsRoutes.invite),
           ),
-        ),
+        ],
+      ),
+      body: _FriendsBody(
+        state: state,
+        onRetryAll: () => ref.invalidate(friendsControllerProvider),
+        onRetryFriends: () =>
+            ref.read(friendsControllerProvider.notifier).retryFriends(),
+        onRetryGroups: () =>
+            ref.read(friendsControllerProvider.notifier).retryGroups(),
       ),
     );
   }
 }
 
-class _FriendsContent extends ConsumerWidget {
-  const _FriendsContent({required this.data, required this.horizontal});
+void _go(BuildContext context, String location) {
+  GoRouter.maybeOf(context)?.go(location);
+}
 
-  final FriendsData data;
-  final double horizontal;
+class _FriendsBody extends StatelessWidget {
+  const _FriendsBody({
+    required this.state,
+    required this.onRetryAll,
+    required this.onRetryFriends,
+    required this.onRetryGroups,
+  });
+
+  final AsyncValue<FriendsData> state;
+  final VoidCallback onRetryAll;
+  final VoidCallback onRetryFriends;
+  final VoidCallback onRetryGroups;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final data = state.value;
+    if (data == null) {
+      if (state.hasError) {
+        return _FriendsError(onRetry: onRetryAll);
+      }
+      return const _FriendsLoading();
+    }
+
+    return _FriendsContent(
+      data: data,
+      onRetryFriends: onRetryFriends,
+      onRetryGroups: onRetryGroups,
+    );
+  }
+}
+
+class _FriendsContent extends StatelessWidget {
+  const _FriendsContent({
+    required this.data,
+    required this.onRetryFriends,
+    required this.onRetryGroups,
+  });
+
+  final FriendsData data;
+  final VoidCallback onRetryFriends;
+  final VoidCallback onRetryGroups;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final space = tokens.spacing;
-    final gap = space.space4;
+    final spacing = context.umbraSpace;
+    final deviceClass = umbraDeviceClassForWidth(
+      MediaQuery.sizeOf(context).width,
+    );
+    final wide =
+        deviceClass == UmbraDeviceClass.tablet ||
+        deviceClass == UmbraDeviceClass.desktop;
+
+    final notice = data.offline
+        ? UmbraInlineNotice(
+            message: l10n.friendsOfflineNotice,
+            tone: UmbraNoticeTone.info,
+            liveRegion: true,
+          )
+        : null;
+    final list = _FriendsListSection(data: data, onRetry: onRetryFriends);
+    final groups = _GroupsSection(data: data, onRetry: onRetryGroups);
+    final requests = RequestsLink(
+      pendingCount: data.pendingCount,
+      onTap: () => _go(context, FriendsRoutes.requests),
+    );
+
+    if (wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (notice != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                spacing.space6,
+                spacing.space4,
+                spacing.space6,
+                0,
+              ),
+              child: notice,
+            ),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      spacing.space6,
+                      spacing.space4,
+                      spacing.space5,
+                      spacing.space6,
+                    ),
+                    children: [
+                      ScreenLead(text: l10n.friendsSubtitle),
+                      SizedBox(height: spacing.space5),
+                      list,
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      0,
+                      spacing.space4,
+                      spacing.space6,
+                      spacing.space6,
+                    ),
+                    children: [
+                      requests,
+                      SizedBox(height: spacing.space5),
+                      groups,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        horizontal,
-        space.space5,
-        horizontal,
-        space.space8,
+        spacing.space5,
+        spacing.space4,
+        spacing.space5,
+        spacing.space6,
       ),
       children: [
-        _FriendsHeader(),
-        if (data.offline) ...[
-          SizedBox(height: space.space4),
-          UmbraOfflineNotice(message: l10n.friendsOfflineNotice),
-        ],
-        SizedBox(height: space.space5),
-        _RequestsLink(pendingCount: data.pendingCount),
-        SizedBox(height: space.space5),
-        if (data.friendsError)
-          Padding(
-            padding: EdgeInsets.only(bottom: gap),
-            child: UmbraInlineError(
-              message: l10n.friendsListError,
-              retryLabel: l10n.retryLabel,
-              onRetry: () =>
-                  ref.read(friendsControllerProvider.notifier).retryFriends(),
-            ),
-          ),
-        if (data.accepted.isEmpty && !data.friendsError)
-          _FriendsEmpty()
-        else if (data.accepted.isNotEmpty)
-          _FriendList(items: data.accepted),
-        SizedBox(height: space.space6),
-        _GroupsSection(
-          groups: data.groups,
-          error: data.groupsError,
-          onRetry: () =>
-              ref.read(friendsControllerProvider.notifier).retryGroups(),
-        ),
+        if (notice != null) ...[notice, SizedBox(height: spacing.space4)],
+        ScreenLead(text: l10n.friendsSubtitle),
+        SizedBox(height: spacing.space5),
+        requests,
+        SizedBox(height: spacing.space5),
+        list,
+        SizedBox(height: spacing.space6),
+        groups,
       ],
     );
   }
 }
 
-class _FriendsHeader extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
+class _FriendsListSection extends StatelessWidget {
+  const _FriendsListSection({required this.data, required this.onRetry});
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.friendsTitle,
-            style: tokens.typography.display2.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
-        SizedBox(height: space.space2),
-        Text(
-          l10n.friendsSubtitle,
-          style: tokens.typography.body.copyWith(color: colors.textSecondary),
-        ),
-        SizedBox(height: space.space3),
-        Align(
-          alignment: Alignment.centerRight,
-          child: OutlinedButton(
-            onPressed: () => context.go(FriendsRoutes.invite),
-            child: Text(l10n.friendsInviteAction),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RequestsLink extends StatelessWidget {
-  const _RequestsLink({required this.pendingCount});
-
-  final int pendingCount;
+  final FriendsData data;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final pending = pendingCount == 0
-        ? l10n.friendsRequestsNone
-        : l10n.friendsRequestsPending(pendingCount);
+    final spacing = context.umbraSpace;
 
-    return Semantics(
-      button: true,
-      container: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(UmbraRadii.md),
-        onTap: () => context.go(FriendsRoutes.requests),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space4,
-            vertical: space.space3,
-          ),
-          decoration: BoxDecoration(
-            color: colors.surfaceSecondary,
-            borderRadius: BorderRadius.circular(UmbraRadii.md),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.person_add_alt_1_outlined,
-                size: tokens.sizing.iconMd,
-                color: colors.dusk700,
-              ),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.friendsRequestsLabel,
-                      style: tokens.typography.label.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: space.space1),
-                    Text(
-                      pending,
-                      style: tokens.typography.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: space.space3),
-              Text(
-                l10n.friendsRequestsAction,
-                style: tokens.typography.label.copyWith(color: colors.dusk700),
-              ),
-              SizedBox(width: space.space1),
-              Icon(
-                Icons.chevron_right,
-                size: tokens.sizing.iconMd,
-                color: colors.dusk700,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FriendsEmpty extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-
-    return Column(
-      children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: space.space8 * 5),
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: Image.asset(
-              'assets/empty-contact/master.png',
-              fit: BoxFit.contain,
-              semanticLabel: l10n.friendsEmptyIllustrationAlt,
-            ),
-          ),
-        ),
-        SizedBox(height: space.space5),
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.friendsEmptyHeadline,
-            textAlign: TextAlign.center,
-            style: tokens.typography.heading2.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
-        SizedBox(height: space.space2),
-        Text(
-          l10n.friendsEmptyBody,
-          textAlign: TextAlign.center,
-          style: tokens.typography.body.copyWith(color: colors.textSecondary),
-        ),
-        SizedBox(height: space.space5),
-        FilledButton(
-          onPressed: () => context.go(FriendsRoutes.invite),
-          child: Text(l10n.friendsInviteAction),
-        ),
-      ],
-    );
-  }
-}
-
-class _FriendList extends StatelessWidget {
-  const _FriendList({required this.items});
-
-  final List<FriendshipListItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final count = l10n.friendsConnectionCount(items.length);
+    if (!data.friendsError && data.accepted.isEmpty) {
+      return _EmptyFriends(onInvite: () => _go(context, FriendsRoutes.invite));
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: space.space3,
-          runSpacing: space.space1,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                l10n.friendsListHeading,
-                style: tokens.typography.heading2.copyWith(
-                  color: colors.textPrimary,
-                ),
-              ),
-            ),
-            Text(
-              count,
-              style: tokens.typography.caption.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
+        UmbraSectionHeader(
+          title: l10n.friendsListHeading,
+          subtitle: l10n.friendsConnectionCount(data.accepted.length),
         ),
-        SizedBox(height: space.space3),
-        for (final item in items) ...[
-          _FriendRow(item: item),
-          SizedBox(height: space.space3),
-        ],
-      ],
-    );
-  }
-}
-
-class _FriendRow extends StatelessWidget {
-  const _FriendRow({required this.item});
-
-  final FriendshipListItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final inset = space.space4;
-
-    return Container(
-      padding: EdgeInsets.all(inset),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(UmbraRadii.md),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        children: [
-          FriendAvatar(displayName: item.counterpart.displayName),
-          SizedBox(width: space.space3),
-          Expanded(
-            child: Text(
-              item.counterpart.displayName,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: tokens.typography.body.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+        SizedBox(height: spacing.space3),
+        if (data.friendsError) ...[
+          UmbraErrorState(
+            headline: l10n.friendsListHeading,
+            body: l10n.friendsListError,
+            retryLabel: l10n.retryLabel,
+            onRetry: onRetry,
           ),
-          SizedBox(width: space.space3),
-          Flexible(child: ConsentBadge(consent: item.friendship.shadowConsent)),
+          if (data.accepted.isNotEmpty) SizedBox(height: spacing.space3),
         ],
-      ),
+        for (var index = 0; index < data.accepted.length; index++)
+          FriendRow(
+            item: data.accepted[index],
+            showDivider: index < data.accepted.length - 1,
+          ),
+      ],
     );
   }
 }
 
 class _GroupsSection extends StatelessWidget {
-  const _GroupsSection({
-    required this.groups,
-    required this.error,
-    required this.onRetry,
-  });
+  const _GroupsSection({required this.data, required this.onRetry});
 
-  final List<FriendGroupEntity> groups;
-  final bool error;
+  final FriendsData data;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final space = tokens.spacing;
-    final inset = space.space4;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.friendsGroupsHeading,
-            style: tokens.typography.heading2.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
+        UmbraSectionHeader(
+          title: l10n.friendsGroupsHeading,
+          subtitle: l10n.friendsGroupsHint,
         ),
-        SizedBox(height: space.space1),
-        Text(
-          l10n.friendsGroupsHint,
-          style: tokens.typography.caption.copyWith(
-            color: colors.textSecondary,
-          ),
-        ),
-        SizedBox(height: space.space3),
-        if (error)
-          UmbraInlineError(
-            message: l10n.friendsGroupsError,
+        SizedBox(height: spacing.space3),
+        if (data.groupsError) ...[
+          UmbraErrorState(
+            headline: l10n.friendsGroupsHeading,
+            body: l10n.friendsGroupsError,
             retryLabel: l10n.retryLabel,
             onRetry: onRetry,
-          )
-        else if (groups.isEmpty)
+          ),
+          if (data.groups.isNotEmpty) SizedBox(height: spacing.space3),
+        ],
+        if (data.groups.isNotEmpty)
+          for (final group in data.groups) FriendGroupRow(name: group.name)
+        else if (!data.groupsError)
           Text(
             l10n.friendsGroupsEmpty,
-            style: tokens.typography.body.copyWith(color: colors.textSecondary),
-          )
-        else
-          Container(
-            padding: EdgeInsets.all(inset),
-            decoration: BoxDecoration(
-              color: colors.surfaceSecondary,
-              borderRadius: BorderRadius.circular(UmbraRadii.md),
-            ),
-            child: Wrap(
-              spacing: space.space2,
-              runSpacing: space.space2,
-              children: [
-                for (final group in groups)
-                  UmbraStatusBadge(
-                    label: group.name,
-                    tone: UmbraBadgeTone.accent,
-                  ),
-              ],
-            ),
+            style: type.body.copyWith(color: colors.textSecondary),
           ),
       ],
     );
   }
 }
 
-class _FriendsSkeleton extends StatelessWidget {
-  const _FriendsSkeleton({required this.horizontal});
+class _EmptyFriends extends StatelessWidget {
+  const _EmptyFriends({required this.onInvite});
 
-  final double horizontal;
+  final VoidCallback onInvite;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final space = tokens.spacing;
-    final inset = space.space4;
-    final gap = space.space3;
 
-    return Semantics(
-      label: l10n.friendsLoading,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          horizontal,
-          space.space5,
-          horizontal,
-          space.space8,
-        ),
-        children: [
-          UmbraSkeletonBox(height: space.space6, width: space.space8 * 4),
-          SizedBox(height: space.space2),
-          UmbraSkeletonBox(height: space.space3, width: space.space8 * 5),
-          SizedBox(height: space.space4),
-          UmbraSkeletonBox(
-            height: tokens.sizing.buttonHeight,
-            width: space.space8 * 3,
-          ),
-          SizedBox(height: space.space5),
-          ...List.generate(3, (_) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: gap),
-              child: Container(
-                padding: EdgeInsets.all(inset),
-                decoration: BoxDecoration(
-                  color: tokens.colors.surfaceSecondary,
-                  borderRadius: BorderRadius.circular(UmbraRadii.md),
-                ),
-                child: Row(
-                  children: [
-                    UmbraSkeletonBox(
-                      height: tokens.sizing.inputHeight,
-                      width: tokens.sizing.inputHeight,
-                      radius: UmbraRadii.full,
-                    ),
-                    SizedBox(width: space.space3),
-                    Expanded(child: UmbraSkeletonBox(height: space.space4)),
-                    SizedBox(width: space.space3),
-                    UmbraSkeletonBox(height: space.space5, width: space.space8),
-                  ],
-                ),
-              ),
-            );
-          }),
-        ],
-      ),
+    return UmbraEmptyState(
+      icon: Icons.person_add_alt_1_outlined,
+      illustration: const EmptyFriendIllustration(),
+      headline: l10n.friendsEmptyHeadline,
+      body: l10n.friendsEmptyBody,
+      actionLabel: l10n.friendsInviteAction,
+      onAction: onInvite,
     );
   }
 }
 
-class _FriendsFailure extends StatelessWidget {
-  const _FriendsFailure({required this.horizontal, required this.onRetry});
+class _FriendsLoading extends StatelessWidget {
+  const _FriendsLoading();
 
-  final double horizontal;
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.umbraSpace;
+
+    return ListView(
+      padding: EdgeInsets.all(spacing.space5),
+      children: const [FriendsSkeleton()],
+    );
+  }
+}
+
+class _FriendsError extends StatelessWidget {
+  const _FriendsError({required this.onRetry});
+
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final space = context.umbraSpace;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        horizontal,
-        space.space5,
-        horizontal,
-        space.space8,
+    final spacing = context.umbraSpace;
+
+    return Padding(
+      padding: EdgeInsets.all(spacing.space5),
+      child: UmbraErrorState(
+        headline: l10n.friendsTitle,
+        body: l10n.friendsGenericError,
+        retryLabel: l10n.retryLabel,
+        onRetry: onRetry,
       ),
-      children: [
-        UmbraEmptyState(
-          icon: Icons.cloud_off_outlined,
-          headline: l10n.friendsGenericError,
-          actionLabel: l10n.retryLabel,
-          onAction: onRetry,
-        ),
-      ],
     );
   }
 }

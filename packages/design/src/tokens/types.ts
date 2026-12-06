@@ -4,7 +4,7 @@
  * docs/Umbra/branding.md; no emitter reads the document itself.
  */
 
-export const DEVICES = ["mobile", "tablet", "desktop"] as const;
+export const DEVICES = ["mobile", "phablet", "tablet", "desktop"] as const;
 export type Device = (typeof DEVICES)[number];
 
 export type Mode = "light" | "dark";
@@ -78,6 +78,8 @@ export interface ButtonState {
   readonly background: string | null;
   readonly foreground: string;
   readonly border: string | null;
+  readonly backgroundDarken: number;
+  readonly borderDarken: number;
 }
 
 export interface ButtonVariant {
@@ -135,6 +137,7 @@ export interface ContrastPair {
   readonly background: string;
   readonly target: number;
   readonly exempt: boolean;
+  readonly backgroundDarken?: number;
 }
 
 export interface ContrastResult extends ContrastPair {

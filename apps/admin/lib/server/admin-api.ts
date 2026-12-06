@@ -347,6 +347,105 @@ export function signOutAdmin(
   });
 }
 
+export interface ReportPage {
+  items: Report[];
+  nextCursor: string | null;
+}
+
+export interface AdminMetrics {
+  openReports: number;
+  safetyHolds: number;
+  failedActions: number;
+  generatedAt: string;
+}
+
+/** Screen 22 reads append-only audit entries (C-002 `listAuditEvents`). */
+export type AuditActorRole =
+  | "user"
+  | "support"
+  | "trust_safety"
+  | "trust_safety_lead"
+  | "system";
+export type AuditTargetType =
+  | "user"
+  | "shadow"
+  | "thread"
+  | "message"
+  | "action"
+  | "report";
+
+export interface AuditEvent {
+  id: string;
+  actorId: string;
+  actorRole: AuditActorRole;
+  action: string;
+  targetType: AuditTargetType;
+  targetId: string;
+  reason: string;
+  createdAt: string;
+}
+
+export interface AuditEventPage {
+  items: AuditEvent[];
+  nextCursor: string | null;
+}
+
+/** The export envelope; `truncated` is true above the 10,000-row cap. */
+export interface AuditExport {
+  items: AuditEvent[];
+  truncated: boolean;
+  generatedAt: string;
+}
+
+export interface AuditEventQuery {
+  actorRole?: AuditActorRole;
+  action?: string;
+  targetType?: AuditTargetType;
+  from?: string;
+  to?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export type AuditExportQuery = Omit<AuditEventQuery, "cursor" | "limit">;
+
+export interface ReportQueueQuery {
+  status?: ReportStatus;
+  category?: ReportCategory;
+  cursor?: string;
+  limit?: number;
+}
+
+export function listAdminReports(
+  accessToken: string,
+  query: ReportQueueQuery = {},
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<ReportPage>> {
+  const search = new URLSearchParams();
+  search.set("limit", String(query.limit ?? 25));
+  if (query.status !== undefined) search.set("status", query.status);
+  if (query.category !== undefined) search.set("category", query.category);
+  if (query.cursor !== undefined) search.set("cursor", query.cursor);
+  return request<ReportPage>({
+    method: "GET",
+    path: `/v1/admin/reports?${search.toString()}`,
+    accessToken,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+export function getAdminMetrics(
+  accessToken: string,
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<AdminMetrics>> {
+  return request<AdminMetrics>({
+    method: "GET",
+    path: "/v1/admin/metrics",
+    accessToken,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
 export function getAdminCase(
   accessToken: string,
   reportId: string,
@@ -384,6 +483,103 @@ export function decideMessageHold(
   return request<MessageHold>({
     method: "POST",
     path: `/v1/admin/holds/${encodeURIComponent(holdId)}/decision`,
+    accessToken,
+    body: input,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+function auditSearch(query: AuditExportQuery): URLSearchParams {
+  const search = new URLSearchParams();
+  if (query.actorRole !== undefined) search.set("actorRole", query.actorRole);
+  if (query.action !== undefined && query.action.length > 0) {
+    search.set("action", query.action);
+  }
+  if (query.targetType !== undefined) search.set("targetType", query.targetType);
+  if (query.from !== undefined) search.set("from", query.from);
+  if (query.to !== undefined) search.set("to", query.to);
+  return search;
+}
+
+/** Reads one page of the append-only audit log, newest first (Screen 22). */
+export function listAuditEvents(
+  accessToken: string,
+  query: AuditEventQuery = {},
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<AuditEventPage>> {
+  const search = auditSearch(query);
+  search.set("limit", String(query.limit ?? 50));
+  if (query.cursor !== undefined) search.set("cursor", query.cursor);
+  return request<AuditEventPage>({
+    method: "GET",
+    path: `/v1/admin/audit-events?${search.toString()}`,
+    accessToken,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+/**
+ * Exports the filtered audit range. The gateway caps the response at 10,000
+ * rows and sets `truncated`; the console never derives that state from a page.
+ */
+export function exportAuditEvents(
+  accessToken: string,
+  query: AuditExportQuery = {},
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<AuditExport>> {
+  const search = auditSearch(query);
+  return request<AuditExport>({
+    method: "GET",
+    path: `/v1/admin/audit-events/export${
+      search.size === 0 ? "" : `?${search.toString()}`
+    }`,
+    accessToken,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+/** Stops a shadow from sending or acting (Screen 21; FEAT-014). */
+export function suspendShadow(
+  accessToken: string,
+  shadowId: string,
+  input: { reason: string },
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<ShadowView>> {
+  return request<ShadowView>({
+    method: "POST",
+    path: `/v1/admin/shadows/${encodeURIComponent(shadowId)}/suspension`,
+    accessToken,
+    body: input,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+/** Suspends an owner account (Screen 21; FEAT-014). */
+export function suspendUser(
+  accessToken: string,
+  userId: string,
+  input: { reason: string },
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<AdminUserView>> {
+  return request<AdminUserView>({
+    method: "POST",
+    path: `/v1/admin/users/${encodeURIComponent(userId)}/suspension`,
+    accessToken,
+    body: input,
+    ...(fetch === undefined ? {} : { fetch }),
+  });
+}
+
+/** Records an audited warning; the returned AuditEvent is its only record. */
+export function warnUser(
+  accessToken: string,
+  userId: string,
+  input: { reason: string },
+  fetch?: typeof globalThis.fetch,
+): Promise<ApiResult<AuditEvent>> {
+  return request<AuditEvent>({
+    method: "POST",
+    path: `/v1/admin/users/${encodeURIComponent(userId)}/warnings`,
     accessToken,
     body: input,
     ...(fetch === undefined ? {} : { fetch }),

@@ -16,6 +16,22 @@ export const enUS = {
     skipToContent: "Skip to content",
     signedInAs: "Signed in as",
     primaryNavigation: "Primary",
+    productName: "Umbra",
+    productLine: "Your shadow, in the room.",
+    brandHome: "Umbra home",
+    accountFallback: "Your account",
+    openSettings: "Open settings",
+    back: "Back",
+  },
+  onboarding: {
+    stepNames: {
+      profile: "Profile",
+      shadow: "Shadow",
+    },
+    stepCounts: {
+      profile: "Step 3 of 4",
+      shadow: "Step 4 of 4",
+    },
   },
 } as const;
 

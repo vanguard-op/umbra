@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_route.dart';
 import '../../../app/theme/umbra_theme.dart';
 import '../../../core/connectivity/connectivity_monitor.dart';
-import '../../../core/widgets/umbra_state_views.dart';
+import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../controllers/shadow_intro_controller.dart';
 import 'widgets/onboarding_layout.dart';
 
-/// Screen 5: Shadow Introduction.
+/// Screen 5: name the shadow, choose its voice, and see what it may do under
+/// the default policy (FEAT-002, FEAT-013, Flow 1).
 ///
-/// The preview sits beside the tone choice, and the name card illustration sits
-/// above the name field (FEAT-002, FEAT-013, Screen 5).
+/// The shadow preview and the tone choice own the screen. On the tablet class
+/// they sit side by side; on mobile the preview follows the tones in the same
+/// column. The name card illustration points at the name field above them.
 class ShadowIntroductionScreen extends ConsumerStatefulWidget {
   const ShadowIntroductionScreen({super.key});
 
@@ -25,353 +28,188 @@ class ShadowIntroductionScreen extends ConsumerStatefulWidget {
 
 class _ShadowIntroductionScreenState
     extends ConsumerState<ShadowIntroductionScreen> {
-  late final TextEditingController _name;
-  bool _nameTouched = false;
+  final _name = TextEditingController();
+  final _nameFocus = FocusNode();
+  bool _touched = false;
+  bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController();
     ref.read(shadowIntroControllerProvider.notifier).load();
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final state = ref.watch(shadowIntroControllerProvider);
-    final online = ref.watch(isOnlineProvider) != false;
-    final name = _name.text.trim();
-    final nameLength = _name.text.characters.length;
-    final nameTooLong = nameLength > 40;
-    final nameValid = name.isNotEmpty && !nameTooLong;
-    final busy = state.saving;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final online = ref.watch(isOnlineProvider) ?? true;
+    final wide = MediaQuery.sizeOf(context).width >= UmbraBreakpoints.tabletMin;
 
-    ref.listen(shadowIntroControllerProvider, (previous, next) {
-      if (_name.text.isEmpty && next.name.isNotEmpty) {
-        _name.text = next.name;
-      }
-      if (next.saved) {
+    final state = ref.watch(shadowIntroControllerProvider);
+
+    ref.listen<ShadowIntroState>(shadowIntroControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (next.saved && !_navigated) {
+        _navigated = true;
         context.go(AppRoute.home.path);
+      }
+      if (next.name != _name.text && !_nameFocus.hasFocus) {
+        _name.text = next.name;
       }
     });
 
-    return OnboardingScaffold(
-      title: l10n.shadowTitle,
-      maxWidth: tokens.spacing.space8 * 14,
-      onBack: () => context.go(AppRoute.profile.path),
+    final count = _name.text.runes.length;
+    final tooLong = count > 40;
+    final empty = _name.text.trim().isEmpty;
+    final nameError = tooLong
+        ? l10n.shadowNameTooLong
+        : (_touched && empty ? l10n.shadowNameRequired : null);
+    final saving = state.saving;
+    final canSave = !empty && !tooLong && !saving && online;
+
+    void save() {
+      ref.read(shadowIntroControllerProvider.notifier).save(name: _name.text);
+    }
+
+    final tones = <({String value, String label, String body})>[
+      (value: 'plain', label: l10n.tonePlain, body: l10n.tonePlainBody),
+      (value: 'warm', label: l10n.toneWarm, body: l10n.toneWarmBody),
+      (value: 'formal', label: l10n.toneFormal, body: l10n.toneFormalBody),
+    ];
+
+    final toneColumn = OnboardingFieldGroup(
+      label: l10n.toneLabel,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!online) ...[
-            const OnboardingOfflineNotice(),
-            SizedBox(height: tokens.spacing.space5),
+          for (var index = 0; index < tones.length; index++) ...[
+            if (index > 0) SizedBox(height: spacing.space2),
+            _ToneChoice(
+              label: tones[index].label,
+              body: tones[index].body,
+              selected: state.tone == tones[index].value,
+              onTap: saving
+                  ? null
+                  : () => ref
+                        .read(shadowIntroControllerProvider.notifier)
+                        .setTone(tones[index].value),
+            ),
           ],
-          OnboardingHeading(
-            headline: l10n.shadowHeadline,
+        ],
+      ),
+    );
+
+    final previewCard = _ShadowPreviewCard(
+      state: state.preview,
+      tone: state.tone,
+      saving: saving,
+      onRetry: () =>
+          ref.read(shadowIntroControllerProvider.notifier).retryPreview(),
+    );
+
+    final asset = Theme.of(context).brightness == Brightness.dark
+        ? 'assets/name-card/dark.svg'
+        : 'assets/name-card/master.svg';
+
+    return OnboardingLayout(
+      maxWidth: spacing.space8 * 12,
+      appBar: UmbraAppBar(
+        title: l10n.shadowTitle,
+        leading: OnboardingBackButton(fallbackPath: AppRoute.profile.path),
+      ),
+      footer: UmbraButton(
+        label: saving ? l10n.shadowSavingLabel : l10n.shadowContinue,
+        expand: true,
+        loading: saving,
+        onPressed: canSave ? save : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: spacing.space8 * 2,
+            width: double.infinity,
+            child: SvgPicture.asset(
+              asset,
+              fit: BoxFit.contain,
+              semanticsLabel: l10n.shadowCardSemantics,
+            ),
+          ),
+          SizedBox(height: spacing.space5),
+          OnboardingStepHeader(
+            title: l10n.shadowHeadline,
             body: l10n.shadowBody,
           ),
-          SizedBox(height: tokens.spacing.space5),
+          SizedBox(height: spacing.space6),
+          UmbraField(
+            controller: _name,
+            focusNode: _nameFocus,
+            label: l10n.shadowNameLabel,
+            hint: l10n.shadowNameHint,
+            errorText: nameError,
+            enabled: !saving,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(() => _touched = true),
+          ),
+          SizedBox(height: spacing.space1),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              l10n.shadowNameCounter(count),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
           if (state.settingsUnavailable) ...[
-            OnboardingNotice(
+            SizedBox(height: spacing.space4),
+            UmbraInlineNotice(
               message: l10n.shadowSettingsFailed,
-              icon: Icons.cloud_off_outlined,
-            ),
-            SizedBox(height: tokens.spacing.space4),
-          ],
-          _ShadowBody(
-            state: state,
-            nameController: _name,
-            nameLength: nameLength,
-            nameTooLong: nameTooLong,
-            showNameError: _nameTouched && !nameValid,
-            onNameChanged: (value) {
-              ref.read(shadowIntroControllerProvider.notifier).setName(value);
-              setState(() => _nameTouched = true);
-            },
-            onToneChanged: (tone) {
-              if (tone != null) {
-                ref.read(shadowIntroControllerProvider.notifier).setTone(tone);
-              }
-            },
-            onRetryPreview: () =>
-                ref.read(shadowIntroControllerProvider.notifier).retryPreview(),
-          ),
-          if (state.failure != null) ...[
-            SizedBox(height: tokens.spacing.space4),
-            OnboardingError(
-              message: state.failure?.detail ?? l10n.shadowSaveFailed,
-              onRetry: busy ? null : _save,
-            ),
-          ] else if (state.error != null) ...[
-            SizedBox(height: tokens.spacing.space4),
-            OnboardingError(
-              message: l10n.shadowSaveFailed,
-              onRetry: busy ? null : _save,
+              tone: UmbraNoticeTone.warning,
+              liveRegion: true,
             ),
           ],
-          SizedBox(height: tokens.spacing.space6),
-          OnboardingPrimaryButton(
-            label: l10n.shadowContinue,
-            busy: busy,
-            busyLabel: l10n.shadowSavingLabel,
-            onPressed: !online || !nameValid || state.loadingShadow
-                ? null
-                : _save,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _save() {
-    final name = _name.text.trim();
-    if (name.isEmpty || _name.text.characters.length > 40) {
-      setState(() => _nameTouched = true);
-      return;
-    }
-    ref.read(shadowIntroControllerProvider.notifier).save(name: name);
-  }
-}
-
-class _ShadowBody extends StatelessWidget {
-  const _ShadowBody({
-    required this.state,
-    required this.nameController,
-    required this.nameLength,
-    required this.nameTooLong,
-    required this.showNameError,
-    required this.onNameChanged,
-    required this.onToneChanged,
-    required this.onRetryPreview,
-  });
-
-  final ShadowIntroState state;
-  final TextEditingController nameController;
-  final int nameLength;
-  final bool nameTooLong;
-  final bool showNameError;
-  final ValueChanged<String> onNameChanged;
-  final ValueChanged<String?> onToneChanged;
-  final VoidCallback onRetryPreview;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = umbraDeviceClassForWidth(width) == UmbraDeviceClass.mobile;
-
-    final illustration = _NameCard(compact: compact);
-    final name = _NameFieldCard(
-      state: state,
-      nameController: nameController,
-      nameLength: nameLength,
-      nameTooLong: nameTooLong,
-      showNameError: showNameError,
-      onNameChanged: onNameChanged,
-    );
-    final tone = _ToneCard(state: state, onToneChanged: onToneChanged);
-    final preview = _PreviewCard(state: state, onRetry: onRetryPreview);
-
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          illustration,
-          SizedBox(height: tokens.spacing.space5),
-          name,
-          SizedBox(height: tokens.spacing.space5),
-          tone,
-          SizedBox(height: tokens.spacing.space5),
-          preview,
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: illustration),
-            SizedBox(width: tokens.spacing.space5),
-            Expanded(flex: 4, child: name),
-          ],
-        ),
-        SizedBox(height: tokens.spacing.space5),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: tone),
-            SizedBox(width: tokens.spacing.space5),
-            Expanded(flex: 4, child: preview),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _NameCard extends StatelessWidget {
-  const _NameCard({required this.compact});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final image = Semantics(
-      image: true,
-      label: l10n.shadowCardSemantics,
-      child: AspectRatio(
-        aspectRatio: 4 / 3,
-        child: Image.asset(
-          'assets/name-card/master.png',
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-        ),
-      ),
-    );
-    final clipped = ClipRRect(
-      borderRadius: BorderRadius.circular(UmbraRadii.lg),
-      child: image,
-    );
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: tokens.spacing.space8 * (compact ? 3 : 3.75),
-        ),
-        child: clipped,
-      ),
-    );
-  }
-}
-
-class _NameFieldCard extends StatelessWidget {
-  const _NameFieldCard({
-    required this.state,
-    required this.nameController,
-    required this.nameLength,
-    required this.nameTooLong,
-    required this.showNameError,
-    required this.onNameChanged,
-  });
-
-  final ShadowIntroState state;
-  final TextEditingController nameController;
-  final int nameLength;
-  final bool nameTooLong;
-  final bool showNameError;
-  final ValueChanged<String> onNameChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-
-    return OnboardingCard(
-      child: OnboardingField(
-        label: l10n.shadowNameLabel,
-        error: showNameError
-            ? (nameTooLong ? l10n.shadowNameTooLong : l10n.shadowNameRequired)
-            : null,
-        helper: nameLength >= 30 && !nameTooLong
-            ? l10n.shadowNameCounter(nameLength)
-            : null,
-        trailing: nameLength > 40
-            ? Text(
-                l10n.shadowNameCounter(nameLength),
-                style: tokens.typography.caption.copyWith(
-                  color: colors.crimson700,
-                ),
-              )
-            : null,
-        child: TextField(
-          controller: nameController,
-          enabled: !state.saving,
-          textInputAction: TextInputAction.done,
-          maxLines: 1,
-          decoration: InputDecoration(hintText: l10n.shadowNameHint),
-          onChanged: onNameChanged,
-        ),
-      ),
-    );
-  }
-}
-
-class _ToneCard extends StatelessWidget {
-  const _ToneCard({required this.state, required this.onToneChanged});
-
-  final ShadowIntroState state;
-  final ValueChanged<String?> onToneChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-
-    return OnboardingCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.toneLabel,
-            style: tokens.typography.label.copyWith(color: colors.textPrimary),
-          ),
-          SizedBox(height: tokens.spacing.space2),
-          RadioGroup<String>(
-            groupValue: state.tone,
-            onChanged: onToneChanged,
-            child: Row(
+          SizedBox(height: spacing.space6),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _ToneChoice(
-                    value: 'plain',
-                    title: l10n.tonePlain,
-                    selected: state.tone == 'plain',
-                    enabled: !state.saving,
-                  ),
-                ),
-                Expanded(
-                  child: _ToneChoice(
-                    value: 'warm',
-                    title: l10n.toneWarm,
-                    selected: state.tone == 'warm',
-                    enabled: !state.saving,
-                  ),
-                ),
-                Expanded(
-                  child: _ToneChoice(
-                    value: 'formal',
-                    title: l10n.toneFormal,
-                    selected: state.tone == 'formal',
-                    enabled: !state.saving,
-                  ),
-                ),
+                Expanded(child: toneColumn),
+                SizedBox(width: spacing.space5),
+                Expanded(child: previewCard),
               ],
-            ),
+            )
+          else ...[
+            toneColumn,
+            SizedBox(height: spacing.space5),
+            previewCard,
+          ],
+          SizedBox(height: spacing.space5),
+          UmbraInlineNotice(
+            message: l10n.shadowDefaultRules,
+            tone: UmbraNoticeTone.neutral,
+            icon: Icons.policy_outlined,
           ),
-          SizedBox(height: tokens.spacing.space2),
-          Text(
-            switch (state.tone) {
-              'warm' => l10n.toneWarmBody,
-              'formal' => l10n.toneFormalBody,
-              _ => l10n.tonePlainBody,
-            },
-            style: tokens.typography.caption.copyWith(
-              color: colors.textSecondary,
+          if (state.failure != null || state.error != null) ...[
+            SizedBox(height: spacing.space4),
+            UmbraErrorState(
+              headline: l10n.onboardingGenericError,
+              body: l10n.shadowSaveFailed,
+              retryLabel: l10n.retryLabel,
+              onRetry: canSave ? save : null,
             ),
-          ),
+          ],
+          SizedBox(height: spacing.space2),
         ],
       ),
     );
@@ -380,225 +218,203 @@ class _ToneCard extends StatelessWidget {
 
 class _ToneChoice extends StatelessWidget {
   const _ToneChoice({
-    required this.value,
-    required this.title,
+    required this.label,
+    required this.body,
     required this.selected,
-    required this.enabled,
+    required this.onTap,
   });
 
-  final String value;
-  final String title;
+  final String label;
+  final String body;
   final bool selected;
-  final bool enabled;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    return RadioListTile<String>(
-      value: value,
-      enabled: enabled,
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    return Semantics(
+      button: true,
       selected: selected,
-      selectedTileColor: tokens.colors.dusk100,
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      horizontalTitleGap: 2,
-      minLeadingWidth: 0,
-      title: Text(
-        title,
-        textAlign: TextAlign.center,
-        style: tokens.typography.label.copyWith(
-          color: tokens.colors.textPrimary,
-          fontWeight: FontWeight.w600,
+      child: UmbraSurface(
+        tone: selected ? UmbraSurfaceTone.secondary : UmbraSurfaceTone.canvas,
+        border: true,
+        onTap: onTap,
+        padding: EdgeInsets.all(spacing.space4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              size: sizing.iconMd,
+              color: selected ? colors.dusk700 : colors.textSecondary,
+            ),
+            SizedBox(width: spacing.space3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: type.label.copyWith(color: colors.textPrimary),
+                  ),
+                  SizedBox(height: spacing.space1),
+                  Text(
+                    body,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(UmbraRadii.md),
       ),
     );
   }
 }
 
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({required this.state, required this.onRetry});
+class _ShadowPreviewCard extends StatelessWidget {
+  const _ShadowPreviewCard({
+    required this.state,
+    required this.tone,
+    required this.saving,
+    required this.onRetry,
+  });
 
-  final ShadowIntroState state;
+  final ShadowPreviewState state;
+  final String tone;
+  final bool saving;
   final VoidCallback onRetry;
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-    final preview = state.saving ? const ShadowPreviewLoading() : state.preview;
-
-    return OnboardingCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.previewLabel,
-                  style: tokens.typography.label.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-              Flexible(
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: tokens.spacing.space2,
-                  runSpacing: tokens.spacing.space1,
-                  children: [
-                    if (state.name.trim().isNotEmpty)
-                      UmbraStatusBadge(
-                        label: state.name.trim(),
-                        tone: UmbraBadgeTone.warning,
-                      ),
-                    UmbraStatusBadge(
-                      label: l10n.previewAgentLabel,
-                      tone: UmbraBadgeTone.accent,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: tokens.spacing.space4),
-          switch (preview) {
-            ShadowPreviewLoading() => _PreviewSkeleton(
-              label: l10n.previewLoadingLabel,
-            ),
-            ShadowPreviewReady(:final text, :final generated) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    text,
-                    style: tokens.typography.bodyLg.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-                if (!generated) ...[
-                  SizedBox(height: tokens.spacing.space3),
-                  _NotGeneratedNote(message: l10n.previewNotGenerated),
-                ],
-              ],
-            ),
-            ShadowPreviewUnavailable(:final tone) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _fallback(l10n, tone),
-                    style: tokens.typography.bodyLg.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-                SizedBox(height: tokens.spacing.space3),
-                _NotGeneratedNote(message: l10n.previewNotGenerated),
-                TextButton(
-                  onPressed: onRetry,
-                  style: TextButton.styleFrom(
-                    minimumSize: Size(0, tokens.sizing.buttonHeight),
-                  ),
-                  child: Text(l10n.retryLabel),
-                ),
-              ],
-            ),
-          },
-          SizedBox(height: tokens.spacing.space4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                size: tokens.sizing.iconSm,
-                color: colors.textSecondary,
-              ),
-              SizedBox(width: tokens.spacing.space2),
-              Expanded(
-                child: Text(
-                  l10n.shadowDefaultRules,
-                  style: tokens.typography.caption.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _fallback(AppLocalizations l10n, String tone) {
+  String _fallback(AppLocalizations l10n) {
     return switch (tone) {
       'warm' => l10n.previewWarmFallback,
       'formal' => l10n.previewFormalFallback,
       _ => l10n.previewPlainFallback,
     };
   }
-}
-
-class _PreviewSkeleton extends StatelessWidget {
-  const _PreviewSkeleton({required this.label});
-
-  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    return Semantics(
-      label: label,
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+
+    final skeleton = Semantics(
+      label: l10n.previewLoadingLabel,
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            UmbraSkeleton(height: spacing.space3),
+            SizedBox(height: spacing.space2),
+            UmbraSkeleton(height: spacing.space3),
+            SizedBox(height: spacing.space2),
+            FractionallySizedBox(
+              widthFactor: 0.6,
+              alignment: Alignment.centerLeft,
+              child: UmbraSkeleton(height: spacing.space3),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final Widget body;
+    if (saving) {
+      body = skeleton;
+    } else {
+      body = switch (state) {
+        ShadowPreviewLoading() => skeleton,
+        ShadowPreviewReady(:final text, :final generated) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: type.bodyLg.copyWith(color: colors.textPrimary)),
+            if (!generated) ...[
+              SizedBox(height: spacing.space3),
+              _PreviewNote(message: l10n.previewNotGenerated),
+            ],
+          ],
+        ),
+        ShadowPreviewUnavailable() => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _fallback(l10n),
+              style: type.bodyLg.copyWith(color: colors.textPrimary),
+            ),
+            SizedBox(height: spacing.space3),
+            _PreviewNote(message: l10n.previewNotGenerated),
+            SizedBox(height: spacing.space3),
+            UmbraButton(
+              label: l10n.retryLabel,
+              variant: UmbraButtonVariant.secondary,
+              onPressed: onRetry,
+            ),
+          ],
+        ),
+      };
+    }
+
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      border: true,
+      padding: EdgeInsets.all(spacing.space4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          UmbraSkeletonBox(height: tokens.spacing.space4),
-          SizedBox(height: tokens.spacing.space2),
-          UmbraSkeletonBox(height: tokens.spacing.space4),
-          SizedBox(height: tokens.spacing.space2),
-          FractionallySizedBox(
-            widthFactor: 0.65,
-            child: UmbraSkeletonBox(height: tokens.spacing.space4),
+          Row(
+            children: [
+              Text(
+                l10n.previewLabel,
+                style: type.label.copyWith(color: colors.textSecondary),
+              ),
+              const Spacer(),
+              UmbraBadge(
+                label: l10n.previewAgentLabel,
+                tone: UmbraBadgeTone.info,
+              ),
+            ],
           ),
+          SizedBox(height: spacing.space3),
+          body,
         ],
       ),
     );
   }
 }
 
-class _NotGeneratedNote extends StatelessWidget {
-  const _NotGeneratedNote({required this.message});
+class _PreviewNote extends StatelessWidget {
+  const _PreviewNote({required this.message});
 
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final colors = tokens.colors;
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
           Icons.info_outline,
-          size: tokens.sizing.iconSm,
+          size: sizing.iconSm,
           color: colors.textSecondary,
         ),
-        SizedBox(width: tokens.spacing.space2),
+        SizedBox(width: spacing.space2),
         Expanded(
           child: Text(
             message,
-            style: tokens.typography.caption.copyWith(
-              color: colors.textSecondary,
-            ),
+            style: type.caption.copyWith(color: colors.textSecondary),
           ),
         ),
       ],

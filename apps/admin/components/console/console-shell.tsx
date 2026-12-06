@@ -1,77 +1,125 @@
 import type { ReactNode } from "react";
 
-import { signOutStaffAction } from "../../app/actions/sign-in";
-import { cx } from "../../lib/cn";
+import type { Capability } from "../../lib/server/authorize";
 import { roleLabel } from "../../lib/server/authorize";
-import type { StaffIdentity } from "../../lib/server/session";
-
-import { Button } from "../ui";
+import type { StaffRole } from "../../lib/server/session-cookie";
+import { Icon } from "../ui/icon";
+import { BrandMark } from "./brand-mark";
+import { ConsoleBreadcrumb } from "./console-breadcrumb";
+import { ConsoleNav } from "./console-nav";
 
 export interface ConsoleShellProps {
-  staff: StaffIdentity;
+  displayName: string;
+  role: StaffRole;
+  capabilities: readonly Capability[];
+  signOut: () => void | Promise<void>;
   children: ReactNode;
 }
 
+function initialsFor(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/u).filter(Boolean);
+  const initials = parts.slice(0, 2).map((part) => part.charAt(0).toUpperCase());
+  return initials.join("") || "?";
+}
+
 /**
- * Chrome for authenticated staff routes (FEAT-014).
- *
- * The staff banner states the signed-in role once. A Support view omits every
- * control it cannot execute and states the role boundary here rather than
- * rendering disabled enforcement buttons. The queue and audit navigation arrive
- * with their screens; this slice ships case detail only.
+ * The staff shell for Screens 20-22: a dusk spine carrying the desk, its two
+ * destinations, and the reviewer's identity, beside a paper workspace. The
+ * split is an icon rail on tablet and a labelled sidebar on desktop; the role
+ * boundary is a slim statement in the workspace, not a full-width banner.
  */
-export function ConsoleShell({ staff, children }: ConsoleShellProps) {
-  const role = roleLabel(staff.role);
-  const support = staff.role === "support";
+export function ConsoleShell({
+  displayName,
+  role,
+  capabilities,
+  signOut,
+  children,
+}: ConsoleShellProps) {
+  const canEnforce = capabilities.includes("resolve_case");
+  const canReadAudit = capabilities.includes("read_case");
+  const boundary = canEnforce
+    ? "Trust & Safety access. Every decision is audited with your name, role, and reason."
+    : "Support access. You can read every case in your region; suspension and hold decisions need a Trust & Safety role.";
 
   return (
-    <div className="min-h-svh bg-surface text-text-primary">
+    <div className="grid min-h-svh grid-cols-[auto_minmax(0,1fr)] bg-surface">
       <a
-        href="#admin-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-label focus:text-text-primary focus:shadow-2"
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-3 focus:text-label focus:text-text-primary focus:shadow-2"
       >
-        Skip to the case
+        Skip to content
       </a>
 
-      <header
-        className={cx(
-          "border-b border-border bg-surface-secondary",
-          support ? "border-l-4 border-l-clay-500" : "border-l-4 border-l-dusk-500",
-        )}
-      >
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4 tablet:px-8">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span className="font-display text-heading-1">Umbra</span>
-            <span className="font-mono text-caption text-text-secondary">Staff console</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex flex-col items-end">
-              <span className="font-body text-label font-medium text-text-primary">
-                {staff.displayName}
+      <aside className="sticky top-0 flex h-svh w-18 flex-col justify-between border-r border-dusk-700 bg-dusk-900 text-dusk-100 dark:border-dusk-300 dark:bg-dusk-100 dark:text-dusk-900 desktop:w-58">
+        <div className="flex flex-col gap-5 px-2 pb-6 pt-3 desktop:px-4 desktop:pt-4">
+          <a
+            href="/admin"
+            aria-label="Umbra staff console"
+            className="flex min-h-button-height items-center justify-center gap-3 desktop:justify-start"
+          >
+            <BrandMark size="lg" />
+            <span className="hidden min-w-0 flex-col desktop:flex">
+              <span className="font-display text-heading-2 leading-none">Umbra</span>
+              <span className="mt-1 text-caption text-dusk-300 dark:text-dusk-500">
+                Trust &amp; Safety
               </span>
-              <span className="font-body text-caption text-text-secondary">{role}</span>
-            </div>
-            <form action={signOutStaffAction}>
-              <Button type="submit" variant="ghost">
-                Sign out
-              </Button>
-            </form>
-          </div>
+            </span>
+          </a>
+
+          <p className="hidden px-3 font-mono text-caption uppercase tracking-wide text-dusk-300 dark:text-dusk-500 desktop:block">
+            Desk
+          </p>
+
+          <ConsoleNav canReadAudit={canReadAudit} />
         </div>
 
-        {support ? (
-          <div className="border-t border-border bg-clay-100">
-            <p className="mx-auto w-full max-w-5xl px-6 py-2 font-body text-caption text-clay-900 tablet:px-8">
-              Support access is read-only. This view does not offer enforcement decisions.
+        <div className="border-t border-dusk-700 px-2 py-4 dark:border-dusk-300 desktop:px-4">
+          <div className="flex items-center justify-center gap-3 desktop:justify-start">
+            <span className="flex size-icon-lg items-center justify-center rounded-full bg-dusk-700 font-mono text-caption text-dusk-100 dark:bg-dusk-300 dark:text-dusk-900">
+              {initialsFor(displayName)}
+            </span>
+            <span className="hidden min-w-0 flex-col desktop:flex">
+              <span className="truncate text-label">{displayName}</span>
+              <span className="truncate text-caption text-dusk-300 dark:text-dusk-500">
+                {roleLabel(role)}
+              </span>
+            </span>
+          </div>
+
+          <form
+            action={signOut}
+            className="mt-3 flex justify-center desktop:justify-start"
+          >
+            <button
+              type="submit"
+              aria-label="Sign out"
+              title="Sign out"
+              className="inline-flex min-h-button-height items-center gap-2 rounded-sm px-2 text-label text-dusk-300 hover:bg-dusk-700 hover:text-dusk-100 dark:text-dusk-500 dark:hover:bg-dusk-300 dark:hover:text-dusk-900 desktop:px-3"
+            >
+              <Icon name="signout" size="md" />
+              <span className="hidden desktop:inline">Sign out</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-col">
+        <header className="border-b border-border">
+          <div className="flex items-center justify-between gap-4 px-4 py-2 tablet:px-6">
+            <ConsoleBreadcrumb />
+            <p className="shrink-0 font-mono text-caption text-text-secondary">
+              All times UTC
             </p>
           </div>
-        ) : null}
-      </header>
+          <p className="border-t border-border px-4 py-2 text-caption text-text-secondary tablet:px-6">
+            {boundary}
+          </p>
+        </header>
 
-      <main id="admin-main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-6 py-8 tablet:px-8">
-        {children}
-      </main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

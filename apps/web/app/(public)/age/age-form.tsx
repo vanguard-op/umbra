@@ -1,164 +1,165 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-import { Alert, Button, Card } from "../../../components/primitives";
+import { Alert, Button, ButtonLink } from "@/components/primitives";
+import { focusRing } from "@/components/primitives/focus";
+import { cx } from "@/lib/cn";
 
-import { ActionLink } from "../action-link";
 import { getOnboardingCopy } from "../onboarding-copy";
-
-import { submitAgeAttestation } from "./actions";
+import { submitAgeAttestation, type AgeFailureCode } from "./actions";
 
 export interface AgeFormProps {
-  /** A signed-in account without a recorded attestation (Screen 2 Pending account). */
-  pending: boolean;
-  locale?: string;
+  /** A signed-in account whose attestation has not been recorded (Screen 2, Pending account). */
+  readonly pending?: boolean;
+  /** A safe internal route to return to after the attestation succeeds. */
+  readonly next?: string;
 }
 
-function errorCopy(code: string, copy: ReturnType<typeof getOnboardingCopy>): string {
-  switch (code) {
-    case "network":
-      return copy.common.networkError;
-    case "rate_limited":
-      return copy.common.rateLimited;
-    case "unauthenticated":
-      return copy.common.sessionExpired;
-    default:
-      return copy.age.errorBody;
-  }
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+const onlineSnapshot = (): boolean => navigator.onLine;
+const serverSnapshot = (): boolean => true;
+
+function withNext(destination: string, next: string | undefined): string {
+  if (next === undefined) return destination;
+  return `${destination}?next=${encodeURIComponent(next)}`;
 }
 
 /**
- * Age Attestation form (Screen 2, FEAT-001, EVT-002).
+ * Screen 2's confirmation control (FEAT-001, Flow 1).
  *
- * The confirmation starts unchecked and Continue stays disabled until it is ticked. A false
- * statement is sent to the gateway so the age floor is recorded rather than guessed locally; the
- * screen then shows the declared "Under age" notice with no way forward.
+ * An empty statement keeps Continue disabled; a false statement replaces the form with the age
+ * floor, which has no forward action. Every failed write keeps the checked statement and offers a
+ * retry, and the offline state disables the write with its reason instead of silently doing
+ * nothing.
  */
-export function AgeForm({ pending, locale }: AgeFormProps) {
-  const copy = getOnboardingCopy(locale);
+export function AgeForm({ pending = false, next }: AgeFormProps) {
+  const copy = getOnboardingCopy();
   const router = useRouter();
-  const [checked, setChecked] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const online = useSyncExternalStore(subscribe, onlineSnapshot, serverSnapshot);
+  const [confirmed, setConfirmed] = useState(false);
   const [underAge, setUnderAge] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (isAdult: boolean) => {
-    setSubmitting(true);
-    setError(null);
-    try {
-      const outcome = await submitAgeAttestation(isAdult);
-      if (outcome.ok) {
-        router.push(outcome.destination);
-        router.refresh();
-        return;
-      }
-      if (outcome.code === "under_age") {
-        setUnderAge(true);
-        return;
-      }
-      setError(errorCopy(outcome.code, copy));
-    } catch {
-      setError(copy.age.errorBody);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<AgeFailureCode | null>(null);
 
   if (underAge) {
     return (
-      <Card className="flex flex-col items-start gap-4">
-        <h2 className="font-display text-heading-1 text-text-primary">
-          {copy.age.underAgeTitle}
-        </h2>
-        <p className="text-body text-text-secondary">{copy.age.underAgeBody}</p>
-        <ActionLink href="/welcome?ageFloor=1" variant="secondary">
-          {copy.age.underAgeBack}
-        </ActionLink>
-      </Card>
+      <div className="flex flex-col gap-5">
+        <Alert tone="warning" title={copy.age.underAgeTitle}>
+          {copy.age.underAgeBody}
+        </Alert>
+        <div>
+          <ButtonLink href="/welcome?under_age=1" variant="outline">
+            {copy.age.underAgeBack}
+          </ButtonLink>
+        </div>
+      </div>
     );
   }
 
-  return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6 tablet:max-w-2xl desktop:max-w-5xl desktop:grid-cols-3 desktop:items-start desktop:gap-8">
-      <div className="flex flex-col gap-4 desktop:col-span-2">
-        <h1 className="text-balance font-display text-display-2 text-text-primary">
-          {pending ? copy.age.pendingTitle : copy.age.title}
-        </h1>
-        <p className="max-w-prose text-pretty text-body-lg text-text-secondary">
-          {pending ? copy.age.pendingBody : copy.age.lede}
-        </p>
+  const submit = async () => {
+    if (!confirmed || busy || !online) return;
+    setBusy(true);
+    setFailure(null);
+    const outcome = await submitAgeAttestation(true);
+    setBusy(false);
+    if (outcome.ok) {
+      // A pending account finishes here and returns to the route it was blocked from; a public
+      // visitor carries the same target into Create Account and then through onboarding.
+      router.push(pending && next !== undefined ? next : withNext(outcome.destination, next));
+      return;
+    }
+    setFailure(outcome.code);
+    if (outcome.code === "under_age") setUnderAge(true);
+  };
 
-        <div className="mt-2 border-t border-border pt-5">
-          <h2 className="font-display text-heading-2 text-text-primary">{copy.age.whyTitle}</h2>
-          <p className="mt-2 max-w-prose text-body text-text-secondary">{copy.age.whyBody}</p>
-        </div>
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <div className="flex flex-col gap-2 border-l-2 border-dusk-300 pl-4">
+        <h2 className="text-heading-2 text-text-primary">{copy.age.whyTitle}</h2>
+        <p className="text-body text-text-secondary">{copy.age.whyBody}</p>
       </div>
 
-      <Card className="flex flex-col gap-5 desktop:col-span-1">
-        {error === null ? null : (
-          <Alert
-            tone="danger"
-            title={copy.age.errorTitle}
-            action={
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    void submit(checked);
-                  }}
-                  loading={submitting}
-                >
-                  {copy.common.retry}
-                </Button>
-                <a
-                  href="mailto:support@umbra.app"
-                  className="font-body text-label text-text-secondary underline underline-offset-2 hover:text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
-                >
-                  {copy.common.support}
-                </a>
-              </div>
-            }
-          >
-            {error}
-          </Alert>
+      <label
+        className={cx(
+          "flex min-h-button-height cursor-pointer items-start gap-3 rounded-md border border-border bg-surface p-4 transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-secondary",
+          focusRing,
         )}
+      >
+        <input
+          type="checkbox"
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+          className={cx("mt-1 size-5 shrink-0 rounded-sm accent-dusk-700", focusRing)}
+        />
+        <span className="text-body text-text-primary">{copy.age.confirmation}</span>
+      </label>
 
-        <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-border p-3 hover:bg-surface-secondary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-dusk-500">
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={submitting}
-            onChange={(event) => setChecked(event.target.checked)}
-            className="mt-1 size-5 shrink-0 accent-dusk-700"
-          />
-          <span className="text-body text-text-primary">{copy.age.confirmation}</span>
-        </label>
+      {failure === null ? null : (
+        <Alert
+          tone="error"
+          title={copy.age.errorTitle}
+          action={
+            <Button variant="outline" onClick={() => void submit()} disabled={busy || !online}>
+              {copy.common.retry}
+            </Button>
+          }
+        >
+          {failure === "network" ? copy.common.networkError : copy.age.errorBody}
+        </Alert>
+      )}
 
-        <div className="flex flex-col gap-3">
-          <Button
-            onClick={() => {
-              void submit(true);
-            }}
-            loading={submitting}
-            disabled={!checked}
-            fullWidth
+      {failure === null ? null : (
+        <p className="text-caption text-text-secondary">
+          <a
+            href="mailto:support@umbra.app"
+            className="text-text-secondary underline underline-offset-2 hover:text-text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dusk-500"
           >
-            {copy.age.continue}
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              void submit(false);
-            }}
-            disabled={submitting}
-            fullWidth
-          >
-            {copy.age.underAgeAction}
-          </Button>
-        </div>
-      </Card>
-    </div>
+            {copy.common.support}
+          </a>
+        </p>
+      )}
+
+      {online ? null : (
+        <Alert tone="info" title={copy.welcome.offlineTitle}>
+          {copy.welcome.offlineBody}
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-3 tablet:flex-row-reverse tablet:justify-end">
+        <Button
+          type="submit"
+          isPending={busy}
+          disabled={!confirmed || !online}
+          className="w-full tablet:w-auto"
+        >
+          {copy.age.continue}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setUnderAge(true)}
+          className="w-full tablet:w-auto"
+        >
+          {copy.age.underAgeAction}
+        </Button>
+      </div>
+    </form>
   );
 }

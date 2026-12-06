@@ -23,6 +23,9 @@ ACTION_CLEAR_REPORT_HOLD = "clear_report_hold"
 ACTION_SUSPEND_SHADOW = "suspend_shadow"
 ACTION_SUSPEND_USER = "suspend_user"
 
+# C-002 exportCap: the JSON audit export returns at most 10,000 rows.
+EXPORT_LIMIT = 10_000
+
 _SUSPENSION_TARGETS = frozenset({AuditTargetType.SHADOW, AuditTargetType.USER})
 
 
@@ -106,11 +109,31 @@ async def query_events(session: AsyncSession, query: AuditQuery) -> AuditEventPa
     )
 
 
+async def export_events(
+    session: AsyncSession, query: AuditQuery
+) -> tuple[list[AuditEventRead], bool]:
+    """Read the filtered audit range up to the export cap, newest first.
+
+    ``truncated`` is true when the range holds more rows than the cap. The
+    export never pages, so no cursor is applied.
+    """
+    rows: Sequence[AuditEvent] = await repository.list_export(
+        session, query, limit=EXPORT_LIMIT
+    )
+    truncated = len(rows) > EXPORT_LIMIT
+    return (
+        [AuditEventRead.model_validate(row) for row in rows[:EXPORT_LIMIT]],
+        truncated,
+    )
+
+
 __all__ = [
     "ACTION_CLEAR_REPORT_HOLD",
     "ACTION_SUSPEND_SHADOW",
     "ACTION_SUSPEND_USER",
+    "EXPORT_LIMIT",
     "AuditActionError",
+    "export_events",
     "query_events",
     "record",
     "record_hold_clearance",

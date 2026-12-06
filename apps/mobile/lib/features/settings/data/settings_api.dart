@@ -1,8 +1,10 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_failure.dart';
 import '../../../core/api/api_models.dart';
+import 'settings_models.dart';
 
-/// The Screen 18 Phase 1 slice of C-001: the owner profile read and the
-/// display-name, locale, and time-zone update (FEAT-001, FEAT-012).
+/// The Screen 18 slice of C-001: the owner profile, the notification
+/// preference, and the owner's registered passkeys (FEAT-001, FEAT-012).
 class SettingsApi {
   const SettingsApi(this._client);
 
@@ -30,5 +32,78 @@ class SettingsApi {
       },
     );
     return User.fromJson(decoded);
+  }
+
+  /// Reads the owner's digest and quiet-hours preference
+  /// (`GET /v1/notification-preference`).
+  ///
+  /// A 404 is the contract's "no preference saved" answer, so it returns null
+  /// and the caller renders the declared defaults; every other failure is
+  /// rethrown as its typed [ApiException].
+  Future<NotificationPreference?> getNotificationPreference() async {
+    try {
+      final decoded = await _client.getJson('/v1/notification-preference');
+      return _parsePreference(decoded);
+    } on ApiException catch (error) {
+      if (error.failure is NotFoundFailure) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Creates or replaces the owner's preference
+  /// (`PUT /v1/notification-preference`).
+  Future<NotificationPreference> putNotificationPreference({
+    required int digestHour,
+    required String channels,
+    String? quietStart,
+    String? quietEnd,
+  }) async {
+    final decoded = await _client.send(
+      method: 'PUT',
+      path: '/v1/notification-preference',
+      body: {
+        'digestHour': digestHour,
+        'channels': channels,
+        'quietStart': ?quietStart,
+        'quietEnd': ?quietEnd,
+      },
+    );
+    return _parsePreference(asObjectMap(decoded));
+  }
+
+  /// Lists the owner's registered passkeys (`GET /v1/users/me/passkeys`).
+  Future<PasskeyCredentialPage> listPasskeys({
+    String? cursor,
+    int? limit,
+  }) async {
+    final decoded = await _client.getJson(
+      '/v1/users/me/passkeys',
+      query: {'cursor': ?cursor, 'limit': ?limit?.toString()},
+    );
+    try {
+      return PasskeyCredentialPage.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
+  /// Removes one registered passkey (`DELETE /v1/users/me/passkeys/{id}`).
+  ///
+  /// The contract answers 204 with no body; the client reports success by
+  /// returning normally.
+  Future<void> removePasskey(String passkeyId) {
+    return _client.delete(
+      '/v1/users/me/passkeys/${Uri.encodeComponent(passkeyId)}',
+    );
+  }
+
+  NotificationPreference _parsePreference(Map<String, Object?> decoded) {
+    try {
+      return NotificationPreference.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
   }
 }

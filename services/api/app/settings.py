@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = Field(default=30, ge=1, le=30)
     idempotency_ttl_seconds: int = Field(default=86_400, ge=60)
 
+    # Android passkey association. The API serves the Digital Asset Links file
+    # at the WebAuthn RP ID domain; without it Play Services refuses to create
+    # a passkey for a native app. Both values are optional so a web-only
+    # deployment does not need them.
+    android_assetlink_package: str | None = Field(default=None, min_length=1, max_length=255)
+    android_assetlink_sha256: str | None = Field(default=None, min_length=1, max_length=255)
+
     @field_validator("database_url")
     @classmethod
     def _validate_database_url(cls, value: SecretStr) -> SecretStr:

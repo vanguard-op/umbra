@@ -5,196 +5,109 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/app_route.dart';
 import '../../../app/router/router_guard.dart';
 import '../../../app/theme/umbra_theme.dart';
-import '../../../core/connectivity/connectivity_monitor.dart';
+import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../theme/generated/umbra_tokens.dart';
 import 'widgets/onboarding_layout.dart';
 
-/// Screen 1: Welcome.
+/// Screen 1: the signed-out entry (FEAT-001, Flow 1).
 ///
-/// The Umbra mark and the one line that explains what a shadow does own the
-/// first view; the two entry actions stay quieter (FEAT-001, Flow 1).
+/// The mark and the one-line promise own the first view; the two entry
+/// actions sit below them and stay quieter. The declared Offline state shows
+/// the static screen with a connection notice, and the Error state shows the
+/// inline message a failed return path produces.
 class WelcomeScreen extends ConsumerWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.unresolvedLink = false});
+
+  /// Renders the Screen 1 Error state when an inbound deep link could not be
+  /// resolved to a destination. The router's unmatched-route fallback still
+  /// owns links that match no screen at all.
+  final bool unresolvedLink;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final tokens = context.umbra;
-    final online = ref.watch(isOnlineProvider) != false;
-    final from = GoRouterState.of(context).uri.queryParameters['from'];
-    final returnPath = safeReturnPath(from);
-    final showLinkError = from != null && from.isNotEmpty && returnPath == null;
-    final width = MediaQuery.sizeOf(context).width;
-    final deviceClass = umbraDeviceClassForWidth(width);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
 
-    final content = _WelcomeContent(
-      l10n: l10n,
-      online: online,
-      showLinkError: showLinkError,
-      onCreateAccount: online
-          ? () => context.go(_withFrom(AppRoute.age.path, returnPath))
-          : null,
-      onSignIn: online
-          ? () => context.go(
-              _withFrom('${AppRoute.signUp.path}?mode=sign-in', returnPath),
-            )
-          : null,
-      onStartAgain: () => context.go(AppRoute.welcome.path),
-    );
+    // A return path that fails the guard's internal-path check is the deep
+    // link this screen reports as unresolved.
+    final routeState = GoRouterState.of(context);
+    final returnPath = routeState.uri.queryParameters['from'];
+    final showError =
+        unresolvedLink ||
+        routeState.error != null ||
+        (returnPath != null && safeReturnPath(returnPath) == null);
 
-    if (deviceClass == UmbraDeviceClass.mobile) {
-      return OnboardingScaffold(
-        showBack: false,
-        maxWidth: tokens.spacing.space8 * 8,
-        child: Column(
-          children: [
-            SizedBox(height: tokens.spacing.space7),
-            const BrandMarkPlate(),
-            SizedBox(height: tokens.spacing.space6),
-            content,
-            SizedBox(height: tokens.spacing.space7),
-          ],
-        ),
-      );
-    }
-
-    return OnboardingScaffold(
-      showBack: false,
-      maxWidth: tokens.spacing.space8 * 15,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+    return OnboardingLayout(
+      maxWidth: spacing.space8 * 10,
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: 5,
-            child: Center(
-              child: BrandMarkPlate(
-                size: deviceClass == UmbraDeviceClass.desktop
-                    ? tokens.spacing.space8 * 3.75
-                    : tokens.spacing.space8 * 3,
-              ),
-            ),
+          UmbraButton(
+            label: l10n.welcomeCreateAccount,
+            expand: true,
+            onPressed: () => context.push(AppRoute.age.path),
           ),
-          SizedBox(width: tokens.spacing.space8),
-          Expanded(flex: 4, child: content),
+          SizedBox(height: spacing.space2),
+          UmbraButton(
+            label: l10n.welcomeSignIn,
+            variant: UmbraButtonVariant.ghost,
+            expand: true,
+            onPressed: () =>
+                context.push('${AppRoute.signUp.path}?mode=sign-in'),
+          ),
+          SizedBox(height: spacing.space4),
+          Text(
+            l10n.welcomePrivacyNote,
+            textAlign: TextAlign.center,
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
         ],
       ),
-    );
-  }
-
-  String _withFrom(String path, String? from) {
-    if (from == null) {
-      return path;
-    }
-    final separator = path.contains('?') ? '&' : '?';
-    return '$path${separator}from=${Uri.encodeQueryComponent(from)}';
-  }
-}
-
-class _WelcomeContent extends StatelessWidget {
-  const _WelcomeContent({
-    required this.l10n,
-    required this.online,
-    required this.showLinkError,
-    required this.onCreateAccount,
-    required this.onSignIn,
-    required this.onStartAgain,
-  });
-
-  final AppLocalizations l10n;
-  final bool online;
-  final bool showLinkError;
-  final VoidCallback? onCreateAccount;
-  final VoidCallback? onSignIn;
-  final VoidCallback onStartAgain;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.umbra;
-    final colors = tokens.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!online) ...[
-          const OnboardingOfflineNotice(),
-          SizedBox(height: tokens.spacing.space5),
-        ],
-        if (showLinkError) ...[
-          OnboardingError(
-            message: l10n.welcomeErrorHeadline,
-            actionLabel: l10n.welcomeErrorAction,
-            onAction: onStartAgain,
-          ),
-          SizedBox(height: tokens.spacing.space3),
-          Text(
-            l10n.welcomeErrorBody,
-            style: tokens.typography.body.copyWith(color: colors.textSecondary),
-          ),
-          SizedBox(height: tokens.spacing.space6),
-        ],
-        Text(
-          l10n.appName,
-          style: tokens.typography.heading1.copyWith(
-            color: colors.textPrimary,
-            letterSpacing: tokens.spacing.space1 / 2,
-          ),
-        ),
-        SizedBox(height: tokens.spacing.space3),
-        Semantics(
-          header: true,
-          child: Text(
-            l10n.welcomeHeadline,
-            style: tokens.typography.display1.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
-        SizedBox(height: tokens.spacing.space4),
-        Text(
-          l10n.welcomeBody,
-          style: tokens.typography.bodyLg.copyWith(color: colors.textSecondary),
-        ),
-        SizedBox(height: tokens.spacing.space7),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tokens.spacing.space8 * 7),
-          child: OnboardingPrimaryButton(
-            label: l10n.welcomeCreateAccount,
-            onPressed: onCreateAccount,
-          ),
-        ),
-        SizedBox(height: tokens.spacing.space2),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tokens.spacing.space8 * 7),
-          child: TextButton(
-            onPressed: onSignIn,
-            style: TextButton.styleFrom(
-              minimumSize: Size(0, tokens.sizing.buttonHeight),
-            ),
-            child: Text(l10n.welcomeSignIn),
-          ),
-        ),
-        SizedBox(height: tokens.spacing.space6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.people_outline,
-              size: tokens.sizing.iconSm,
-              color: colors.textSecondary,
-            ),
-            SizedBox(width: tokens.spacing.space2),
-            Expanded(
-              child: Text(
-                l10n.welcomePrivacyNote,
-                style: tokens.typography.caption.copyWith(
-                  color: colors.textSecondary,
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: spacing.space7),
+          Column(
+            children: [
+              UmbraBrandMark(
+                size: sizing.iconLg * 4,
+                semanticsLabel: l10n.welcomeBrandSemantics,
               ),
+              SizedBox(height: spacing.space4),
+              Text(
+                l10n.appName,
+                textAlign: TextAlign.center,
+                style: type.display2.copyWith(color: colors.textPrimary),
+              ),
+            ],
+          ),
+          SizedBox(height: spacing.space7),
+          Text(
+            l10n.welcomeHeadline,
+            textAlign: TextAlign.center,
+            style: type.display1.copyWith(color: colors.textPrimary),
+          ),
+          SizedBox(height: spacing.space3),
+          Text(
+            l10n.welcomeBody,
+            textAlign: TextAlign.center,
+            style: type.bodyLg.copyWith(color: colors.textSecondary),
+          ),
+          if (showError) ...[
+            SizedBox(height: spacing.space5),
+            UmbraErrorState(
+              headline: l10n.welcomeErrorHeadline,
+              body: l10n.welcomeErrorBody,
+              retryLabel: l10n.welcomeErrorAction,
+              onRetry: () => context.go(AppRoute.welcome.path),
             ),
           ],
-        ),
-      ],
+          SizedBox(height: spacing.space5),
+        ],
+      ),
     );
   }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://umbra.app/schemas/approval.schema.json",
   "title": "Approval",
-  "description": "One owner decision required before an action may run.",
+  "description": "One owner decision required before an action may run. A purchase approval is single-use and bound to the merchant and amount shown when the owner decided.",
   "type": "object",
   "properties": {
     "id": {
