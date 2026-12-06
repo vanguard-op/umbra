@@ -21,7 +21,23 @@ Future<void> pumpSettingsScreen(
   UmbraDeviceClass deviceClass = UmbraDeviceClass.mobile,
   bool settle = true,
   bool dark = false,
+  Size? size,
+  double textScale = 1,
+  EdgeInsets safeArea = EdgeInsets.zero,
 }) async {
+  if (size != null) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = FakeViewPadding(
+      top: safeArea.top,
+      bottom: safeArea.bottom,
+      left: safeArea.left,
+      right: safeArea.right,
+    );
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -37,6 +53,13 @@ Future<void> pumpSettingsScreen(
         ),
       ],
       child: MaterialApp(
+        builder: textScale == 1
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
         theme: dark
             ? UmbraTheme.dark(deviceClass)
             : UmbraTheme.light(deviceClass),

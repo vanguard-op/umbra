@@ -482,7 +482,9 @@ class OnboardingHarness {
     this.draftStore,
     this.online = true,
     this.dark = false,
+    this.textScale = 1,
     this.size = const Size(390, 844),
+    this.safeArea = EdgeInsets.zero,
   });
 
   final FakeOnboardingApi? api;
@@ -493,7 +495,9 @@ class OnboardingHarness {
   final FakeDraftStore? draftStore;
   final bool online;
   final bool dark;
+  final double textScale;
   final Size size;
+  final EdgeInsets safeArea;
 
   late final FakeOnboardingApi fakeApi = api ?? FakeOnboardingApi();
   late final FakePasskeyAuthenticator fakePasskeys =
@@ -509,8 +513,15 @@ class OnboardingHarness {
   Future<ProviderContainer> pump(WidgetTester tester, String location) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
+    tester.view.padding = FakeViewPadding(
+      top: safeArea.top,
+      bottom: safeArea.bottom,
+      left: safeArea.left,
+      right: safeArea.right,
+    );
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
 
     final router = GoRouter(
       initialLocation: location,
@@ -540,6 +551,13 @@ class OnboardingHarness {
           ),
         ],
         child: MaterialApp.router(
+          builder: textScale == 1
+              ? null
+              : (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: child!,
+                ),
           theme: UmbraTheme.light(umbraDeviceClassForWidth(size.width)),
           darkTheme: UmbraTheme.dark(umbraDeviceClassForWidth(size.width)),
           localizationsDelegates: AppLocalizations.localizationsDelegates,

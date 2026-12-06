@@ -16,7 +16,6 @@ import '../data/settings_models.dart';
 import 'widgets/device_section.dart';
 import 'widgets/notification_section.dart';
 import 'widgets/privacy_sheet.dart';
-import 'widgets/settings_choice_pill.dart';
 import 'widgets/time_zone_picker.dart';
 
 /// Screen 18: the owner profile, the notification choice, the registered
@@ -264,6 +263,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.umbra.deviceClass == UmbraDeviceClass.desktop;
 
     final profile = _ProfileSection(
+      embedded: !wide,
       data: data,
       nameController: _nameController,
       locale: _locale,
@@ -282,6 +282,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     final notification = NotificationSection(
+      embedded: !wide,
       preference: data.notification,
       missing: data.notificationMissing,
       loading: data.notificationLoading,
@@ -369,9 +370,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ] else ...[
-                profile,
-                SizedBox(height: spacing.space6),
-                notification,
+                UmbraSurface(
+                  tone: UmbraSurfaceTone.secondary,
+                  padding: EdgeInsets.all(spacing.space4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      profile,
+                      Divider(height: spacing.space3),
+                      notification,
+                    ],
+                  ),
+                ),
                 SizedBox(height: spacing.space6),
                 devices,
                 SizedBox(height: spacing.space6),
@@ -399,6 +409,7 @@ class _ProfileSection extends StatelessWidget {
     required this.onPickTimeZone,
     required this.onSave,
     required this.onRetry,
+    this.embedded = false,
   });
 
   final SettingsData data;
@@ -413,6 +424,10 @@ class _ProfileSection extends StatelessWidget {
   final VoidCallback onPickTimeZone;
   final VoidCallback onSave;
   final VoidCallback onRetry;
+
+  /// Renders without its own card when it shares the focus surface with the
+  /// notification section on mobile (Screen 18 Visual Focus).
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -430,88 +445,107 @@ class _ProfileSection extends StatelessWidget {
       locales.add(locale);
     }
 
-    return UmbraSurface(
-      tone: UmbraSurfaceTone.secondary,
-      padding: EdgeInsets.all(spacing.space5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.settingsProfileHeading,
-            style: type.heading1.copyWith(color: colors.textPrimary),
-          ),
-          SizedBox(height: spacing.space1),
-          Text(
-            l10n.settingsProfileIntro,
-            style: type.body.copyWith(color: colors.textSecondary),
-          ),
-          SizedBox(height: spacing.space5),
-          UmbraField(
-            label: l10n.displayNameLabel,
-            hint: l10n.displayNameHint,
-            controller: nameController,
-            readOnly: data.offline,
-            errorText: nameError,
-            onChanged: (_) => onNameChanged(),
-          ),
-          SizedBox(height: spacing.space4),
-          _ReadOnlyField(
-            label: l10n.settingsEmailLabel,
-            value: user?.email ?? '',
-            helper: l10n.settingsEmailHint,
-          ),
-          SizedBox(height: spacing.space4),
-          Text(
-            l10n.localeLabel,
-            style: type.label.copyWith(color: colors.textSecondary),
-          ),
-          SizedBox(height: spacing.space2),
-          Wrap(
-            spacing: spacing.space2,
-            runSpacing: spacing.space2,
-            children: [
-              for (final value in locales)
-                SettingsChoicePill(
-                  label: _localeLabel(l10n, value),
-                  selected: locale == value,
-                  onTap: data.offline ? null : () => onLocaleChanged(value),
-                ),
-            ],
-          ),
-          SizedBox(height: spacing.space4),
-          _PickerField(
-            label: l10n.timeZoneLabel,
-            value: _zoneLabelFrom(l10n, timeZone),
-            helper: l10n.timeZoneHint,
-            onTap: data.offline ? null : onPickTimeZone,
-          ),
-          if (saved) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.settingsProfileSaved,
-              tone: UmbraNoticeTone.success,
-              liveRegion: true,
+    // The profile block is one of the screen's two visual focuses. On mobile
+    // it stays compact: the save action shares the heading row, the email sits
+    // on one line, and the locale and time zone share a row, so the
+    // notification controls still reach the first view (Screen 18 Visual
+    // Focus, Design note).
+    final language = _LocaleField(
+      label: l10n.localeLabel,
+      value: locale,
+      options: {for (final value in locales) value: _localeLabel(l10n, value)},
+      onChanged: data.offline ? null : onLocaleChanged,
+    );
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: spacing.space3,
+          runSpacing: spacing.space2,
+          children: [
+            Text(
+              l10n.settingsProfileHeading,
+              style: type.heading1.copyWith(color: colors.textPrimary),
+            ),
+            UmbraButton(
+              label: l10n.settingsSaveProfile,
+              loading: saving,
+              onPressed: canSave ? onSave : null,
             ),
           ],
-          if (saveFailed) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.settingsProfileError,
-              tone: UmbraNoticeTone.danger,
-              actionLabel: l10n.retryLabel,
-              onAction: onRetry,
-              liveRegion: true,
-            ),
-          ],
-          SizedBox(height: spacing.space5),
-          UmbraButton(
-            label: l10n.settingsSaveProfile,
-            expand: true,
-            loading: saving,
-            onPressed: canSave ? onSave : null,
+        ),
+        SizedBox(height: spacing.space1),
+        Text(
+          l10n.settingsProfileIntro,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+        if (saved) ...[
+          SizedBox(height: spacing.space3),
+          UmbraInlineNotice(
+            message: l10n.settingsProfileSaved,
+            tone: UmbraNoticeTone.success,
+            liveRegion: true,
           ),
         ],
-      ),
+        if (saveFailed) ...[
+          SizedBox(height: spacing.space3),
+          UmbraInlineNotice(
+            message: l10n.settingsProfileError,
+            tone: UmbraNoticeTone.danger,
+            actionLabel: l10n.retryLabel,
+            onAction: onRetry,
+            liveRegion: true,
+          ),
+        ],
+        SizedBox(height: spacing.space4),
+        UmbraField(
+          label: l10n.displayNameLabel,
+          hint: l10n.displayNameHint,
+          controller: nameController,
+          readOnly: data.offline,
+          errorText: nameError,
+          onChanged: (_) => onNameChanged(),
+        ),
+        SizedBox(height: spacing.space3),
+        _ReadOnlyField(
+          label: l10n.settingsEmailLabel,
+          value: user?.email ?? '',
+          helper: l10n.settingsEmailHint,
+        ),
+        SizedBox(height: spacing.space3),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 5, child: language),
+            SizedBox(width: spacing.space4),
+            Expanded(
+              flex: 4,
+              child: _PickerField(
+                label: l10n.timeZoneLabel,
+                value: _zoneLabelFrom(l10n, timeZone),
+                onTap: data.offline ? null : onPickTimeZone,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: spacing.space1),
+        Text(
+          l10n.timeZoneHint,
+          style: type.caption.copyWith(color: colors.textSecondary),
+        ),
+      ],
+    );
+
+    if (embedded) {
+      return content;
+    }
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      padding: EdgeInsets.all(spacing.space4),
+      child: content,
     );
   }
 
@@ -552,7 +586,7 @@ class _ControlsSection extends StatelessWidget {
 
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
-      padding: EdgeInsets.all(spacing.space5),
+      padding: EdgeInsets.all(spacing.space4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -573,10 +607,7 @@ class _ControlsSection extends StatelessWidget {
           UmbraListRow(
             title: l10n.settingsConnectionsTitle,
             subtitle: l10n.settingsConnectionsAction,
-            leading: Icon(
-              Icons.link,
-              size: context.umbraSize.iconLg,
-            ),
+            leading: Icon(Icons.link, size: context.umbraSize.iconLg),
             trailing: Icon(
               Icons.chevron_right,
               size: context.umbraSize.iconMd,
@@ -668,11 +699,21 @@ class _ReadOnlyField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: type.label.copyWith(color: colors.textSecondary)),
-        SizedBox(height: spacing.space1),
-        SelectableText(
-          value,
-          style: type.body.copyWith(color: colors.textPrimary),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: type.label.copyWith(color: colors.textSecondary),
+            ),
+            SizedBox(width: spacing.space3),
+            Expanded(
+              child: SelectableText(
+                value,
+                style: type.body.copyWith(color: colors.textPrimary),
+              ),
+            ),
+          ],
         ),
         SizedBox(height: spacing.space1),
         Text(helper, style: type.caption.copyWith(color: colors.textSecondary)),
@@ -681,17 +722,66 @@ class _ReadOnlyField extends StatelessWidget {
   }
 }
 
+/// The profile locale choice, kept as a field rather than a pill row so two
+/// long locale names do not add a second line to the compact profile block
+/// (Screen 18 Visual Focus, Design note).
+class _LocaleField extends StatelessWidget {
+  const _LocaleField({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String value;
+  final Map<String, String> options;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final type = context.umbraType;
+    final enabled = onChanged != null;
+
+    return InputDecorator(
+      decoration: InputDecoration(labelText: label, enabled: enabled),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isExpanded: true,
+          onChanged: enabled
+              ? (selected) {
+                  if (selected != null) {
+                    onChanged!(selected);
+                  }
+                }
+              : null,
+          items: [
+            for (final entry in options.entries)
+              DropdownMenuItem<String>(
+                value: entry.key,
+                child: Text(
+                  entry.value,
+                  style: type.body.copyWith(color: colors.textPrimary),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PickerField extends StatelessWidget {
   const _PickerField({
     required this.label,
     required this.value,
-    required this.helper,
     required this.onTap,
   });
 
   final String label;
   final String value;
-  final String helper;
   final VoidCallback? onTap;
 
   @override
@@ -715,7 +805,6 @@ class _PickerField extends StatelessWidget {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: label,
-                helperText: helper,
                 suffixIcon: Icon(
                   Icons.expand_more,
                   size: sizing.iconMd,
@@ -783,7 +872,7 @@ class _SettingsSkeleton extends StatelessWidget {
                   for (var section = 0; section < 2; section++) ...[
                     UmbraSurface(
                       tone: UmbraSurfaceTone.secondary,
-                      padding: EdgeInsets.all(spacing.space5),
+                      padding: EdgeInsets.all(spacing.space4),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [

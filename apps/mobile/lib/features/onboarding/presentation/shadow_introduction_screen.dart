@@ -138,21 +138,23 @@ class _ShadowIntroductionScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: spacing.space8 * 2,
-            width: double.infinity,
+          // The name card is a supporting mark here: the preview and the voice
+          // choice are the screen's focus and must own the first view
+          // (Screen 5 Visual Focus, Screen 5 Design note).
+          Center(
             child: SvgPicture.asset(
               asset,
+              width: wide ? spacing.space8 * 3 : spacing.space7 * 2,
               fit: BoxFit.contain,
               semanticsLabel: l10n.shadowCardSemantics,
             ),
           ),
-          SizedBox(height: spacing.space5),
+          SizedBox(height: spacing.space4),
           OnboardingStepHeader(
             title: l10n.shadowHeadline,
             body: l10n.shadowBody,
           ),
-          SizedBox(height: spacing.space6),
+          SizedBox(height: spacing.space4),
           UmbraField(
             controller: _name,
             focusNode: _nameFocus,
@@ -179,22 +181,18 @@ class _ShadowIntroductionScreenState
               liveRegion: true,
             ),
           ],
-          SizedBox(height: spacing.space6),
-          if (wide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: toneColumn),
-                SizedBox(width: spacing.space5),
-                Expanded(child: previewCard),
-              ],
-            )
-          else ...[
-            toneColumn,
-            SizedBox(height: spacing.space5),
-            previewCard,
-          ],
-          SizedBox(height: spacing.space5),
+          SizedBox(height: spacing.space4),
+          // The preview sits beside the voice choice at every device class so
+          // the pair reads as one composed focus (Screen 5 Visual Focus).
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 4, child: toneColumn),
+              SizedBox(width: spacing.space3),
+              Expanded(flex: 5, child: previewCard),
+            ],
+          ),
+          SizedBox(height: spacing.space4),
           UmbraInlineNotice(
             message: l10n.shadowDefaultRules,
             tone: UmbraNoticeTone.neutral,
@@ -243,7 +241,7 @@ class _ToneChoice extends StatelessWidget {
         tone: selected ? UmbraSurfaceTone.secondary : UmbraSurfaceTone.canvas,
         border: true,
         onTap: onTap,
-        padding: EdgeInsets.all(spacing.space4),
+        padding: EdgeInsets.all(spacing.space3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -365,17 +363,20 @@ class _ShadowPreviewCard extends StatelessWidget {
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
       border: true,
-      padding: EdgeInsets.all(spacing.space4),
+      padding: EdgeInsets.all(spacing.space3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: spacing.space2,
+            runSpacing: spacing.space2,
             children: [
               Text(
                 l10n.previewLabel,
                 style: type.label.copyWith(color: colors.textSecondary),
               ),
-              const Spacer(),
               UmbraBadge(
                 label: l10n.previewAgentLabel,
                 tone: UmbraBadgeTone.info,
