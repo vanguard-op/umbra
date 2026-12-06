@@ -782,9 +782,17 @@ class FriendGraphService:
                 blocked_user_id=blocked.id,
                 created_at=now,
             )
-            # A block supersedes consent but keeps the friendship readable as a
-            # closed contact; unblocking leaves consent at none (FEAT-010).
-            await repository.clear_friendship_consent(
+            # A block supersedes consent: the pair's friendship reads blocked, the
+            # shared open thread turns read-only, and the block, the friendship, and
+            # the thread commit as one unit (FEAT-010; schema.md Block, Friendship).
+            await repository.set_friendship_state_for_pair(
+                uow.session,
+                first_user_id=user_id,
+                second_user_id=blocked.id,
+                status=FriendshipStatus.BLOCKED,
+                shadow_consent=ShadowConsent.NONE,
+            )
+            await close_shadow_threads_for_pair(
                 uow.session, first_user_id=user_id, second_user_id=blocked.id
             )
             result = _block_model(block)
@@ -798,3 +806,21 @@ class FriendGraphService:
             if block is None:
                 raise _not_found()
             await repository.delete_block(uow.session, block)
+            # Unblocking restores the friendship as accepted with no consent and
+            # leaves the thread closed until fresh consent opens a new one
+            # (FEAT-010). A block the other person still holds keeps it blocked.
+            if (
+                await repository.get_block_between(
+                    uow.session,
+                    user_id=block.blocked_user_id,
+                    blocked_user_id=user_id,
+                )
+                is None
+            ):
+                await repository.set_friendship_state_for_pair(
+                    uow.session,
+                    first_user_id=user_id,
+                    second_user_id=block.blocked_user_id,
+                    status=FriendshipStatus.ACCEPTED,
+                    shadow_consent=ShadowConsent.NONE,
+                )

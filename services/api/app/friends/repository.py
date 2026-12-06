@@ -342,23 +342,25 @@ async def delete_block(session: AsyncSession, block: Block) -> None:
     await session.execute(delete(Block).where(Block.id == block.id))
 
 
-async def clear_friendship_consent(
-    session: AsyncSession, *, first_user_id: str, second_user_id: str
-) -> None:
-    """A block supersedes any consent the pair had granted."""
-    await session.execute(
-        update(Friendship)
-        .where(
-            or_(
-                and_(
-                    Friendship.requester_id == first_user_id,
-                    Friendship.addressee_id == second_user_id,
-                ),
-                and_(
-                    Friendship.requester_id == second_user_id,
-                    Friendship.addressee_id == first_user_id,
-                ),
-            )
-        )
-        .values(shadow_consent=ShadowConsent.NONE)
+async def set_friendship_state_for_pair(
+    session: AsyncSession,
+    *,
+    first_user_id: str,
+    second_user_id: str,
+    status: FriendshipStatus,
+    shadow_consent: ShadowConsent,
+) -> Friendship | None:
+    """Apply the pair's live friendship state, returning None when no row exists.
+
+    The pair shares at most one live friendship, so the newest row is the one the
+    caller means; a block and an unblock both change its status and consent together
+    (FEAT-010; schema.md Friendship).
+    """
+    friendship = await find_friendship_between(
+        session, first_user_id, second_user_id
     )
+    if friendship is None:
+        return None
+    friendship.status = status
+    friendship.shadow_consent = shadow_consent
+    return friendship

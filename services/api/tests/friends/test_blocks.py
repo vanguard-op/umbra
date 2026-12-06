@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import httpx
-from helpers import create_friendship, create_user
+from helpers import create_friendship, create_thread, create_user
 
-from app.persistence.models.enums import FriendshipStatus, ShadowConsent
+from app.persistence.models.conversations import Thread
+from app.persistence.models.enums import FriendshipStatus, ShadowConsent, ThreadStatus
 from app.persistence.models.social import Block, Friendship
 
 
@@ -82,7 +83,7 @@ async def test_blocked_person_cannot_send_a_request_and_blocker_is_not_notified(
     assert blocker_list.json()["items"] == []
 
 
-async def test_block_clears_consent_and_unblock_leaves_it_none(
+async def test_block_marks_the_friendship_blocked_and_closes_the_thread(
     database, client: httpx.AsyncClient, auth
 ) -> None:
     dana = await create_user(database, display_name="Dana")
@@ -94,6 +95,9 @@ async def test_block_clears_consent_and_unblock_leaves_it_none(
         status=FriendshipStatus.ACCEPTED,
         shadow_consent=ShadowConsent.PERSISTENT,
     )
+    thread = await create_thread(
+        database, requester_id=dana.id, addressee_id=jonas.id
+    )
     headers = await auth(dana.id)
 
     block = await client.post(
@@ -103,14 +107,19 @@ async def test_block_clears_consent_and_unblock_leaves_it_none(
 
     async with database.session() as session:
         stored = await session.get(Friendship, friendship.id)
+        assert stored.status == FriendshipStatus.BLOCKED
         assert stored.shadow_consent == ShadowConsent.NONE
-        assert stored.status == FriendshipStatus.ACCEPTED
+        shared_thread = await session.get(Thread, thread.id)
+        assert shared_thread.status == ThreadStatus.CLOSED
 
     await client.delete(f"/v1/blocks/{block.json()['id']}", headers=headers)
 
     async with database.session() as session:
         stored = await session.get(Friendship, friendship.id)
+        assert stored.status == FriendshipStatus.ACCEPTED
         assert stored.shadow_consent == ShadowConsent.NONE
+        shared_thread = await session.get(Thread, thread.id)
+        assert shared_thread.status == ThreadStatus.CLOSED
 
     regranted = await client.patch(
         f"/v1/friendships/{friendship.id}",
@@ -119,6 +128,57 @@ async def test_block_clears_consent_and_unblock_leaves_it_none(
     )
     assert regranted.status_code == 200
     assert regranted.json()["shadowConsent"] == "persistent"
+
+
+async def test_block_without_a_friendship_records_only_the_block(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+
+    response = await client.post(
+        "/v1/blocks", json={"blockedUserId": jonas.id}, headers=await auth(dana.id)
+    )
+
+    assert response.status_code == 201
+    async with database.session() as session:
+        assert len((await session.scalars(Block.__table__.select())).all()) == 1
+        assert (await session.scalars(Friendship.__table__.select())).all() == []
+
+
+async def test_a_block_from_the_other_person_keeps_the_friendship_blocked(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    friendship = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.ACCEPTED,
+        shadow_consent=ShadowConsent.PERSISTENT,
+    )
+    dana_headers = await auth(dana.id)
+    jonas_headers = await auth(jonas.id)
+    first = await client.post(
+        "/v1/blocks", json={"blockedUserId": jonas.id}, headers=dana_headers
+    )
+    assert first.status_code == 201
+    assert (
+        await client.post(
+            "/v1/blocks", json={"blockedUserId": dana.id}, headers=jonas_headers
+        )
+    ).status_code == 201
+
+    removed = await client.delete(
+        f"/v1/blocks/{first.json()['id']}", headers=dana_headers
+    )
+
+    assert removed.status_code == 204
+    async with database.session() as session:
+        stored = await session.get(Friendship, friendship.id)
+        assert stored.status == FriendshipStatus.BLOCKED
+        assert stored.shadow_consent == ShadowConsent.NONE
 
 
 async def test_block_row_is_scoped_to_its_owner(

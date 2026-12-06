@@ -123,6 +123,31 @@ async def test_a_block_prevents_contact(
     assert response.status_code == 403
 
 
+async def test_a_blocked_friendship_refuses_a_new_thread(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, jonas, friendship = await _two_friends(database)
+    async with database.session() as session:
+        row = await session.get(Friendship, friendship.id)
+        row.status = FriendshipStatus.BLOCKED
+        row.shadow_consent = ShadowConsent.NONE
+        await session.commit()
+    response = await client.post(
+        "/v1/threads",
+        json={"kind": "shadow_shadow", "friendshipId": friendship.id},
+        headers=await auth(dana.id),
+    )
+    assert response.status_code == 403
+
+    # The blocker's own shadow is refused too; a block closes contact both ways.
+    blocker_response = await client.post(
+        "/v1/threads",
+        json={"kind": "shadow_shadow", "friendshipId": friendship.id},
+        headers=await auth(jonas.id),
+    )
+    assert blocker_response.status_code == 403
+
+
 async def test_a_second_open_thread_conflicts(
     database, client: httpx.AsyncClient, auth
 ) -> None:
