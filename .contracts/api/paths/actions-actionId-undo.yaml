@@ -1,7 +1,12 @@
 post:
   operationId: undoAction
-  summary: Undo a reversible executed action. Derived from Action.reversible, FEAT-008, and Screen 16.
-  description: Reverses the external change and records the undone state. An action whose provider does not allow reversal is not eligible. The Idempotency-Key makes a retry safe.
+  summary: Undo a reversible executed action. Derived from Action.reversible, FEAT-006, FEAT-008, and Screen 16.
+  description: >-
+    Reverses the external change and records the undone state. A purchase is refunded in full to
+    the original payment method through Stripe, and the action is reported undone only after
+    Stripe confirms the refund. An action whose provider does not allow reversal is not eligible;
+    a purchase Stripe cannot refund stays executed with no undo. The Idempotency-Key makes a
+    retry safe and never refunds twice.
   tags: [Actions]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ActionId'

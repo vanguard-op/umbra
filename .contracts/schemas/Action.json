@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://umbra.app/schemas/action.schema.json",
   "title": "Action",
-  "description": "One proposed or executed action a shadow takes on the owner's behalf.",
+  "description": "One proposed or executed action a shadow takes on the owner's behalf, with the category parameters the executor uses and the versions the owner decided.",
   "type": "object",
   "properties": {
     "id": {
@@ -46,6 +46,10 @@
       "maxLength": 500,
       "description": "Plain description of the action."
     },
+    "parameters": {
+      "$ref": "#/$defs/ActionParameters",
+      "description": "Category-specific payload the executor uses. A messaging action names the recipient, subject, and body; a scheduling action names the event title, start and end, participants, and location when one is set; a purchase names the merchant, amount, and currency; a data_share action names the recipient, the data shared, and its purpose."
+    },
     "riskLevel": {
       "type": "string",
       "enum": [
@@ -60,13 +64,14 @@
       "enum": [
         "proposed",
         "approved",
-        "denied",
+        "authenticating",
         "executed",
+        "denied",
         "failed",
         "undone",
         "cancelled"
       ],
-      "description": "Action lifecycle state."
+      "description": "Action lifecycle state; authenticating holds a purchase while Stripe waits for the owner to complete strong customer authentication."
     },
     "reversible": {
       "type": "boolean",
@@ -75,11 +80,20 @@
     "costCents": {
       "type": "integer",
       "minimum": 0,
-      "description": "Expected or actual cost in cents."
+      "description": "Expected or actual cost in the currency's minor unit; for a purchase it equals parameters.amountCents and uses parameters.currency."
     },
     "externalReference": {
       "type": "string",
       "description": "Provider identifier for the created or changed object."
+    },
+    "versions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "description": "Durable version history: the proposed version always, then the approved version when the owner changed a parameter before approving. Each version is an immutable snapshot, and the Action carries the values currently in force.",
+      "items": {
+        "$ref": "#/$defs/ActionVersion"
+      }
     },
     "createdAt": {
       "type": "string",
@@ -92,6 +106,84 @@
       "description": "Time the action completed."
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "category"
+        ],
+        "properties": {
+          "category": {
+            "const": "messaging"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parameters": {
+            "$ref": "#/$defs/MessagingParameters"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "category"
+        ],
+        "properties": {
+          "category": {
+            "const": "scheduling"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parameters": {
+            "$ref": "#/$defs/SchedulingParameters"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "category"
+        ],
+        "properties": {
+          "category": {
+            "const": "purchase"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parameters": {
+            "$ref": "#/$defs/PurchaseParameters"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "category"
+        ],
+        "properties": {
+          "category": {
+            "const": "data_share"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parameters": {
+            "$ref": "#/$defs/DataShareParameters"
+          }
+        }
+      }
+    }
+  ],
   "required": [
     "id",
     "threadId",
@@ -100,10 +192,196 @@
     "category",
     "targetService",
     "description",
+    "parameters",
     "riskLevel",
     "status",
     "reversible",
     "costCents",
+    "versions",
     "createdAt"
-  ]
+  ],
+  "$defs": {
+    "ActionParameters": {
+      "description": "The payload shape its category selects.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/MessagingParameters"
+        },
+        {
+          "$ref": "#/$defs/SchedulingParameters"
+        },
+        {
+          "$ref": "#/$defs/PurchaseParameters"
+        },
+        {
+          "$ref": "#/$defs/DataShareParameters"
+        }
+      ]
+    },
+    "MessagingParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Payload for a messaging action.",
+      "properties": {
+        "recipient": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Email address or in-product recipient the message is sent to. Personal data."
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Subject line the recipient sees."
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Message text. Sensitive personal data."
+        }
+      },
+      "required": [
+        "recipient",
+        "subject",
+        "body"
+      ]
+    },
+    "SchedulingParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Payload for a scheduling action.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Event title the participants see."
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Event start time in UTC."
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Event end time in UTC."
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "email"
+          },
+          "description": "Email addresses of the people invited."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Place or link where the event happens; omitted when none is set."
+        }
+      },
+      "required": [
+        "title",
+        "startsAt",
+        "endsAt",
+        "participants"
+      ]
+    },
+    "PurchaseParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Payload for a purchase paid through Stripe.",
+      "properties": {
+        "merchant": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Merchant the payment goes to."
+        },
+        "amountCents": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Amount to charge in the currency's minor unit; equals Action.costCents."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "description": "ISO 4217 currency code of the charge."
+        }
+      },
+      "required": [
+        "merchant",
+        "amountCents",
+        "currency"
+      ]
+    },
+    "DataShareParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Payload for a data_share action.",
+      "properties": {
+        "recipient": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Person or service the data is shared with. Personal data."
+        },
+        "dataDescription": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "The owner data shared. Sensitive personal data."
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Why the data is shared."
+        }
+      },
+      "required": [
+        "recipient",
+        "dataDescription",
+        "purpose"
+      ]
+    },
+    "ActionVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One immutable snapshot of an action's plan.",
+      "properties": {
+        "versionNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Position in the action's history, starting at 1 for the proposed version."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "approved"
+          ],
+          "description": "The step that produced this version: proposed when the shadow proposed the action, approved when the owner approved an edited action."
+        },
+        "description": {
+          "$ref": "#/properties/description"
+        },
+        "parameters": {
+          "$ref": "#/$defs/ActionParameters"
+        },
+        "costCents": {
+          "$ref": "#/properties/costCents"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Time this version was recorded in UTC."
+        }
+      },
+      "required": [
+        "versionNumber",
+        "source",
+        "description",
+        "parameters",
+        "costCents",
+        "createdAt"
+      ]
+    }
+  }
 }

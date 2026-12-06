@@ -1,7 +1,7 @@
 post:
   operationId: createConnectionAuthorization
   summary: Start a provider consent flow. Derived from Connection, FEAT-006, and Screen 14.
-  description: Returns the provider consent URL for Google or Microsoft. The provider callback and the vault write happen outside this JSON surface.
+  description: Returns the provider consent URL for Google, Microsoft, or Stripe. A Stripe consent includes the payment-method setup, and card data stays with Stripe. The provider callback and the vault write happen outside this JSON surface; the callback returns the owner to the client with the grant state.
   tags: [Connections]
   requestBody:
     required: true

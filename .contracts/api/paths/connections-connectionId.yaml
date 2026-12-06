@@ -1,7 +1,7 @@
 delete:
   operationId: revokeConnection
   summary: Revoke a connected account. Derived from Connection.status, FEAT-006, and Screen 14.
-  description: Revokes the grant, deletes the vault reference, and stops actions that depend on it. NFR-035 requires immediate deletion of the token.
+  description: Revokes the grant, deletes the vault reference immediately, and stops actions that depend on it. A revoked Stripe grant stops new purchases and refunds until Stripe is reconnected; a payment already made stays in the action log. NFR-035 requires immediate deletion of the token.
   tags: [Connections]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ConnectionId'

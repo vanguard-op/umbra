@@ -1,0 +1,45 @@
+post:
+  operationId: createActionAuthentication
+  summary: Open or resume the Stripe-hosted authentication step. Derived from Action.status, FEAT-006, and Screen 16.
+  description: >-
+    Returns a Stripe-hosted authentication handoff for a purchase action waiting in
+    authenticating. The handoff is a capability URL and carries no card data or provider token.
+    Completing the step happens at Stripe, and the action moves to executed only after Stripe
+    confirms the charge. Abandoning the step or letting the handoff expire charges nothing and
+    ends the action failed. A repeated call may return a fresh handoff and never charges.
+  tags: [Actions]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ActionId'
+  responses:
+    '200':
+      description: The Stripe-hosted authentication handoff.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ActionAuthentication'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller does not own the action, or its Stripe connection is revoked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The action is not authenticating, is not a purchase, or the authentication step no longer requires owner action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      description: Stripe is unavailable and no handoff can be issued; nothing is charged.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'

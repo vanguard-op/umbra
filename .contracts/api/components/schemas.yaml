@@ -560,7 +560,7 @@ DecideApprovalRequest:
   type: object
   additionalProperties: false
   required: [status]
-  description: The owner's decision on one approval. An approved decision may carry edits to the action's plan text or amount; a denied decision never does.
+  description: The owner's decision on one approval. An approved decision may carry an edit to the plan text or the category parameters; a denied decision never does.
   properties:
     status:
       allOf:
@@ -583,42 +583,79 @@ DecideApprovalRequest:
 ApprovalActionEdits:
   type: object
   additionalProperties: false
+  minProperties: 1
   description: >-
-    Transport-only envelope for the Action parameters the owner changes before approving
-    (FEAT-007 AC3, Screen 8). At least one parameter is required. description carries the plan
-    text, including the time, place, and recipient the sheet shows, so editing it is how the
-    owner changes the time; costCents is the amount. Every other Action property is server-owned
-    and cannot be edited.
+    Transport-only envelope for the Action plan the owner changes before approving (FEAT-007,
+    Screen 8). description carries the plan text; parameters carries only the fields of the
+    Action's category that the owner changes, and each supplied field replaces its proposed
+    value. The server rejects a parameter the Action's category does not carry and validates the
+    merged payload against Action.parameters. At least one of description or parameters is
+    required.
   anyOf:
     - required: [description]
-    - required: [costCents]
+    - required: [parameters]
   properties:
     description:
       allOf:
         - $ref: '../../schemas/Action.json#/properties/description'
-      description: The edited plan text, including the time, place, and recipient. An approved decision replaces Action.description with this value.
-    costCents:
+      description: The edited plan text. An approved decision replaces Action.description with this value.
+    parameters:
+      $ref: '#/ApprovalParameterEdits'
+
+ApprovalParameterEdits:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  description: >-
+    Transport-only partial payload of the Action's category parameters. Each field references the
+    property the Action schema defines, so no type, enum, format, or constraint is retyped. The
+    owner may change only the fields the Action's category carries; every unmentioned field keeps
+    its proposed value.
+  properties:
+    recipient:
       allOf:
-        - $ref: '../../schemas/Action.json#/properties/costCents'
-      description: The edited amount in cents. An approved decision replaces Action.costCents with this value.
+        - $ref: '../../schemas/Action.json#/$defs/MessagingParameters/properties/recipient'
+      description: The edited recipient of a messaging or data_share action.
+    subject:
+      $ref: '../../schemas/Action.json#/$defs/MessagingParameters/properties/subject'
+    body:
+      $ref: '../../schemas/Action.json#/$defs/MessagingParameters/properties/body'
+    title:
+      $ref: '../../schemas/Action.json#/$defs/SchedulingParameters/properties/title'
+    startsAt:
+      $ref: '../../schemas/Action.json#/$defs/SchedulingParameters/properties/startsAt'
+    endsAt:
+      $ref: '../../schemas/Action.json#/$defs/SchedulingParameters/properties/endsAt'
+    participants:
+      $ref: '../../schemas/Action.json#/$defs/SchedulingParameters/properties/participants'
+    location:
+      $ref: '../../schemas/Action.json#/$defs/SchedulingParameters/properties/location'
+    merchant:
+      $ref: '../../schemas/Action.json#/$defs/PurchaseParameters/properties/merchant'
+    amountCents:
+      allOf:
+        - $ref: '../../schemas/Action.json#/$defs/PurchaseParameters/properties/amountCents'
+      description: The edited purchase amount. An approved decision sets Action.costCents to this value and records it in the approved version.
+    currency:
+      $ref: '../../schemas/Action.json#/$defs/PurchaseParameters/properties/currency'
+    dataDescription:
+      $ref: '../../schemas/Action.json#/$defs/DataShareParameters/properties/dataDescription'
+    purpose:
+      $ref: '../../schemas/Action.json#/$defs/DataShareParameters/properties/purpose'
 
 ApprovalDecision:
   type: object
   additionalProperties: false
   description: >-
-    The recorded decision with the action it decided. previousAction is present only when the
-    owner edited the action before approving, so the client can show both versions at decision
-    time (FEAT-007). Durable previous-version history in the action log lands with FEAT-008.
+    The recorded decision with the action it decided. When the owner edited the plan before
+    approving, the action carries both the proposed and approved versions, so no separate copy is
+    returned (FEAT-007, FEAT-008, C-001 revision 11).
   required: [approval, action]
   properties:
     approval:
       $ref: '../../schemas/Approval.json'
     action:
       $ref: '../../schemas/Action.json'
-    previousAction:
-      allOf:
-        - $ref: '../../schemas/Action.json'
-      description: Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. This response is the only pre-edit copy returned until the durable history lands with the FEAT-008 action log (C-001 revision 6).
 
 CreateConnectionAuthorizationRequest:
   type: object
@@ -641,6 +678,25 @@ ConnectionAuthorization:
       type: string
       format: date-time
       description: Transport-only expiry time for the authorization request.
+
+ActionAuthentication:
+  type: object
+  additionalProperties: false
+  description: >-
+    Transport-only Stripe-hosted handoff for a purchase Action waiting in authenticating
+    (FEAT-006, Screen 16, NFR-040). The URL is a capability secret; the client opens it in the
+    system browser, completes or abandons the step at Stripe, and never receives card data. No
+    charge is confirmed by this response.
+  required: [authenticationUrl, expiresAt]
+  properties:
+    authenticationUrl:
+      type: string
+      format: uri
+      description: Transport-only Stripe-hosted authentication URL. Never logged, telemetered, or stored as an Action reference.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Transport-only time the handoff stops being usable. Abandonment or expiry charges nothing and ends the Action failed.
 
 CreateReportRequest:
   type: object
@@ -832,7 +888,7 @@ ThreadMessage:
 ApprovalListItem:
   type: object
   additionalProperties: false
-  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. This list does not project a previous version of an edited action; the decision response carries previousAction at decision time, and durable previous-version history lands with the FEAT-008 action log (C-001 revision 6).
+  description: One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. The action carries the proposed version and, after an edit, the approved version, so the list needs no separate previous copy (FEAT-007, FEAT-008, C-001 revision 11).
   required: [approval, action]
   properties:
     approval:

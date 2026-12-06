@@ -1,14 +1,21 @@
 post:
   operationId: executeAction
   summary: Execute an action once. Derived from Action, FEAT-006, and Flow 3.
-  description: Executes an allowed or approved action, including a purchase action. The Idempotency-Key is derived from the thread, the owner, and the action plan hash so a retry returns the first result and never creates a second event or payment.
+  description: >-
+    Executes an allowed or approved action, including a purchase action. The response carries the
+    Action after the attempt: executed with the provider reference, authenticating when Stripe
+    requires strong customer authentication, or failed with the reason. A challenged purchase
+    charges nothing until Stripe confirms the hosted step, and an abandoned or expired step ends
+    failed with no charge. The Idempotency-Key is derived from the thread, the owner, and the
+    action plan hash so a retry returns the first result and never creates a second event or
+    payment.
   tags: [Actions]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ActionId'
     - $ref: '../components/common.yaml#/parameters/IdempotencyKey'
   responses:
     '200':
-      description: The Action after execution.
+      description: The Action after the execution attempt, including the authenticating state and both versions.
       content:
         application/json:
           schema:

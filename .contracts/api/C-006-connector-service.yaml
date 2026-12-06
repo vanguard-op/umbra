@@ -1,0 +1,850 @@
+openapi: 3.1.0
+info:
+  title: C-006 Connector Service
+  version: 1.0.0
+  summary: API Gateway and Action Executor to the Connector Service.
+  description: |
+    Internal HTTP/JSON boundary between the API Gateway and Action Executor on one side and the
+    Connector Service on the other. The API Gateway starts a provider consent flow, relays the
+    provider callback, reads and revokes connected-account grants, and relays provider lifecycle
+    webhooks. The Action Executor executes and undoes an approved action through the same
+    boundary. Provider tokens never cross it.
+
+    The connector holds the connected-account grants for Google, Microsoft, and Stripe and makes
+    the provider calls for email, calendar, purchase, and refund. It owns no Action, Approval,
+    Thread, or Message record. A grant read returns Connection metadata only; every token stays in
+    the vault behind the opaque Connection.tokenRef the connector never discloses.
+
+    A Stripe purchase that the issuer challenges returns authenticating with a Stripe-hosted
+    handoff and no captured charge. Only Stripe's confirmation may produce executed. An abandoned
+    or expired challenge produces failed with no charge.
+
+    Transport is HTTPS over the private service network with mutual TLS; the boundary is never
+    exposed through the API gateway. Requests and responses are `application/json`, failures are
+    RFC 9457 `application/problem+json`, and timestamps are ISO-8601 UTC. Identifiers are opaque.
+  contact:
+    name: Umbra Platform
+    url: https://umbra.app
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+x-contract-id: C-006
+x-contract-status: frozen
+x-contract-entities: [User, Connection, Action]
+x-contract-transport:
+  protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
+  requestMediaType: application/json
+  responseMediaType: application/json
+  problemMediaType: application/problem+json
+  encoding: UTF-8
+  timestamps: ISO-8601 UTC, carried as date-time
+  identifiers: Opaque strings; callers never parse them
+x-contract-guarantees:
+  - An authorization handoff carries a signed, single-use state bound to the owner and provider, with PKCE for Google and Microsoft; the state expires and never carries a token.
+  - A callback consumes its state once; a repeated or unknown state returns a typed problem and never creates a second grant.
+  - A grant read returns Connection metadata only; no provider token, refresh token, card datum, or vault reference crosses this boundary.
+  - A revoke deletes the vault reference immediately and marks the grant unusable; later execution for it fails closed (NFR-035).
+  - Execution performs exactly the category parameters it receives; a category mismatch, a purchase without a merchant, amount, and currency, or a purchase targeting a service other than stripe is rejected before any provider call (FEAT-006, NFR-039).
+  - A repeated idempotency key returns the recorded result and never creates a second email, event, payment, or refund (FEAT-006).
+  - A challenged payment returns authenticating with a Stripe-hosted handoff and no captured charge; the connector reports executed only after Stripe confirms success (NFR-040).
+  - An abandoned or expired authentication step reports failed with no charge; a retry cannot capture the payment without a new authentication step (NFR-040).
+  - An undo refunds a purchase in full to the original payment method and reports undone only after Stripe confirms it; a rejected refund reports failed and leaves the charge in place (FEAT-006).
+  - A provider webhook is accepted only after the provider signature is verified over the raw body; a repeated provider event is a no-op and returns duplicate true.
+  - Every failure is an RFC 9457 problem with a typed code the caller maps to its stated fallback, or a typed execution result for a provider decline.
+  - The connector never writes an Action, Approval, Thread, or Message; the API Gateway and Action Executor own those records.
+servers:
+  - url: https://connector-service.internal
+    description: Private service network, never exposed through the API gateway.
+security:
+  - mutualTLS: []
+tags:
+  - name: Authorization
+    description: Provider consent start and callback.
+  - name: Grants
+    description: Connected-account grant read and revocation.
+  - name: Execution
+    description: Provider calls for an approved action, its undo, and the Stripe authentication handoff.
+  - name: Provider webhooks
+    description: Provider lifecycle notifications relayed by the API Gateway and verified by the connector.
+paths:
+  /internal/v1/connections/authorizations:
+    post:
+      operationId: createConnectionAuthorization
+      summary: Start a provider consent flow.
+      description: |
+        Returns a provider consent URL, its expiry, and the signed single-use state embedded in
+        it. Google and Microsoft use OAuth with PKCE; Stripe uses its hosted consent and
+        payment-method setup. The connector stores the pending state and the callback URL, and
+        never returns a provider token. The API Gateway opens the URL for the client.
+      tags: [Authorization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionAuthorizationRequest'
+      responses:
+        '201':
+          description: The provider authorization handoff.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorizationHandoff'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '422':
+          $ref: '#/components/responses/InvalidParameters'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailable'
+  /internal/v1/connections/oauth/callbacks:
+    post:
+      operationId: completeConnectionAuthorization
+      summary: Complete a provider consent callback.
+      description: |
+        Receives the provider callback relayed by the API Gateway with the signed state and either
+        the authorization code or the provider error. The connector consumes the state once,
+        exchanges the code, writes the grant to the vault, and records the Connection. The result
+        carries the URL the browser returns to, so the client lands on Connections with its
+        outcome. A consent the owner denied returns outcome denied and creates no grant.
+      tags: [Authorization]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OAuthCallbackRequest'
+      responses:
+        '200':
+          description: The callback outcome and the client return URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthCallbackResult'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailable'
+  /internal/v1/connections:
+    get:
+      operationId: listConnections
+      summary: List an owner's grants.
+      description: Returns the owner's Google, Microsoft, and Stripe grants. The token reference is deliberately absent.
+      tags: [Grants]
+      parameters:
+        - $ref: '#/components/parameters/UserIdQuery'
+        - $ref: '#/components/parameters/ProviderQuery'
+      responses:
+        '200':
+          description: The owner's grants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantList'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /internal/v1/connections/{connectionId}:
+    get:
+      operationId: getConnection
+      summary: Read one grant.
+      description: Returns one Connection grant's metadata. The token reference and provider tokens are deliberately absent.
+      tags: [Grants]
+      parameters:
+        - $ref: '#/components/parameters/ConnectionId'
+      responses:
+        '200':
+          description: The grant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantView'
+        '404':
+          $ref: '#/components/responses/ConnectionNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+    delete:
+      operationId: revokeConnection
+      summary: Revoke one grant.
+      description: |
+        Revokes the grant and deletes its vault reference immediately. A later execution or undo
+        for it fails closed. Revoking an already revoked grant is a no-op, so the call is safe to
+        retry.
+      tags: [Grants]
+      parameters:
+        - $ref: '#/components/parameters/ConnectionId'
+      responses:
+        '204':
+          description: The grant is revoked and its vault reference is deleted.
+        '404':
+          $ref: '#/components/responses/ConnectionNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /internal/v1/executions:
+    post:
+      operationId: executeAction
+      summary: Execute an approved action at its provider.
+      description: |
+        Performs one email, calendar, data-share, or Stripe purchase call for an action the
+        Action Executor already allowed or approved. The request carries the in-force category
+        parameters and the idempotency key derived from the thread, owner, plan hash, and
+        approved parameters. An action whose targetService is none produces no provider call and
+        is not sent here. A provider decline is a typed result with status failed, not a
+        transport error. A challenged purchase returns status authenticating with a Stripe-hosted
+        handoff and no captured charge.
+      tags: [Execution]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutionRequest'
+      responses:
+        '200':
+          description: The execution outcome, including a provider decline, an authentication handoff, or the provider reference.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionResult'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '404':
+          $ref: '#/components/responses/ConnectionNotFound'
+        '409':
+          $ref: '#/components/responses/GrantUnavailable'
+        '422':
+          $ref: '#/components/responses/InvalidParameters'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailable'
+  /internal/v1/executions/{actionId}/undo:
+    post:
+      operationId: undoAction
+      summary: Undo an executed action at its provider.
+      description: |
+        Reverses the external change the executor recorded. A purchase is refunded in full to the
+        original payment method through Stripe and is reported undone only after Stripe confirms
+        the refund. An email that cannot be recalled or a purchase Stripe will not refund returns
+        not_refundable or a failed result. The idempotency key makes a retry safe and never
+        refunds twice.
+      tags: [Execution]
+      parameters:
+        - $ref: '#/components/parameters/ActionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UndoRequest'
+      responses:
+        '200':
+          description: The undo outcome, including a provider rejection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoResult'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '404':
+          $ref: '#/components/responses/ConnectionNotFound'
+        '409':
+          $ref: '#/components/responses/NotRefundable'
+        '422':
+          $ref: '#/components/responses/InvalidParameters'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailable'
+  /internal/v1/executions/{actionId}/authentication:
+    post:
+      operationId: createAuthenticationHandoff
+      summary: Create or resume the Stripe-hosted authentication step.
+      description: |
+        Returns a Stripe-hosted handoff for a purchase payment that Stripe placed in
+        requires_action. The connector retrieves the payment's current step and returns its URL
+        and expiry; it captures nothing. Completing or abandoning the step happens at Stripe. The
+        executor records executed only on Stripe confirmation and failed on abandonment or expiry.
+      tags: [Execution]
+      parameters:
+        - $ref: '#/components/parameters/ActionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthenticationRequest'
+      responses:
+        '200':
+          description: The Stripe-hosted authentication handoff.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationHandoff'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '404':
+          $ref: '#/components/responses/ConnectionNotFound'
+        '409':
+          $ref: '#/components/responses/NotAuthenticating'
+        '422':
+          $ref: '#/components/responses/InvalidParameters'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailable'
+  /internal/v1/provider-webhooks/{provider}:
+    post:
+      operationId: receiveProviderWebhook
+      summary: Receive a provider lifecycle webhook relayed by the gateway.
+      description: |
+        The API Gateway forwards the provider's exact body and signature header over mTLS. The
+        connector verifies the provider signature over the raw bytes before accepting the event,
+        so the gateway is never trusted as the author. The connector applies grant state changes
+        and returns the normalized event for the gateway to route to the Action Executor; it never
+        writes an Action. A repeated provider event returns duplicate true and changes nothing.
+      tags: [Provider webhooks]
+      parameters:
+        - $ref: '#/components/parameters/ProviderPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderWebhook'
+      responses:
+        '200':
+          description: The webhook was accepted or recognised as a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderWebhookAck'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/InvalidSignature'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+components:
+  securitySchemes:
+    mutualTLS:
+      type: mutualTLS
+      description: Service-to-service mutual TLS on the private network.
+  parameters:
+    ConnectionId:
+      name: connectionId
+      in: path
+      required: true
+      description: Opaque Connection identifier.
+      schema:
+        $ref: '../schemas/Connection.json#/properties/id'
+    ActionId:
+      name: actionId
+      in: path
+      required: true
+      description: Opaque Action identifier the executor owns.
+      schema:
+        $ref: '../schemas/Action.json#/properties/id'
+    UserIdQuery:
+      name: userId
+      in: query
+      required: true
+      description: The owner whose grants are read.
+      schema:
+        $ref: '../schemas/User.json#/properties/id'
+    ProviderQuery:
+      name: provider
+      in: query
+      required: false
+      description: Return only grants for this provider.
+      schema:
+        $ref: '../schemas/Connection.json#/properties/provider'
+    ProviderPath:
+      name: provider
+      in: path
+      required: true
+      description: Provider that sent the webhook.
+      schema:
+        $ref: '../schemas/Connection.json#/properties/provider'
+  responses:
+    MalformedRequest:
+      description: The request is malformed or does not match the declared shape.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    InvalidState:
+      description: The callback state is unknown, expired, or already consumed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    ConnectionNotFound:
+      description: No grant with the requested identifier exists.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    GrantUnavailable:
+      description: The grant is revoked or inactive, or it does not carry the scope the call needs.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    InvalidParameters:
+      description: The action category and parameters do not match, or a value is outside the entity constraints.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    NotAuthenticating:
+      description: The payment is not waiting on authentication, is not a purchase, or no longer requires owner action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    NotRefundable:
+      description: The provider will not reverse the action, or the charge is not in a refundable state.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    InvalidSignature:
+      description: The provider signature is missing or does not verify over the raw body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    TooManyRequests:
+      description: The caller exceeded a rate limit.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    ProviderUnavailable:
+      description: The provider is unreachable or returned a server error, and no change was made.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+    DependencyUnavailable:
+      description: The vault, state store, or grant store is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConnectorProblem'
+  schemas:
+    GrantView:
+      type: object
+      additionalProperties: false
+      description: Connection grant metadata returned across the boundary. tokenRef, provider tokens, and card data are deliberately absent.
+      required: [id, userId, provider, scopes, status, connectedAt]
+      properties:
+        id:
+          $ref: '../schemas/Connection.json#/properties/id'
+        userId:
+          $ref: '../schemas/Connection.json#/properties/userId'
+        provider:
+          $ref: '../schemas/Connection.json#/properties/provider'
+        scopes:
+          $ref: '../schemas/Connection.json#/properties/scopes'
+        status:
+          $ref: '../schemas/Connection.json#/properties/status'
+        connectedAt:
+          $ref: '../schemas/Connection.json#/properties/connectedAt'
+        revokedAt:
+          $ref: '../schemas/Connection.json#/properties/revokedAt'
+    GrantList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: The owner's grants, including revoked grants retained for the action log.
+          items:
+            $ref: '#/components/schemas/GrantView'
+    ConnectionAuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [ownerUserId, provider, callbackUrl]
+      properties:
+        ownerUserId:
+          $ref: '../schemas/User.json#/properties/id'
+        provider:
+          $ref: '../schemas/Connection.json#/properties/provider'
+        callbackUrl:
+          type: string
+          format: uri
+          description: Transport-only URL the provider returns the browser to after consent. The connector allow-lists it for the provider and embeds it in the signed state.
+    AuthorizationHandoff:
+      type: object
+      additionalProperties: false
+      required: [authorizationUrl, expiresAt]
+      properties:
+        authorizationUrl:
+          type: string
+          format: uri
+          description: Transport-only provider consent URL carrying the signed single-use state. It contains no token.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Transport-only time the pending authorization state expires.
+    OAuthCallbackRequest:
+      type: object
+      additionalProperties: false
+      required: [state]
+      description: The provider callback fields relayed by the API Gateway. The state is signed and single-use.
+      properties:
+        state:
+          type: string
+          minLength: 1
+          description: Transport-only signed state returned by the provider.
+        code:
+          type: string
+          minLength: 1
+          description: Transport-only authorization code the connector exchanges for a grant.
+        error:
+          type: string
+          maxLength: 120
+          description: Transport-only provider error code when the owner denied or the provider refused consent.
+        errorDescription:
+          type: string
+          maxLength: 300
+          description: Transport-only provider error description. It never contains owner content.
+      anyOf:
+        - required: [code]
+        - required: [error]
+    OAuthCallbackResult:
+      type: object
+      additionalProperties: false
+      required: [outcome, redirectUrl]
+      description: The callback outcome and the URL the browser returns to. A connection is present only when outcome is connected.
+      properties:
+        outcome:
+          type: string
+          enum: [connected, denied, failed]
+          description: Transport-only consent outcome.
+        connection:
+          $ref: '#/components/schemas/GrantView'
+        redirectUrl:
+          type: string
+          format: uri
+          description: Transport-only URL the browser opens to return to Connections with the outcome.
+        detail:
+          type: string
+          maxLength: 300
+          description: Transport-only short explanation shown to the owner. It never contains provider tokens or owner content.
+      allOf:
+        - if:
+            required: [outcome]
+            properties:
+              outcome:
+                const: connected
+          then:
+            properties:
+              connection:
+                $ref: '#/components/schemas/GrantView'
+            required: [connection]
+    ExecutionRequest:
+      type: object
+      additionalProperties: false
+      required: [actionId, ownerUserId, connectionId, category, targetService, parameters, idempotencyKey]
+      description: One approved action to perform at its provider.
+      properties:
+        actionId:
+          $ref: '../schemas/Action.json#/properties/id'
+        ownerUserId:
+          $ref: '../schemas/Action.json#/properties/ownerUserId'
+        connectionId:
+          $ref: '../schemas/Connection.json#/properties/id'
+        category:
+          $ref: '../schemas/Action.json#/properties/category'
+        targetService:
+          $ref: '../schemas/Action.json#/properties/targetService'
+        parameters:
+          $ref: '../schemas/Action.json#/$defs/ActionParameters'
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Transport-only key derived from the thread, the owner, the plan hash, and the approved parameters. A repeated key returns the first result.
+      allOf:
+        - if:
+            required: [category]
+            properties:
+              category:
+                const: messaging
+          then:
+            properties:
+              parameters:
+                $ref: '../schemas/Action.json#/$defs/MessagingParameters'
+        - if:
+            required: [category]
+            properties:
+              category:
+                const: scheduling
+          then:
+            properties:
+              parameters:
+                $ref: '../schemas/Action.json#/$defs/SchedulingParameters'
+        - if:
+            required: [category]
+            properties:
+              category:
+                const: purchase
+          then:
+            properties:
+              parameters:
+                $ref: '../schemas/Action.json#/$defs/PurchaseParameters'
+        - if:
+            required: [category]
+            properties:
+              category:
+                const: data_share
+          then:
+            properties:
+              parameters:
+                $ref: '../schemas/Action.json#/$defs/DataShareParameters'
+    ExecutionResult:
+      type: object
+      additionalProperties: false
+      required: [status, reversible]
+      description: The outcome of one provider call. A provider decline is failed with a typed code, not a transport error.
+      properties:
+        status:
+          type: string
+          enum: [executed, authenticating, failed]
+          description: Transport-only outcome the executor maps to Action.status executed, authenticating, or failed.
+        externalReference:
+          $ref: '../schemas/Action.json#/properties/externalReference'
+          description: The provider object reference. For a purchase waiting on authentication it is the payment reference; for an executed action it is the created or changed object.
+        reversible:
+          $ref: '../schemas/Action.json#/properties/reversible'
+        failureCode:
+          $ref: '#/components/schemas/ExecutionFailureCode'
+        failureReason:
+          type: string
+          maxLength: 300
+          description: Transport-only plain-language reason shown to the owner. It never contains card data, a token, or owner content.
+        authentication:
+          $ref: '#/components/schemas/AuthenticationHandoff'
+      allOf:
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: failed
+          then:
+            properties:
+              failureCode:
+                $ref: '#/components/schemas/ExecutionFailureCode'
+              failureReason:
+                type: string
+                maxLength: 300
+                description: Transport-only plain-language reason shown to the owner. It never contains card data, a token, or owner content.
+            required: [failureCode, failureReason]
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: authenticating
+          then:
+            properties:
+              authentication:
+                $ref: '#/components/schemas/AuthenticationHandoff'
+            required: [authentication]
+    ExecutionFailureCode:
+      type: string
+      enum: [declined, insufficient_funds, payment_method_expired, authentication_abandoned, authentication_expired, provider_rejected, provider_unavailable, grant_revoked, scope_missing, invalid_parameters, unsupported_action]
+      description: Transport-only failure class. A decline is never retried as a second charge.
+    AuthenticationRequest:
+      type: object
+      additionalProperties: false
+      required: [connectionId, externalReference]
+      properties:
+        connectionId:
+          $ref: '../schemas/Connection.json#/properties/id'
+        externalReference:
+          $ref: '../schemas/Action.json#/properties/externalReference'
+          description: The payment reference the connector created for the challenged purchase.
+    AuthenticationHandoff:
+      type: object
+      additionalProperties: false
+      required: [authenticationUrl, expiresAt]
+      properties:
+        authenticationUrl:
+          type: string
+          format: uri
+          description: Transport-only Stripe-hosted URL the client opens. It is a capability secret and never appears in a log, telemetry event, or Action record.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Transport-only time the step expires. Expiry charges nothing and ends the action failed.
+    UndoRequest:
+      type: object
+      additionalProperties: false
+      required: [connectionId, category, targetService, externalReference, idempotencyKey]
+      properties:
+        connectionId:
+          $ref: '../schemas/Connection.json#/properties/id'
+        category:
+          $ref: '../schemas/Action.json#/properties/category'
+        targetService:
+          $ref: '../schemas/Action.json#/properties/targetService'
+        externalReference:
+          $ref: '../schemas/Action.json#/properties/externalReference'
+          description: The provider reference the action recorded when it executed.
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Transport-only key derived from the action and its approved parameters. A repeated key returns the first undo and never refunds twice.
+    UndoResult:
+      type: object
+      additionalProperties: false
+      required: [status]
+      description: The outcome of one reversal. A provider rejection is failed with a typed code.
+      properties:
+        status:
+          type: string
+          enum: [undone, failed]
+          description: Transport-only outcome the executor maps to Action.status undone or executed.
+        undoReference:
+          type: string
+          maxLength: 255
+          description: Transport-only provider reference for the reversal, such as the refund identifier. It never replaces Action.externalReference.
+        failureCode:
+          $ref: '#/components/schemas/UndoFailureCode'
+        failureReason:
+          type: string
+          maxLength: 300
+          description: Transport-only plain-language reason shown to the owner. It never contains card data, a token, or owner content.
+      allOf:
+        - if:
+            required: [status]
+            properties:
+              status:
+                const: failed
+          then:
+            properties:
+              failureCode:
+                $ref: '#/components/schemas/UndoFailureCode'
+              failureReason:
+                type: string
+                maxLength: 300
+                description: Transport-only plain-language reason shown to the owner. It never contains card data, a token, or owner content.
+            required: [failureCode, failureReason]
+    UndoFailureCode:
+      type: string
+      enum: [not_refundable, refund_rejected, provider_rejected, provider_unavailable, grant_revoked, scope_missing, unsupported_action]
+      description: Transport-only undo failure class.
+    ProviderWebhook:
+      type: object
+      additionalProperties: false
+      required: [rawBody, receivedAt]
+      description: The provider webhook relayed by the API Gateway. The connector verifies the signature over rawBody before parsing it.
+      properties:
+        rawBody:
+          type: string
+          description: Transport-only exact request body the provider sent. The signature is verified over these bytes.
+        signature:
+          type: [string, 'null']
+          description: Transport-only provider signature header, or null when the provider sends none.
+        contentType:
+          type: string
+          maxLength: 120
+          description: Transport-only content type the provider sent.
+        receivedAt:
+          type: string
+          format: date-time
+          description: Transport-only time the gateway received the provider request.
+    ProviderWebhookAck:
+      type: object
+      additionalProperties: false
+      required: [accepted, duplicate]
+      properties:
+        accepted:
+          type: boolean
+          description: Whether the event was verified and applied.
+        duplicate:
+          type: boolean
+          description: Whether the provider event was already applied. A duplicate changes nothing.
+        event:
+          $ref: '#/components/schemas/ProviderEvent'
+    ProviderEvent:
+      type: object
+      additionalProperties: false
+      required: [provider, kind, occurredAt]
+      description: The normalized lifecycle event the connector returns for the gateway to route. The connector applies grant state; the Action Executor applies any action outcome.
+      properties:
+        provider:
+          $ref: '../schemas/Connection.json#/properties/provider'
+        kind:
+          type: string
+          enum: [authorization_granted, grant_revoked, payment_method_expired, payment_succeeded, payment_failed, authentication_completed, authentication_abandoned, authentication_expired, refund_succeeded, refund_failed, dispute_opened]
+          description: Transport-only lifecycle class.
+        connectionId:
+          $ref: '../schemas/Connection.json#/properties/id'
+        externalReference:
+          $ref: '../schemas/Action.json#/properties/externalReference'
+        occurredAt:
+          type: string
+          format: date-time
+          description: Transport-only time the provider recorded the event.
+        reason:
+          type: string
+          maxLength: 300
+          description: Transport-only provider reason. It never contains card data, a token, or owner content.
+    ConnectorProblem:
+      type: object
+      additionalProperties: false
+      description: RFC 9457 problem details with the internal connector failure class.
+      required: [type, title, status, detail, correlationId, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Stable URI that identifies the problem class.
+        title:
+          type: string
+          description: Short, human-readable summary of the problem class.
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP status code repeated in the body.
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+        instance:
+          type: string
+          format: uri
+          description: URI of the specific occurrence, when one is available.
+        correlationId:
+          type: string
+          description: Transport-only request correlation identifier.
+        code:
+          type: string
+          enum: [malformed_request, invalid_signature, invalid_state, not_found, grant_revoked, connection_inactive, scope_missing, invalid_parameters, unsupported_action, not_authenticating, not_refundable, rate_limited, provider_unavailable, dependency_unavailable]
+          description: Typed failure class the caller maps to its stated fallback.

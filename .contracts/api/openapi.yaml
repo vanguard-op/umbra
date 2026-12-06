@@ -50,9 +50,9 @@ tags:
   - name: Approvals
     description: Owner decisions on actions that policy marks ask.
   - name: Actions
-    description: The delegated action log, execution, and undo.
+    description: The delegated action log, execution, Stripe authentication handoff, and undo.
   - name: Connections
-    description: Google and Microsoft account grants for email and calendar actions.
+    description: Google and Microsoft account grants for email and calendar actions, and the Stripe grant for purchases and refunds.
   - name: Reports
     description: Recipient abuse reports and their status.
   - name: Preferences
@@ -158,6 +158,8 @@ paths:
     $ref: './paths/actions-actionId-execution.yaml'
   /v1/actions/{actionId}/undo:
     $ref: './paths/actions-actionId-undo.yaml'
+  /v1/actions/{actionId}/authentication:
+    $ref: './paths/actions-actionId-authentication.yaml'
   /v1/approvals:
     $ref: './paths/approvals.yaml'
   /v1/approvals/{approvalId}/decision:

@@ -1,7 +1,7 @@
 get:
   operationId: listConnections
   summary: List connected accounts. Derived from Connection, FEAT-006, and Screen 14.
-  description: Returns the owner's Google and Microsoft grants as a cursor page. The vault reference is never returned.
+  description: Returns the owner's Google, Microsoft, and Stripe grants as a cursor page. The vault reference is never returned; a Stripe grant lists the payment capabilities the owner approved.
   tags: [Connections]
   parameters:
     - $ref: '../components/common.yaml#/parameters/Cursor'

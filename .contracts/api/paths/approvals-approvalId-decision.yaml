@@ -3,13 +3,17 @@ post:
   summary: Approve, edit, or deny an action. Derived from Approval, Action, FEAT-007, and Screen 8.
   description: >-
     Records the owner's decision against Approval.expiresAt. An approved decision may carry edits
-    to Action.description and Action.costCents; the edited values replace the proposed ones and the
-    response returns both versions. Edits are accepted only with an approved decision, must contain
-    at least one editable parameter with a value different from the proposed one, and are validated
-    against the Action schema. The first decision wins; a later decision returns the current result.
-    A decision at or after expiresAt is refused with 409 and the approval is reported as expired. A
-    pending approval is re-evaluated against the current policy before it commits; a block withdraws
-    it with 409. The Idempotency-Key makes a retry safe, and its fingerprint includes the edits.
+    to Action.description and the category parameters the Action carries; the edited values
+    replace the proposed ones, the approved version is appended to Action.versions, and the
+    response returns the Action with both snapshots. Edits are accepted only with an approved
+    decision, must change at least one field, must name only fields the category carries, and are
+    validated against the category's Action.parameters shape after merging. An approval is
+    single-use and stays bound to the exact description, parameters, merchant, amount, and
+    currency it showed when the owner decided. The first decision wins; a later decision returns
+    the current result. A decision at or after expiresAt is refused with 409 and the approval is
+    reported as expired. A pending approval is re-evaluated against the current policy before it
+    commits; a block withdraws it with 409. The Idempotency-Key makes a retry safe, and its
+    fingerprint includes the edit.
   tags: [Approvals]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ApprovalId'
@@ -22,7 +26,7 @@ post:
           $ref: '../components/schemas.yaml#/DecideApprovalRequest'
   responses:
     '200':
-      description: The recorded decision, its action, and the proposed action when the owner edited it.
+      description: The recorded decision and its action, including both versions when the owner edited it.
       content:
         application/json:
           schema:
@@ -46,7 +50,7 @@ post:
           schema:
             $ref: '../components/common.yaml#/schemas/Problem'
     '422':
-      description: An edit accompanies a denied decision, omits both editable parameters, repeats the proposed values, or violates the Action schema; the approval stays pending.
+      description: An edit accompanies a denied decision, changes no field, names a parameter the category does not carry, or violates the Action schema; the approval stays pending.
       content:
         application/problem+json:
           schema:
