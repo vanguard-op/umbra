@@ -26,6 +26,7 @@ import type {
   ActionResult,
   ApprovalActionEdits,
   ApprovalDecision,
+  Block,
   Friendship,
   Message,
   Report,
@@ -282,4 +283,44 @@ export async function withdrawThreadConsent(input: {
   );
   if (result.ok) revalidateThread(input.threadId);
   return result;
+}
+
+/**
+ * Blocks the other person from this thread (FEAT-010, Screen 8 → Block confirmation). The gateway
+ * discards their new requests and clears consent; the thread stays readable but becomes read-only.
+ */
+export async function blockThreadPerson(input: {
+  threadId: string;
+  blockedUserId: string;
+}): Promise<ActionResult<Block>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.blockedUserId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("createBlock", { body: { blockedUserId: input.blockedUserId } }),
+  );
+  if (!result.ok) return result;
+
+  revalidateThread(input.threadId);
+  revalidatePath("/friends");
+  return result;
+}
+
+/**
+ * Removes the viewer's block (FEAT-010, Screen 8 → Unblock). The friendship returns with consent
+ * none, so the thread stays read-only until consent is granted again.
+ */
+export async function unblockThreadPerson(input: {
+  threadId: string;
+  blockId: string;
+}): Promise<ActionResult<null>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.blockId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("deleteBlock", { path: { blockId: input.blockId } }),
+  );
+  if (!result.ok) return result;
+
+  revalidateThread(input.threadId);
+  revalidatePath("/friends");
+  return { ok: true, data: null };
 }

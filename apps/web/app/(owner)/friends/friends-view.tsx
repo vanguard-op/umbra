@@ -1,22 +1,50 @@
+"use client";
+
+/**
+ * Screen 9, Friends (FEAT-003, FEAT-010).
+ *
+ * The consent state sits beside every friend and carries the strongest weight in the row; the name,
+ * the avatar, and the groups stay quieter. A friend the viewer blocked swaps the consent badge for a
+ * blocked badge and offers Unblock; a friend who blocked the viewer shows the consent-none badge and
+ * a contact-unavailable note with no block label (Screen 9 → Friend row states).
+ */
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+
 import {
   Alert,
   Badge,
+  Button,
   ButtonLink,
+  Dialog,
   EmptyState,
+  IconButton,
   type BadgeTone,
 } from "../../../components/primitives";
+import { cx } from "../../../lib/cn";
 
-import { friendsCopy } from "./copy";
+import { blockFriendAction, unblockFriendAction } from "./actions";
+import type { ActionFailureCode } from "./action-types";
+import { friendsCopy, requestsCopy } from "./copy";
 import { OfflineNotice, RetryButton } from "../home/notices";
+import { useOnline } from "./use-online";
 
 export interface FriendRowView {
   readonly id: string;
+  /** The other person's account; the Block write names this id. */
+  readonly userId?: string;
   readonly name: string;
   readonly initials: string;
   readonly consent: "none" | "one_time" | "persistent";
   readonly consentLabel: string;
   readonly consentDetail: string;
   readonly connectedLabel: string | null;
+  /** The viewer's block of this friend, when one exists (FEAT-010). */
+  readonly block?: { readonly id: string; readonly createdAt: string } | null;
+  /** The block's calendar date, already formatted for this locale. */
+  readonly blockedAtLabel?: string | null;
+  /** The friend blocked the viewer: no block label and no Unblock is offered. */
+  readonly unavailable?: boolean;
 }
 
 export interface FriendsViewProps {
@@ -33,10 +61,13 @@ const CONSENT_TONE: Readonly<Record<FriendRowView["consent"], BadgeTone>> = {
   persistent: "success",
 };
 
-/**
- * Screen 9, Friends. The consent state sits beside every friend and carries the strongest weight
- * in the row; the name, the avatar, and the groups stay quieter (Screen 9 → Visual Focus).
- */
+function failureCopy(code: ActionFailureCode, fallback: string): string {
+  if (code === "offline") return requestsCopy.actionErrors.offline;
+  if (code === "session") return requestsCopy.actionErrors.session;
+  if (code === "forbidden") return requestsCopy.actionErrors.forbidden;
+  return fallback;
+}
+
 export function FriendsView({
   friends,
   groups,
@@ -44,6 +75,73 @@ export function FriendsView({
   friendsError,
   groupsError,
 }: FriendsViewProps) {
+  const router = useRouter();
+  const online = useOnline();
+  const [, startTransition] = useTransition();
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [dialogFor, setDialogFor] = useState<FriendRowView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const listRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    if (menuFor === null) return;
+    function onPointer(event: MouseEvent) {
+      if (listRef.current !== null && !listRef.current.contains(event.target as Node)) {
+        setMenuFor(null);
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuFor(null);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuFor]);
+
+  function refresh() {
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+
+  async function confirmBlock(): Promise<void> {
+    if (dialogFor === null || dialogFor.userId === undefined || busy) return;
+    setBusy(true);
+    setDialogError(null);
+    const result = await blockFriendAction({ blockedUserId: dialogFor.userId });
+    setBusy(false);
+    if (!result.ok) {
+      setDialogError(failureCopy(result.code, friendsCopy.block.blockError));
+      return;
+    }
+    setAnnouncement(friendsCopy.block.blocked(dialogFor.name));
+    setDialogFor(null);
+    refresh();
+  }
+
+  async function unblock(friend: FriendRowView): Promise<void> {
+    if (friend.block === undefined || friend.block === null || busy) return;
+    setBusy(true);
+    setRowError(null);
+    const result = await unblockFriendAction({ blockId: friend.block.id });
+    setBusy(false);
+    if (!result.ok) {
+      setRowError({
+        id: friend.id,
+        message: failureCopy(result.code, friendsCopy.block.unblockError),
+      });
+      return;
+    }
+    setAnnouncement(friendsCopy.block.unblocked(friend.name));
+    refresh();
+  }
+
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-4 desktop:flex-row desktop:items-end desktop:justify-between">
@@ -65,6 +163,12 @@ export function FriendsView({
       </header>
 
       <OfflineNotice title={friendsCopy.offline.title} body={friendsCopy.offline.body} />
+
+      {announcement.length > 0 ? (
+        <p role="status" aria-live="polite" className="text-caption text-sage-700">
+          {announcement}
+        </p>
+      ) : null}
 
       {friendsError ? (
         <Alert
@@ -103,35 +207,111 @@ export function FriendsView({
             </p>
           </div>
 
-          <ul className="flex flex-col border-t border-border">
-            {friends.map((friend) => (
-              <li
-                key={friend.id}
-                className="flex flex-col gap-3 border-b border-border py-4 phablet:flex-row phablet:items-center phablet:justify-between"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-button-height shrink-0 items-center justify-center rounded-full bg-dusk-100 font-mono text-caption text-dusk-700"
-                  >
-                    {friend.initials}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-label text-text-primary">{friend.name}</p>
-                    {friend.connectedLabel === null ? null : (
-                      <p className="text-caption text-text-secondary">{friend.connectedLabel}</p>
-                    )}
-                  </div>
-                </div>
+          <ul ref={listRef} className="flex flex-col border-t border-border">
+            {friends.map((friend) => {
+              const blocked = friend.block !== undefined && friend.block !== null;
+              const unavailable = friend.unavailable === true && !blocked;
+              return (
+                <li
+                  key={friend.id}
+                  className="flex flex-col gap-3 border-b border-border py-4"
+                >
+                  <div className="flex flex-col gap-3 phablet:flex-row phablet:items-center phablet:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="flex size-button-height shrink-0 items-center justify-center rounded-full bg-dusk-100 font-mono text-caption text-dusk-700"
+                      >
+                        {friend.initials}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-label text-text-primary">{friend.name}</p>
+                        {friend.connectedLabel === null ? null : (
+                          <p className="text-caption text-text-secondary">
+                            {friend.connectedLabel}
+                          </p>
+                        )}
+                      </div>
+                    </div>
 
-                <div className="flex shrink-0 flex-col gap-1 phablet:items-end">
-                  <Badge tone={CONSENT_TONE[friend.consent]}>{friend.consentLabel}</Badge>
-                  <p className="max-w-56 text-caption text-text-secondary phablet:text-right">
-                    {friend.consentDetail}
-                  </p>
-                </div>
-              </li>
-            ))}
+                    <div className="flex shrink-0 flex-col gap-1 phablet:items-end">
+                      {blocked ? (
+                        <Badge tone="danger">{friendsCopy.block.blockedBadge}</Badge>
+                      ) : (
+                        <Badge tone={CONSENT_TONE[friend.consent]}>
+                          {friend.consentLabel}
+                        </Badge>
+                      )}
+                      <p className="max-w-56 text-caption text-text-secondary phablet:text-right">
+                        {blocked
+                          ? (friend.blockedAtLabel ?? friend.consentDetail)
+                          : unavailable
+                            ? friendsCopy.block.unavailableNote
+                            : friend.consentDetail}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {blocked ? (
+                        <Button
+                          variant="secondary"
+                          disabled={!online || busy}
+                          onClick={() => void unblock(friend)}
+                        >
+                          {friendsCopy.block.unblock}
+                        </Button>
+                      ) : null}
+                      {unavailable ? null : (
+                        <div className="relative">
+                          <IconButton
+                            icon="menu"
+                            label={friendsCopy.block.menuLabel(friend.name)}
+                            aria-haspopup="menu"
+                            aria-expanded={menuFor === friend.id}
+                            onClick={() =>
+                              setMenuFor((current) =>
+                                current === friend.id ? null : friend.id,
+                              )
+                            }
+                          />
+                          {menuFor === friend.id ? (
+                            <div
+                              role="menu"
+                              aria-label={friendsCopy.block.menuLabel(friend.name)}
+                              className="absolute top-full right-0 z-10 mt-2 flex w-48 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-2"
+                            >
+                              <Button
+                                role="menuitem"
+                                variant="ghost"
+                                className="w-full justify-start"
+                                disabled={!online}
+                                onClick={() => {
+                                  setMenuFor(null);
+                                  if (blocked) {
+                                    void unblock(friend);
+                                  } else {
+                                    setDialogError(null);
+                                    setDialogFor(friend);
+                                  }
+                                }}
+                              >
+                                {blocked ? friendsCopy.block.unblock : friendsCopy.block.block}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {rowError?.id === friend.id ? (
+                    <p role="alert" className="text-caption text-crimson-700">
+                      {rowError.message}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -166,6 +346,28 @@ export function FriendsView({
           )}
         </section>
       )}
+
+      <Dialog
+        open={dialogFor !== null}
+        onClose={() => {
+          if (!busy) setDialogFor(null);
+        }}
+        title={friendsCopy.block.dialogTitle(dialogFor?.name ?? "")}
+        description={friendsCopy.block.dialogBody}
+        dismissLabel={friendsCopy.block.cancel}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDialogFor(null)} disabled={busy}>
+              {friendsCopy.block.cancel}
+            </Button>
+            <Button variant="destructive" onClick={() => void confirmBlock()} isPending={busy}>
+              {friendsCopy.block.confirm}
+            </Button>
+          </>
+        }
+      >
+        {dialogError === null ? null : <Alert tone="error">{dialogError}</Alert>}
+      </Dialog>
     </div>
   );
 }

@@ -43,13 +43,16 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   if (api === null) redirect("/welcome");
 
   const now = new Date();
-  const [user, thread, messages, approvals, friendships] = await Promise.all([
-    api.client.call("getCurrentUser"),
-    api.client.call("getThread", { path: { threadId } }),
-    api.client.call("listMessages", { path: { threadId }, query: { limit: 100 } }),
-    api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
-    api.client.call("listFriendships", { query: { status: "accepted", limit: 100 } }),
-  ]);
+  const [user, thread, messages, approvals, friendships, reports, blocks] =
+    await Promise.all([
+      api.client.call("getCurrentUser"),
+      api.client.call("getThread", { path: { threadId } }),
+      api.client.call("listMessages", { path: { threadId }, query: { limit: 100 } }),
+      api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
+      api.client.call("listFriendships", { query: { limit: 100 } }),
+      api.client.call("listReports", { query: { limit: 100 } }),
+      api.client.call("listBlocks", { query: { limit: 100 } }),
+    ]);
 
   if (!thread.ok) {
     if (thread.failure.code === "not_found" || thread.failure.code === "forbidden") {
@@ -90,17 +93,34 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
 
   let friendship: { id: string; shadowConsent: "none" | "one_time" | "persistent" } | null =
     null;
-  if (friendships.ok && counterpart !== undefined) {
-    const match = friendships.data.items.find(
-      (item) => item.counterpart.id === counterpart.id && item.friendship.status === "accepted",
-    );
-    if (match !== undefined) {
-      friendship = {
-        id: match.friendship.id,
-        shadowConsent: match.friendship.shadowConsent,
-      };
-    }
+  const counterpartFriendship =
+    friendships.ok && counterpart !== undefined
+      ? friendships.data.items.find((item) => item.counterpart.id === counterpart.id)
+      : undefined;
+  if (counterpartFriendship !== undefined) {
+    friendship = {
+      id: counterpartFriendship.friendship.id,
+      shadowConsent: counterpartFriendship.friendship.shadowConsent,
+    };
   }
+
+  // The viewer's own block closes the contact for them; without one, a blocked friendship means the
+  // other person blocked the viewer, which reads as unavailable with no block label (FEAT-010).
+  const block =
+    blocks.ok && counterpart !== undefined
+      ? (blocks.data.items.find((item) => item.blockedUserId === counterpart.id) ?? null)
+      : null;
+  const contactUnavailable =
+    counterpart !== undefined &&
+    block === null &&
+    counterpartFriendship?.friendship.status === "blocked";
+
+  const latestReport = reports.ok
+    ? ([...reports.data.items]
+        .filter((item) => item.threadId === threadId)
+        .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt))[0] ??
+      null)
+    : null;
 
   const waiting = approvals.ok ? pendingApprovals(approvals.data.items, now) : [];
   const approval =
@@ -113,6 +133,10 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       heldMessages={history.heldMessages}
       approval={approval}
       friendship={friendship}
+      report={latestReport}
+      reportsError={!reports.ok}
+      block={block}
+      contactUnavailable={contactUnavailable}
       currentUserId={currentUserId}
       locale={user.ok ? user.data.locale : "en-US"}
       timeZone={user.ok ? user.data.timeZone : "UTC"}

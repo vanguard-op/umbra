@@ -73,6 +73,7 @@ export function SettingsSkeleton() {
         ))}
       </div>
       <DevicesSkeleton />
+      <ReportsSkeleton />
     </LoadingRegion>
   );
 }
@@ -100,6 +101,33 @@ export function DevicesSkeleton() {
               <Skeleton className="h-3 w-48" />
             </div>
             <Skeleton className="h-10 w-20" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The Reports section's own fallback while its server read streams. */
+export function ReportsSkeleton() {
+  return (
+    <section
+      aria-busy="true"
+      aria-label={settingsCopy.reports.loading}
+      className="flex flex-col gap-4 border-t border-border pt-6"
+    >
+      <div className="flex flex-col gap-2" aria-hidden="true">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-4 w-full max-w-xl" />
+      </div>
+      <div className="flex flex-col gap-3" aria-hidden="true">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex flex-col gap-2 border-t border-border py-4">
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-6 w-20" />
+            </div>
+            <Skeleton className="h-4 w-full" />
           </div>
         ))}
       </div>

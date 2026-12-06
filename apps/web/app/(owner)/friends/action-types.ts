@@ -23,3 +23,9 @@ export type CreateInviteResult =
   | { ok: false; code: ActionFailureCode };
 
 export type ResolveInviteResult = { ok: true } | { ok: false; code: ActionFailureCode };
+
+export type BlockFriendResult =
+  | { ok: true; block: components["schemas"]["Block"] }
+  | { ok: false; code: ActionFailureCode };
+
+export type UnblockFriendResult = { ok: true } | { ok: false; code: ActionFailureCode };

@@ -12,9 +12,10 @@ import { settingsCopy } from "./copy";
 import { DevicesSection } from "./devices-section";
 import { saveNotificationAction } from "./notification-actions";
 import { removePasskeyAction } from "./passkey-actions";
+import { ReportsSection } from "./reports-section";
 import { ScreenHeader } from "./screen-header";
 import { SettingsView } from "./settings-view";
-import { DevicesSkeleton } from "./skeletons";
+import { DevicesSkeleton, ReportsSkeleton } from "./skeletons";
 
 const messages = getMessages(undefined);
 
@@ -87,6 +88,14 @@ export default async function SettingsPage() {
           />
         </Suspense>
       }
+      reports={
+        <Suspense fallback={<ReportsSkeleton />}>
+          <ReportsLoader
+            locale={userResult.data.locale}
+            timeZone={userResult.data.timeZone}
+          />
+        </Suspense>
+      }
     />
   );
 }
@@ -119,6 +128,55 @@ async function DevicesLoader({ locale, timeZone }: DevicesLoaderProps) {
       timeZone={timeZone}
       loadFailed={!result.ok}
       onRemove={removePasskeyAction}
+    />
+  );
+}
+
+interface ReportsLoaderProps {
+  readonly locale: string;
+  readonly timeZone: string;
+}
+
+/**
+ * The Reports section's server read. It streams behind the page so the profile and notification
+ * choice paint first; a failed read renders the section's own retry instead of failing the screen.
+ * Thread names come from the conversation list so a row names the conversation without exposing
+ * any other participant data.
+ */
+async function ReportsLoader({ locale, timeZone }: ReportsLoaderProps) {
+  const session = await getSessionApi();
+  if (session === null) redirect("/welcome");
+
+  const [reportsResult, threadsResult] = await Promise.all([
+    session.client.call("listReports", { query: { limit: 100 } }),
+    session.client.call("listThreads", { query: { limit: 100 } }),
+  ]);
+  if (!reportsResult.ok && reportsResult.failure.code === "unauthenticated") {
+    redirect("/welcome");
+  }
+
+  const threadNames: Record<string, string> = {};
+  if (threadsResult.ok) {
+    for (const item of threadsResult.data.items) {
+      if (item.counterpart !== undefined) {
+        threadNames[item.thread.id] = item.counterpart.displayName;
+      }
+    }
+  }
+
+  const reports = reportsResult.ok
+    ? [...reportsResult.data.items].sort(
+        (first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt),
+      )
+    : [];
+
+  return (
+    <ReportsSection
+      reports={reports}
+      threadNames={threadNames}
+      locale={locale}
+      timeZone={timeZone}
+      loadFailed={!reportsResult.ok}
     />
   );
 }

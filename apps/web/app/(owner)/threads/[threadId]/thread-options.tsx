@@ -23,13 +23,25 @@ import {
 import { cx } from "../../../../lib/cn";
 import { useTelemetry } from "../../../../lib/telemetry";
 
-import { setThreadPaused, submitThreadReport, takeOverThread, withdrawThreadConsent } from "./actions";
+import {
+  blockThreadPerson,
+  setThreadPaused,
+  submitThreadReport,
+  takeOverThread,
+  unblockThreadPerson,
+  withdrawThreadConsent,
+} from "./actions";
 import { useOnline } from "../../friends/use-online";
-import { threadCopy } from "./thread-copy";
+import { fill, threadCopy } from "./thread-copy";
 import { failureMessage, reportCategoryLabel } from "./thread-format";
-import { isReportCategory, type ThreadStatus, type UserReportCategory } from "./thread-types";
+import {
+  isReportCategory,
+  type Block,
+  type ThreadStatus,
+  type UserReportCategory,
+} from "./thread-types";
 
-type DialogKind = "report" | "withdraw" | "takeover" | null;
+type DialogKind = "report" | "withdraw" | "takeover" | "block" | null;
 
 const TRIGGER_ID = "thread-options-trigger";
 
@@ -47,6 +59,13 @@ export interface ThreadOptionsProps {
   readonly status: ThreadStatus;
   readonly friendshipId: string | null;
   readonly isOwnerShadow: boolean;
+  /** The other person's account, absent on an owner-shadow thread where blocking cannot apply. */
+  readonly counterpartUserId?: string | null;
+  readonly counterpartName?: string;
+  /** The viewer's block of the other person, if one exists. */
+  readonly block?: Block | null;
+  /** The other person blocked the viewer: no block or consent controls are offered. */
+  readonly contactUnavailable?: boolean;
 }
 
 export function ThreadOptions({
@@ -54,6 +73,10 @@ export function ThreadOptions({
   status,
   friendshipId,
   isOwnerShadow,
+  counterpartUserId = null,
+  counterpartName = threadCopy.header.unknownFriend,
+  block = null,
+  contactUnavailable = false,
 }: ThreadOptionsProps) {
   const router = useRouter();
   const telemetry = useTelemetry();
@@ -138,6 +161,35 @@ export function ThreadOptions({
     refresh();
   }
 
+  async function confirmBlock() {
+    if (counterpartUserId === null) return;
+    setBusy(true);
+    setError(null);
+    const result = await blockThreadPerson({ threadId, blockedUserId: counterpartUserId });
+    setBusy(false);
+    if (!result.ok) {
+      setError(failureMessage(result.failure));
+      return;
+    }
+    setAnnouncement(fill(threadCopy.block.blockedTitle, { name: counterpartName }));
+    closeDialog();
+    refresh();
+  }
+
+  async function unblockPerson() {
+    if (block === null) return;
+    setBusy(true);
+    setError(null);
+    const result = await unblockThreadPerson({ threadId, blockId: block.id });
+    setBusy(false);
+    if (!result.ok) {
+      setError(failureMessage(result.failure));
+      return;
+    }
+    setAnnouncement(fill(threadCopy.block.unblocked, { name: counterpartName }));
+    refresh();
+  }
+
   async function confirmTakeover() {
     setBusy(true);
     setError(null);
@@ -179,6 +231,12 @@ export function ThreadOptions({
   }
 
   const offlineReason = online ? null : threadCopy.header.connectToChange;
+  // A block on either side makes the thread read-only: no pause, takeover, or consent changes.
+  const locked = contactUnavailable || block !== null;
+  const blockLabel = fill(
+    block === null ? threadCopy.block.blockMenu : threadCopy.block.unblockMenu,
+    { name: counterpartName },
+  );
 
   return (
     <div ref={containerRef} className="relative flex flex-col items-end gap-2">
@@ -197,17 +255,19 @@ export function ThreadOptions({
           aria-label={threadCopy.header.options}
           className="absolute top-full right-0 z-10 mt-2 flex w-64 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-2"
         >
-          <Button
-            role="menuitem"
-            variant="ghost"
-            className="w-full justify-start"
-            disabled={!online || busy}
-            onClick={togglePause}
-          >
-            {status === "paused" ? threadCopy.header.resume : threadCopy.header.pause}
-          </Button>
+          {locked || status === "closed" ? null : (
+            <Button
+              role="menuitem"
+              variant="ghost"
+              className="w-full justify-start"
+              disabled={!online || busy}
+              onClick={togglePause}
+            >
+              {status === "paused" ? threadCopy.header.resume : threadCopy.header.pause}
+            </Button>
+          )}
 
-          {isOwnerShadow ? null : (
+          {isOwnerShadow || locked ? null : (
             <Button
               role="menuitem"
               variant="ghost"
@@ -220,6 +280,35 @@ export function ThreadOptions({
               }}
             >
               {threadCopy.header.takeOver}
+            </Button>
+          )}
+
+          {counterpartUserId === null || contactUnavailable ? null : block === null ? (
+            <Button
+              role="menuitem"
+              variant="ghost"
+              className="w-full justify-start"
+              disabled={!online || busy}
+              onClick={() => {
+                setError(null);
+                setDialog("block");
+                closeMenu();
+              }}
+            >
+              {blockLabel}
+            </Button>
+          ) : (
+            <Button
+              role="menuitem"
+              variant="ghost"
+              className="w-full justify-start"
+              disabled={!online || busy}
+              onClick={() => {
+                closeMenu();
+                void unblockPerson();
+              }}
+            >
+              {blockLabel}
             </Button>
           )}
 
@@ -237,7 +326,7 @@ export function ThreadOptions({
             {threadCopy.header.report}
           </Button>
 
-          {friendshipId === null ? (
+          {locked ? null : friendshipId === null ? (
             <Link
               role="menuitem"
               href="/friends"
@@ -319,6 +408,26 @@ export function ThreadOptions({
             </Button>
             <Button onClick={confirmTakeover} isPending={busy}>
               {threadCopy.takeover.confirm}
+            </Button>
+          </>
+        }
+      >
+        {error === null ? null : <Alert tone="error">{error}</Alert>}
+      </Dialog>
+
+      <Dialog
+        open={dialog === "block"}
+        onClose={closeDialog}
+        title={fill(threadCopy.block.title, { name: counterpartName })}
+        description={threadCopy.block.body}
+        dismissLabel={threadCopy.block.cancel}
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeDialog} disabled={busy}>
+              {threadCopy.block.cancel}
+            </Button>
+            <Button variant="destructive" onClick={confirmBlock} isPending={busy}>
+              {threadCopy.block.confirm}
             </Button>
           </>
         }

@@ -120,6 +120,35 @@ export const settingsCopy = {
       "This device can't be removed. Your account needs another way to sign in.",
     offline: "Removing a device waits until you reconnect.",
   },
+  reports: {
+    heading: "Your reports",
+    intro: "Cases you filed from a conversation, and where each one stands.",
+    threadFallback: "Conversation",
+    categoryLabel: "Category",
+    filedLabel: "Filed",
+    resolvedLabel: "Resolved",
+    empty: "No reports yet. You can report a message from a conversation.",
+    errorTitle: "Your reports could not load.",
+    errorBody: "Check your connection and try again.",
+    retry: "Try again",
+    loading: "Loading your reports",
+    offline: {
+      title: "You're offline",
+      body: "Showing the reports from your last visit.",
+    },
+    status: {
+      open: "Open",
+      triaged: "In review",
+      resolved: "Resolved",
+      dismissed: "Closed",
+    },
+    outcome: {
+      open: "We received your report and will review it.",
+      triaged: "A reviewer is looking into your report.",
+      resolved: "We reviewed your report and took action.",
+      dismissed: "We reviewed your report and found no violation.",
+    },
+  },
   privacy: {
     heading: "Privacy and data",
     intro:

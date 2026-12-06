@@ -13,8 +13,10 @@ import type { components } from "../../../lib/api/schema";
 
 import { actionFailureCode, sessionClient } from "./action-support";
 import type {
+  BlockFriendResult,
   CreateInviteResult,
   DecideFriendshipResult,
+  UnblockFriendResult,
 } from "./action-types";
 import { isValidEmail } from "./format";
 
@@ -65,6 +67,53 @@ export async function decideFriendshipAction(
 
   revalidatePath("/friends");
   revalidatePath("/friends/requests");
+  return { ok: true };
+}
+
+/**
+ * Blocks one person (FEAT-010, Screen 9 → Block confirmation). The block supersedes consent, so any
+ * open thread becomes read-only and the friend row reads as blocked with Unblock in place of it.
+ */
+export async function blockFriendAction(input: {
+  blockedUserId: string;
+}): Promise<BlockFriendResult> {
+  const blockedUserId =
+    typeof input.blockedUserId === "string" ? input.blockedUserId.trim() : "";
+  if (blockedUserId.length === 0) return { ok: false, code: "invalid" };
+
+  const auth = await sessionClient();
+  if (!auth.ok) return { ok: false, code: auth.code };
+
+  const result = await auth.client.call("createBlock", {
+    body: { blockedUserId },
+  });
+  if (!result.ok) return { ok: false, code: actionFailureCode(result.failure) };
+
+  revalidatePath("/friends");
+  revalidatePath("/threads");
+  revalidatePath("/home");
+  return { ok: true, block: result.data };
+}
+
+/**
+ * Removes one block (FEAT-010). The friendship returns with consent none, so the thread stays
+ * read-only until the recipient grants consent again.
+ */
+export async function unblockFriendAction(input: {
+  blockId: string;
+}): Promise<UnblockFriendResult> {
+  const blockId = typeof input.blockId === "string" ? input.blockId.trim() : "";
+  if (blockId.length === 0) return { ok: false, code: "invalid" };
+
+  const auth = await sessionClient();
+  if (!auth.ok) return { ok: false, code: auth.code };
+
+  const result = await auth.client.call("deleteBlock", { path: { blockId } });
+  if (!result.ok) return { ok: false, code: actionFailureCode(result.failure) };
+
+  revalidatePath("/friends");
+  revalidatePath("/threads");
+  revalidatePath("/home");
   return { ok: true };
 }
 
