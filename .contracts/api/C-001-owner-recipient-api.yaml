@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-11
+x-contract-status: frozen-revision-12
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -35,6 +35,9 @@ x-contract-revisions:
   - revision: 11
     settledBy: '#295'
     summary: Project Action.parameters, Action.status.authenticating, and the durable Action.versions through every action and approval response; replace the cost edit field with category-parameter edits bound to the approval while keeping plan-text edits; add the Stripe-hosted authentication handoff; and withdraw previousAction because the proposed version now lives in Action.versions (FEAT-006, FEAT-007, FEAT-008, Screens 8, 15, 16, NFR-040).
+  - revision: 12
+    settledBy: '#353'
+    summary: Project Action.failureReason on every action projection; a failed action carries the plain-language reason the owner reads on Action Detail, and it is absent on every other status (FEAT-006, FEAT-008, Screen 16, NFR-039).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -164,6 +167,7 @@ guarantees:
   - A handoff is issued only while the Action is authenticating for an active Stripe connection; the URL is a capability secret, is never logged, and never appears in Action.externalReference (NFR-039, NFR-040)
   - A repeated execution idempotency key returns the first result and never charges a second time, including when the first attempt ended authenticating or failed (FEAT-006, NFR-040)
   - Undoing a purchase refunds the full bound amount to the original payment method through Stripe; when Stripe cannot refund the payment, the Action stays executed with Action.reversible false and Undo is absent (FEAT-006, Screen 16)
+  - A failed Action carries one Action.failureReason, the plain-language reason the owner reads on Action Detail; it is present only while the Action is failed, the product writes it from the outcome it observed, and it never copies a provider response body, token, card datum, or payment-method detail (FEAT-006, FEAT-008, Screen 16, NFR-039)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:
