@@ -59,10 +59,16 @@ async def build_services(settings: Settings) -> RuntimeServices:
     templates = TemplateStore.load(settings.template_manifest_path)
     tool_catalog = load_tool_catalog(settings.tool_catalog_path)
 
-    http = httpx.AsyncClient()
+    http = httpx.AsyncClient(
+        limits=httpx.Limits(
+            max_connections=settings.service_max_connections,
+            max_keepalive_connections=settings.service_max_keepalive_connections,
+        )
+    )
     redis_client = redis.from_url(
         settings.redis_url.get_secret_value(),
         decode_responses=True,
+        max_connections=settings.redis_max_connections,
     )
 
     conversation = ConversationClient(

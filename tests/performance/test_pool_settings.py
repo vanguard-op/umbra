@@ -19,6 +19,7 @@ from tests.performance.load_harness.seed import (
 
 add_api_to_path()
 
+from app.gateway.redis import create_redis_client  # noqa: E402
 from app.persistence.database import Database  # noqa: E402
 from app.settings import Settings  # noqa: E402
 
@@ -62,6 +63,17 @@ def test_api_pool_settings_reach_the_engine() -> None:
     assert settings.database_pool_size + settings.database_max_overflow >= 100
 
     asyncio.run(database.dispose())
+
+
+def test_gateway_redis_pool_is_sized_for_a_2x_burst() -> None:
+    settings = _settings()
+    client = create_redis_client(settings)
+    try:
+        assert client.connection_pool.max_connections == settings.redis_max_connections
+        # redis-py's default is 100; one process serving a 2x window needs more.
+        assert settings.redis_max_connections > 100
+    finally:
+        asyncio.run(client.aclose())
 
 
 def test_non_postgresql_url_keeps_its_own_pool() -> None:

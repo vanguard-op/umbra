@@ -19,6 +19,7 @@ def create_redis_client(settings: Settings) -> Redis:
         settings.redis_url.get_secret_value(),
         encoding="utf-8",
         decode_responses=True,
+        max_connections=settings.redis_max_connections,
     )
 
 

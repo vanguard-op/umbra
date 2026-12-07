@@ -88,6 +88,17 @@ class Settings(BaseSettings):
     safety_service_url: str = Field(min_length=1)
 
     service_timeout_seconds: float = Field(default=5.0, gt=0, le=120)
+
+    # The runtime holds one Redis client shared by the turn session store and
+    # the ADK session service, and one HTTP client shared by every domain-service
+    # client. redis-py defaults the pool to 100 connections, which a 2x NFR-001
+    # burst exceeds; an exhausted pool raises MaxConnectionsError inside the
+    # turn, so the client sees a 500 instead of a reply. Size both pools for the
+    # declared 2x turn concurrency.
+    redis_max_connections: int = Field(default=400, ge=1, le=10_000)
+    service_max_connections: int = Field(default=400, ge=1, le=10_000)
+    service_max_keepalive_connections: int = Field(default=200, ge=0, le=10_000)
+
     capability_pins: CapabilityPins
 
     reply_max_length: int = Field(default=4000, ge=1)
