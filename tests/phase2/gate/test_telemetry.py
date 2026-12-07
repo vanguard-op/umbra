@@ -17,7 +17,6 @@ import json
 import re
 from datetime import UTC, datetime
 
-import httpx
 import jsonschema
 import pytest
 from conftest import (
@@ -28,7 +27,7 @@ from conftest import (
     gate,
     seed_action,
     seed_approval,
-    seed_connection,
+    seed_grant,
     wait_for_events,
 )
 
@@ -88,15 +87,14 @@ def _purchase_parameters(amount: int = 2500) -> dict[str, object]:
 
 
 async def _approved_purchase(
-    http: httpx.AsyncClient,
-    redis,
+    live_stack,
     owner: gate.Owner,
     shadow: dict,
     thread_id: str,
     *,
     amount: int = 2500,
 ) -> str:
-    await seed_connection(owner=owner)
+    seed_grant(live_stack, owner_id=owner.user["id"])
     action_id = await seed_action(
         owner=owner,
         shadow_id=shadow["id"],
@@ -176,7 +174,7 @@ async def test_purchase_execution_failure_and_refund_emit_evt_017_to_019(
         start = gate.event_log_size(live_stack.log_path)
 
         executed_id = await _approved_purchase(
-            http, gate_redis, owner, shadow, thread_id, amount=2500
+            live_stack, owner, shadow, thread_id, amount=2500
         )
         executed = await http.post(
             f"/v1/actions/{executed_id}/execution",
@@ -190,7 +188,7 @@ async def test_purchase_execution_failure_and_refund_emit_evt_017_to_019(
 
         live_stack.control(execute="failed")
         failed_id = await _approved_purchase(
-            http, gate_redis, owner, shadow, thread_id, amount=3200
+            live_stack, owner, shadow, thread_id, amount=3200
         )
         failed = await http.post(
             f"/v1/actions/{failed_id}/execution",
@@ -206,7 +204,7 @@ async def test_purchase_execution_failure_and_refund_emit_evt_017_to_019(
 
         live_stack.control(execute="executed", undo="undone")
         undo_id = await _approved_purchase(
-            http, gate_redis, owner, shadow, thread_id, amount=1800
+            live_stack, owner, shadow, thread_id, amount=1800
         )
         executed_for_undo = await http.post(
             f"/v1/actions/{undo_id}/execution",
@@ -259,7 +257,7 @@ async def test_sca_authentication_completes_and_an_abandoned_step_fails(
         start = gate.event_log_size(live_stack.log_path)
 
         completed_id = await _approved_purchase(
-            http, gate_redis, owner, shadow, thread_id, amount=2500
+            live_stack, owner, shadow, thread_id, amount=2500
         )
         challenged = await http.post(
             f"/v1/actions/{completed_id}/execution",
@@ -304,7 +302,7 @@ async def test_sca_authentication_completes_and_an_abandoned_step_fails(
         assert completed["externalReference"] == reference
 
         abandoned_id = await _approved_purchase(
-            http, gate_redis, owner, shadow, thread_id, amount=4100
+            live_stack, owner, shadow, thread_id, amount=4100
         )
         abandoned = await http.post(
             f"/v1/actions/{abandoned_id}/execution",
@@ -359,7 +357,7 @@ async def test_authorization_granted_emits_evt_020(
             http, gate_redis, label="evt020", display_name="Dana"
         )
         owned_emails.append(owner.email)
-        connection_id = await seed_connection(owner=owner)
+        connection_id = seed_grant(live_stack, owner_id=owner.user["id"])
         start = gate.event_log_size(live_stack.log_path)
         live_stack.control(
             event={"kind": "authorization_granted", "connectionId": connection_id}

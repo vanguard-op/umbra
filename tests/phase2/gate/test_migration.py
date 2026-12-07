@@ -60,13 +60,17 @@ def test_the_migration_head_is_deployed() -> None:
     config = Config(str(API_ROOT / "alembic.ini"))
     script = ScriptDirectory.from_config(config)
     head = script.get_current_head()
-    assert head == "0018_action_failure_reason", head
+    assert head == "0019_connection_stripe_provider", head
 
     by_revision = {revision.revision: revision for revision in script.walk_revisions()}
     assert by_revision["0017_action_plan_versions"].down_revision == "0016_connections"
     assert (
         by_revision["0018_action_failure_reason"].down_revision
         == "0017_action_plan_versions"
+    )
+    assert (
+        by_revision["0019_connection_stripe_provider"].down_revision
+        == "0018_action_failure_reason"
     )
 
     async def deployed() -> list[str]:

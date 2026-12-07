@@ -13,12 +13,12 @@ import uuid
 import httpx
 import pytest
 from conftest import (
-    connection_row,
     create_owner_thread,
     gate,
     seed_action,
     seed_approval,
-    seed_connection,
+    seed_grant,
+    stub_grants,
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -295,7 +295,7 @@ async def test_the_failed_filter_returns_failed_and_cancelled_only(
 
 
 async def test_stripe_consent_can_start(
-    stack_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
+    live_stack, stack_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
 ) -> None:
     """C-001 revision 10 / FEAT-006: Stripe is a provider a client can connect."""
     owner, _, _ = await create_owner_thread(
@@ -314,13 +314,13 @@ async def test_stripe_consent_can_start(
 
 
 async def test_connections_never_return_the_vault_reference_and_revoke_clears_it(
-    stack_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
+    live_stack, stack_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
 ) -> None:
     owner, _, _ = await create_owner_thread(
         stack_http, gate_redis, label="connections", display_name="Dana"
     )
     owned_emails.append(owner.email)
-    connection_id = await seed_connection(owner=owner)
+    connection_id = seed_grant(live_stack, owner_id=owner.user["id"])
 
     listed = await stack_http.get("/v1/connections", headers=owner.headers)
     assert listed.status_code == 200, listed.text
@@ -340,11 +340,9 @@ async def test_connections_never_return_the_vault_reference_and_revoke_clears_it
         f"/v1/connections/{connection_id}", headers=owner.headers
     )
     assert revoked.status_code == 204, revoked.text
-    row = await connection_row(connection_id)
-    assert row is not None
-    assert row["status"] == "revoked"
-    assert row["token_ref"] is None
-    assert row["revoked_at"] is not None
+    grants = {grant["id"]: grant for grant in stub_grants(live_stack)}
+    assert grants[connection_id]["status"] == "revoked"
+    assert grants[connection_id]["revokedAt"]
 
     repeated = await stack_http.delete(
         f"/v1/connections/{connection_id}", headers=owner.headers
@@ -353,12 +351,12 @@ async def test_connections_never_return_the_vault_reference_and_revoke_clears_it
 
 
 async def test_a_connection_belongs_to_one_owner(
-    stack_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
+    live_stack, stack_http: httpx.AsyncClient, gate_redis, owned_emails: list[str]
 ) -> None:
     first = await gate.create_owner(stack_http, gate_redis, label="owner-a")
     second = await gate.create_owner(stack_http, gate_redis, label="owner-b")
     owned_emails.extend([first.email, second.email])
-    connection_id = await seed_connection(owner=second)
+    connection_id = seed_grant(live_stack, owner_id=second.user["id"])
 
     listed = await stack_http.get("/v1/connections", headers=first.headers)
     assert listed.status_code == 200, listed.text

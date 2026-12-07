@@ -310,63 +310,40 @@ async def seed_approval(
     return approval_id
 
 
-async def seed_connection(
+def seed_grant(
+    stack: LiveStack,
     *,
-    owner: gate.Owner,
+    owner_id: str,
     provider: str = "stripe",
     scopes: str = "stripe.payment_method.read stripe.charge stripe.refund",
     status: str = "active",
-    token_ref: str | None = "vault-reference-gate",
+    connection_id: str | None = None,
 ) -> str:
-    """Insert one Connection row and return its identifier."""
-    from sqlalchemy import text
-    from sqlalchemy.ext.asyncio import create_async_engine
-
-    connection_id = f"gate-{uuid.uuid4().hex[:24]}"
-    engine = create_async_engine(gate.database_url())
-    try:
-        async with engine.begin() as connection:
-            await connection.execute(
-                text(
-                    "INSERT INTO connections "
-                    "(id, user_id, provider, scopes, status, token_ref, connected_at) "
-                    "VALUES (:id, :owner, :provider, :scopes, :status, :token, "
-                    "CURRENT_TIMESTAMP)"
-                ),
-                {
-                    "id": connection_id,
-                    "owner": owner.user["id"],
-                    "provider": provider,
-                    "scopes": scopes,
-                    "status": status,
-                    "token": token_ref,
-                },
-            )
-    finally:
-        await engine.dispose()
-    return connection_id
+    """Add one C-006 grant to the stub connector and return its identifier."""
+    grant_id = connection_id or f"gate-{uuid.uuid4().hex[:24]}"
+    response = httpx.post(
+        f"{stack.stub_url}/__control__",
+        json={
+            "grant": {
+                "id": grant_id,
+                "userId": owner_id,
+                "provider": provider,
+                "scopes": scopes,
+                "status": status,
+                "connectedAt": _now().isoformat().replace("+00:00", "Z"),
+            }
+        },
+        timeout=5.0,
+    )
+    assert response.status_code == 200, response.text
+    return grant_id
 
 
-async def connection_row(connection_id: str) -> dict[str, Any] | None:
-    """Read one connection row straight from PostgreSQL."""
-    from sqlalchemy import text
-    from sqlalchemy.ext.asyncio import create_async_engine
-
-    engine = create_async_engine(gate.database_url())
-    try:
-        async with engine.connect() as connection:
-            row = (
-                await connection.execute(
-                    text(
-                        "SELECT status, token_ref, revoked_at FROM connections "
-                        "WHERE id = :id"
-                    ),
-                    {"id": connection_id},
-                )
-            ).mappings().first()
-            return dict(row) if row is not None else None
-    finally:
-        await engine.dispose()
+def stub_grants(stack: LiveStack) -> list[dict[str, Any]]:
+    """Read the connector stub's current grants."""
+    response = httpx.get(f"{stack.stub_url}/__state__", timeout=5.0)
+    assert response.status_code == 200, response.text
+    return response.json()["grants"]
 
 
 # ---------------------------------------------------------------------------
@@ -413,7 +390,12 @@ class LiveStack:
     def reset_stub(self) -> None:
         response = httpx.post(
             f"{self.stub_url}/__control__",
-            json={"execute": "executed", "undo": "undone", "event": None},
+            json={
+                "execute": "executed",
+                "undo": "undone",
+                "event": None,
+                "grants": [],
+            },
             timeout=5.0,
         )
         assert response.status_code == 200, response.text
@@ -551,7 +533,6 @@ __all__ = [
     "LiveStack",
     "allow_category",
     "client_schema",
-    "connection_row",
     "create_owner_thread",
     "event_log_size",
     "gate",
@@ -559,8 +540,9 @@ __all__ = [
     "read_events",
     "seed_action",
     "seed_approval",
-    "seed_connection",
+    "seed_grant",
     "stack_http",
+    "stub_grants",
     "version_snapshot",
     "wait_for_events",
 ]
