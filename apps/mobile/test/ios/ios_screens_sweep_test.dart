@@ -8,6 +8,7 @@ import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/offline/offline_providers.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
+import 'package:umbra/features/activity/data/activity_models.dart';
 import 'package:umbra/features/activity/data/activity_providers.dart';
 import 'package:umbra/features/activity/presentation/action_detail_screen.dart';
 import 'package:umbra/features/activity/presentation/action_log_screen.dart';
@@ -29,6 +30,7 @@ import 'package:umbra/features/settings/presentation/settings_screen.dart';
 import 'package:umbra/features/threads/data/thread_providers.dart';
 import 'package:umbra/features/threads/presentation/conversations_screen.dart';
 import 'package:umbra/features/threads/presentation/thread_screen.dart';
+import 'package:umbra/l10n/app_localizations.dart';
 
 import '../core/support/fakes.dart';
 import '../features/activity/support/activity_fakes.dart';
@@ -76,15 +78,100 @@ void main() {
     required String name,
     required Widget home,
     required List<Override> overrides,
+    Future<void> Function(WidgetTester tester)? arrange,
   }) async {
     await runSweep(tester, device, () async {
       await tester.pumpWidget(
         app(home, overrides: overrides, device: device, dark: dark),
       );
       await pumpSweepFrames(tester, 14);
+      if (arrange != null) {
+        await arrange(tester);
+        await pumpSweepFrames(tester, 8);
+      }
       expect(tester.takeException(), isNull);
       await captureSweep(tester, name, device: device, dark: dark);
     });
+  }
+
+  /// A purchase fixture for Screen 16's Stripe states.
+  ActivityAction purchaseAction({
+    String id = 'action-1',
+    String status = 'executed',
+    bool reversible = true,
+    int costCents = 1299,
+    List<ActionVersion>? versions,
+    String? failureReason,
+  }) {
+    return activityAction(
+      id,
+      status: status,
+      category: 'purchase',
+      targetService: 'stripe',
+      description: 'Buy the drafting tablet',
+      reversible: reversible,
+      costCents: costCents,
+      merchant: 'Acme Supply',
+      versions: versions,
+      failureReason: failureReason,
+    );
+  }
+
+  /// The proposed and approved snapshots Screen 16's Edited state shows.
+  List<ActionVersion> editedPurchaseVersions() {
+    final proposedAt = DateTime.utc(2026, 12, 5, 9);
+    final approvedAt = DateTime.utc(2026, 12, 5, 10);
+    return [
+      activityVersion(
+        'proposed',
+        versionNumber: 1,
+        category: 'purchase',
+        description: 'Buy the drafting tablet',
+        parameters: const PurchaseParameters(
+          merchant: 'Acme Supply',
+          amountCents: 1499,
+          currency: 'USD',
+        ),
+        costCents: 1499,
+        createdAt: proposedAt,
+      ),
+      activityVersion(
+        'approved',
+        versionNumber: 2,
+        category: 'purchase',
+        description: 'Buy the drafting tablet',
+        parameters: const PurchaseParameters(
+          merchant: 'Acme Supply',
+          amountCents: 1299,
+          currency: 'USD',
+        ),
+        costCents: 1299,
+        createdAt: approvedAt,
+      ),
+    ];
+  }
+
+  /// Scrolls the detail to the version history the Edited state is about.
+  Future<void> showVersionHistory(WidgetTester tester) async {
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ActionDetailScreen)),
+    );
+    await tester.ensureVisible(find.text(l10n.actionDetailVersionsHeading));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -280));
+  }
+
+  /// A refused refund: the action stays executed and the recovery note shows.
+  Future<void> rejectRefund(WidgetTester tester) async {
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ActionDetailScreen)),
+    );
+    await tester.ensureVisible(find.text(l10n.actionDetailRefundAction));
+    await tester.tap(find.text(l10n.actionDetailRefundAction));
+    await pumpSweepFrames(tester, 6);
+    await tester.tap(
+      find.widgetWithText(TextButton, l10n.actionDetailRefundConfirm),
+    );
+    await pumpSweepFrames(tester, 14);
   }
 
   for (final device in SweepDevice.values) {
@@ -113,9 +200,7 @@ void main() {
         );
       });
 
-      testWidgets('${device.label}/$mode: Screen 6 Home empty', (
-        tester,
-      ) async {
+      testWidgets('${device.label}/$mode: Screen 6 Home empty', (tester) async {
         await shot(
           tester,
           device: device,
@@ -466,9 +551,7 @@ void main() {
                 ],
               ),
             ),
-            connectionsCacheProvider.overrideWithValue(
-              FakeConnectionsCache(),
-            ),
+            connectionsCacheProvider.overrideWithValue(FakeConnectionsCache()),
             browserLauncherProvider.overrideWithValue(FakeBrowserLauncher()),
           ]),
         );
@@ -485,9 +568,7 @@ void main() {
           home: const ConnectionsScreen(),
           overrides: signedIn([
             connectionsApiProvider.overrideWithValue(FakeConnectionsApi()),
-            connectionsCacheProvider.overrideWithValue(
-              FakeConnectionsCache(),
-            ),
+            connectionsCacheProvider.overrideWithValue(FakeConnectionsCache()),
             browserLauncherProvider.overrideWithValue(FakeBrowserLauncher()),
           ]),
         );
@@ -595,6 +676,135 @@ void main() {
         );
       });
 
+      testWidgets('${device.label}/$mode: Screen 16 Action authenticating', (
+        tester,
+      ) async {
+        await shot(
+          tester,
+          device: device,
+          dark: dark,
+          name: '16-action-detail-authenticating',
+          home: const ActionDetailScreen(actionId: 'action-1'),
+          overrides: signedIn([
+            activityApiProvider.overrideWithValue(
+              FakeActivityApi(
+                actions: [
+                  purchaseAction(status: 'authenticating', reversible: false),
+                ],
+              ),
+            ),
+            activityCacheProvider.overrideWithValue(FakeActivityCache()),
+            activityNowProvider.overrideWithValue(activityTestNow),
+            activityBrowserLauncherProvider.overrideWithValue(
+              FakeActivityBrowserLauncher(),
+            ),
+          ]),
+        );
+      });
+
+      testWidgets(
+        '${device.label}/$mode: Screen 16 Action authentication abandoned',
+        (tester) async {
+          await shot(
+            tester,
+            device: device,
+            dark: dark,
+            name: '16-action-detail-authentication-abandoned',
+            home: const ActionDetailScreen(actionId: 'action-1'),
+            overrides: signedIn([
+              activityApiProvider.overrideWithValue(
+                FakeActivityApi(
+                  actions: [
+                    purchaseAction(
+                      status: 'failed',
+                      reversible: false,
+                      failureReason:
+                          'The authentication step was abandoned or expired. '
+                          'Nothing was charged.',
+                    ),
+                  ],
+                ),
+              ),
+              activityCacheProvider.overrideWithValue(FakeActivityCache()),
+              activityNowProvider.overrideWithValue(activityTestNow),
+            ]),
+          );
+        },
+      );
+
+      testWidgets('${device.label}/$mode: Screen 16 Action failed', (
+        tester,
+      ) async {
+        await shot(
+          tester,
+          device: device,
+          dark: dark,
+          name: '16-action-detail-failed',
+          home: const ActionDetailScreen(actionId: 'action-1'),
+          overrides: signedIn([
+            activityApiProvider.overrideWithValue(
+              FakeActivityApi(
+                actions: [
+                  purchaseAction(
+                    status: 'failed',
+                    reversible: false,
+                    failureReason:
+                        'Your card was declined. Nothing was charged.',
+                  ),
+                ],
+              ),
+            ),
+            activityCacheProvider.overrideWithValue(FakeActivityCache()),
+            activityNowProvider.overrideWithValue(activityTestNow),
+          ]),
+        );
+      });
+
+      testWidgets('${device.label}/$mode: Screen 16 Action edited', (
+        tester,
+      ) async {
+        await shot(
+          tester,
+          device: device,
+          dark: dark,
+          name: '16-action-detail-edited',
+          home: const ActionDetailScreen(actionId: 'action-1'),
+          overrides: signedIn([
+            activityApiProvider.overrideWithValue(
+              FakeActivityApi(
+                actions: [purchaseAction(versions: editedPurchaseVersions())],
+              ),
+            ),
+            activityCacheProvider.overrideWithValue(FakeActivityCache()),
+            activityNowProvider.overrideWithValue(activityTestNow),
+          ]),
+          arrange: showVersionHistory,
+        );
+      });
+
+      testWidgets('${device.label}/$mode: Screen 16 Action undo failed', (
+        tester,
+      ) async {
+        await shot(
+          tester,
+          device: device,
+          dark: dark,
+          name: '16-action-detail-undo-failed',
+          home: const ActionDetailScreen(actionId: 'action-1'),
+          overrides: signedIn([
+            activityApiProvider.overrideWithValue(
+              FakeActivityApi(
+                actions: [purchaseAction()],
+                undoFailure: const ConflictFailure(),
+              ),
+            ),
+            activityCacheProvider.overrideWithValue(FakeActivityCache()),
+            activityNowProvider.overrideWithValue(activityTestNow),
+          ]),
+          arrange: rejectRefund,
+        );
+      });
+
       testWidgets('${device.label}/$mode: Screen 17 Shadow memory', (
         tester,
       ) async {
@@ -643,9 +853,7 @@ void main() {
         );
       });
 
-      testWidgets('${device.label}/$mode: Screen 18 Settings', (
-        tester,
-      ) async {
+      testWidgets('${device.label}/$mode: Screen 18 Settings', (tester) async {
         await shot(
           tester,
           device: device,
@@ -696,9 +904,7 @@ void main() {
         );
       });
 
-      testWidgets('${device.label}/$mode: Screen 6 Home error', (
-        tester,
-      ) async {
+      testWidgets('${device.label}/$mode: Screen 6 Home error', (tester) async {
         await shot(
           tester,
           device: device,
@@ -806,9 +1012,7 @@ void main() {
             connectionsApiProvider.overrideWithValue(
               FakeConnectionsApi(listFailure: const NetworkFailure()),
             ),
-            connectionsCacheProvider.overrideWithValue(
-              FakeConnectionsCache(),
-            ),
+            connectionsCacheProvider.overrideWithValue(FakeConnectionsCache()),
             browserLauncherProvider.overrideWithValue(FakeBrowserLauncher()),
           ]),
         );
