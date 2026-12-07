@@ -12,7 +12,14 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.persistence.models.enums import (
     ActionClass,
@@ -202,6 +209,28 @@ class ApprovalPage(BaseModel):
     nextCursor: str | None
 
 
+class ActionAuthentication(BaseModel):
+    """The transport-only Stripe-hosted step for a challenged purchase (C-001).
+
+    The URL is a capability secret: the client opens it in the system browser,
+    completes or abandons the step at Stripe, and never receives card data. No
+    charge is confirmed by this response, and the URL is never logged, stored, or
+    placed in Action.externalReference (NFR-040).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    authenticationUrl: str = Field(min_length=1, max_length=2048)
+    expiresAt: datetime
+
+    @field_validator("authenticationUrl")
+    @classmethod
+    def _is_an_https_capability(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError("An authentication handoff must be an HTTPS URL.")
+        return value
+
+
 class ApprovalParameterEdits(BaseModel):
     """The category fields an approved decision may change (C-001 revision 11).
 
@@ -285,6 +314,7 @@ class DecideApprovalRequest(BaseModel):
 
 
 __all__ = [
+    "ActionAuthentication",
     "ActionModel",
     "ActionPage",
     "ActionVersionModel",

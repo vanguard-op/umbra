@@ -69,24 +69,26 @@ async def get_connection(
     )
 
 
-async def get_active_connection_for_providers(
+async def get_latest_connection_for_providers(
     session: AsyncSession,
     *,
     owner_user_id: str,
     providers: Sequence[ConnectionProvider],
 ) -> Connection | None:
-    """Return the newest active grant that can serve one action's target service.
+    """Return the newest grant that can serve one action's target service.
 
     A target service can be served by more than one provider (Google or Microsoft
-    for email and calendar), so the owner's most recently connected active grant
-    wins. The connector re-checks the granted capability and scope before any
-    provider call, so a stale choice still fails closed (C-006, FEAT-006).
+    for email and calendar), so the owner's most recently connected grant wins.
+    The row is returned whatever its state, so the executor can stop before a
+    provider call and distinguish a revoked grant (cancel the action) from an
+    invalidated one (pause and ask for a reconnect). The connector re-checks the
+    granted capability and scope before any call, so a stale choice still fails
+    closed (C-006, FEAT-006).
     """
     return await session.scalar(
         select(Connection)
         .where(
             Connection.user_id == owner_user_id,
-            Connection.status == ConnectionStatus.ACTIVE,
             Connection.provider.in_(list(providers)),
         )
         .order_by(Connection.connected_at.desc(), Connection.id.desc())
@@ -131,9 +133,9 @@ def mark_revoked(connection: Connection, *, revoked_at: datetime) -> None:
 
 
 __all__ = [
-    "get_active_connection_for_providers",
     "get_connection",
     "get_connection_by_id",
+    "get_latest_connection_for_providers",
     "list_connections",
     "mark_provider_unusable",
     "mark_revoked",

@@ -1,9 +1,11 @@
-"""HTTP surfaces for actions and approvals (C-001; FEAT-007, Screens 8 and 15).
+"""HTTP surfaces for actions, approvals, execution, and undo (C-001; FEAT-006, FEAT-007).
 
 ``router`` is the owner surface mounted under ``/v1`` and owns the ``/actions``
 and ``/approvals`` paths. Every handler returns a typed schema declared by
 ``response_model`` and lets the service own the transaction; the router never
-commits. Execution and undo are Phase 2 and are not declared here.
+commits. Execution and undo are retryable writes, so the contract's
+``Idempotency-Key`` replays the first response; the authentication route is a
+read of the provider's hosted step and needs no key (C-001, NFR-040).
 """
 
 from __future__ import annotations
@@ -14,8 +16,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import JSONResponse
 
-from app.actions.dependencies import ActionServiceDep
+from app.actions.dependencies import ActionExecutionServiceDep, ActionServiceDep
 from app.actions.schemas import (
+    ActionAuthentication,
     ActionModel,
     ActionPage,
     ApprovalDecision,
@@ -39,6 +42,9 @@ router = APIRouter()
 # universal budget, so the module supplies its own.
 _read_limit = rate_limit(limit=120, window_seconds=60, scope="actions:read")
 _write_limit = rate_limit(limit=30, window_seconds=60, scope="approvals:write")
+# One execution or undo reaches the provider, so the write budget is shared by
+# the retryable external writes rather than granted per route.
+_execute_limit = rate_limit(limit=30, window_seconds=60, scope="actions:execute")
 
 PrincipalDep = Annotated[Principal, Depends(get_current_principal)]
 IdempotencyDep = Annotated[IdempotencyStore, Depends(get_idempotency_store)]
@@ -88,6 +94,102 @@ async def get_action(
 ) -> ActionModel:
     """Read one owned action, including its policy decision and external reference."""
     return await service.get_action(owner_user_id=principal.userId, action_id=actionId)
+
+
+@router.post(
+    "/actions/{actionId}/execution",
+    response_model=ActionModel,
+    operation_id="executeAction",
+    tags=["Actions"],
+    dependencies=[Depends(_execute_limit), Depends(require_active_account)],
+)
+async def execute_action(
+    actionId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ActionExecutionServiceDep,
+    idempotency_key: IdempotencyKeyDep,
+    idempotency: IdempotencyDep,
+) -> ActionModel | JSONResponse:
+    """Execute an allowed or approved action once through its provider (Flow 3)."""
+    fingerprint = request_fingerprint({"actionId": actionId})
+    replay = await idempotency.begin(idempotency_key, fingerprint)
+    if replay is not None:
+        return JSONResponse(
+            content=replay.body,
+            status_code=replay.status_code,
+            headers=replay.headers,
+        )
+    try:
+        result = await service.execute(
+            owner_user_id=principal.userId, action_id=actionId
+        )
+    except Exception:
+        await idempotency.abort(idempotency_key, fingerprint)
+        raise
+    await idempotency.complete(
+        idempotency_key,
+        fingerprint,
+        status_code=200,
+        body=result.model_dump(mode="json"),
+    )
+    return result
+
+
+@router.post(
+    "/actions/{actionId}/undo",
+    response_model=ActionModel,
+    operation_id="undoAction",
+    tags=["Actions"],
+    dependencies=[Depends(_execute_limit), Depends(require_active_account)],
+)
+async def undo_action(
+    actionId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ActionExecutionServiceDep,
+    idempotency_key: IdempotencyKeyDep,
+    idempotency: IdempotencyDep,
+) -> ActionModel | JSONResponse:
+    """Reverse a reversible executed action; a retry never refunds twice (Screen 16)."""
+    fingerprint = request_fingerprint({"actionId": actionId})
+    replay = await idempotency.begin(idempotency_key, fingerprint)
+    if replay is not None:
+        return JSONResponse(
+            content=replay.body,
+            status_code=replay.status_code,
+            headers=replay.headers,
+        )
+    try:
+        result = await service.undo(
+            owner_user_id=principal.userId, action_id=actionId
+        )
+    except Exception:
+        await idempotency.abort(idempotency_key, fingerprint)
+        raise
+    await idempotency.complete(
+        idempotency_key,
+        fingerprint,
+        status_code=200,
+        body=result.model_dump(mode="json"),
+    )
+    return result
+
+
+@router.post(
+    "/actions/{actionId}/authentication",
+    response_model=ActionAuthentication,
+    operation_id="createActionAuthentication",
+    tags=["Actions"],
+    dependencies=[Depends(_read_limit), Depends(require_active_account)],
+)
+async def create_action_authentication(
+    actionId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ActionExecutionServiceDep,
+) -> ActionAuthentication:
+    """Open or resume the Stripe-hosted step for a challenged purchase (Screen 16)."""
+    return await service.authentication(
+        owner_user_id=principal.userId, action_id=actionId
+    )
 
 
 @router.get(

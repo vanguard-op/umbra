@@ -16,6 +16,7 @@ from app.connections.router import router as connections_router
 from app.conversations.router import internal_router as conversations_internal_router
 from app.conversations.router import router as conversations_router
 from app.friends.router import router as friends_router
+from app.gateway.provider_webhooks import router as provider_webhooks_router
 from app.identity.router import router as identity_router
 from app.memory.router import internal_router as memory_internal_router
 from app.memory.router import router as memory_router
@@ -38,6 +39,10 @@ owner_router.include_router(actions_router)
 owner_router.include_router(connections_router)
 owner_router.include_router(safety_router)
 owner_router.include_router(notifications_router)
+# The provider lifecycle relay is a platform endpoint, not a client operation.
+# It answers the providers themselves and stays out of the generated client
+# document; C-006 describes the boundary it relays across.
+owner_router.include_router(provider_webhooks_router)
 
 # C-002: admin API, mounted at /v1/admin.
 admin_router = APIRouter()

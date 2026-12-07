@@ -2,8 +2,10 @@
 
 Each test gets an isolated SQLite database created from the ORM metadata, a fake
 Redis for bearer sessions and idempotency, and the module router mounted as the
-production gateway mounts it, at ``/v1``. The service is built with a controllable
-clock so expiry happens deterministically. No socket is opened.
+production gateway mounts it, at ``/v1``. The services are built with a
+controllable clock so expiry happens deterministically, and execution runs
+against the recorded C-006 client, grant read, and thread-consent read instead of
+a network. No socket is opened.
 """
 
 from __future__ import annotations
@@ -14,10 +16,20 @@ from pathlib import Path
 import httpx
 import pytest
 from action_helpers import NOW, MutableClock
+from execution_helpers import (
+    FakeConnector,
+    FakeGrants,
+    FakeThreadScope,
+    no_sleep,
+)
 from fastapi import FastAPI
 from sqlalchemy import event
 
-from app.actions.dependencies import get_action_service
+from app.actions.dependencies import (
+    get_action_execution_service,
+    get_action_service,
+)
+from app.actions.execution import ActionExecutionService
 from app.actions.router import router as actions_router
 from app.actions.service import ActionService
 from app.errors import register_exception_handlers
@@ -60,11 +72,46 @@ def service(database: Database, clock: MutableClock) -> ActionService:
 
 
 @pytest.fixture
+def connector() -> FakeConnector:
+    return FakeConnector()
+
+
+@pytest.fixture
+def grants() -> FakeGrants:
+    return FakeGrants()
+
+
+@pytest.fixture
+def thread_scope() -> FakeThreadScope:
+    return FakeThreadScope()
+
+
+@pytest.fixture
+def execution(
+    database: Database,
+    clock: MutableClock,
+    connector: FakeConnector,
+    grants: FakeGrants,
+    thread_scope: FakeThreadScope,
+) -> ActionExecutionService:
+    """The executor with the test clock, recorded connector, and thread facts."""
+    return ActionExecutionService(
+        database=database,
+        connector=connector,
+        connections=grants,
+        thread_scope=thread_scope,
+        clock=clock,
+        sleep=no_sleep,
+    )
+
+
+@pytest.fixture
 def app(
     database: Database,
     fake_redis,
     settings: Settings,
     service: ActionService,
+    execution: ActionExecutionService,
 ) -> FastAPI:
     application = FastAPI()
     register_exception_handlers(application)
@@ -79,6 +126,7 @@ def app(
     application.dependency_overrides[get_database] = lambda: database
     application.dependency_overrides[get_redis] = lambda: fake_redis
     application.dependency_overrides[get_action_service] = lambda: service
+    application.dependency_overrides[get_action_execution_service] = lambda: execution
     return application
 
 

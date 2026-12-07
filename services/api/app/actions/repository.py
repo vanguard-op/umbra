@@ -52,6 +52,24 @@ async def get_action(
     )
 
 
+async def get_action_by_external_reference(
+    session: AsyncSession, *, external_reference: str
+) -> Action | None:
+    """Return the action a provider reference names, newest first.
+
+    The provider-lifecycle relay has no owner session: it maps a verified
+    provider event to the action whose external reference it carries (C-006).
+    The newest action wins if a reference is reused, and an unknown reference
+    simply changes nothing.
+    """
+    return await session.scalar(
+        select(Action)
+        .where(Action.external_reference == external_reference)
+        .order_by(Action.created_at.desc(), Action.id.desc())
+        .limit(1)
+    )
+
+
 async def get_action_by_idempotency_key(
     session: AsyncSession, idempotency_key: str
 ) -> Action | None:

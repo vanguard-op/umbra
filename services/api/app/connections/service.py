@@ -48,12 +48,16 @@ class ConnectionGrant:
     """The grant facts an action executor needs, without token material.
 
     `tokenRef` is deliberately absent: the connector resolves it inside its own
-    vault, and this service never sees or passes token material (C-006).
+    vault, and this service never sees or passes token material (C-006). The
+    status is part of the read so the executor can tell a paused action from a
+    revoked one: a revoked grant cancels the action before its provider call,
+    while an invalidated grant pauses it and asks for a reconnect (FEAT-006).
     """
 
     id: str
     provider: ConnectionProvider
     scopes: str
+    status: ConnectionStatus
 
 
 class ConnectionService:
@@ -105,28 +109,35 @@ class ConnectionService:
             + timedelta(seconds=self._settings.authorization_ttl_seconds),
         )
 
-    async def active_grant_for(
+    async def latest_grant_for(
         self, *, owner_user_id: str, target_service: TargetService
     ) -> ConnectionGrant | None:
-        """Return the active grant that can serve one action, or ``None``.
+        """Return the newest grant that can serve one action, or ``None``.
 
         A target service with no connected provider, such as the in-product data
-        share, needs no grant. The newest active grant wins when both Google and
-        Microsoft are connected; the connector still checks the capability and
-        granted scope before any call (C-006).
+        share, needs no grant. The newest grant wins when both Google and
+        Microsoft are connected, and its status is returned with it so an
+        executor can stop before a provider call and tell a revoked grant from an
+        invalidated one. The connector still checks the capability and granted
+        scope before any call (C-006, FEAT-006).
         """
         providers = _TARGET_PROVIDERS.get(target_service)
         if not providers:
             return None
         async with self._database.session() as session:
-            row = await repository.get_active_connection_for_providers(
+            row = await repository.get_latest_connection_for_providers(
                 session,
                 owner_user_id=owner_user_id,
                 providers=providers,
             )
         if row is None:
             return None
-        return ConnectionGrant(id=row.id, provider=row.provider, scopes=row.scopes)
+        return ConnectionGrant(
+            id=row.id,
+            provider=row.provider,
+            scopes=row.scopes,
+            status=row.status,
+        )
 
     async def mark_provider_unusable(self, connection_id: str) -> bool:
         """Mirror a provider-reported revocation or invalidation (C-006).
