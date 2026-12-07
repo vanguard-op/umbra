@@ -432,11 +432,17 @@ class EmptyFriendIllustration extends StatelessWidget {
     final asset = isDark
         ? 'assets/empty-friend/dark.svg'
         : 'assets/empty-friend/master.svg';
+    // The empty illustration is supporting art, not the screen's focus. It
+    // stays modest on the phone classes so the empty state, its action, and
+    // the Groups block below all reach the first view (Screen 9 Empty).
+    final device = umbraDeviceClassForWidth(MediaQuery.sizeOf(context).width);
+    final compact =
+        device == UmbraDeviceClass.mobile || device == UmbraDeviceClass.phablet;
 
     return SvgPicture.asset(
       asset,
-      width: spacing.space8 * 4,
-      height: spacing.space8 * 3,
+      width: compact ? spacing.space8 * 2 : spacing.space8 * 4,
+      height: compact ? spacing.space8 * 1.5 : spacing.space8 * 3,
       fit: BoxFit.contain,
       semanticsLabel: l10n.friendsEmptyIllustrationAlt,
     );

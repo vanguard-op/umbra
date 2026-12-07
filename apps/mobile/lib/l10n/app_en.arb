@@ -415,11 +415,11 @@
   "@localeLabel": {
     "description": "Screen 4 locale selector label."
   },
-  "localeEnUs": "English (United States)",
+  "localeEnUs": "English (US)",
   "@localeEnUs": {
     "description": "Screen 4 locale option for en-US."
   },
-  "localeEnGb": "English (United Kingdom)",
+  "localeEnGb": "English (UK)",
   "@localeEnGb": {
     "description": "Screen 4 locale option for en-GB."
   },

@@ -147,7 +147,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   children: [
                     _PhotoPreview(
                       photo: state.photo,
-                      size: sizing.buttonHeight * 1.75,
+                      size: sizing.buttonHeight * 1.5,
                     ),
                     SizedBox(width: spacing.space4),
                     Expanded(

@@ -288,12 +288,14 @@ class _FriendsContent extends StatelessWidget {
       );
     }
 
+    // The phone classes keep the whole page in one first view: the lead, the
+    // requests link, the empty state, and the Groups block below (Screen 9).
     return ListView(
       padding: EdgeInsets.fromLTRB(
         spacing.space5,
         spacing.space4,
         spacing.space5,
-        spacing.space6,
+        spacing.space5,
       ),
       children: [
         if (offlineNotice != null) ...[
@@ -305,11 +307,11 @@ class _FriendsContent extends StatelessWidget {
           SizedBox(height: spacing.space4),
         ],
         ScreenLead(text: l10n.friendsSubtitle),
-        SizedBox(height: spacing.space5),
+        SizedBox(height: spacing.space4),
         requests,
-        SizedBox(height: spacing.space5),
+        SizedBox(height: spacing.space4),
         list,
-        SizedBox(height: spacing.space6),
+        SizedBox(height: spacing.space4),
         groups,
       ],
     );
@@ -438,6 +440,7 @@ class _EmptyFriends extends StatelessWidget {
 
     return UmbraEmptyState(
       icon: Icons.person_add_alt_1_outlined,
+      compact: true,
       illustration: const EmptyFriendIllustration(),
       headline: l10n.friendsEmptyHeadline,
       body: l10n.friendsEmptyBody,

@@ -697,13 +697,13 @@ abstract class AppLocalizations {
   /// Screen 4 locale option for en-US.
   ///
   /// In en, this message translates to:
-  /// **'English (United States)'**
+  /// **'English (US)'**
   String get localeEnUs;
 
   /// Screen 4 locale option for en-GB.
   ///
   /// In en, this message translates to:
-  /// **'English (United Kingdom)'**
+  /// **'English (UK)'**
   String get localeEnGb;
 
   /// Screen 4 time zone selector label.
