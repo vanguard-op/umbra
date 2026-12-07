@@ -4462,6 +4462,12 @@ abstract class AppLocalizations {
   /// **'Calendar'**
   String get actionDetailServiceCalendar;
 
+  /// Screen 16 target service value for a purchase paid through Stripe.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe'**
+  String get actionDetailServiceStripe;
+
   /// Screen 16 target service value when the action touched no provider.
   ///
   /// In en, this message translates to:
@@ -4623,6 +4629,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Still waiting for you'**
   String get actionDetailWaiting;
+
+  /// Screen 15 status label for a purchase waiting on Stripe authentication.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming payment'**
+  String get activityStatusAuthenticating;
+
+  /// Screen 15 marker on an action the owner edited before approving.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
+  String get activityEditedMarker;
+
+  /// Screen 16 label for the charged amount of a purchase or a plan version.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get actionDetailAmount;
+
+  /// Screen 16 heading above the category-specific plan fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get actionDetailParametersHeading;
+
+  /// Screen 16 messaging and data-share field for who receives the action.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient'**
+  String get actionDetailParameterRecipient;
+
+  /// Screen 16 messaging field for the subject line.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get actionDetailParameterSubject;
+
+  /// Screen 16 messaging field for the message body.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get actionDetailParameterBody;
+
+  /// Screen 16 scheduling field for the event title.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get actionDetailParameterTitle;
+
+  /// Screen 16 scheduling field for the event start time.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts'**
+  String get actionDetailParameterStarts;
+
+  /// Screen 16 scheduling field for the event end time.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends'**
+  String get actionDetailParameterEnds;
+
+  /// Screen 16 scheduling field for the invited people.
+  ///
+  /// In en, this message translates to:
+  /// **'Participants'**
+  String get actionDetailParameterParticipants;
+
+  /// Screen 16 scheduling field for the event place or link.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get actionDetailParameterLocation;
+
+  /// Screen 16 purchase field for the merchant the payment goes to.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant'**
+  String get actionDetailParameterMerchant;
+
+  /// Screen 16 purchase field for the ISO currency of the charge.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get actionDetailParameterCurrency;
+
+  /// Screen 16 data-share field for the owner data shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Data shared'**
+  String get actionDetailParameterData;
+
+  /// Screen 16 data-share field for why the data is shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Purpose'**
+  String get actionDetailParameterPurpose;
+
+  /// Screen 16 heading above the proposed and approved versions.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan history'**
+  String get actionDetailVersionsHeading;
+
+  /// Screen 16 supporting line above the two version snapshots.
+  ///
+  /// In en, this message translates to:
+  /// **'You changed this action before approving it. Both versions are kept.'**
+  String get actionDetailVersionsBody;
+
+  /// Screen 16 version label for the shadow's original plan.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed'**
+  String get actionDetailVersionProposed;
+
+  /// Screen 16 version label for the plan the owner approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get actionDetailVersionApproved;
+
+  /// Screen 16 version line for when the snapshot was recorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {time}'**
+  String actionDetailVersionRecorded(String time);
+
+  /// Screen 16 version field for the one-line plan summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get actionDetailVersionPlan;
+
+  /// Screen 16 heading for a purchase waiting on Stripe authentication.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm this payment'**
+  String get actionDetailAuthHeading;
+
+  /// Screen 16 explanation of why strong customer authentication is required.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank needs you to confirm this payment. Nothing is charged until Stripe reports success.'**
+  String get actionDetailAuthBody;
+
+  /// Screen 16 label for the charge that is not yet confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending charge'**
+  String get actionDetailAuthPendingCharge;
+
+  /// Screen 16 label for the time the Stripe step stops being usable.
+  ///
+  /// In en, this message translates to:
+  /// **'Step expires'**
+  String get actionDetailAuthExpires;
+
+  /// Screen 16 action that opens the Stripe-hosted authentication step.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue authentication'**
+  String get actionDetailAuthContinue;
+
+  /// Screen 16 notice after the Stripe step was opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the step in your browser. We\'ll update this action when Stripe confirms the result.'**
+  String get actionDetailAuthOpened;
+
+  /// Screen 16 notice when the Stripe handoff could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t open the authentication step. Nothing has been charged.'**
+  String get actionDetailAuthFailed;
+
+  /// Screen 16 action that re-reads a purchase after the Stripe step.
+  ///
+  /// In en, this message translates to:
+  /// **'Check status'**
+  String get actionDetailAuthCheckStatus;
+
+  /// Screen 16 check-status action while the re-read is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get actionDetailAuthChecking;
+
+  /// Screen 16 notice when re-reading a pending purchase fails.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check the payment yet. Nothing has been charged from this screen.'**
+  String get actionDetailAuthStatusFailed;
+
+  /// Screen 16 headline for a failed purchase.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment didn\'t go through.'**
+  String get actionDetailPurchaseFailedHeadline;
+
+  /// Screen 16 explanation covering a declined card and an abandoned authentication step.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was charged. If your card was declined, or the authentication step was cancelled or expired, approve a fresh purchase to try again.'**
+  String get actionDetailPurchaseFailedBody;
+
+  /// Screen 16 next step for a failed purchase that already carries its failure reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was charged. Approve a fresh purchase to try again.'**
+  String get actionDetailPurchaseFailedNext;
+
+  /// Screen 16 section heading for reversing a purchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get actionDetailRefundHeading;
+
+  /// Screen 16 primary refund action for a purchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund this purchase'**
+  String get actionDetailRefundAction;
+
+  /// Screen 16 refund action while the request is in flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunding…'**
+  String get actionDetailRefunding;
+
+  /// Screen 16 refund confirmation dialog title.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund this purchase?'**
+  String get actionDetailRefundTitle;
+
+  /// Screen 16 refund confirmation dialog body.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe refunds {amount} to the original payment method. The refund is confirmed only after Stripe reports it.'**
+  String actionDetailRefundBody(String amount);
+
+  /// Screen 16 refund confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get actionDetailRefundConfirm;
+
+  /// Screen 16 success notice after a confirmed refund.
+  ///
+  /// In en, this message translates to:
+  /// **'The purchase was refunded in full to the original payment method.'**
+  String get actionDetailRefundSucceeded;
+
+  /// Screen 16 failure notice when Stripe rejects the refund.
+  ///
+  /// In en, this message translates to:
+  /// **'The refund didn\'t go through. The purchase is still in place.'**
+  String get actionDetailRefundFailed;
+
+  /// Screen 16 recovery note after a rejected refund.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact {merchant} or your card issuer to resolve the refund.'**
+  String actionDetailRefundRecovery(String merchant);
+
+  /// Screen 16 recovery note after a rejected refund when no merchant is projected.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact the merchant or your card issuer to resolve the refund.'**
+  String get actionDetailRefundRecoveryNoMerchant;
+
+  /// Screen 16 non-refundable purchase headline.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment can\'t be refunded here.'**
+  String get actionDetailRefundUnavailable;
+
+  /// Screen 16 manual path for a payment Stripe will not refund.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact {merchant} or your card issuer.'**
+  String actionDetailRefundManualPath(String merchant);
+
+  /// Screen 16 manual path when no merchant is projected.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact the merchant or your card issuer.'**
+  String get actionDetailRefundManualPathNoMerchant;
+
+  /// Screen 16 refund section when the purchase is already refunded.
+  ///
+  /// In en, this message translates to:
+  /// **'This purchase was refunded in full to the original payment method.'**
+  String get actionDetailRefunded;
 
   /// Approval status label for pending.
   ///

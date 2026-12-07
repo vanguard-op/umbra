@@ -3170,6 +3170,10 @@
   "@actionDetailServiceCalendar": {
     "description": "Screen 16 target service value for calendar."
   },
+  "actionDetailServiceStripe": "Stripe",
+  "@actionDetailServiceStripe": {
+    "description": "Screen 16 target service value for a purchase paid through Stripe."
+  },
   "actionDetailServiceNone": "No external service",
   "@actionDetailServiceNone": {
     "description": "Screen 16 target service value when the action touched no provider."
@@ -3297,6 +3301,222 @@
   "actionDetailWaiting": "Still waiting for you",
   "@actionDetailWaiting": {
     "description": "Screen 16 approval history line for a pending decision."
+  },
+  "activityStatusAuthenticating": "Confirming payment",
+  "@activityStatusAuthenticating": {
+    "description": "Screen 15 status label for a purchase waiting on Stripe authentication."
+  },
+  "activityEditedMarker": "Edited",
+  "@activityEditedMarker": {
+    "description": "Screen 15 marker on an action the owner edited before approving."
+  },
+  "actionDetailAmount": "Amount",
+  "@actionDetailAmount": {
+    "description": "Screen 16 label for the charged amount of a purchase or a plan version."
+  },
+  "actionDetailParametersHeading": "Details",
+  "@actionDetailParametersHeading": {
+    "description": "Screen 16 heading above the category-specific plan fields."
+  },
+  "actionDetailParameterRecipient": "Recipient",
+  "@actionDetailParameterRecipient": {
+    "description": "Screen 16 messaging and data-share field for who receives the action."
+  },
+  "actionDetailParameterSubject": "Subject",
+  "@actionDetailParameterSubject": {
+    "description": "Screen 16 messaging field for the subject line."
+  },
+  "actionDetailParameterBody": "Message",
+  "@actionDetailParameterBody": {
+    "description": "Screen 16 messaging field for the message body."
+  },
+  "actionDetailParameterTitle": "Event",
+  "@actionDetailParameterTitle": {
+    "description": "Screen 16 scheduling field for the event title."
+  },
+  "actionDetailParameterStarts": "Starts",
+  "@actionDetailParameterStarts": {
+    "description": "Screen 16 scheduling field for the event start time."
+  },
+  "actionDetailParameterEnds": "Ends",
+  "@actionDetailParameterEnds": {
+    "description": "Screen 16 scheduling field for the event end time."
+  },
+  "actionDetailParameterParticipants": "Participants",
+  "@actionDetailParameterParticipants": {
+    "description": "Screen 16 scheduling field for the invited people."
+  },
+  "actionDetailParameterLocation": "Location",
+  "@actionDetailParameterLocation": {
+    "description": "Screen 16 scheduling field for the event place or link."
+  },
+  "actionDetailParameterMerchant": "Merchant",
+  "@actionDetailParameterMerchant": {
+    "description": "Screen 16 purchase field for the merchant the payment goes to."
+  },
+  "actionDetailParameterCurrency": "Currency",
+  "@actionDetailParameterCurrency": {
+    "description": "Screen 16 purchase field for the ISO currency of the charge."
+  },
+  "actionDetailParameterData": "Data shared",
+  "@actionDetailParameterData": {
+    "description": "Screen 16 data-share field for the owner data shared."
+  },
+  "actionDetailParameterPurpose": "Purpose",
+  "@actionDetailParameterPurpose": {
+    "description": "Screen 16 data-share field for why the data is shared."
+  },
+  "actionDetailVersionsHeading": "Plan history",
+  "@actionDetailVersionsHeading": {
+    "description": "Screen 16 heading above the proposed and approved versions."
+  },
+  "actionDetailVersionsBody": "You changed this action before approving it. Both versions are kept.",
+  "@actionDetailVersionsBody": {
+    "description": "Screen 16 supporting line above the two version snapshots."
+  },
+  "actionDetailVersionProposed": "Proposed",
+  "@actionDetailVersionProposed": {
+    "description": "Screen 16 version label for the shadow's original plan."
+  },
+  "actionDetailVersionApproved": "Approved",
+  "@actionDetailVersionApproved": {
+    "description": "Screen 16 version label for the plan the owner approved."
+  },
+  "actionDetailVersionRecorded": "Recorded {time}",
+  "@actionDetailVersionRecorded": {
+    "description": "Screen 16 version line for when the snapshot was recorded.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailVersionPlan": "Plan",
+  "@actionDetailVersionPlan": {
+    "description": "Screen 16 version field for the one-line plan summary."
+  },
+  "actionDetailAuthHeading": "Confirm this payment",
+  "@actionDetailAuthHeading": {
+    "description": "Screen 16 heading for a purchase waiting on Stripe authentication."
+  },
+  "actionDetailAuthBody": "Your bank needs you to confirm this payment. Nothing is charged until Stripe reports success.",
+  "@actionDetailAuthBody": {
+    "description": "Screen 16 explanation of why strong customer authentication is required."
+  },
+  "actionDetailAuthPendingCharge": "Pending charge",
+  "@actionDetailAuthPendingCharge": {
+    "description": "Screen 16 label for the charge that is not yet confirmed."
+  },
+  "actionDetailAuthExpires": "Step expires",
+  "@actionDetailAuthExpires": {
+    "description": "Screen 16 label for the time the Stripe step stops being usable."
+  },
+  "actionDetailAuthContinue": "Continue authentication",
+  "@actionDetailAuthContinue": {
+    "description": "Screen 16 action that opens the Stripe-hosted authentication step."
+  },
+  "actionDetailAuthOpened": "Finish the step in your browser. We'll update this action when Stripe confirms the result.",
+  "@actionDetailAuthOpened": {
+    "description": "Screen 16 notice after the Stripe step was opened."
+  },
+  "actionDetailAuthFailed": "We couldn't open the authentication step. Nothing has been charged.",
+  "@actionDetailAuthFailed": {
+    "description": "Screen 16 notice when the Stripe handoff could not be opened."
+  },
+  "actionDetailAuthCheckStatus": "Check status",
+  "@actionDetailAuthCheckStatus": {
+    "description": "Screen 16 action that re-reads a purchase after the Stripe step."
+  },
+  "actionDetailAuthChecking": "Checking…",
+  "@actionDetailAuthChecking": {
+    "description": "Screen 16 check-status action while the re-read is in flight."
+  },
+  "actionDetailAuthStatusFailed": "We couldn't check the payment yet. Nothing has been charged from this screen.",
+  "@actionDetailAuthStatusFailed": {
+    "description": "Screen 16 notice when re-reading a pending purchase fails."
+  },
+  "actionDetailPurchaseFailedHeadline": "The payment didn't go through.",
+  "@actionDetailPurchaseFailedHeadline": {
+    "description": "Screen 16 headline for a failed purchase."
+  },
+  "actionDetailPurchaseFailedBody": "Nothing was charged. If your card was declined, or the authentication step was cancelled or expired, approve a fresh purchase to try again.",
+  "@actionDetailPurchaseFailedBody": {
+    "description": "Screen 16 explanation covering a declined card and an abandoned authentication step."
+  },
+  "actionDetailPurchaseFailedNext": "Nothing was charged. Approve a fresh purchase to try again.",
+  "@actionDetailPurchaseFailedNext": {
+    "description": "Screen 16 next step for a failed purchase that already carries its failure reason."
+  },
+  "actionDetailRefundHeading": "Refund",
+  "@actionDetailRefundHeading": {
+    "description": "Screen 16 section heading for reversing a purchase."
+  },
+  "actionDetailRefundAction": "Refund this purchase",
+  "@actionDetailRefundAction": {
+    "description": "Screen 16 primary refund action for a purchase."
+  },
+  "actionDetailRefunding": "Refunding…",
+  "@actionDetailRefunding": {
+    "description": "Screen 16 refund action while the request is in flight."
+  },
+  "actionDetailRefundTitle": "Refund this purchase?",
+  "@actionDetailRefundTitle": {
+    "description": "Screen 16 refund confirmation dialog title."
+  },
+  "actionDetailRefundBody": "Stripe refunds {amount} to the original payment method. The refund is confirmed only after Stripe reports it.",
+  "@actionDetailRefundBody": {
+    "description": "Screen 16 refund confirmation dialog body.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailRefundConfirm": "Refund",
+  "@actionDetailRefundConfirm": {
+    "description": "Screen 16 refund confirmation action."
+  },
+  "actionDetailRefundSucceeded": "The purchase was refunded in full to the original payment method.",
+  "@actionDetailRefundSucceeded": {
+    "description": "Screen 16 success notice after a confirmed refund."
+  },
+  "actionDetailRefundFailed": "The refund didn't go through. The purchase is still in place.",
+  "@actionDetailRefundFailed": {
+    "description": "Screen 16 failure notice when Stripe rejects the refund."
+  },
+  "actionDetailRefundRecovery": "Contact {merchant} or your card issuer to resolve the refund.",
+  "@actionDetailRefundRecovery": {
+    "description": "Screen 16 recovery note after a rejected refund.",
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailRefundRecoveryNoMerchant": "Contact the merchant or your card issuer to resolve the refund.",
+  "@actionDetailRefundRecoveryNoMerchant": {
+    "description": "Screen 16 recovery note after a rejected refund when no merchant is projected."
+  },
+  "actionDetailRefundUnavailable": "This payment can't be refunded here.",
+  "@actionDetailRefundUnavailable": {
+    "description": "Screen 16 non-refundable purchase headline."
+  },
+  "actionDetailRefundManualPath": "Contact {merchant} or your card issuer.",
+  "@actionDetailRefundManualPath": {
+    "description": "Screen 16 manual path for a payment Stripe will not refund.",
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      }
+    }
+  },
+  "actionDetailRefundManualPathNoMerchant": "Contact the merchant or your card issuer.",
+  "@actionDetailRefundManualPathNoMerchant": {
+    "description": "Screen 16 manual path when no merchant is projected."
+  },
+  "actionDetailRefunded": "This purchase was refunded in full to the original payment method.",
+  "@actionDetailRefunded": {
+    "description": "Screen 16 refund section when the purchase is already refunded."
   },
   "approvalStatusPending": "Waiting for you",
   "@approvalStatusPending": {
