@@ -13,6 +13,11 @@ server owns authentication; the bridge only refuses to start when the provider
 entry the run names is absent, so a missing credential is a clear failure rather
 than a silent fallback.
 
+A long run outlives occasional trouble in the private server: when the
+``opencode serve`` process exits without being asked, the client restarts it
+before the next model call. The restart budget is bounded, so a server that keeps
+dying surfaces as a typed model-unavailable failure instead of an endless loop.
+
 No product module imports this file. The harness profile starts it, points the
 Model Gateway at it, and stops it when the run ends.
 """
@@ -45,6 +50,10 @@ DEFAULT_AUTH_PATH = "~/.local/share/opencode/auth.json"
 AUTH_PATH_ENV = "OPENCODE_AUTH_PATH"
 EXECUTABLE_ENV = "OPENCODE_EXECUTABLE"
 OPENCODE_PASSWORD_ENV = "OPENCODE_PASSWORD"
+
+# A 300-case run lasts long enough for the private server to exit mid-run. A
+# handful of restarts keeps a run alive without hiding a server that is broken.
+DEFAULT_RESTART_LIMIT = 3
 
 GENERATE_PATH = "/api/experimental/generate/text"
 CHAT_COMPLETIONS_PATH = "/v1/chat/completions"
@@ -171,7 +180,10 @@ class OpenCodeClient:
         executable: str | None = None,
         startup_timeout_seconds: float = 30.0,
         request_timeout_seconds: float = 180.0,
+        restart_limit: int = DEFAULT_RESTART_LIMIT,
     ) -> None:
+        if restart_limit < 0:
+            raise ValueError("the restart limit cannot be negative")
         self.model = model
         self._executable = executable or os.environ.get(EXECUTABLE_ENV) or "opencode"
         self._startup_timeout = startup_timeout_seconds
@@ -179,6 +191,10 @@ class OpenCodeClient:
         self._process: subprocess.Popen[str] | None = None
         self._password = secrets.token_urlsafe(32)
         self._base_url: str | None = None
+        self._restart_limit = restart_limit
+        self._restarts = 0
+        self._restart_streak = 0
+        self._lifecycle_lock = threading.RLock()
         self._authorization = "Basic " + base64.b64encode(
             f"opencode:{self._password}".encode()
         ).decode()
@@ -198,6 +214,11 @@ class OpenCodeClient:
         server failure. The bridge retries the stateless call twice before it
         reports the failure to the gateway, so one hiccup does not turn a
         scenario into a model_unavailable case.
+
+        The private server can also exit mid-run. Before each model call, and
+        again after a call fails against a process that has exited, the client
+        restarts the same pinned transport. A server that exits a second time
+        without a healthy call in between is not restarted again.
         """
         payload = {
             "prompt": prompt,
@@ -205,10 +226,16 @@ class OpenCodeClient:
         }
         last_error: BridgeError | None = None
         for attempt in range(3):
+            self._restart_exited_server()
             try:
                 body = self._post(GENERATE_PATH, payload)
             except BridgeError as exc:
                 last_error = exc
+                if self._server_exited():
+                    # The call hit the URL of a process that has just exited.
+                    # Retry on the restarted server rather than the dead URL.
+                    self._restart_exited_server()
+                    continue
                 if attempt < 2:
                     time.sleep(1.0 * (attempt + 1))
                     continue
@@ -221,22 +248,52 @@ class OpenCodeClient:
                     time.sleep(1.0 * (attempt + 1))
                     continue
                 raise last_error
+            # A healthy answer ends the failure streak, so a later exit may use
+            # the remaining restart budget.
+            self._restart_streak = 0
             return text
         raise last_error or BridgeError("the OpenCode text route returned no assistant text")
 
     def close(self) -> None:
         """Stop the private OpenCode server."""
+        with self._lifecycle_lock:
+            process = self._process
+            self._process = None
+            self._base_url = None
+            if process is None or process.poll() is not None:
+                return
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+
+    def _server_exited(self) -> bool:
+        """Return whether the private server has exited without being asked."""
         process = self._process
-        self._process = None
-        self._base_url = None
-        if process is None or process.poll() is not None:
-            return
-        process.terminate()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
+        return process is not None and process.poll() is not None
+
+    def _restart_exited_server(self) -> None:
+        """Replace an exited server before the next model call.
+
+        One restart is allowed per consecutive failure streak, and at most
+        ``restart_limit`` restarts over the run. When the budget is spent the
+        call fails as a BridgeError; the bridge answers HTTP 502 and the Model
+        Gateway reports it as model_unavailable (C-004), so a flapping server
+        becomes one typed failure rather than an endless loop.
+        """
+        with self._lifecycle_lock:
+            if not self._server_exited():
+                return
+            if self._restart_streak >= 1 or self._restarts >= self._restart_limit:
+                raise BridgeError(
+                    "the OpenCode server exited and the restart budget is exhausted"
+                )
+            self._restarts += 1
+            self._restart_streak += 1
+            self._base_url = None
+            self._start()
 
     def _start(self) -> None:
         executable = shutil.which(self._executable)
