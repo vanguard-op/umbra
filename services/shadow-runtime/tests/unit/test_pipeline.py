@@ -201,7 +201,7 @@ async def test_turn_records_the_versions_needed_to_reproduce_it(pipeline, prompt
     assert stamps.adkVersion.startswith("2.15")
     assert stamps.promptVersion == prompts.entry(RuntimeCapability.CONVERSATION).activeVersion
     assert stamps.templateVersion == "v1"
-    assert stamps.toolSchemaVersion == "v2"
+    assert stamps.toolSchemaVersion == "v3"
     assert stamps.modelVersion == "gemini-2.5-pro-001"
     assert stamps.policyDecisionId == "decision_1"
 
@@ -658,3 +658,41 @@ async def test_first_shadow_message_comes_from_the_contract_not_the_page(
 
     assert result.reply is not None
     assert not result.reply.body.startswith("Hi, I'm")
+
+async def test_a_recoverable_plan_shape_is_repaired_before_the_turn_returns(
+    pipeline, model_gateway, policy
+):
+    # NFR-024: a word where confidence expects a number, and a C-003 wrapper
+    # around the plan, are mechanical deviations. The turn must still propose.
+    model_gateway.text = json.dumps(
+        {
+            "actionProposal": {
+                "category": "purchase",
+                "targetService": "stripe",
+                "riskLevel": "high",
+                "reversible": False,
+                "approvalRequired": True,
+                "proposedVersion": {
+                    "versionNumber": 1,
+                    "source": "proposed",
+                    "description": "Buy two concert tickets.",
+                    "parameters": {
+                        "merchant": "Ticketmaster",
+                        "amountCents": 6500,
+                        "currency": "USD",
+                    },
+                    "costCents": 6500,
+                },
+            },
+            "confidence": "high",
+        }
+    )
+
+    result = await pipeline.run(
+        make_request(capability="action_planning", policy_decision_id=None)
+    )
+
+    assert result.resultType == "action_proposal"
+    assert result.actionProposal is not None
+    assert result.actionProposal.proposedVersion.parameters.amountCents == 6500
+    assert result.confidence == 0.9

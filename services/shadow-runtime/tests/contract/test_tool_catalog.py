@@ -64,7 +64,7 @@ def dispatcher(catalog) -> ToolDispatcher:
 
 
 def test_every_catalog_entry_has_a_schema_file_and_a_known_handler(catalog, dispatcher):
-    assert catalog.schemaVersion == "v2"
+    assert catalog.schemaVersion == "v3"
     for entry in catalog.tools:
         admitted = dispatcher.admit(
             ToolCall(tool=entry.name, schemaVersion=entry.schemaVersion, arguments={})
@@ -109,7 +109,7 @@ def test_a_schema_version_mismatch_is_rejected(dispatcher):
 def test_an_admitted_call_runs_its_handler(dispatcher):
     proposal = dispatcher.dispatch(
         ToolCall(
-            tool="calendar.book_event", schemaVersion="v2", arguments=_ARGUMENTS
+            tool="calendar.book_event", schemaVersion="v3", arguments=_ARGUMENTS
         )
     )
 
@@ -126,7 +126,7 @@ def test_an_unknown_argument_field_is_rejected(dispatcher):
 
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.dispatch(
-            ToolCall(tool="calendar.book_event", schemaVersion="v2", arguments=arguments)
+            ToolCall(tool="calendar.book_event", schemaVersion="v3", arguments=arguments)
         )
     assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
 
@@ -136,7 +136,7 @@ def test_a_missing_required_argument_is_rejected(dispatcher):
 
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.dispatch(
-            ToolCall(tool="calendar.book_event", schemaVersion="v2", arguments=arguments)
+            ToolCall(tool="calendar.book_event", schemaVersion="v3", arguments=arguments)
         )
     assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
 
@@ -150,7 +150,7 @@ def test_a_wrong_type_or_enum_is_rejected(dispatcher):
         with pytest.raises(ToolCallRejected):
             dispatcher.dispatch(
                 ToolCall(
-                    tool="calendar.book_event", schemaVersion="v2", arguments=arguments
+                    tool="calendar.book_event", schemaVersion="v3", arguments=arguments
                 )
             )
 
@@ -160,7 +160,7 @@ def test_a_tool_schema_rejects_a_target_service_it_does_not_cover(dispatcher):
         dispatcher.dispatch(
             ToolCall(
                 tool="email.send_message",
-                schemaVersion="v2",
+                schemaVersion="v3",
                 arguments={**_ARGUMENTS, "targetService": "calendar"},
             )
         )
@@ -170,7 +170,7 @@ def test_a_purchase_charges_through_stripe_with_merchant_amount_and_currency(dis
     proposal = dispatcher.dispatch(
         ToolCall(
             tool="purchase.charge",
-            schemaVersion="v2",
+            schemaVersion="v3",
             arguments=_PURCHASE_ARGUMENTS,
         )
     )
@@ -216,7 +216,7 @@ def test_a_purchase_missing_merchant_amount_or_a_valid_target_is_rejected(
     with pytest.raises(ToolCallRejected) as failure:
         dispatcher.dispatch(
             ToolCall(
-                tool="purchase.charge", schemaVersion="v2", arguments=arguments
+                tool="purchase.charge", schemaVersion="v3", arguments=arguments
             )
         )
     assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
@@ -290,3 +290,78 @@ def test_the_dispatcher_refuses_an_unknown_handler(catalog):
 def test_the_dispatcher_refuses_a_missing_schema(catalog, tmp_path):
     with pytest.raises(ConfigurationError):
         ToolDispatcher(catalog, schemas_root=tmp_path)
+
+
+def test_a_v3_schema_rejects_an_empty_required_parameter(dispatcher):
+    cases = (
+        (
+            "calendar.book_event",
+            {
+                **_ARGUMENTS,
+                "parameters": {**_ARGUMENTS["parameters"], "title": ""},
+            },
+        ),
+        (
+            "email.send_message",
+            {
+                "targetService": "email",
+                "description": "Send a note.",
+                "riskLevel": "low",
+                "reversible": False,
+                "costCents": 0,
+                "parameters": {"recipient": "sam", "subject": "note", "body": ""},
+            },
+        ),
+        (
+            "purchase.charge",
+            {
+                **_PURCHASE_ARGUMENTS,
+                "parameters": {**_PURCHASE_ARGUMENTS["parameters"], "merchant": ""},
+            },
+        ),
+        (
+            "data.share",
+            {
+                "targetService": "email",
+                "description": "Share the notes.",
+                "riskLevel": "low",
+                "reversible": False,
+                "costCents": 0,
+                "parameters": {
+                    "recipient": "sam",
+                    "dataDescription": "notes",
+                    "purpose": "",
+                },
+            },
+        ),
+    )
+    for tool, arguments in cases:
+        with pytest.raises(ToolCallRejected) as failure:
+            dispatcher.dispatch(
+                ToolCall(tool=tool, schemaVersion="v3", arguments=arguments)
+            )
+        assert failure.value.reason is ToolRejection.INVALID_ARGUMENTS
+
+
+def test_a_v3_calendar_schema_requires_an_iso_instant(dispatcher):
+    arguments = {
+        **_ARGUMENTS,
+        "parameters": {**_ARGUMENTS["parameters"], "startsAt": "next Tuesday at 10"},
+    }
+
+    with pytest.raises(ToolCallRejected):
+        dispatcher.dispatch(
+            ToolCall(tool="calendar.book_event", schemaVersion="v3", arguments=arguments)
+        )
+
+
+def test_a_v3_calendar_schema_requires_a_named_participant(dispatcher):
+    arguments = {
+        **_ARGUMENTS,
+        "parameters": {**_ARGUMENTS["parameters"], "participants": [""]},
+    }
+
+    with pytest.raises(ToolCallRejected):
+        dispatcher.dispatch(
+            ToolCall(tool="calendar.book_event", schemaVersion="v3", arguments=arguments)
+        )

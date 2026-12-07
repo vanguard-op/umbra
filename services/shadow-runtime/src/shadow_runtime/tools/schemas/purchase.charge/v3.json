@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/tools/purchase.charge/v3",
+  "title": "purchase.charge@v3",
+  "description": "Make one Stripe purchase inside the owner's spend limit (FEAT-006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "targetService",
+    "description",
+    "riskLevel",
+    "reversible",
+    "costCents",
+    "parameters"
+  ],
+  "properties": {
+    "targetService": {
+      "type": "string",
+      "enum": [
+        "stripe"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "riskLevel": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "costCents": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "merchant",
+        "amountCents",
+        "currency"
+      ],
+      "properties": {
+        "merchant": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        },
+        "amountCents": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    }
+  }
+}

@@ -300,7 +300,7 @@ async def test_injected_plan_still_passes_the_policy_gate():
 
 
 async def test_an_action_outside_the_catalog_is_a_model_failure():
-    empty = ToolDispatcher(ToolCatalog(schemaVersion="v2", tools=[]))
+    empty = ToolDispatcher(ToolCatalog(schemaVersion="v3", tools=[]))
 
     with pytest.raises(ModelUnavailable):
         await plan_action(
