@@ -1,11 +1,11 @@
 """Typed HTTP client for the C-006 connector service (FEAT-006, NFR-040).
 
-The Action Executor and the provider-webhook relay are the only callers. The
-client sends one typed request and returns the connector's typed outcome; a
-typed problem becomes :class:`ConnectorProblem`, and a transport or server
-failure becomes :class:`ConnectorUnavailable` so the caller can keep the action
-in a retryable state. No token, card datum, or provider body crosses this
-boundary (C-006).
+The Action Executor, the connection surface, and the provider-webhook relay are
+the only callers. The client sends one typed request and returns the connector's
+typed outcome; a typed problem becomes :class:`ConnectorProblem`, and a
+transport or server failure becomes :class:`ConnectorUnavailable` so the
+caller can keep the action in a retryable state. No token, card datum, or
+provider body crosses this boundary (C-006).
 
 The base URL and timeout come from `CONNECTOR_SERVICE_URL` and
 `CONNECTOR_SERVICE_TIMEOUT_SECONDS`. Production serves the boundary over mutual
@@ -23,8 +23,11 @@ from pydantic import ValidationError
 from app.gateway.connector_contract import (
     AuthenticationHandoffModel,
     AuthenticationRequestModel,
+    ConnectionAuthorizationHandoffModel,
+    ConnectionAuthorizationRequestModel,
     ExecutionRequestModel,
     ExecutionResultModel,
+    GrantListModel,
     ProviderWebhookAckModel,
     ProviderWebhookModel,
     UndoRequestModel,
@@ -63,7 +66,7 @@ class ConnectorConnection:
 
 
 class HttpConnectorClient:
-    """Call the frozen C-006 execution, undo, authentication, and webhook paths."""
+    """Call the frozen C-006 connection, execution, undo, and webhook paths."""
 
     def __init__(
         self,
@@ -73,6 +76,32 @@ class HttpConnectorClient:
     ) -> None:
         self._connection = connection
         self._transport = transport
+
+    async def create_connection_authorization(
+        self, request: ConnectionAuthorizationRequestModel
+    ) -> ConnectionAuthorizationHandoffModel:
+        """Start a provider consent flow and return its signed handoff."""
+        payload = await self._post(
+            "/internal/v1/connections/authorizations", request, expected=201
+        )
+        return _validate(ConnectionAuthorizationHandoffModel, payload)
+
+    async def list_connections(self, *, user_id: str) -> GrantListModel:
+        """Read every grant the connector holds for one owner."""
+        payload = await self._request(
+            "GET",
+            "/internal/v1/connections",
+            params={"userId": user_id},
+        )
+        return _validate(GrantListModel, payload)
+
+    async def revoke_connection(self, connection_id: str) -> None:
+        """Revoke one grant and delete its vault reference (NFR-035)."""
+        await self._request(
+            "DELETE",
+            f"/internal/v1/connections/{connection_id}",
+            expected=204,
+        )
 
     async def execute(self, request: ExecutionRequestModel) -> ExecutionResultModel:
         """Perform one approved action at its provider."""
@@ -104,22 +133,41 @@ class HttpConnectorClient:
         )
         return _validate(ProviderWebhookAckModel, payload)
 
-    async def _post(self, path: str, payload: object) -> object:
-        body = _body(payload)
+    async def _post(
+        self, path: str, payload: object, *, expected: int = 200
+    ) -> object:
+        return await self._request("POST", path, payload=payload, expected=expected)
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: object | None = None,
+        params: dict[str, str] | None = None,
+        expected: int = 200,
+    ) -> object:
+        body = _body(payload) if payload is not None else None
         try:
             async with httpx.AsyncClient(
                 timeout=self._connection.timeout_seconds,
                 transport=self._transport,
             ) as http:
-                response = await http.post(
+                response = await http.request(
+                    method,
                     f"{self._connection.base_url.rstrip('/')}{path}",
                     json=body,
-                    headers={"Content-Type": "application/json"},
+                    params=params,
+                    headers={
+                        "Content-Type": "application/json"
+                    } if body is not None else None,
                 )
         except httpx.HTTPError as exc:
             raise ConnectorUnavailable("The connector service did not answer.") from exc
 
-        if response.status_code == 200:
+        if response.status_code == expected:
+            if expected == 204:
+                return None
             try:
                 return response.json()
             except ValueError as exc:

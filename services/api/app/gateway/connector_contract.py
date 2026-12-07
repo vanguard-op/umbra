@@ -33,6 +33,7 @@ ProviderEventKind = Literal[
     "dispute_opened",
 ]
 ConnectorProvider = Literal["google", "microsoft", "stripe"]
+ConnectionStatusLiteral = Literal["active", "revoked", "error"]
 
 
 class _Model(BaseModel):
@@ -50,6 +51,48 @@ class AuthenticationHandoffModel(_Model):
 
     authentication_url: str = Field(min_length=1, max_length=2048)
     expires_at: datetime
+
+
+class ConnectionAuthorizationRequestModel(_Model):
+    """The owner and provider whose consent flow the connector starts."""
+
+    owner_user_id: str = Field(min_length=1, max_length=36)
+    provider: ConnectorProvider
+    callback_url: str = Field(min_length=1, max_length=2048)
+
+
+class ConnectionAuthorizationHandoffModel(_Model):
+    """The signed provider consent URL C-006 returns with its expiry."""
+
+    authorization_url: str = Field(min_length=1, max_length=2048)
+    expires_at: datetime
+
+
+class GrantViewModel(_Model):
+    """One connector grant without the vault reference (C-006 GrantView)."""
+
+    id: str = Field(min_length=1, max_length=36)
+    user_id: str = Field(min_length=1, max_length=36)
+    provider: ConnectorProvider
+    scopes: str = Field(max_length=500)
+    status: ConnectionStatusLiteral
+    connected_at: datetime
+    revoked_at: datetime | None = None
+
+    @field_validator("connected_at", "revoked_at")
+    @classmethod
+    def _as_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
+
+
+class GrantListModel(_Model):
+    """The owner's connector grants, including revoked grants."""
+
+    items: list[GrantViewModel]
 
 
 class ExecutionRequestModel(_Model):
@@ -146,10 +189,15 @@ class ProviderWebhookAckModel(_Model):
 __all__ = [
     "AuthenticationHandoffModel",
     "AuthenticationRequestModel",
+    "ConnectionAuthorizationHandoffModel",
+    "ConnectionAuthorizationRequestModel",
+    "ConnectionStatusLiteral",
     "ConnectorProvider",
     "ExecutionRequestModel",
     "ExecutionResultModel",
     "ExecutionStatus",
+    "GrantListModel",
+    "GrantViewModel",
     "ProviderEventKind",
     "ProviderEventModel",
     "ProviderWebhookAckModel",

@@ -10,18 +10,24 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.connections.config import ConnectionSettings, get_connection_settings
 from app.connections.service import ConnectionService
-from app.gateway.dependencies import get_database
+from app.gateway.connector_client import HttpConnectorClient
+from app.gateway.dependencies import get_app_settings, get_connector_client, get_database
 from app.persistence.database import Database
+from app.settings import Settings
 
 
 def get_connection_service(
     database: Annotated[Database, Depends(get_database)],
-    settings: Annotated[ConnectionSettings, Depends(get_connection_settings)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    connector: Annotated[HttpConnectorClient, Depends(get_connector_client)],
 ) -> ConnectionService:
-    """Build the connection service around the process database and settings."""
-    return ConnectionService(database=database, settings=settings)
+    """Build the connection service around the C-006 client and its callback."""
+    return ConnectionService(
+        database=database,
+        connector=connector,
+        callback_url=settings.connections_callback_url,
+    )
 
 
 ConnectionServiceDep = Annotated[ConnectionService, Depends(get_connection_service)]

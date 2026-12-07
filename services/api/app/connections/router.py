@@ -1,11 +1,12 @@
 """HTTP surface for connected accounts (C-001; FEAT-006, Screen 14).
 
 ``listConnections`` returns the owner's grants without ``tokenRef``.
-``createConnectionAuthorization`` returns the system-browser consent URL; the
-callback and vault write happen outside this JSON surface.
-``revokeConnection`` records revocation, clears the vault reference, and returns
-204. Every route is owner-scoped by the bearer principal and refused for a
-pending account until its age attestation is recorded (FEAT-001).
+``createConnectionAuthorization`` asks the connector for the system-browser
+consent URL; the callback and vault write happen outside this JSON surface.
+``revokeConnection`` asks the connector to revoke the grant and delete its vault
+reference, then returns 204. Every route is owner-scoped by the bearer principal
+and refused for a pending account until its age attestation is recorded
+(FEAT-001).
 """
 
 from __future__ import annotations
@@ -70,8 +71,10 @@ async def create_connection_authorization(
     principal: OwnerDep,
     service: ConnectionServiceDep,
 ) -> ConnectionAuthorization:
-    """Return the provider consent URL for the system browser (Screen 14)."""
-    return await service.create_authorization(provider=payload.provider)
+    """Ask the connector for the provider consent URL (Screen 14)."""
+    return await service.create_authorization(
+        owner_user_id=principal.userId, provider=payload.provider
+    )
 
 
 @router.delete(

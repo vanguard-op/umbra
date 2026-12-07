@@ -21,6 +21,7 @@ from app.gateway.connector_client import (
 )
 from app.gateway.connector_contract import (
     AuthenticationRequestModel,
+    ConnectionAuthorizationRequestModel,
     ExecutionRequestModel,
     UndoRequestModel,
 )
@@ -162,3 +163,110 @@ async def test_a_body_outside_the_contract_is_refused() -> None:
 
     with pytest.raises(ConnectorUnavailable):
         await _client(handler).execute(_REQUEST)
+
+async def test_authorization_posts_owner_provider_and_callback() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(
+            201,
+            json={
+                "authorizationUrl": "https://provider.example/authorize?state=signed",
+                "expiresAt": "2026-12-07T12:00:00Z",
+            },
+        )
+
+    handoff = await _client(handler).create_connection_authorization(
+        ConnectionAuthorizationRequestModel(
+            ownerUserId="owner-1",
+            provider="stripe",
+            callbackUrl="http://localhost:3000/settings/connections",
+        )
+    )
+
+    assert handoff.authorization_url.startswith("https://provider.example/")
+    assert handoff.expires_at.year == 2026
+    request = captured[0]
+    assert request.method == "POST"
+    assert str(request.url) == (
+        "http://connector.test/internal/v1/connections/authorizations"
+    )
+    body = json.loads(request.content)
+    assert body == {
+        "ownerUserId": "owner-1",
+        "provider": "stripe",
+        "callbackUrl": "http://localhost:3000/settings/connections",
+    }
+
+
+async def test_list_reads_the_owner_grants_without_a_vault_reference() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "connection-1",
+                        "userId": "owner-1",
+                        "provider": "google",
+                        "scopes": "gmail.modify",
+                        "status": "active",
+                        "connectedAt": "2026-12-07T09:00:00Z",
+                    }
+                ]
+            },
+        )
+
+    grants = await _client(handler).list_connections(user_id="owner-1")
+
+    assert [grant.id for grant in grants.items] == ["connection-1"]
+    assert grants.items[0].provider == "google"
+    assert "tokenRef" not in grants.items[0].model_dump(by_alias=True)
+    request = captured[0]
+    assert request.method == "GET"
+    assert str(request.url) == (
+        "http://connector.test/internal/v1/connections?userId=owner-1"
+    )
+
+
+async def test_revoke_deletes_the_grant_and_accepts_204() -> None:
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(204)
+
+    await _client(handler).revoke_connection("connection-1")
+
+    request = captured[0]
+    assert request.method == "DELETE"
+    assert str(request.url) == (
+        "http://connector.test/internal/v1/connections/connection-1"
+    )
+
+
+async def test_a_grant_body_outside_the_contract_is_refused() -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "connection-1",
+                        "userId": "owner-1",
+                        "provider": "google",
+                        "scopes": "gmail.modify",
+                        "status": "active",
+                        "connectedAt": "2026-12-07T09:00:00Z",
+                        "tokenRef": "vault/secret",
+                    }
+                ]
+            },
+        )
+
+    with pytest.raises(ConnectorUnavailable):
+        await _client(handler).list_connections(user_id="owner-1")
