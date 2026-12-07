@@ -9,13 +9,16 @@ and no payload carries owner content.
 
 from __future__ import annotations
 
+import json
 import logging
+from types import SimpleNamespace
 
 from action_helpers import (
     NOW,
     MutableClock,
     create_thread,
     create_user,
+    get_shadow,
     propose,
     set_rule,
 )
@@ -32,17 +35,26 @@ from execution_helpers import (
 from app.actions.execution import ActionExecutionService
 from app.actions.schemas import DecideApprovalRequest
 from app.actions.service import ActionService
+from app.conversations.dependencies import get_action_proposal_writer
 from app.gateway.connector_contract import ProviderEventModel
 from app.notifications.action_notices import QueuedActionNotifier
 from app.notifications.dispatch import NotificationKind
+from app.notifications.jobs import RedisNotificationJobQueue
 from app.persistence.database import Database
 from app.persistence.models.enums import (
     ActionCategory,
     ActionClass,
     ActionStatus,
     PolicyDecision,
+    RiskLevel,
+    TargetService,
 )
-from app.telemetry.jobs import JobQueueUnavailable
+from app.telemetry.jobs import (
+    JOB_QUEUE_PREFIX,
+    NOTIFICATION_DELIVERY_TOPIC,
+    JobQueueUnavailable,
+    RedisJobQueue,
+)
 
 
 class RecordingNotifier:
@@ -421,3 +433,48 @@ async def test_an_abandoned_challenge_emits_evt_018_and_notifies_the_owner(
     assert records[0].category == "purchase"
     assert records[0].status == "failed"
     assert notifier.failures == [(dana.id, action_id)]
+
+
+async def test_a_shadow_turn_proposal_enqueues_the_approval_prompt(
+    database: Database, clock: MutableClock, fake_redis
+) -> None:
+    """FEAT-007: the conversation path wires the notice into its ActionService."""
+    dana = await create_user(database)
+    thread = await create_thread(database, owner_id=dana.id)
+    shadow = await get_shadow(database, dana.id)
+    await set_rule(
+        database,
+        owner_id=dana.id,
+        action_category=ActionCategory.PURCHASES,
+        decision=PolicyDecision.ASK,
+        approval_window_minutes=1440,
+    )
+    writer = get_action_proposal_writer(
+        SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace())),
+        database,
+        RedisNotificationJobQueue(RedisJobQueue(fake_redis)),
+    )
+
+    await writer.record(
+        thread_id=thread.id,
+        owner_user_id=dana.id,
+        actor_shadow_id=shadow.id,
+        turn_key="turn-1",
+        category=ActionClass.PURCHASE,
+        target_service=TargetService.STRIPE,
+        description="Book a table for two on Thursday at seven.",
+        risk_level=RiskLevel.LOW,
+        reversible=True,
+        cost_cents=2500,
+        relationship_id=None,
+        group_ids=(),
+    )
+
+    queued = fake_redis.sorted[f"{JOB_QUEUE_PREFIX}{NOTIFICATION_DELIVERY_TOPIC}"]
+    assert len(queued) == 1
+    envelope = json.loads(next(iter(queued)))
+    job = envelope["payload"]
+    assert job["kind"] == NotificationKind.APPROVAL_PROMPT.value
+    assert job["urgent"] is True
+    assert job["userId"] == dana.id
+    assert job["variables"] == {}

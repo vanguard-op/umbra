@@ -142,6 +142,7 @@ class RiskLevel(StrEnum):
 class Provider(StrEnum):
     GOOGLE = "google"
     MICROSOFT = "microsoft"
+    STRIPE = "stripe"
 
 
 class ReportCategory(StrEnum):
