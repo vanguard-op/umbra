@@ -405,6 +405,9 @@ one.
 | Lint contracts | `npx --yes @redocly/cli lint .contracts/api/openapi.yaml` | Redocly |
 | Build design tokens | `pnpm --filter @umbra/design build` | pnpm |
 
+A root `Makefile` wraps these commands for local use; `make help` lists the targets. The table above
+remains normative.
+
 Phase 0 wires these commands into the root manifests and CI. Until then, a missing script is a
 foundation task, not an invitation to improvise a different command.
 
