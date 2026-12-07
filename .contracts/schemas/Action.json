@@ -86,6 +86,11 @@
       "type": "string",
       "description": "Provider identifier for the created or changed object."
     },
+    "failureReason": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Plain-language reason the action failed, shown to the owner on Action Detail. Present only while status is failed; the product writes it and never copies a provider response body, token, card datum, or payment-method detail."
+    },
     "versions": {
       "type": "array",
       "minItems": 1,
@@ -180,6 +185,30 @@
           "parameters": {
             "$ref": "#/$defs/DataShareParameters"
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "failureReason"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "failureReason"
+          ]
         }
       }
     }
