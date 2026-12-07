@@ -15,7 +15,6 @@ from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-
 from connector_harness import (
     CALENDAR_EVENTS_SCOPE,
     CALLBACK_URL,

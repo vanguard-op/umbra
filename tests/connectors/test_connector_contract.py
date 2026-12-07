@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from connector_harness import utc_now_iso
 
 pytestmark = pytest.mark.connector_acceptance

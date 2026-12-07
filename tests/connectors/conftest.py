@@ -48,7 +48,7 @@ else:
     if str(CONNECTORS_ROOT) not in sys.path:
         sys.path.insert(0, str(CONNECTORS_ROOT))
 
-    from connector_harness import (  # noqa: E402
+    from connector_harness import (
         CALLBACK_URL,
         GOOGLE_JWKS_URL,
         GOOGLE_REDIRECT_URI,
@@ -110,15 +110,15 @@ else:
         }
     )
 
-    from fastapi.testclient import TestClient  # noqa: E402
+    from fastapi.testclient import TestClient
 
-    from app.config import Settings  # noqa: E402
-    from app.main import create_app  # noqa: E402
-    from app.oauth.flow import OAuthFlow  # noqa: E402
-    from app.oauth.state import OAuthStateStore  # noqa: E402
-    from app.providers.registry import ProviderRegistry  # noqa: E402
-    from app.revocation import RevocationService  # noqa: E402
-    from app.webhooks.lifecycle import LifecycleWebhooks  # noqa: E402
+    from app.config import Settings
+    from app.main import create_app
+    from app.oauth.flow import OAuthFlow
+    from app.oauth.state import OAuthStateStore
+    from app.providers.registry import ProviderRegistry
+    from app.revocation import RevocationService
+    from app.webhooks.lifecycle import LifecycleWebhooks
 
     ACCEPTANCE_FLAG = "UMBRA_CONNECTOR_ACCEPTANCE"
 
@@ -313,6 +313,35 @@ else:
             if created:
                 drop_database(database_name)
             flush_redis()
+
+    @pytest.fixture(scope="session", autouse=True)
+    def no_live_provider_egress() -> Any:
+        """Fail the run on any outbound socket that is not loopback.
+
+        The provider edge is stubbed at the adapter transport, so a call that
+        reaches this guard means some path built its own client. Catching the
+        connection here proves the suite reaches no live provider
+        (tests/AGENTS.md) instead of relying on the stub being wired in.
+        """
+        import socket
+
+        original_connect = socket.socket.connect
+
+        def guarded_connect(self: socket.socket, address: Any) -> Any:
+            if self.family in (socket.AF_INET, socket.AF_INET6):
+                host = address[0]
+                if host not in ("127.0.0.1", "::1"):
+                    raise AssertionError(
+                        "the connector acceptance suite attempted live egress to "
+                        f"{host}:{address[1]}; every provider call must use the stub edge"
+                    )
+            return original_connect(self, address)
+
+        socket.socket.connect = guarded_connect  # type: ignore[method-assign]
+        try:
+            yield
+        finally:
+            socket.socket.connect = original_connect  # type: ignore[method-assign]
 
     @pytest.fixture
     def stack(connector_stack: AcceptanceStack) -> AcceptanceStack:
