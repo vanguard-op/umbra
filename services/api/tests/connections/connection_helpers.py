@@ -1,7 +1,9 @@
 """Seed helpers for the connection tests.
 
 The test directory is not a package, so helpers live in a plain module next to
-the fixtures rather than in ``conftest`` itself.
+the fixtures rather than in ``conftest`` itself. Grant fixtures build the
+connector's C-006 view; no local connection row is seeded because the connector
+is the authority for grants.
 """
 
 from __future__ import annotations
@@ -9,11 +11,9 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+from app.gateway.connector_contract import GrantViewModel
 from app.persistence.database import Database
-from app.persistence.models.connections import Connection
 from app.persistence.models.enums import (
-    ConnectionProvider,
-    ConnectionStatus,
     UserLocale,
     UserRole,
     UserStatus,
@@ -47,37 +47,30 @@ async def create_user(
     return user
 
 
-async def create_connection(
-    database: Database,
+def grant(
     *,
     user_id: str,
-    provider: ConnectionProvider = ConnectionProvider.GOOGLE,
-    scopes: str = "https://www.googleapis.com/auth/gmail.modify",
-    status: ConnectionStatus = ConnectionStatus.ACTIVE,
-    token_ref: str | None = "vault/connection-secret-reference",
+    provider: str = "google",
+    scopes: str = "gmail.modify calendar",
+    status: str = "active",
+    connection_id: str | None = None,
     connected_at: datetime | None = None,
     revoked_at: datetime | None = None,
-) -> Connection:
-    connection = Connection(
-        id=str(uuid4()),
-        user_id=user_id,
-        provider=provider,
+) -> GrantViewModel:
+    """Build one C-006 grant view without token material."""
+    return GrantViewModel(
+        id=connection_id or str(uuid4()),
+        userId=user_id,
+        provider=provider,  # type: ignore[arg-type]
         scopes=scopes,
-        status=status,
-        token_ref=token_ref,
-        connected_at=connected_at or NOW,
-        revoked_at=revoked_at,
+        status=status,  # type: ignore[arg-type]
+        connectedAt=connected_at or NOW,
+        revokedAt=revoked_at,
     )
-    async with database.session() as session:
-        session.add(connection)
-        await session.commit()
-    return connection
-
-
-async def read_connection(database: Database, connection_id: str) -> Connection | None:
-    async with database.session() as session:
-        return await session.get(Connection, connection_id)
 
 
 def minutes_ago(minutes: int) -> datetime:
     return NOW - timedelta(minutes=minutes)
+
+
+__all__ = ["NOW", "create_user", "grant", "minutes_ago"]

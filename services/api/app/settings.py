@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     )
     connector_service_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
 
+    # Where a provider returns the owner's browser after consent (C-001, C-006).
+    # The connector embeds this value in its signed state and allow-lists it per
+    # deployment. It is the client's Connections route, never a token or a
+    # provider callback the gateway serves itself.
+    connections_callback_url: str = Field(
+        default="http://localhost:3000/settings/connections",
+        min_length=1,
+        max_length=2048,
+    )
+
     # Android passkey association. The API serves the Digital Asset Links file
     # at the WebAuthn RP ID domain; without it Play Services refuses to create
     # a passkey for a native app. Both values are optional so a web-only
@@ -108,6 +118,19 @@ class Settings(BaseSettings):
             return value
         raise ValueError(
             "CONNECTOR_SERVICE_URL must use HTTPS or a local development origin"
+        )
+
+    @field_validator("connections_callback_url")
+    @classmethod
+    def _validate_connections_callback_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme in {"https", "umbra"} and parsed.netloc:
+            return value
+        if parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
+            return value
+        raise ValueError(
+            "CONNECTIONS_CALLBACK_URL must use HTTPS, a local development origin, "
+            "or the umbra app scheme"
         )
 
     @field_validator("redis_url")

@@ -1,23 +1,22 @@
-"""Provider authorization requests for connected accounts (C-001; FEAT-006, Screen 14)."""
+"""Provider authorization requests for connected accounts (C-001; FEAT-006, Screen 14).
+
+``createConnectionAuthorization`` is a thin C-006 call: the connector owns the
+signed state, the consent URL, and its expiry, so the gateway returns exactly
+what the connector issued and never builds a provider URL itself.
+"""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from urllib.parse import parse_qs, urlparse
 
 import httpx
 from connection_helpers import create_user
 
-from app.connections.config import ConnectionSettings
-from app.connections.dependencies import get_connection_settings
+from app.gateway.connector_client import ConnectorProblem, ConnectorUnavailable
 
 
-def _query(url: str) -> dict[str, list[str]]:
-    return parse_qs(urlparse(url).query)
-
-
-async def test_google_authorization_returns_the_consent_url(
-    client: httpx.AsyncClient, auth, database
+async def test_google_authorization_returns_the_connectors_handoff(
+    client: httpx.AsyncClient, auth, database, connector, settings
 ) -> None:
     dana = await create_user(database)
 
@@ -29,42 +28,35 @@ async def test_google_authorization_returns_the_consent_url(
 
     assert response.status_code == 201
     body = response.json()
-    parsed = urlparse(body["authorizationUrl"])
-    assert f"{parsed.scheme}://{parsed.netloc}{parsed.path}" == (
-        "https://accounts.google.com/o/oauth2/v2/auth"
-    )
-    query = _query(body["authorizationUrl"])
-    assert query["client_id"] == ["google-client-id"]
-    assert query["redirect_uri"] == ["https://api.umbra.test/v1/connections/callback"]
-    assert query["response_type"] == ["code"]
-    assert query["access_type"] == ["offline"]
-    assert "gmail.modify" in query["scope"][0]
-    assert "calendar" in query["scope"][0]
+    assert body["authorizationUrl"] == str(connector.authorization.authorization_url)
     expires = datetime.fromisoformat(body["expiresAt"].replace("Z", "+00:00"))
+    assert expires == connector.authorization.expires_at
     assert expires > datetime.now(UTC)
 
+    request = connector.authorization_requests[0]
+    assert request.owner_user_id == dana.id
+    assert request.provider == "google"
+    assert request.callback_url == settings.connections_callback_url
+    assert not hasattr(request, "client_id")
 
-async def test_microsoft_authorization_returns_the_consent_url(
-    client: httpx.AsyncClient, auth, database
+
+async def test_stripe_authorization_goes_through_the_connector(
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
 
     response = await client.post(
         "/v1/connections/authorizations",
-        json={"provider": "microsoft"},
+        json={"provider": "stripe"},
         headers=await auth(dana.id),
     )
 
     assert response.status_code == 201
-    query = _query(response.json()["authorizationUrl"])
-    assert query["client_id"] == ["microsoft-client-id"]
-    assert query["redirect_uri"] == ["https://api.umbra.test/v1/connections/callback"]
-    assert query["scope"] == ["offline_access Mail.ReadWrite Calendars.ReadWrite"]
-    assert query["response_mode"] == ["query"]
+    assert connector.authorization_requests[0].provider == "stripe"
 
 
 async def test_unknown_provider_is_rejected(
-    client: httpx.AsyncClient, auth, database
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
 
@@ -76,18 +68,14 @@ async def test_unknown_provider_is_rejected(
 
     assert response.status_code == 422
     assert response.json()["correlationId"]
+    assert connector.authorization_requests == []
 
 
-async def test_unconfigured_provider_is_unavailable(
-    client: httpx.AsyncClient, auth, database, app
+async def test_an_unavailable_connector_is_unavailable(
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
-    app.dependency_overrides[get_connection_settings] = lambda: ConnectionSettings(
-        _env_file=None,
-        google_client_id="google-client-id",
-        google_redirect_uri="https://api.umbra.test/v1/connections/callback",
-        google_scopes="calendar",
-    )
+    connector.fail(ConnectorUnavailable("no answer"))
 
     response = await client.post(
         "/v1/connections/authorizations",
@@ -99,8 +87,53 @@ async def test_unconfigured_provider_is_unavailable(
     assert response.json()["status"] == 503
 
 
+async def test_a_provider_refusal_keeps_its_status(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
+    dana = await create_user(database)
+    connector.fail(
+        ConnectorProblem(
+            status=503,
+            code="provider_unavailable",
+            detail="The provider is not configured.",
+        )
+    )
+
+    response = await client.post(
+        "/v1/connections/authorizations",
+        json={"provider": "google"},
+        headers=await auth(dana.id),
+    )
+
+    assert response.status_code == 503
+    assert "not configured" not in response.json()["detail"]
+
+
+async def test_a_connector_throttle_reaches_the_client(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
+    dana = await create_user(database)
+    connector.fail(
+        ConnectorProblem(
+            status=429,
+            code="rate_limited",
+            detail="Slow down.",
+            retry_after=4,
+        )
+    )
+
+    response = await client.post(
+        "/v1/connections/authorizations",
+        json={"provider": "google"},
+        headers=await auth(dana.id),
+    )
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "4"
+
+
 async def test_authorization_requires_an_owner_session(
-    client: httpx.AsyncClient, database
+    client: httpx.AsyncClient, database, connector
 ) -> None:
     await create_user(database)
 
@@ -110,3 +143,4 @@ async def test_authorization_requires_an_owner_session(
     )
 
     assert response.status_code == 401
+    assert connector.authorization_requests == []

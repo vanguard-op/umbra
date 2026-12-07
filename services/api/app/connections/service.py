@@ -1,23 +1,22 @@
 """Connected-account rules (C-001; FEAT-006, Screen 14).
 
-The service owns one transaction per revoke, validates a cursor before touching
-the database, and builds the provider consent URL from configured values only.
-The provider callback, authorization-code exchange, and vault write happen in
-``services/connectors``; this service never mints or stores OAuth state, and
-never sees token material.
+The connector service owns every grant and its token material (C-006). This
+service asks it to start consent, lists the grants it holds, reads the grant an
+action needs, and asks it to revoke one. It never mints OAuth state, builds a
+provider consent URL, inserts a local grant, or sees token material.
 
-A provider whose consent configuration is incomplete is reported as
-unavailable (503) instead of receiving a fabricated URL.
+A local row exists only as a mirror of a grant a provider lifecycle event names.
+The connector remains the authority for that grant's state, so every read here
+asks the connector rather than trusting the mirror.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from urllib.parse import urlencode
+from datetime import datetime
+from typing import Protocol
 
 from app.connections import repository
-from app.connections.config import ConnectionSettings, ProviderAuthorizationConfig
 from app.connections.pagination import decode_cursor, encode_cursor
 from app.connections.schemas import (
     ConnectionAuthorization,
@@ -25,8 +24,14 @@ from app.connections.schemas import (
     ConnectionView,
 )
 from app.errors import ProblemException
+from app.gateway.connector_client import ConnectorProblem, ConnectorUnavailable
+from app.gateway.connector_contract import (
+    ConnectionAuthorizationHandoffModel,
+    ConnectionAuthorizationRequestModel,
+    GrantListModel,
+    GrantViewModel,
+)
 from app.persistence.database import Database
-from app.persistence.models._common import utcnow
 from app.persistence.models.enums import (
     ConnectionProvider,
     ConnectionStatus,
@@ -41,6 +46,9 @@ _TARGET_PROVIDERS: dict[TargetService, tuple[ConnectionProvider, ...]] = {
     TargetService.CALENDAR: (ConnectionProvider.GOOGLE, ConnectionProvider.MICROSOFT),
     TargetService.STRIPE: (ConnectionProvider.STRIPE,),
 }
+
+_DEPENDENCY_DOWN = "The connection service is unavailable right now."
+_NOT_FOUND = "The connection was not found."
 
 
 @dataclass(frozen=True)
@@ -60,12 +68,31 @@ class ConnectionGrant:
     status: ConnectionStatus
 
 
-class ConnectionService:
-    """List grants, start a consent request, and revoke one grant."""
+class ConnectorConnections(Protocol):
+    """The C-006 grant surface this service depends on."""
 
-    def __init__(self, *, database: Database, settings: ConnectionSettings) -> None:
+    async def create_connection_authorization(
+        self, request: ConnectionAuthorizationRequestModel
+    ) -> ConnectionAuthorizationHandoffModel: ...
+
+    async def list_connections(self, *, user_id: str) -> GrantListModel: ...
+
+    async def revoke_connection(self, connection_id: str) -> None: ...
+
+
+class ConnectionService:
+    """List grants, start a consent request, read a grant, and revoke one."""
+
+    def __init__(
+        self,
+        *,
+        database: Database,
+        connector: ConnectorConnections,
+        callback_url: str,
+    ) -> None:
         self._database = database
-        self._settings = settings
+        self._connector = connector
+        self._callback_url = callback_url
 
     async def list_connections(
         self,
@@ -74,77 +101,91 @@ class ConnectionService:
         cursor: str | None = None,
         limit: int = 50,
     ) -> ConnectionPage:
-        """Return the owner's grants as a cursor page, newest first."""
-        _cursor_or_bad_request(cursor)
-        async with self._database.session() as session:
-            rows = await repository.list_connections(
-                session,
-                owner_user_id=owner_user_id,
-                cursor=cursor,
-                limit=limit,
-            )
-        page_rows = rows[:limit]
+        """Return the owner's connector grants as a cursor page, newest first."""
+        cursor_key = _cursor_key_or_bad_request(cursor)
+        grants = await self._grants(owner_user_id)
+        # C-001 pages newest first whatever order the connector returns.
+        grants = sorted(
+            grants, key=lambda grant: (grant.connected_at, grant.id), reverse=True
+        )
+        if cursor_key is not None:
+            timestamp, identifier = cursor_key
+            grants = [
+                grant
+                for grant in grants
+                if grant.connected_at < timestamp
+                or (
+                    grant.connected_at == timestamp
+                    and grant.id < identifier
+                )
+            ]
+        page_rows = grants[:limit]
         next_cursor = None
-        if len(rows) > limit and page_rows:
+        if len(grants) > limit and page_rows:
             last = page_rows[-1]
-            next_cursor = encode_cursor(_as_utc(last.connected_at), last.id)
+            next_cursor = encode_cursor(last.connected_at, last.id)
         return ConnectionPage(
-            items=[ConnectionView.model_validate(row) for row in page_rows],
+            items=[ConnectionView.model_validate(grant) for grant in page_rows],
             nextCursor=next_cursor,
         )
 
     async def create_authorization(
-        self, *, provider: ConnectionProvider
+        self, *, owner_user_id: str, provider: ConnectionProvider
     ) -> ConnectionAuthorization:
-        """Build the provider consent URL a client opens in the system browser."""
-        config = self._settings.provider_config(provider)
-        if config is None:
-            raise ProblemException(
-                status=503,
-                detail=f"The {provider.value} connection is not configured.",
-            )
+        """Ask the connector for a signed provider consent handoff."""
+        request = ConnectionAuthorizationRequestModel(
+            ownerUserId=owner_user_id,
+            provider=provider.value,
+            callbackUrl=self._callback_url,
+        )
+        try:
+            handoff = await self._connector.create_connection_authorization(request)
+        except ConnectorUnavailable as exc:
+            raise ProblemException(status=503, detail=_DEPENDENCY_DOWN) from exc
+        except ConnectorProblem as exc:
+            raise _problem(exc) from exc
         return ConnectionAuthorization(
-            authorizationUrl=_authorization_url(config),
-            expiresAt=utcnow()
-            + timedelta(seconds=self._settings.authorization_ttl_seconds),
+            authorizationUrl=handoff.authorization_url,
+            expiresAt=handoff.expires_at,
         )
 
     async def latest_grant_for(
         self, *, owner_user_id: str, target_service: TargetService
     ) -> ConnectionGrant | None:
-        """Return the newest grant that can serve one action, or ``None``.
+        """Return the newest connector grant that can serve one action.
 
         A target service with no connected provider, such as the in-product data
-        share, needs no grant. The newest grant wins when both Google and
-        Microsoft are connected, and its status is returned with it so an
-        executor can stop before a provider call and tell a revoked grant from an
-        invalidated one. The connector still checks the capability and granted
-        scope before any call (C-006, FEAT-006).
+        share, needs no grant. The newest connector grant whose provider can
+        serve the target wins. Its status is
+        returned with it so an executor can stop before a provider call and tell
+        a revoked grant from an invalidated one. The connector still checks the
+        capability and granted scope before any call (C-006, FEAT-006).
         """
         providers = _TARGET_PROVIDERS.get(target_service)
         if not providers:
             return None
-        async with self._database.session() as session:
-            row = await repository.get_latest_connection_for_providers(
-                session,
-                owner_user_id=owner_user_id,
-                providers=providers,
-            )
-        if row is None:
-            return None
-        return ConnectionGrant(
-            id=row.id,
-            provider=row.provider,
-            scopes=row.scopes,
-            status=row.status,
+        grants = sorted(
+            await self._grants(owner_user_id),
+            key=lambda grant: (grant.connected_at, grant.id),
+            reverse=True,
         )
+        for grant in grants:
+            provider = ConnectionProvider(grant.provider)
+            if provider in providers:
+                return ConnectionGrant(
+                    id=grant.id,
+                    provider=provider,
+                    scopes=grant.scopes,
+                    status=ConnectionStatus(grant.status),
+                )
+        return None
 
     async def mark_provider_unusable(self, connection_id: str) -> bool:
         """Mirror a provider-reported revocation or invalidation (C-006).
 
-        The connector has already made the grant unusable; this keeps the local
-        list and the executor's status check consistent until the owner
-        reconnects. A repeated event changes nothing.
+        The connector has already made the grant unusable and remains the
+        authority for its state. This only keeps a local mirror row consistent
+        for the action log. A repeated event changes nothing.
         """
         async with self._database.unit_of_work() as uow:
             row = await repository.get_connection_by_id(uow.session, connection_id)
@@ -154,54 +195,67 @@ class ConnectionService:
         return True
 
     async def revoke_connection(self, *, owner_user_id: str, connection_id: str) -> None:
-        """Revoke one owned grant and clear its vault reference (NFR-035)."""
-        async with self._database.unit_of_work() as uow:
-            connection = await repository.get_connection(
-                uow.session,
-                owner_user_id=owner_user_id,
-                connection_id=connection_id,
-            )
-            if connection is None:
-                raise ProblemException(status=404, detail="The connection was not found.")
-            # A repeated delete is a no-op with the same 204: the grant is already
-            # revoked and its token reference is already cleared.
-            if connection.status is not ConnectionStatus.REVOKED:
-                repository.mark_revoked(connection, revoked_at=utcnow())
+        """Ask the connector to revoke one owned grant (NFR-035).
 
-
-def _authorization_url(config: ProviderAuthorizationConfig) -> str:
-    """Compose the provider consent URL from registered configuration.
-
-    ``state`` and PKCE are intentionally absent: the frozen contract places the
-    callback, state verification, and token exchange outside this JSON surface,
-    and ``services/connectors`` owns their single-use Redis records. Mailing a
-    state this service cannot verify would be misleading, so the callback's
-    consent start is the dependency recorded in the module report.
-    """
-    parameters = {
-        "response_type": "code",
-        "client_id": config.client_id,
-        "redirect_uri": config.redirect_uri,
-        "scope": config.scopes,
-        **config.extra_parameters,
-    }
-    separator = "&" if "?" in config.authorization_endpoint else "?"
-    return f"{config.authorization_endpoint}{separator}{urlencode(parameters)}"
-
-
-def _as_utc(value: datetime) -> datetime:
-    """Normalize a database timestamp to UTC (SQLite returns naive values)."""
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
-
-
-def _cursor_or_bad_request(cursor: str | None) -> None:
-    if cursor is not None:
+        The grant is read from the connector first so a connection belonging to
+        another owner is never named in the DELETE. The connector deletes the
+        vault reference immediately; the local mirror is not an authority and is
+        not rewritten here.
+        """
+        grants = await self._grants(owner_user_id)
+        if not any(grant.id == connection_id for grant in grants):
+            raise ProblemException(status=404, detail=_NOT_FOUND)
         try:
-            decode_cursor(cursor)
-        except ValueError as exc:
-            raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+            await self._connector.revoke_connection(connection_id)
+        except ConnectorUnavailable as exc:
+            raise ProblemException(status=503, detail=_DEPENDENCY_DOWN) from exc
+        except ConnectorProblem as exc:
+            raise _problem(exc) from exc
+
+    async def _grants(self, owner_user_id: str) -> list[GrantViewModel]:
+        try:
+            page = await self._connector.list_connections(user_id=owner_user_id)
+        except ConnectorUnavailable as exc:
+            raise ProblemException(status=503, detail=_DEPENDENCY_DOWN) from exc
+        except ConnectorProblem as exc:
+            raise _problem(exc) from exc
+        return page.items
 
 
-__all__ = ["ConnectionGrant", "ConnectionService"]
+def _problem(problem: ConnectorProblem) -> ProblemException:
+    """Translate one typed C-006 refusal into the C-001 failure surface."""
+    if problem.status == 404:
+        return ProblemException(status=404, detail=_NOT_FOUND)
+    if problem.status == 409:
+        return ProblemException(
+            status=409, detail="The connection cannot be changed right now."
+        )
+    if problem.status in {400, 422}:
+        return ProblemException(
+            status=422, detail="The connection request is not valid."
+        )
+    if problem.status == 429:
+        headers = (
+            {"Retry-After": str(problem.retry_after)}
+            if problem.retry_after is not None
+            else None
+        )
+        return ProblemException(
+            status=429,
+            detail="Too many connection requests. Try again shortly.",
+            headers=headers,
+        )
+    return ProblemException(status=503, detail=_DEPENDENCY_DOWN)
+
+
+def _cursor_key_or_bad_request(cursor: str | None) -> tuple[datetime, str] | None:
+    if cursor is None:
+        return None
+    try:
+        return decode_cursor(cursor)
+    except ValueError as exc:
+        raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+
+
+
+__all__ = ["ConnectionGrant", "ConnectionService", "ConnectorConnections"]

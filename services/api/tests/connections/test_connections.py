@@ -1,56 +1,54 @@
-"""Connection listing and revocation (C-001; FEAT-006, NFR-035, Screen 14)."""
+"""Connection listing and revocation (C-001; FEAT-006, NFR-035, Screen 14).
+
+Every read and the revocation come from the connector: the gateway projects the
+grants it returns and never inserts a local row.
+"""
 
 from __future__ import annotations
 
-from datetime import UTC
-
 import httpx
-from connection_helpers import create_connection, create_user, minutes_ago, read_connection
+from connection_helpers import create_user, grant, minutes_ago
 
-from app.persistence.models.enums import (
-    ConnectionProvider,
-    ConnectionStatus,
-    UserRole,
-    UserStatus,
-)
+from app.gateway.connector_client import ConnectorProblem, ConnectorUnavailable
+from app.persistence.models.enums import UserRole, UserStatus
 
 
-async def test_empty_list_returns_no_items(client: httpx.AsyncClient, auth, database) -> None:
+async def test_empty_list_returns_no_items(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
     dana = await create_user(database)
 
     response = await client.get("/v1/connections", headers=await auth(dana.id))
 
     assert response.status_code == 200
     assert response.json() == {"items": [], "nextCursor": None}
+    assert connector.list_calls == [dana.id]
 
 
-async def test_list_projects_connections_newest_first_without_token_ref(
-    client: httpx.AsyncClient, auth, database
+async def test_list_projects_the_connectors_grants_newest_first(
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
-    older = await create_connection(
-        database,
+    older = grant(
         user_id=dana.id,
-        provider=ConnectionProvider.GOOGLE,
+        provider="google",
         scopes="gmail.modify calendar",
         connected_at=minutes_ago(30),
     )
-    newer = await create_connection(
-        database,
+    newer = grant(
         user_id=dana.id,
-        provider=ConnectionProvider.MICROSOFT,
+        provider="microsoft",
         scopes="Mail.ReadWrite Calendars.ReadWrite",
         connected_at=minutes_ago(5),
     )
-    revoked = await create_connection(
-        database,
+    revoked = grant(
         user_id=dana.id,
-        provider=ConnectionProvider.GOOGLE,
-        status=ConnectionStatus.REVOKED,
-        token_ref=None,
+        provider="google",
+        status="revoked",
         connected_at=minutes_ago(60),
         revoked_at=minutes_ago(10),
     )
+    connector.grants = [newer, older, revoked]
 
     response = await client.get("/v1/connections", headers=await auth(dana.id))
 
@@ -71,23 +69,22 @@ async def test_list_projects_connections_newest_first_without_token_ref(
 
 
 async def test_list_pages_with_an_opaque_cursor(
-    client: httpx.AsyncClient, auth, database
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
     headers = await auth(dana.id)
-    created = [
-        await create_connection(
-            database,
-            user_id=dana.id,
-            connected_at=minutes_ago(index * 5),
-        )
+    connector.grants = [
+        grant(user_id=dana.id, connected_at=minutes_ago(index * 5))
         for index in range(1, 4)
     ]
 
     first = await client.get("/v1/connections", params={"limit": 2}, headers=headers)
     assert first.status_code == 200
     first_body = first.json()
-    assert [item["id"] for item in first_body["items"]] == [created[0].id, created[1].id]
+    assert [item["id"] for item in first_body["items"]] == [
+        connector.grants[0].id,
+        connector.grants[1].id,
+    ]
     assert first_body["nextCursor"]
 
     second = await client.get(
@@ -97,27 +94,32 @@ async def test_list_pages_with_an_opaque_cursor(
     )
     assert second.status_code == 200
     second_body = second.json()
-    assert [item["id"] for item in second_body["items"]] == [created[2].id]
+    assert [item["id"] for item in second_body["items"]] == [connector.grants[2].id]
     assert second_body["nextCursor"] is None
 
 
-async def test_list_is_owner_scoped(client: httpx.AsyncClient, auth, database) -> None:
+async def test_list_is_owner_scoped(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
     dana = await create_user(database, display_name="Dana")
     jonas = await create_user(database, display_name="Jonas")
-    dana_connection = await create_connection(database, user_id=dana.id)
-    await create_connection(database, user_id=jonas.id, provider=ConnectionProvider.MICROSOFT)
+    dana_grant = grant(user_id=dana.id)
+    connector.grants = [
+        dana_grant,
+        grant(user_id=jonas.id, provider="microsoft"),
+    ]
 
     dana_list = await client.get("/v1/connections", headers=await auth(dana.id))
     jonas_list = await client.get("/v1/connections", headers=await auth(jonas.id))
 
-    assert [item["id"] for item in dana_list.json()["items"]] == [dana_connection.id]
-    assert all(
-        item["userId"] == jonas.id for item in jonas_list.json()["items"]
-    )
-    assert dana_connection.id not in {item["id"] for item in jonas_list.json()["items"]}
+    assert [item["id"] for item in dana_list.json()["items"]] == [dana_grant.id]
+    assert all(item["userId"] == jonas.id for item in jonas_list.json()["items"])
+    assert dana_grant.id not in {item["id"] for item in jonas_list.json()["items"]}
 
 
-async def test_invalid_cursor_is_rejected(client: httpx.AsyncClient, auth, database) -> None:
+async def test_invalid_cursor_is_rejected_before_the_connector_is_called(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
     dana = await create_user(database)
 
     response = await client.get(
@@ -128,13 +130,15 @@ async def test_invalid_cursor_is_rejected(client: httpx.AsyncClient, auth, datab
 
     assert response.status_code == 400
     assert response.json()["correlationId"]
+    assert connector.list_calls == []
 
 
-async def test_revoke_records_status_and_clears_the_vault_reference(
-    client: httpx.AsyncClient, auth, database
+async def test_revoke_calls_the_connector(
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
-    connection = await create_connection(database, user_id=dana.id)
+    connection = grant(user_id=dana.id)
+    connector.grants = [connection]
 
     response = await client.delete(
         f"/v1/connections/{connection.id}", headers=await auth(dana.id)
@@ -142,41 +146,15 @@ async def test_revoke_records_status_and_clears_the_vault_reference(
 
     assert response.status_code == 204
     assert response.content == b""
-    stored = await read_connection(database, connection.id)
-    assert stored is not None
-    assert stored.status is ConnectionStatus.REVOKED
-    assert stored.revoked_at is not None
-    assert stored.token_ref is None
+    assert connector.revoked == [connection.id]
 
     listed = await client.get("/v1/connections", headers=await auth(dana.id))
-    item = listed.json()["items"][0]
-    assert item["status"] == "revoked"
-    assert "tokenRef" not in item
-
-
-async def test_revoke_is_idempotent(client: httpx.AsyncClient, auth, database) -> None:
-    dana = await create_user(database)
-    connection = await create_connection(
-        database,
-        user_id=dana.id,
-        status=ConnectionStatus.REVOKED,
-        token_ref=None,
-        revoked_at=minutes_ago(10),
-    )
-
-    response = await client.delete(
-        f"/v1/connections/{connection.id}", headers=await auth(dana.id)
-    )
-
-    assert response.status_code == 204
-    stored = await read_connection(database, connection.id)
-    assert stored is not None
-    assert stored.revoked_at is not None
-    assert stored.revoked_at.replace(tzinfo=UTC) == connection.revoked_at
+    assert listed.json()["items"][0]["status"] == "revoked"
+    assert "tokenRef" not in listed.json()["items"][0]
 
 
 async def test_revoke_missing_connection_is_not_found(
-    client: httpx.AsyncClient, auth, database
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database)
 
@@ -186,28 +164,60 @@ async def test_revoke_missing_connection_is_not_found(
 
     assert response.status_code == 404
     assert response.json()["status"] == 404
+    assert connector.revoked == []
 
 
 async def test_revoke_another_owners_connection_is_not_found(
-    client: httpx.AsyncClient, auth, database
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     dana = await create_user(database, display_name="Dana")
     jonas = await create_user(database, display_name="Jonas")
-    dana_connection = await create_connection(database, user_id=dana.id)
+    dana_connection = grant(user_id=dana.id)
+    connector.grants = [dana_connection]
 
     response = await client.delete(
         f"/v1/connections/{dana_connection.id}", headers=await auth(jonas.id)
     )
 
     assert response.status_code == 404
-    stored = await read_connection(database, dana_connection.id)
-    assert stored is not None
-    assert stored.status is ConnectionStatus.ACTIVE
-    assert stored.token_ref is not None
+    assert connector.revoked == []
+
+
+async def test_revoke_reports_an_unavailable_connector(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
+    dana = await create_user(database)
+    connection = grant(user_id=dana.id)
+    connector.grants = [connection]
+    connector.revoke_failure = ConnectorUnavailable("no answer")
+
+    response = await client.delete(
+        f"/v1/connections/{connection.id}", headers=await auth(dana.id)
+    )
+
+    assert response.status_code == 503
+
+
+async def test_revoke_keeps_a_connector_refusal_typed(
+    client: httpx.AsyncClient, auth, database, connector
+) -> None:
+    dana = await create_user(database)
+    connection = grant(user_id=dana.id)
+    connector.grants = [connection]
+    connector.revoke_failure = ConnectorProblem(
+        status=409, code="grant_revoked", detail="Already revoked."
+    )
+
+    response = await client.delete(
+        f"/v1/connections/{connection.id}", headers=await auth(dana.id)
+    )
+
+    assert response.status_code == 409
+    assert "Already revoked" not in response.json()["detail"]
 
 
 async def test_connections_require_an_owner_session(
-    client: httpx.AsyncClient, auth, database
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     staff = await create_user(database, role=UserRole.TRUST_SAFETY)
 
@@ -218,13 +228,15 @@ async def test_connections_require_an_owner_session(
         "/v1/connections", headers=await auth(staff.id, UserRole.TRUST_SAFETY)
     )
     assert forbidden.status_code == 403
+    assert connector.list_calls == []
 
 
 async def test_pending_account_cannot_list_connections(
-    client: httpx.AsyncClient, auth, database
+    client: httpx.AsyncClient, auth, database, connector
 ) -> None:
     pending = await create_user(database, status=UserStatus.PENDING)
 
     response = await client.get("/v1/connections", headers=await auth(pending.id))
 
     assert response.status_code == 403
+    assert connector.list_calls == []

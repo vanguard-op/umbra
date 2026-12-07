@@ -22,7 +22,6 @@ from sqlalchemy import event, select
 from app.actions.dependencies import get_action_execution_service
 from app.actions.execution import ActionExecutionService
 from app.actions.models import Action
-from app.connections.config import ConnectionSettings
 from app.connections.dependencies import get_connection_service
 from app.connections.service import ConnectionService
 from app.gateway.connector_client import ConnectorProblem, ConnectorUnavailable
@@ -59,6 +58,7 @@ from app.persistence.models.identity import Shadow, User
 from app.settings import Settings
 
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+CALLBACK_URL = "http://localhost:3000/settings/connections"
 _REFERENCE = "pi_relay_1"
 _CONNECTION_ID = "connection-stripe-relay"
 
@@ -125,7 +125,7 @@ def relay_app(
     connector: FakeRelayConnector,
 ) -> FastAPI:
     connections = ConnectionService(
-        database=database, settings=ConnectionSettings(_env_file=None)
+        database=database, connector=connector, callback_url=CALLBACK_URL
     )
     actions = ActionExecutionService(
         database=database, connector=_NoConnectorCalls(), connections=connections
