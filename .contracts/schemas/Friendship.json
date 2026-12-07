@@ -26,7 +26,7 @@
         "revoked",
         "blocked"
       ],
-      "description": "Friendship state."
+      "description": "Friendship state; blocked when either person has blocked the other."
     },
     "shadowConsent": {
       "type": "string",

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://umbra.app/schemas/block.schema.json",
   "title": "Block",
-  "description": "One person's block against another person.",
+  "description": "One person's block against another person; it covers both the blocked person and their shadow.",
   "type": "object",
   "properties": {
     "id": {
