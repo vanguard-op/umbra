@@ -32,8 +32,9 @@ from .seed import SeededApproval
 POLL_INTERVAL_SECONDS = 1.0
 """How often a pending reply or execution is observed; the timestamp is server-side."""
 
-MAX_IN_FLIGHT_MESSAGES = 1_000
-MAX_IN_FLIGHT_ACTIONS = 500
+MAX_IN_FLIGHT_MESSAGES = 200
+MAX_IN_FLIGHT_ACTIONS = 200
+"""Default in-flight caps; the runner passes the run's configured cap."""
 
 
 @dataclass(frozen=True)
@@ -275,6 +276,7 @@ async def run_message_scenario(
     workload: Workload,
     run_id: str,
     poll_interval: float = POLL_INTERVAL_SECONDS,
+    max_in_flight: int = MAX_IN_FLIGHT_MESSAGES,
 ) -> ScenarioResult:
     """Drive NFR-001: send at the per-thread rate and observe each reply."""
     if not accounts:
@@ -294,7 +296,7 @@ async def run_message_scenario(
     return await _drive(
         workload=workload,
         operation=operation,
-        max_in_flight=MAX_IN_FLIGHT_MESSAGES,
+        max_in_flight=max_in_flight,
         notes={"accounts": len(accounts)},
     )
 
@@ -306,6 +308,7 @@ async def run_action_scenario(
     workload: Workload,
     run_id: str,
     poll_interval: float = POLL_INTERVAL_SECONDS,
+    max_in_flight: int = MAX_IN_FLIGHT_ACTIONS,
 ) -> ScenarioResult:
     """Drive NFR-003: approve, execute, and wait for the external reference."""
     if not approvals:
@@ -323,7 +326,7 @@ async def run_action_scenario(
     return await _drive(
         workload=workload,
         operation=operation,
-        max_in_flight=MAX_IN_FLIGHT_ACTIONS,
+        max_in_flight=max_in_flight,
         notes={"approvals": len(approvals)},
     )
 

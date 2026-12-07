@@ -38,6 +38,22 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
 
+    # The async engine pool is per process. A request's service layer keeps its
+    # unit of work open while it calls another module's service, which opens its
+    # own session, so one in-flight turn can hold several pooled connections at
+    # once. The SQLAlchemy default (5 + 10 overflow) exhausts under the NFR-001
+    # concurrency and every nested read then waits out the pool timeout. Size the
+    # pool for the requests a process serves. A 2x NFR-001 window carries about
+    # 28 new turns a second, and a turn's C-005 read holds three sessions at
+    # once (conversation, identity, shadow); the defaults below give a process
+    # 100 connections, enough for the turns an eight-process API serves without
+    # a turn waiting on another turn's connection. Raise them for a deployment
+    # that serves more concurrent turns from one process.
+    database_pool_size: int = Field(default=50, ge=1, le=1000)
+    database_max_overflow: int = Field(default=50, ge=0, le=1000)
+    database_pool_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    database_pool_recycle_seconds: int = Field(default=1800, ge=0)
+
     # Bearer session lifetimes are fixed by NFR-019 and C-001: 30 minutes for
     # access, 30 days for refresh. The idempotency replay window is an
     # implementation choice; the contract requires the first result to replay but

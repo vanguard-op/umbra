@@ -21,7 +21,7 @@ from tests.performance.load_harness.accounts import (
     synthetic_email,
 )
 from tests.performance.load_harness.api import TimedResponse
-from tests.performance.load_harness.config import HarnessConfig
+from tests.performance.load_harness.config import DEFAULT_MAX_IN_FLIGHT, HarnessConfig
 from tests.performance.load_harness.metrics import ScenarioResult
 from tests.performance.load_harness.profile import NFR_001, NFR_003
 from tests.performance.load_harness.report import Environment, LoadReport
@@ -207,6 +207,22 @@ def test_config_plan_needs_no_secrets() -> None:
     assert plan["scale"] == 2
     assert plan["accounts"] == 10_000
     assert len(plan["scenarios"]) == 2
+    assert plan["maxInFlight"] == DEFAULT_MAX_IN_FLIGHT
+
+
+def test_config_refuses_an_empty_in_flight_cap() -> None:
+    config = HarnessConfig(
+        base_url="https://api.staging.umbra.test",
+        environment="staging",
+        scale=2,
+        duration_seconds=600,
+        scenarios=(NFR_001,),
+        accounts=10_000,
+        max_in_flight=0,
+    )
+
+    with pytest.raises(ValueError, match="in-flight cap"):
+        config.validate(require_secrets=False)
 
 
 def test_report_carries_metrics_sample_failures_and_environment(tmp_path: Path) -> None:
@@ -438,3 +454,44 @@ def test_action_scenario_counts_a_failed_execution() -> None:
 
     assert result.failures["action_failed"] >= 1
     assert not result.passed
+
+class _SlotTrackingApi(_FakeApi):
+    """A boundary double that records how many operations overlap."""
+
+    def __init__(self) -> None:
+        super().__init__(reply_after=0.0)
+        self.open = 0
+        self.peak = 0
+
+    async def send_message(
+        self, token: str, thread_id: str, body: str, idempotency_key: str
+    ) -> TimedResponse:
+        self.open += 1
+        self.peak = max(self.peak, self.open)
+        try:
+            await asyncio.sleep(0.01)
+            return await super().send_message(token, thread_id, body, idempotency_key)
+        finally:
+            self.open -= 1
+
+
+def test_message_scenario_honours_the_configured_in_flight_cap() -> None:
+    workload = replace(
+        NFR_001.workload(scale=1, duration_seconds=0.05),
+        planned_operations=20,
+        interval_seconds=0.002,
+    )
+    api = _SlotTrackingApi()
+    result = asyncio.run(
+        run_message_scenario(
+            api=api,  # type: ignore[arg-type]
+            accounts=[_account()],
+            workload=workload,
+            run_id="test-run",
+            poll_interval=0.001,
+            max_in_flight=3,
+        )
+    )
+
+    assert result.sample_size == 20
+    assert 1 <= api.peak <= 3
