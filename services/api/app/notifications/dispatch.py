@@ -45,14 +45,21 @@ class NotificationKind(StrEnum):
 
     APPROVAL_PROMPT = "approval_prompt"
     SECURITY_NOTICE = "security_notice"
+    ACTION_FAILED = "action_failed"
+    ACTION_AUTHENTICATION = "action_authentication"
     FRIEND_REQUEST = "friend_request"
     INVITE = "invite"
 
 
-# NFR-004 and architecture.md: the approval prompt and account-security notices
-# are delivered immediately, whatever the owner's quiet window says.
+# NFR-004 and architecture.md: the approval prompt, account-security notices,
+# and a payment-authentication prompt are delivered immediately, whatever the
+# owner's quiet window says.
 _QUIET_HOURS_BYPASS = frozenset(
-    {NotificationKind.APPROVAL_PROMPT, NotificationKind.SECURITY_NOTICE}
+    {
+        NotificationKind.APPROVAL_PROMPT,
+        NotificationKind.SECURITY_NOTICE,
+        NotificationKind.ACTION_AUTHENTICATION,
+    }
 )
 
 
