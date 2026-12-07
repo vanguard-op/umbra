@@ -105,11 +105,29 @@ jobs:
           # Reads as "iOS 26.1" with a probed SDK, or "iOS" without one.
           platform_label="iOS${sdk_version:+ ${sdk_version}}"
 
-          # The iOS runtime versions simctl reports as available. An unavailable
-          # runtime ends with "(unavailable, ...)", so the marker is exact.
+          # The iOS runtime versions simctl reports as available. Read the JSON
+          # rather than the text listing: newer simctl prints an available
+          # runtime with no marker at all and only tags the unavailable ones,
+          # which made a text match miss a runtime that was really installed
+          # (run 47728190309).
+          cat > "${RUNNER_TEMP}/installed-ios-runtimes.py" <<'PY'
+          import json
+          import sys
+
+          for runtime in json.load(sys.stdin).get("runtimes", []):
+              identifier = str(runtime.get("identifier", ""))
+              if not runtime.get("isAvailable", True):
+                  continue
+              if not identifier.startswith(
+                  "com.apple.CoreSimulator.SimRuntime.iOS"
+              ):
+                  continue
+              print(str(runtime.get("version", "")))
+          PY
+
           installed_ios_runtimes() {
-            xcrun simctl list runtimes 2>/dev/null \
-              | awk '$1 == "iOS" && /\(available\)$/ { print $2 }' \
+            xcrun simctl list runtimes -j 2>/dev/null \
+              | python3 "${RUNNER_TEMP}/installed-ios-runtimes.py" \
               || true
           }
 
@@ -134,16 +152,23 @@ jobs:
           else
             echo "No ${platform_label} simulator runtime installed; downloading the platform."
             ready=false
+            # xcodebuild -downloadPlatform exits 70 with "Unable to connect to
+            # simulator" when it cannot reach the catalog, which is a transient
+            # network fault, not a missing platform. Retry at most twice with a
+            # bounded wait; the installed-runtime check below decides whether the
+            # platform is really there, whatever the exit code said.
             for attempt in $(seq 1 "${INSTALL_ATTEMPTS}"); do
               if sudo xcodebuild -downloadPlatform iOS; then
                 ready=true
                 break
+              else
+                download_status=$?
               fi
               if [ "${attempt}" -lt "${INSTALL_ATTEMPTS}" ]; then
-                echo "::warning::The ${platform_label} platform download failed (attempt ${attempt}/${INSTALL_ATTEMPTS}); retrying in ${RETRY_WAIT_SECONDS}s."
+                echo "::warning::The ${platform_label} platform download failed (attempt ${attempt}/${INSTALL_ATTEMPTS}, exit ${download_status}); retrying in ${RETRY_WAIT_SECONDS}s."
                 sleep "${RETRY_WAIT_SECONDS}"
               else
-                echo "::warning::The ${platform_label} platform download failed on the last attempt (${attempt}/${INSTALL_ATTEMPTS})."
+                echo "::warning::The ${platform_label} platform download failed on the last attempt (${attempt}/${INSTALL_ATTEMPTS}, exit ${download_status})."
               fi
             done
           fi
@@ -290,6 +315,8 @@ jobs:
             xcodebuild -version 2>&1 || true
             echo
             echo "## Flutter"
+            # This step runs before the Flutter action when the platform is
+            # missing, so the toolchain may not be on PATH yet.
             if command -v flutter > /dev/null 2>&1; then
               flutter --version 2>&1 || true
             else
