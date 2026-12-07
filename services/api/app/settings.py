@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -44,6 +45,15 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = Field(default=1800, ge=60, le=1800)
     refresh_token_ttl_days: int = Field(default=30, ge=1, le=30)
     idempotency_ttl_seconds: int = Field(default=86_400, ge=60)
+
+    # The connector service boundary (C-006). The base URL names the private
+    # service network and the timeout bounds one execution, undo, or webhook
+    # relay. Neither value is a credential: provider tokens stay in the
+    # connector's vault (NFR-017, NFR-039).
+    connector_service_url: str = Field(
+        default="https://connector-service.internal", min_length=1, max_length=2048
+    )
+    connector_service_timeout_seconds: float = Field(default=15.0, gt=0, le=60)
 
     # Android passkey association. The API serves the Digital Asset Links file
     # at the WebAuthn RP ID domain; without it Play Services refuses to create
@@ -87,6 +97,18 @@ class Settings(BaseSettings):
         if not parsed.host or not parsed.database:
             raise ValueError("DATABASE_URL must name a host and a database")
         return value
+
+    @field_validator("connector_service_url")
+    @classmethod
+    def _validate_connector_service_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if parsed.scheme == "https" and parsed.hostname:
+            return value
+        if parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}:
+            return value
+        raise ValueError(
+            "CONNECTOR_SERVICE_URL must use HTTPS or a local development origin"
+        )
 
     @field_validator("redis_url")
     @classmethod

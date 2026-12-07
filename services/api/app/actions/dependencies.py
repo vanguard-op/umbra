@@ -16,33 +16,61 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.actions.scope import ConversationThreadPolicyScope, ThreadPolicyScope
+from app.actions.execution import ActionExecutionService
+from app.actions.scope import ConversationThreadPolicyScope
 from app.actions.service import ActionService
+from app.connections.dependencies import get_connection_service
+from app.connections.service import ConnectionService
 from app.conversations.dependencies import get_conversation_service
 from app.conversations.service import ConversationService
-from app.gateway.dependencies import get_database
+from app.gateway.connector_client import HttpConnectorClient
+from app.gateway.dependencies import get_connector_client, get_database
 from app.persistence.database import Database
 
 
 def get_thread_policy_scope(
     conversations: Annotated[ConversationService, Depends(get_conversation_service)],
-) -> ThreadPolicyScope:
-    """Build the thread-scope reader the decision path re-evaluates with."""
+) -> ConversationThreadPolicyScope:
+    """Build the thread-scope reader the decision and execution paths re-check with."""
     return ConversationThreadPolicyScope(conversations)
 
 
 def get_action_service(
     database: Annotated[Database, Depends(get_database)],
-    thread_scope: Annotated[ThreadPolicyScope, Depends(get_thread_policy_scope)],
+    thread_scope: Annotated[
+        ConversationThreadPolicyScope, Depends(get_thread_policy_scope)
+    ],
 ) -> ActionService:
     """Build the module service around the process database and its scope port."""
     return ActionService(database=database, thread_scope=thread_scope)
 
 
+def get_action_execution_service(
+    database: Annotated[Database, Depends(get_database)],
+    thread_scope: Annotated[
+        ConversationThreadPolicyScope, Depends(get_thread_policy_scope)
+    ],
+    connections: Annotated[ConnectionService, Depends(get_connection_service)],
+    connector: Annotated[HttpConnectorClient, Depends(get_connector_client)],
+) -> ActionExecutionService:
+    """Build the executor around the process database, grants, consent, and connector."""
+    return ActionExecutionService(
+        database=database,
+        connector=connector,
+        connections=connections,
+        thread_scope=thread_scope,
+    )
+
+
 ActionServiceDep = Annotated[ActionService, Depends(get_action_service)]
+ActionExecutionServiceDep = Annotated[
+    ActionExecutionService, Depends(get_action_execution_service)
+]
 
 __all__ = [
+    "ActionExecutionServiceDep",
     "ActionServiceDep",
+    "get_action_execution_service",
     "get_action_service",
     "get_thread_policy_scope",
 ]

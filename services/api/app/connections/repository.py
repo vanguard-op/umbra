@@ -7,6 +7,7 @@ in Python.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import and_, or_, select
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.connections.models import Connection
 from app.connections.pagination import decode_cursor
-from app.persistence.models.enums import ConnectionStatus
+from app.persistence.models.enums import ConnectionProvider, ConnectionStatus
 
 
 def _apply_cursor(
@@ -68,6 +69,57 @@ async def get_connection(
     )
 
 
+async def get_latest_connection_for_providers(
+    session: AsyncSession,
+    *,
+    owner_user_id: str,
+    providers: Sequence[ConnectionProvider],
+) -> Connection | None:
+    """Return the newest grant that can serve one action's target service.
+
+    A target service can be served by more than one provider (Google or Microsoft
+    for email and calendar), so the owner's most recently connected grant wins.
+    The row is returned whatever its state, so the executor can stop before a
+    provider call and distinguish a revoked grant (cancel the action) from an
+    invalidated one (pause and ask for a reconnect). The connector re-checks the
+    granted capability and scope before any call, so a stale choice still fails
+    closed (C-006, FEAT-006).
+    """
+    return await session.scalar(
+        select(Connection)
+        .where(
+            Connection.user_id == owner_user_id,
+            Connection.provider.in_(list(providers)),
+        )
+        .order_by(Connection.connected_at.desc(), Connection.id.desc())
+        .limit(1)
+    )
+
+
+async def get_connection_by_id(
+    session: AsyncSession, connection_id: str
+) -> Connection | None:
+    """Return one grant by identifier without an owner filter.
+
+    The provider-webhook relay has no owner session; it maps a provider event to
+    the local mirror of the grant the connector names (C-006).
+    """
+    return await session.scalar(
+        select(Connection).where(Connection.id == connection_id)
+    )
+
+
+def mark_provider_unusable(connection: Connection) -> None:
+    """Mirror a provider-reported revocation or invalidation as ``error``.
+
+    Only the connector owns token material, so this clears the local vault
+    reference without claiming a final owner revocation: ``revokedAt`` stays
+    unset and Connections offers a reconnect (C-006, NFR-035).
+    """
+    connection.status = ConnectionStatus.ERROR
+    connection.token_ref = None
+
+
 def mark_revoked(connection: Connection, *, revoked_at: datetime) -> None:
     """Record owner revocation and clear the vault reference (NFR-035).
 
@@ -80,4 +132,11 @@ def mark_revoked(connection: Connection, *, revoked_at: datetime) -> None:
     connection.token_ref = None
 
 
-__all__ = ["get_connection", "list_connections", "mark_revoked"]
+__all__ = [
+    "get_connection",
+    "get_connection_by_id",
+    "get_latest_connection_for_providers",
+    "list_connections",
+    "mark_provider_unusable",
+    "mark_revoked",
+]

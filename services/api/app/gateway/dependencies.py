@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import Request
 
+from app.gateway.connector_client import ConnectorConnection, HttpConnectorClient
 from app.gateway.idempotency import (
     IdempotencyStore,
     get_idempotency_store,
@@ -34,6 +35,26 @@ def get_database(request: Request) -> Database:
     return request.app.state.database
 
 
+def get_connector_client(request: Request) -> HttpConnectorClient:
+    """Return the process-wide C-006 connector client.
+
+    The client is created on first use from the validated settings and cached on
+    the application, so the base URL and timeout are read once. Tests replace it
+    at the dependency boundary; no test opens a socket (services/api/AGENTS.md).
+    """
+    client = getattr(request.app.state, "connector_client", None)
+    if client is None:
+        settings: Settings = request.app.state.settings
+        client = HttpConnectorClient(
+            ConnectorConnection(
+                base_url=settings.connector_service_url,
+                timeout_seconds=settings.connector_service_timeout_seconds,
+            )
+        )
+        request.app.state.connector_client = client
+    return client
+
+
 __all__ = [
     "Database",
     "IdempotencyStore",
@@ -41,6 +62,7 @@ __all__ = [
     "SessionStore",
     "Settings",
     "get_app_settings",
+    "get_connector_client",
     "get_current_principal",
     "get_database",
     "get_idempotency_store",

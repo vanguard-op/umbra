@@ -14,11 +14,13 @@ resolver's shape.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from app.conversations.problem import ConversationProblem
 from app.conversations.schemas import ThreadContextRequest
 from app.errors import ProblemException
+from app.persistence.models.enums import ShadowConsent, ThreadKind
 from app.policy.resolver import ResolutionScope
 
 if TYPE_CHECKING:
@@ -27,6 +29,21 @@ if TYPE_CHECKING:
 # The thread context's message page is not part of the policy scope. Ask for the
 # smallest page C-005 allows, so a decision reads no history it does not use.
 _SCOPE_MESSAGE_LIMIT = 1
+
+
+@dataclass(frozen=True)
+class ThreadExecutionContext:
+    """The thread facts an execution re-checks before any external call.
+
+    ``scope`` feeds the policy re-evaluation, ``shadow_consent`` is the
+    recipient's standing consent, and ``shadow_thread`` says whether a
+    counterparty exists at all. An owner-to-own-shadow thread has no recipient
+    consent to withdraw (FEAT-006, FEAT-010).
+    """
+
+    scope: ResolutionScope | None
+    shadow_consent: ShadowConsent | None
+    shadow_thread: bool
 
 
 class ThreadPolicyScope(Protocol):
@@ -39,6 +56,16 @@ class ThreadPolicyScope(Protocol):
         ...
 
 
+class ThreadExecutionScope(Protocol):
+    """The scope and consent an execution re-checks through the thread."""
+
+    async def execution_context(
+        self, *, thread_id: str, owner_user_id: str
+    ) -> ThreadExecutionContext:
+        """Return the thread's current policy scope and recipient consent."""
+        ...
+
+
 class NoThreadPolicyScope:
     """An unscoped reader for a service built without the conversation port."""
 
@@ -46,6 +73,13 @@ class NoThreadPolicyScope:
         self, *, thread_id: str, owner_user_id: str
     ) -> ResolutionScope | None:
         return None
+
+    async def execution_context(
+        self, *, thread_id: str, owner_user_id: str
+    ) -> ThreadExecutionContext:
+        return ThreadExecutionContext(
+            scope=None, shadow_consent=None, shadow_thread=False
+        )
 
 
 class ThreadContextReader(Protocol):
@@ -71,27 +105,46 @@ class ConversationThreadPolicyScope:
     async def resolve(
         self, *, thread_id: str, owner_user_id: str
     ) -> ResolutionScope | None:
+        return _scope_of(await self._context(thread_id=thread_id))
+
+    async def execution_context(
+        self, *, thread_id: str, owner_user_id: str
+    ) -> ThreadExecutionContext:
+        context = await self._context(thread_id=thread_id)
+        return ThreadExecutionContext(
+            scope=_scope_of(context),
+            shadow_consent=context.shadowConsent,
+            shadow_thread=context.thread.kind is ThreadKind.SHADOW_SHADOW,
+        )
+
+    async def _context(self, *, thread_id: str) -> ThreadContextResponse:
         try:
-            context = await self._conversations.fetch_thread_context(
+            return await self._conversations.fetch_thread_context(
                 ThreadContextRequest(
                     threadId=thread_id, messageLimit=_SCOPE_MESSAGE_LIMIT
                 )
             )
         except ConversationProblem as exc:
-            # A decision must not proceed with a scope it could not read: doing
-            # so would let a relationship or group rule silently stop applying.
+            # A decision or execution must not proceed with a scope it could not
+            # read: doing so would let a relationship or group rule silently stop
+            # applying, or let a withdrawn consent pass unnoticed.
             raise ProblemException(status=exc.status, detail=exc.detail) from exc
-        if context.friendshipId is None and not context.groupIds:
-            return None
-        return ResolutionScope(
-            relationship_id=context.friendshipId,
-            group_ids=frozenset(context.groupIds),
-        )
+
+
+def _scope_of(context: ThreadContextResponse) -> ResolutionScope | None:
+    if context.friendshipId is None and not context.groupIds:
+        return None
+    return ResolutionScope(
+        relationship_id=context.friendshipId,
+        group_ids=frozenset(context.groupIds),
+    )
 
 
 __all__ = [
     "ConversationThreadPolicyScope",
     "NoThreadPolicyScope",
     "ThreadContextReader",
+    "ThreadExecutionContext",
+    "ThreadExecutionScope",
     "ThreadPolicyScope",
 ]
