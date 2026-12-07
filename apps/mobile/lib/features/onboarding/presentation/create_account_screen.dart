@@ -137,6 +137,26 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The age check gates this action, so its notice sits in the action
+          // area rather than in the scrolling body. It can never be pushed
+          // behind the submit button or clipped at a large text scale
+          // (Screen 3, age-validation state).
+          if (attestationMissing) ...[
+            UmbraInlineNotice(
+              message: l10n.attestationRequiredNotice,
+              tone: UmbraNoticeTone.warning,
+              icon: Icons.shield_outlined,
+              actionLabel: l10n.attestationRequiredAction,
+              onAction: () {
+                ref
+                    .read(onboardingDraftProvider.notifier)
+                    .setEmail(_email.text.trim());
+                context.go(AppRoute.age.path);
+              },
+              liveRegion: true,
+            ),
+            SizedBox(height: spacing.space3),
+          ],
           UmbraButton(
             label: loadingLabel ?? submitLabel,
             expand: true,
@@ -224,21 +244,6 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
               tone: UmbraNoticeTone.warning,
               icon: Icons.key_off_outlined,
               liveRegion: true,
-            ),
-          ],
-          if (attestationMissing) ...[
-            SizedBox(height: spacing.space4),
-            UmbraInlineNotice(
-              message: l10n.attestationRequiredNotice,
-              tone: UmbraNoticeTone.warning,
-              icon: Icons.shield_outlined,
-              actionLabel: l10n.attestationRequiredAction,
-              onAction: () {
-                ref
-                    .read(onboardingDraftProvider.notifier)
-                    .setEmail(_email.text.trim());
-                context.go(AppRoute.age.path);
-              },
             ),
           ],
           if (state.duplicateEmail) ...[

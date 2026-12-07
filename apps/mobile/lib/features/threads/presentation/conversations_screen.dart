@@ -56,17 +56,21 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     final l10n = AppLocalizations.of(context);
     final conversations = ref.watch(conversationsControllerProvider);
     final filter = ref.watch(conversationsFilterProvider);
+    // With no thread at all there is nothing to search or filter, so those
+    // controls step aside and the declared empty state owns the first view.
+    final hasThreads = conversations.asData?.value.threads.isNotEmpty ?? true;
 
     return UmbraScaffold(
       appBar: UmbraAppBar(
         title: l10n.conversationsTitle,
         subtitle: l10n.conversationsSubtitle,
         actions: [
-          IconButton(
-            tooltip: l10n.conversationsSearchLabel,
-            icon: const Icon(Icons.search),
-            onPressed: _searchFocus.requestFocus,
-          ),
+          if (hasThreads)
+            IconButton(
+              tooltip: l10n.conversationsSearchLabel,
+              icon: const Icon(Icons.search),
+              onPressed: _searchFocus.requestFocus,
+            ),
         ],
       ),
       body: conversations.when(
@@ -125,30 +129,32 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                     ),
                     SizedBox(height: spacing.space3),
                   ],
-                  UmbraField(
-                    controller: _search,
-                    focusNode: _searchFocus,
-                    label: l10n.conversationsSearchLabel,
-                    hint: l10n.conversationsSearchPlaceholder,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (value) => ref
-                        .read(conversationsFilterProvider.notifier)
-                        .setQuery(value),
-                    suffixIcon: filter.query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: l10n.conversationsClearSearch,
-                            icon: const Icon(Icons.close),
-                            onPressed: _clearSearch,
-                          ),
-                  ),
-                  SizedBox(height: spacing.space3),
-                  _FilterTabs(
-                    selected: filter.tab,
-                    onSelected: (tab) => ref
-                        .read(conversationsFilterProvider.notifier)
-                        .setTab(tab),
-                  ),
+                  if (hasThreads) ...[
+                    UmbraField(
+                      controller: _search,
+                      focusNode: _searchFocus,
+                      label: l10n.conversationsSearchLabel,
+                      hint: l10n.conversationsSearchPlaceholder,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (value) => ref
+                          .read(conversationsFilterProvider.notifier)
+                          .setQuery(value),
+                      suffixIcon: filter.query.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: l10n.conversationsClearSearch,
+                              icon: const Icon(Icons.close),
+                              onPressed: _clearSearch,
+                            ),
+                    ),
+                    SizedBox(height: spacing.space3),
+                    _FilterTabs(
+                      selected: filter.tab,
+                      onSelected: (tab) => ref
+                          .read(conversationsFilterProvider.notifier)
+                          .setTab(tab),
+                    ),
+                  ],
                   if (data.error) ...[
                     SizedBox(height: spacing.space3),
                     UmbraErrorState(

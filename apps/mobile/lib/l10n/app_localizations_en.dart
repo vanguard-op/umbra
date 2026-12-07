@@ -341,10 +341,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localeLabel => 'Language';
 
   @override
-  String get localeEnUs => 'English (United States)';
+  String get localeEnUs => 'English (US)';
 
   @override
-  String get localeEnGb => 'English (United Kingdom)';
+  String get localeEnGb => 'English (UK)';
 
   @override
   String get timeZoneLabel => 'Time zone';
