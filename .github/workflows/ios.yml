@@ -1,0 +1,197 @@
+# iOS simulator sweep for the Flutter client (NFR-030, Screens 1-18).
+#
+# The mobile area rules require every declared screen and state to be viewed at
+# the mobile and tablet device classes in both themes. This host is the only one
+# with the Apple toolchain, so the sweep boots one iPhone and one iPad
+# simulator, builds the app with --simulator --no-codesign, launches it through
+# integration_test, and uploads the captured screens as artifacts.
+#
+# This is deliberately NOT a required check yet: it becomes required only after
+# it has passed twice (issue #325). Until then it reports without blocking a
+# merge, because simulator availability and Xcode updates can fail for reasons
+# outside a pull request.
+name: iOS simulator sweep
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned to the root AGENTS.md Stack table (Flutter 3.47.9 / Dart 3.13.7).
+  FLUTTER_VERSION: 3.47.9
+  # Pinned Apple toolchain. device_info_plus 13.3.0 (pulled in by
+  # passkeys_doctor) calls NSProcessInfo.isiOSAppOnVision, declared only in the
+  # iOS 26.1 SDK, so the sweep needs Xcode 26.1 or newer.
+  XCODE_VERSION: "26.1"
+
+jobs:
+  simulator-sweep:
+    name: Sweep ${{ matrix.device }}
+    # A macOS runner is the only host with xcodebuild and simctl. The macOS 26
+    # image carries the Xcode 26.1 SDK the iOS plugins build against.
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One simulator per declared device class. The first name is the
+          # preferred handset; the rest are fallbacks in case the runner image
+          # drops it. The boot step falls back to any device of the same kind.
+          - device: iPhone 17 Pro
+            fallbacks: iPhone 17, iPhone Air, iPhone 16e
+            kind: iPhone
+            artifact: ios-sweep-iphone
+          - device: iPad Pro 11-inch (M5)
+            fallbacks: iPad Pro 13-inch (M5), iPad Air 11-inch (M4), iPad (A16)
+            kind: iPad
+            artifact: ios-sweep-ipad
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Select Xcode ${{ env.XCODE_VERSION }}
+        run: |
+          set -euo pipefail
+          DEVELOPER_DIR="$(ls -d /Applications/Xcode_${XCODE_VERSION}*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "${DEVELOPER_DIR}" ] || [ ! -d "${DEVELOPER_DIR}" ]; then
+            echo "::error::Xcode ${XCODE_VERSION} is not installed on this runner."
+            ls -d /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "${DEVELOPER_DIR}"
+          xcodebuild -version
+      # The macOS 26 image ships newer simulator runtimes but not the iOS 26.1
+      # platform that the pinned Xcode 26.1 compiles storyboards against, so
+      # xcodebuild reports "iOS 26.1 Platform Not Installed". Fetch it; when it
+      # is already present, the command is a no-op.
+      - name: Install the Xcode's iOS simulator platform
+        run: sudo xcodebuild -downloadPlatform iOS
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+          pub-cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Boot a simulator for this device class
+        id: simulator
+        env:
+          DEVICE_NAMES: "${{ matrix.device }}, ${{ matrix.fallbacks }}"
+          DEVICE_KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > "${RUNNER_TEMP}/simulators.json"
+          SELECTED="$(python3 - "${RUNNER_TEMP}/simulators.json" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          path = sys.argv[1]
+          preferred = [
+              item.strip()
+              for item in os.environ.get("DEVICE_NAMES", "").split(",")
+              if item.strip()
+          ]
+          kind = os.environ.get("DEVICE_KIND", "iPhone")
+          devices = json.load(open(path, encoding="utf-8"))["devices"]
+
+          candidates = []
+          for runtime, entries in devices.items():
+              match = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if match is None:
+                  continue
+              version = tuple(int(part) for part in match.groups())
+              for entry in entries:
+                  if not entry.get("isAvailable", True):
+                      continue
+                  candidates.append((version, entry.get("name", ""), entry["udid"]))
+
+          chosen = None
+          for wanted in preferred:
+              matches = [item for item in candidates if item[1] == wanted]
+              if matches:
+                  chosen = max(matches)
+                  break
+
+          if chosen is None:
+              matches = [item for item in candidates if item[1].startswith(kind)]
+              if matches:
+                  chosen = max(matches)
+
+          if chosen is None:
+              available = sorted({item[1] for item in candidates})
+              sys.exit(
+                  f"No available {kind} simulator. Preferred: {preferred}. "
+                  f"Available: {available}"
+              )
+
+          print(chosen[2])
+          print(chosen[1])
+          PY
+          )"
+          UDID="$(printf '%s\n' "${SELECTED}" | sed -n '1p')"
+          SIMULATOR_NAME="$(printf '%s\n' "${SELECTED}" | sed -n '2p')"
+          echo "Simulator: ${SIMULATOR_NAME} (${UDID})"
+          xcrun simctl boot "${UDID}"
+          open -a Simulator || true
+          xcrun simctl bootstatus "${UDID}" -b
+          {
+            echo "UDID=${UDID}"
+            echo "SIMULATOR_NAME=${SIMULATOR_NAME}"
+          } >> "${GITHUB_ENV}"
+      - name: Build the simulator app without codesigning
+        run: flutter build ios --simulator --no-codesign
+      - name: Launch the app and run the screen sweep
+        env:
+          # The driver writes one PNG per declared screen, state, and theme.
+          UMBRA_SWEEP_OUTPUT: ${{ github.workspace }}/apps/mobile/build/ios-sweep
+        run: |
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/ios_sweep_test.dart \
+            -d "${UDID}"
+      - name: Record the toolchain and simulator evidence
+        if: always()
+        run: |
+          mkdir -p build/ios-sweep
+          {
+            echo "# iOS sweep environment (issue #325)"
+            echo
+            echo "Runner: ${ImageOS} ${ImageVersion}"
+            echo "Simulator: ${SIMULATOR_NAME} (${UDID})"
+            echo
+            xcodebuild -version
+            echo
+            flutter --version
+            echo
+            xcrun simctl list devices | sed -n '/-- iOS/,/--/p'
+          } > build/ios-sweep/environment.txt
+      - name: Upload the captured screens
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: apps/mobile/build/ios-sweep
+          if-no-files-found: error
+      - name: Shut down the simulator
+        if: always()
+        run: xcrun simctl shutdown "${UDID}" || true
