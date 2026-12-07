@@ -5,6 +5,7 @@ import {
   providerStateLabel,
   providerStateTone,
   scopeLabel,
+  scopeLabels,
   scopesOf,
 } from "../../app/(owner)/settings/connections/format";
 import type { components } from "../../lib/api/schema";
@@ -90,6 +91,25 @@ describe("connection provider cards (Screen 14)", () => {
     ]);
     expect(scopesOf(connection({ scopes: "  one   two  " }))).toEqual(["one", "two"]);
     expect(scopeLabel("custom.scope")).toBe("custom.scope");
+  });
+
+  it("renders one line per capability when Stripe grants several scopes", () => {
+    const scopes = [
+      "stripe.payment_method.read",
+      "stripe.charge",
+      "stripe.refund",
+    ];
+
+    expect(scopeLabels(scopes)).toEqual([
+      "Payments: read the saved payment method and charge an allowed amount",
+      "Refunds: return a charged amount to the original payment method",
+    ]);
+  });
+
+  it("keeps distinct unknown scopes in grant order", () => {
+    expect(
+      scopeLabels(["custom.one", "custom.two", "custom.one"]),
+    ).toEqual(["custom.one", "custom.two"]);
   });
 
   it("describes the states in words beside the tone", () => {

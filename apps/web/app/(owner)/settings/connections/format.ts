@@ -65,6 +65,19 @@ export function scopeLabel(scope: string): string {
   return match === undefined ? scope : match.label;
 }
 
+/**
+ * One line per capability. Stripe grants several scopes that name the same capability, so the
+ * labels are de-duplicated after mapping; order follows the grant and distinct labels stay.
+ */
+export function scopeLabels(scopes: readonly string[]): string[] {
+  const labels: string[] = [];
+  for (const scope of scopes) {
+    const label = scopeLabel(scope);
+    if (!labels.includes(label)) labels.push(label);
+  }
+  return labels;
+}
+
 function formatter(
   locale: string,
   timeZone: string,

@@ -3538,7 +3538,7 @@
   "@connectionsTitle": {
     "description": "Screen 14 app bar title."
   },
-  "connectionsIntro": "Email and calendar accounts your shadow may act in.",
+  "connectionsIntro": "The email and calendar accounts and the Stripe payment method your shadow may act with.",
   "@connectionsIntro": {
     "description": "Screen 14 supporting line under the app bar title."
   },
@@ -3558,7 +3558,7 @@
   "@connectionsEmptyHeadline": {
     "description": "Screen 14 empty-state headline when no grant exists."
   },
-  "connectionsEmptyBody": "Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.",
+  "connectionsEmptyBody": "Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases with the saved payment method.",
   "@connectionsEmptyBody": {
     "description": "Screen 14 empty-state supporting line."
   },
