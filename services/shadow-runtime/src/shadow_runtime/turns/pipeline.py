@@ -60,6 +60,7 @@ from shadow_runtime.planning import (
     model_refusal,
     plan_action,
 )
+from shadow_runtime.planning.repair import validate_action_plan
 from shadow_runtime.sessions.models import SessionStateError
 from shadow_runtime.sessions.store import SessionStore
 from shadow_runtime.telemetry.events import Telemetry
@@ -329,7 +330,10 @@ class TurnPipeline:
             return self._handoff_outcome(model_refusal())
 
         model = response_model_for(self.prompts, RuntimeCapability.ACTION_PLANNING)
-        draft = validate_generation(generation.text, model=model)
+        # A plan can be complete and still carry a mechanical shape deviation
+        # (a word where confidence expects a number, a C-003 wrapper). Repair it
+        # before the strict model rejects a recoverable plan (NFR-024).
+        draft = validate_action_plan(generation.text, model=model)
         if not isinstance(draft, ActionPlanDraft):
             raise ConfigurationError("The planning prompt resolved another response model.")
 
