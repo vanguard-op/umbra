@@ -9,6 +9,11 @@ Revision 11 adds the category ``parameters`` payload and the immutable
 ``versions`` snapshots the owner decided; the action's current description,
 parameters, and cost are the values in force, and an approved edit appends one
 approved version while preserving the proposed one (FEAT-007 AC3, FEAT-008).
+
+Revision 12 adds ``failure_reason``: the one plain-language reason a failed
+action shows on Action Detail. Only a failed action carries it, and the executor
+writes it from the outcome it observed, never from a provider response body,
+token, or card datum (FEAT-006, FEAT-008, Screen 16, C-001 revision 12).
 """
 
 from __future__ import annotations
@@ -83,6 +88,10 @@ class Action(Base):
     reversible: Mapped[bool] = mapped_column(Boolean, nullable=False)
     cost_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     external_reference: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    # Present only while status is failed; the executor writes a plain-language
+    # reason owned by the product and clears it on every other transition
+    # (schema.md, C-001 revision 12). Rows that predate revision 12 stay null.
+    failure_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     # Immutable snapshots: the proposed version always, then the approved version
     # when the owner edited a parameter before approving (schema.md). Each entry
     # is an ActionVersion; a new list is assigned on edit so the change is tracked.
