@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from connector_harness import (
     GMAIL_MESSAGE_ID,
     GMAIL_SEND_SCOPE,

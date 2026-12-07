@@ -123,8 +123,9 @@ def drop_database(name: str) -> None:
 
 def run_migrations(url: str) -> None:
     """Apply the connector's own Alembic revision to the acceptance database."""
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_ROOT))
@@ -380,7 +381,7 @@ class VaultServer:
 
 
 class _VaultRequestHandler(http.server.BaseHTTPRequestHandler):
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: Any) -> None:
         """Silence the access log; a test run keeps only its own reporting."""
 
     def _authorized(self) -> bool:
@@ -406,7 +407,7 @@ class _VaultRequestHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path == "/health":
             self._send(200, {"status": "ok"})
             return
@@ -421,7 +422,7 @@ class _VaultRequestHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, {"token": stored.token})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         if not self._authorized():
             self._send(401, {"error": "unauthorized"})
             return
@@ -433,7 +434,7 @@ class _VaultRequestHandler(http.server.BaseHTTPRequestHandler):
         reference = self.server.vault.store(payload)
         self._send(201, {"reference": reference})
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_DELETE(self) -> None:
         if not self._authorized():
             self._send(401, {"error": "unauthorized"})
             return

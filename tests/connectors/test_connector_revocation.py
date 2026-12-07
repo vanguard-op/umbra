@@ -9,7 +9,6 @@ execution fails closed before a provider call.
 from __future__ import annotations
 
 import pytest
-
 from connector_harness import (
     execution_payload,
     google_oidc_token,
@@ -153,6 +152,44 @@ def test_repeated_provider_webhook_changes_nothing(stack, owners):
     assert reference in stack.vault.deleted
 
     key = f"connector:webhook:seen:microsoft:{state_digest('microsoft', raw_body)}"
+    assert redis_get(key) == "1"
+
+
+def test_a_repeated_google_webhook_changes_nothing(stack, owners):
+    """The OIDC path dedupes on the provider event, not the presented token."""
+    owner_id = owners.new()
+    connection = stack.connect(owner_id)
+    raw_body = google_webhook_body(
+        kind="grant_revoked", connection_id=connection["id"]
+    )
+
+    first = stack.client.post(
+        f"{WEBHOOKS}/google",
+        json=webhook_payload(raw_body, f"Bearer {google_oidc_token(stack.providers.keys)}"),
+    )
+
+    assert first.status_code == 200, first.text
+    assert first.json()["accepted"] is True
+    assert first.json()["duplicate"] is False
+    applied = stack.connection_row(connection["id"])
+    deletions = stack.vault.delete_calls
+    assert applied["status"] == "error"
+    assert applied["token_ref"] is None
+    assert deletions == 1
+
+    # A fresh OIDC token authenticates the relay but is not a new provider
+    # event, so the repeated notification changes nothing.
+    second = stack.client.post(
+        f"{WEBHOOKS}/google",
+        json=webhook_payload(raw_body, f"Bearer {google_oidc_token(stack.providers.keys)}"),
+    )
+
+    assert second.status_code == 200, second.text
+    assert second.json()["accepted"] is True
+    assert second.json()["duplicate"] is True
+    assert stack.connection_row(connection["id"]) == applied
+    assert stack.vault.delete_calls == deletions == 1
+    key = f"connector:webhook:seen:google:{state_digest('google', raw_body)}"
     assert redis_get(key) == "1"
 
 
