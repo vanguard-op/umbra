@@ -446,6 +446,7 @@ class ActionService:
                 if resolution.decision is PolicyDecision.BLOCK:
                     approval.status = ApprovalStatus.EXPIRED
                     action.status = ActionStatus.DENIED
+                    action.failure_reason = None
                     refusal = _WITHDRAWN_DETAIL
                 else:
                     if edited.changed:
@@ -477,6 +478,9 @@ class ActionService:
                     approval.note = payload.note
                     approval.decided_at = now
                     action.status = new_status
+                    # A decision never carries a failure; the reason belongs to
+                    # a failed execution alone (C-001 revision 12).
+                    action.failure_reason = None
                     await self._record_decision(
                         uow.session,
                         owner_user_id=owner_user_id,
@@ -800,6 +804,7 @@ def action_model(action: Action) -> ActionModel:
         reversible=action.reversible,
         costCents=action.cost_cents,
         externalReference=action.external_reference,
+        failureReason=action.failure_reason,
         versions=[ActionVersionModel.model_validate(version) for version in action.versions],
         createdAt=as_utc(action.created_at),
         executedAt=None if action.executed_at is None else as_utc(action.executed_at),

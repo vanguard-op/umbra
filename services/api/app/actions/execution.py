@@ -133,6 +133,68 @@ _AUTHENTICATION_REVOKED = (
 _GRANT_GONE_PROBLEMS = frozenset({"grant_revoked", "not_found"})
 _GRANT_UNUSABLE_PROBLEMS = frozenset({"connection_inactive", "scope_missing"})
 _IN_PROGRESS_PROBLEMS = frozenset({"rate_limited"})
+
+# The one plain-language reason a failed action shows on Action Detail
+# (FEAT-006, FEAT-008, Screen 16, C-001 revision 12). Every entry is written by
+# the product from the outcome it observed; the connector's transport-only
+# failure text is never stored, so no provider response body, token, or card
+# datum can reach the owner.
+_FAILURE_REASONS: dict[str, str] = {
+    "declined": (
+        "The payment was declined, so nothing was charged. Try another payment "
+        "method or check with your card issuer."
+    ),
+    "insufficient_funds": (
+        "The payment failed for insufficient funds, so nothing was charged. Try "
+        "another payment method or top up the account."
+    ),
+    "payment_method_expired": (
+        "The saved payment method has expired, so nothing was charged. Update "
+        "the card in Connections and propose the purchase again."
+    ),
+    "authentication_abandoned": (
+        "The authentication step was not completed, so nothing was charged. "
+        "Start the purchase again when you are ready."
+    ),
+    "authentication_expired": (
+        "The authentication step expired, so nothing was charged. Start the "
+        "purchase again to try once more."
+    ),
+    "provider_rejected": (
+        "The connected service rejected the action, so nothing changed. Check "
+        "the account in Connections, then ask the shadow to try again."
+    ),
+    "provider_unavailable": (
+        "The connected service could not be reached, so nothing changed. Try "
+        "again in a moment."
+    ),
+    "invalid_parameters": (
+        "The action plan did not match what the service needs, so nothing was "
+        "sent. Ask the shadow to propose it again."
+    ),
+    "unsupported_action": (
+        "The connected service does not support this action, so nothing was "
+        "sent. Ask the shadow for another way to do this."
+    ),
+    "grant_revoked": (
+        "The connected account was disconnected before the action ran, so "
+        "nothing changed. Reconnect it in Connections and try again."
+    ),
+    "scope_missing": (
+        "The connected account is missing a permission this action needs, so "
+        "nothing was sent. Reconnect it in Connections and try again."
+    ),
+}
+_DEFAULT_FAILURE_REASON = (
+    "The connected service could not complete the action, so nothing changed. "
+    "Try again, or check the account in Connections."
+)
+# A lifecycle event that ends a challenged purchase without a confirmed charge.
+_PROVIDER_FAILURE_REASONS: dict[str, str] = {
+    "payment_failed": _FAILURE_REASONS["declined"],
+    "authentication_abandoned": _FAILURE_REASONS["authentication_abandoned"],
+    "authentication_expired": _FAILURE_REASONS["authentication_expired"],
+}
 _FAILED_PROBLEMS = frozenset(
     {"invalid_parameters", "unsupported_action", "provider_rejected"}
 )
@@ -588,6 +650,7 @@ class ActionExecutionService:
                 if action.status is not ActionStatus.AUTHENTICATING:
                     return False
                 action.status = ActionStatus.EXECUTED
+                action.failure_reason = None
                 action.reversible = True
                 action.executed_at = _event_time(event, now=now)
                 await self._record(
@@ -602,6 +665,9 @@ class ActionExecutionService:
                 if action.status is not ActionStatus.AUTHENTICATING:
                     return False
                 action.status = ActionStatus.FAILED
+                action.failure_reason = _PROVIDER_FAILURE_REASONS.get(
+                    event.kind, _DEFAULT_FAILURE_REASON
+                )
                 action.reversible = False
                 action.executed_at = None
                 await self._record(
@@ -615,6 +681,7 @@ class ActionExecutionService:
             if action.status is not ActionStatus.EXECUTED:
                 return False
             action.status = ActionStatus.UNDONE
+            action.failure_reason = None
             await self._record(
                 uow.session,
                 action,
@@ -790,17 +857,25 @@ def _grant_is_revoked(grant: ConnectionGrantView | None) -> bool:
 
 
 def _cancel(action: Action) -> None:
+    """Cancel before any provider call; a cancelled action carries no failure."""
     action.status = ActionStatus.CANCELLED
+    action.failure_reason = None
     action.executed_at = None
 
 
 def _apply_execution_result(
     action: Action, outcome: ExecutionResultModel, *, now: datetime
 ) -> None:
-    """Record the connector's typed outcome on the action (C-001, C-006)."""
+    """Record the connector's typed outcome on the action (C-001, C-006).
+
+    Only a failed outcome carries a reason, and it is the product's own mapping
+    of the typed failure class. The connector's transport-only text is dropped so
+    no provider body can be stored (FEAT-006, C-001 revision 12).
+    """
     if outcome.status == "executed":
         action.status = ActionStatus.EXECUTED
         action.external_reference = outcome.external_reference
+        action.failure_reason = None
         action.reversible = outcome.reversible
         action.executed_at = now
         return
@@ -808,11 +883,13 @@ def _apply_execution_result(
         # The payment reference is recorded; the handoff URL is never stored.
         action.status = ActionStatus.AUTHENTICATING
         action.external_reference = outcome.external_reference
+        action.failure_reason = None
         action.reversible = False
         action.executed_at = None
         return
     action.status = ActionStatus.FAILED
     action.external_reference = outcome.external_reference
+    action.failure_reason = failure_reason_for(outcome.failure_code)
     action.reversible = False
     action.executed_at = None
 
@@ -822,8 +899,15 @@ def _failed(code: str) -> ExecutionResultModel:
         status="failed",
         reversible=False,
         failureCode=code,
-        failure_reason=_PROVIDER_FAILED,
+        failure_reason=failure_reason_for(code),
     )
+
+
+def failure_reason_for(code: str | None) -> str:
+    """Return the product's plain-language reason for one typed failure class."""
+    if code is None:
+        return _DEFAULT_FAILURE_REASON
+    return _FAILURE_REASONS.get(code, _DEFAULT_FAILURE_REASON)
 
 
 def _execution_reason(outcome: ExecutionResultModel) -> str:
@@ -834,9 +918,7 @@ def _execution_reason(outcome: ExecutionResultModel) -> str:
             "The payment is waiting on the owner's authentication step; "
             "nothing is charged yet."
         )
-    if outcome.failure_reason:
-        return f"The action failed: {outcome.failure_reason}"
-    return "The action failed at its provider."
+    return f"The action failed: {failure_reason_for(outcome.failure_code)}"
 
 
 def _require_undoable(action: Action) -> None:

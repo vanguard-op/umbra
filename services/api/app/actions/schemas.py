@@ -147,6 +147,10 @@ class ActionModel(_ResponseModel):
     reversible: bool
     costCents: int
     externalReference: str | None = None
+    # The plain-language reason a failed action shows on Action Detail. Present
+    # only while the status is failed, so every other projection omits it
+    # (schema.md, C-001 revision 12, Screen 16). Existing rows predate it.
+    failureReason: str | None = Field(default=None, max_length=300)
     versions: list[ActionVersionModel] | None = Field(
         default=None, min_length=1, max_length=2
     )
