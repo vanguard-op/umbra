@@ -4957,7 +4957,7 @@ abstract class AppLocalizations {
   /// Screen 14 supporting line under the app bar title.
   ///
   /// In en, this message translates to:
-  /// **'Email and calendar accounts your shadow may act in.'**
+  /// **'The email and calendar accounts and the Stripe payment method your shadow may act with.'**
   String get connectionsIntro;
 
   /// Screen 14 loading semantics label.
@@ -4987,7 +4987,7 @@ abstract class AppLocalizations {
   /// Screen 14 empty-state supporting line.
   ///
   /// In en, this message translates to:
-  /// **'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.'**
+  /// **'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases with the saved payment method.'**
   String get connectionsEmptyBody;
 
   /// Screen 14 Google provider name.

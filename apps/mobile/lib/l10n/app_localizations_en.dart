@@ -2820,7 +2820,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsIntro =>
-      'Email and calendar accounts your shadow may act in.';
+      'The email and calendar accounts and the Stripe payment method your shadow may act with.';
 
   @override
   String get connectionsLoading => 'Loading connections';
@@ -2838,7 +2838,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionsEmptyBody =>
-      'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases.';
+      'Connect Google, Microsoft, or Stripe so your shadow can send email, manage your calendar, and make approved purchases with the saved payment method.';
 
   @override
   String get connectionsProviderGoogle => 'Google';

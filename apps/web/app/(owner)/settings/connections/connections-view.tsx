@@ -29,7 +29,7 @@ import type { ActionErrorCode, ActionResult } from "../types";
 import {
   providerStateLabel,
   providerStateTone,
-  scopeLabel,
+  scopeLabels,
   type Provider,
   type ProviderCardData,
 } from "./format";
@@ -74,6 +74,7 @@ function ProviderCard({
 }) {
   const headingId = `connection-${card.provider}`;
   const stateLabel = providerStateLabel(card.state);
+  const scopes = card.scopes.length === 0 ? [] : scopeLabels(card.scopes);
 
   return (
     <Card as="section" className="flex flex-col gap-4">
@@ -139,16 +140,16 @@ function ProviderCard({
         <p className="text-caption text-text-secondary">
           {connectionsCopy.scopesLabel}
         </p>
-        {card.scopes.length === 0 ? (
+        {scopes.length === 0 ? (
           <p className="text-body text-text-secondary">
             {connectionsCopy.scopesEmpty}
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {card.scopes.map((scope) => (
-              <li key={scope} className="flex items-start gap-2 text-body text-text-primary">
+            {scopes.map((label) => (
+              <li key={label} className="flex items-start gap-2 text-body text-text-primary">
                 <Icon name="check" size="sm" className="mt-1 text-sage-700" />
-                <span className="min-w-0 break-words">{scopeLabel(scope)}</span>
+                <span className="min-w-0 break-words">{label}</span>
               </li>
             ))}
           </ul>

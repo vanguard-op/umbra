@@ -104,6 +104,41 @@ describe("ConnectionsView (Screen 14)", () => {
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeEnabled();
   });
 
+  it("renders one Payments line for a Stripe grant with several payment scopes", () => {
+    renderView({
+      connections: [
+        connection({
+          provider: "stripe",
+          scopes: "stripe.payment_method.read stripe.charge stripe.refund",
+        }),
+      ],
+    });
+
+    expect(
+      screen.getAllByText(
+        "Payments: read the saved payment method and charge an allowed amount",
+      ),
+    ).toHaveLength(1);
+    expect(
+      screen.getByText("Refunds: return a charged amount to the original payment method"),
+    ).toBeInTheDocument();
+  });
+
+  it("names the Stripe payment method in the intro and the empty state", () => {
+    renderView({ connections: [], count: 0 });
+
+    expect(
+      screen.getByText(
+        "The mail, calendar, and Stripe payment method your shadow may act with.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Connect Google, Microsoft, or Stripe so your shadow can send a message, create an event, or make an approved purchase with your saved payment method.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("starts the consent flow and opens the returned authorization URL", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => window);
     renderView();

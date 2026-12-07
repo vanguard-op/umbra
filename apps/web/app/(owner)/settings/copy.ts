@@ -393,7 +393,7 @@ export const memoryCopy = {
 export const connectionsCopy = {
   title: "Connections",
   back: "Back to settings",
-  intro: "The mail and calendar accounts your shadow may act in.",
+  intro: "The mail, calendar, and Stripe payment method your shadow may act with.",
   providers: {
     google: "Google",
     microsoft: "Microsoft",
@@ -424,7 +424,7 @@ export const connectionsCopy = {
     "The grant expired or was revoked. Reconnect to let your shadow act in this account again.",
   empty: {
     title: "No account is connected yet.",
-    body: "Connect Google or Microsoft so your shadow can send a message or create an event for you.",
+    body: "Connect Google, Microsoft, or Stripe so your shadow can send a message, create an event, or make an approved purchase with your saved payment method.",
   },
   disconnectDialog: {
     title: (provider: string) => `Disconnect ${provider}?`,
