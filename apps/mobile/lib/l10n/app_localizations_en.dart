@@ -2537,6 +2537,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionDetailServiceCalendar => 'Calendar';
 
   @override
+  String get actionDetailServiceStripe => 'Stripe';
+
+  @override
   String get actionDetailServiceNone => 'No external service';
 
   @override
@@ -2630,6 +2633,175 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get actionDetailWaiting => 'Still waiting for you';
+
+  @override
+  String get activityStatusAuthenticating => 'Confirming payment';
+
+  @override
+  String get activityEditedMarker => 'Edited';
+
+  @override
+  String get actionDetailAmount => 'Amount';
+
+  @override
+  String get actionDetailParametersHeading => 'Details';
+
+  @override
+  String get actionDetailParameterRecipient => 'Recipient';
+
+  @override
+  String get actionDetailParameterSubject => 'Subject';
+
+  @override
+  String get actionDetailParameterBody => 'Message';
+
+  @override
+  String get actionDetailParameterTitle => 'Event';
+
+  @override
+  String get actionDetailParameterStarts => 'Starts';
+
+  @override
+  String get actionDetailParameterEnds => 'Ends';
+
+  @override
+  String get actionDetailParameterParticipants => 'Participants';
+
+  @override
+  String get actionDetailParameterLocation => 'Location';
+
+  @override
+  String get actionDetailParameterMerchant => 'Merchant';
+
+  @override
+  String get actionDetailParameterCurrency => 'Currency';
+
+  @override
+  String get actionDetailParameterData => 'Data shared';
+
+  @override
+  String get actionDetailParameterPurpose => 'Purpose';
+
+  @override
+  String get actionDetailVersionsHeading => 'Plan history';
+
+  @override
+  String get actionDetailVersionsBody =>
+      'You changed this action before approving it. Both versions are kept.';
+
+  @override
+  String get actionDetailVersionProposed => 'Proposed';
+
+  @override
+  String get actionDetailVersionApproved => 'Approved';
+
+  @override
+  String actionDetailVersionRecorded(String time) {
+    return 'Recorded $time';
+  }
+
+  @override
+  String get actionDetailVersionPlan => 'Plan';
+
+  @override
+  String get actionDetailAuthHeading => 'Confirm this payment';
+
+  @override
+  String get actionDetailAuthBody =>
+      'Your bank needs you to confirm this payment. Nothing is charged until Stripe reports success.';
+
+  @override
+  String get actionDetailAuthPendingCharge => 'Pending charge';
+
+  @override
+  String get actionDetailAuthExpires => 'Step expires';
+
+  @override
+  String get actionDetailAuthContinue => 'Continue authentication';
+
+  @override
+  String get actionDetailAuthOpened =>
+      'Finish the step in your browser. We\'ll update this action when Stripe confirms the result.';
+
+  @override
+  String get actionDetailAuthFailed =>
+      'We couldn\'t open the authentication step. Nothing has been charged.';
+
+  @override
+  String get actionDetailAuthCheckStatus => 'Check status';
+
+  @override
+  String get actionDetailAuthChecking => 'Checking…';
+
+  @override
+  String get actionDetailAuthStatusFailed =>
+      'We couldn\'t check the payment yet. Nothing has been charged from this screen.';
+
+  @override
+  String get actionDetailPurchaseFailedHeadline =>
+      'The payment didn\'t go through.';
+
+  @override
+  String get actionDetailPurchaseFailedBody =>
+      'Nothing was charged. If your card was declined, or the authentication step was cancelled or expired, approve a fresh purchase to try again.';
+
+  @override
+  String get actionDetailPurchaseFailedNext =>
+      'Nothing was charged. Approve a fresh purchase to try again.';
+
+  @override
+  String get actionDetailRefundHeading => 'Refund';
+
+  @override
+  String get actionDetailRefundAction => 'Refund this purchase';
+
+  @override
+  String get actionDetailRefunding => 'Refunding…';
+
+  @override
+  String get actionDetailRefundTitle => 'Refund this purchase?';
+
+  @override
+  String actionDetailRefundBody(String amount) {
+    return 'Stripe refunds $amount to the original payment method. The refund is confirmed only after Stripe reports it.';
+  }
+
+  @override
+  String get actionDetailRefundConfirm => 'Refund';
+
+  @override
+  String get actionDetailRefundSucceeded =>
+      'The purchase was refunded in full to the original payment method.';
+
+  @override
+  String get actionDetailRefundFailed =>
+      'The refund didn\'t go through. The purchase is still in place.';
+
+  @override
+  String actionDetailRefundRecovery(String merchant) {
+    return 'Contact $merchant or your card issuer to resolve the refund.';
+  }
+
+  @override
+  String get actionDetailRefundRecoveryNoMerchant =>
+      'Contact the merchant or your card issuer to resolve the refund.';
+
+  @override
+  String get actionDetailRefundUnavailable =>
+      'This payment can\'t be refunded here.';
+
+  @override
+  String actionDetailRefundManualPath(String merchant) {
+    return 'Contact $merchant or your card issuer.';
+  }
+
+  @override
+  String get actionDetailRefundManualPathNoMerchant =>
+      'Contact the merchant or your card issuer.';
+
+  @override
+  String get actionDetailRefunded =>
+      'This purchase was refunded in full to the original payment method.';
 
   @override
   String get approvalStatusPending => 'Waiting for you';

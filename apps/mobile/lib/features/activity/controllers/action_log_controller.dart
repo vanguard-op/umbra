@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/connectivity/connectivity_monitor.dart';
 import '../../../core/session/session_providers.dart';
-import '../../home/data/home_models.dart';
 import '../data/activity_models.dart';
 import '../data/activity_providers.dart';
 
@@ -24,7 +23,7 @@ class ActionLogData {
     this.loadMoreFailed = false,
   });
 
-  final List<ActionEntity> actions;
+  final List<ActivityAction> actions;
   final ActionStatusFilter status;
   final ActionCategoryFilter category;
   final String? nextCursor;
@@ -34,7 +33,7 @@ class ActionLogData {
   final bool loadMoreFailed;
 
   ActionLogData copyWith({
-    List<ActionEntity>? actions,
+    List<ActivityAction>? actions,
     ActionStatusFilter? status,
     ActionCategoryFilter? category,
     String? nextCursor,
@@ -90,10 +89,7 @@ class ActionLogController extends AsyncNotifier<ActionLogData> {
     try {
       final page = await ref
           .read(activityApiProvider)
-          .listActions(
-            statuses: _status.statuses,
-            category: _category.value,
-          );
+          .listActions(statuses: _status.statuses, category: _category.value);
       // Only the unfiltered page is a safe offline snapshot; a filtered read
       // must not replace it.
       if (_status == ActionStatusFilter.all &&
@@ -179,11 +175,11 @@ class ActionLogController extends AsyncNotifier<ActionLogData> {
       if (!ref.mounted) {
         return;
       }
-      final seen = {for (final action in current.actions) action.id};
+      final seen = {for (final action in current.actions) action.action.id};
       final appended = [
         ...current.actions,
         for (final action in page.items)
-          if (!seen.contains(action.id)) action,
+          if (!seen.contains(action.action.id)) action,
       ];
       state = AsyncData(
         current.copyWith(

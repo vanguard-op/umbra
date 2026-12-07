@@ -5,6 +5,7 @@ import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../home/data/home_models.dart';
 import '../../home/presentation/home_format.dart';
+import '../data/activity_models.dart';
 
 /// Labels and formatting shared by Screens 15 and 16.
 ///
@@ -19,6 +20,7 @@ String actionStatusLabel(AppLocalizations l10n, String status) {
     'failed' || 'cancelled' => l10n.activityStatusFailed,
     'undone' => l10n.activityStatusUndone,
     'denied' => l10n.activityStatusDenied,
+    'authenticating' => l10n.activityStatusAuthenticating,
     _ => l10n.activityStatusPending,
   };
 }
@@ -30,6 +32,7 @@ UmbraBadgeTone actionStatusTone(String status) {
     'executed' => UmbraBadgeTone.success,
     'failed' || 'cancelled' => UmbraBadgeTone.danger,
     'denied' => UmbraBadgeTone.warning,
+    'authenticating' => UmbraBadgeTone.warning,
     'undone' => UmbraBadgeTone.neutral,
     _ => UmbraBadgeTone.info,
   };
@@ -40,6 +43,7 @@ IconData actionStatusIcon(String status) {
     'executed' => Icons.check_circle_outline,
     'failed' || 'cancelled' => Icons.error_outline,
     'denied' => Icons.block,
+    'authenticating' => Icons.credit_card_outlined,
     'undone' => Icons.undo,
     _ => Icons.schedule,
   };
@@ -58,6 +62,7 @@ String actionServiceLabel(AppLocalizations l10n, String service) {
   return switch (service) {
     'email' => l10n.actionDetailServiceEmail,
     'calendar' => l10n.actionDetailServiceCalendar,
+    'stripe' => l10n.actionDetailServiceStripe,
     _ => l10n.actionDetailServiceNone,
   };
 }
@@ -67,13 +72,52 @@ String actionServiceName(AppLocalizations l10n, String service) {
   return switch (service) {
     'email' => l10n.actionDetailServiceEmail,
     'calendar' => l10n.actionDetailServiceCalendar,
+    'stripe' => l10n.actionDetailServiceStripe,
     _ => l10n.actionDetailServiceNone,
   };
 }
 
+/// The amount in the currency the action actually charges.
+///
+/// A purchase carries its ISO 4217 currency in its parameters; every other
+/// category has no charge of its own and falls back to the shared cost label.
+String actionAmountLabel(AppLocalizations l10n, ActivityAction record) {
+  final parameters = record.parameters;
+  if (parameters is PurchaseParameters) {
+    return purchaseAmountLabel(l10n, parameters);
+  }
+  return costLabel(l10n, record.action.costCents);
+}
+
+/// Formats a purchase amount with the currency its plan names.
+String purchaseAmountLabel(AppLocalizations l10n, PurchaseParameters purchase) {
+  try {
+    return NumberFormat.simpleCurrency(
+      locale: l10n.localeName,
+      name: purchase.currency,
+    ).format(purchase.amountCents / 100);
+  } catch (_) {
+    // A malformed currency must not blank the amount the owner is deciding on.
+    return costLabel(l10n, purchase.amountCents);
+  }
+}
+
+/// The merchant named by a purchase plan, when the read projected parameters.
+String? actionMerchant(ActivityAction record) {
+  final parameters = record.parameters;
+  return parameters is PurchaseParameters ? parameters.merchant : null;
+}
+
 /// The undo confirmation body, with a neutral wording when no provider is
 /// involved so the sentence never reads "in No external service".
-String actionUndoBody(AppLocalizations l10n, ActionEntity action) {
+///
+/// A Stripe purchase is refunded in full to the original payment method, so the
+/// copy names the charge being reversed rather than a generic change.
+String actionUndoBody(AppLocalizations l10n, ActivityAction record) {
+  final action = record.action;
+  if (action.category == 'purchase') {
+    return l10n.actionDetailRefundBody(actionAmountLabel(l10n, record));
+  }
   return action.targetService == 'none'
       ? l10n.actionDetailUndoBodyNoService
       : l10n.actionDetailUndoBody(
@@ -81,7 +125,16 @@ String actionUndoBody(AppLocalizations l10n, ActionEntity action) {
         );
 }
 
-String actionUndoRecovery(AppLocalizations l10n, ActionEntity action) {
+/// The recovery note after a rejected reversal. A refused refund names the
+/// merchant and the card issuer, which is the only remaining path (FEAT-006).
+String actionUndoRecovery(AppLocalizations l10n, ActivityAction record) {
+  final action = record.action;
+  if (action.category == 'purchase') {
+    final merchant = actionMerchant(record);
+    return merchant == null
+        ? l10n.actionDetailRefundRecoveryNoMerchant
+        : l10n.actionDetailRefundRecovery(merchant);
+  }
   return action.targetService == 'none'
       ? l10n.actionDetailUndoRecoveryNoService
       : l10n.actionDetailUndoRecovery(
@@ -89,7 +142,17 @@ String actionUndoRecovery(AppLocalizations l10n, ActionEntity action) {
         );
 }
 
-String actionManualPath(AppLocalizations l10n, ActionEntity action) {
+/// The manual path when the provider will not reverse the action. Stripe has
+/// no in-product path once a payment is not refundable, so the owner is sent to
+/// the merchant or card issuer (Screen 16 Not Reversible).
+String actionManualPath(AppLocalizations l10n, ActivityAction record) {
+  final action = record.action;
+  if (action.category == 'purchase') {
+    final merchant = actionMerchant(record);
+    return merchant == null
+        ? l10n.actionDetailRefundManualPathNoMerchant
+        : l10n.actionDetailRefundManualPath(merchant);
+  }
   return action.targetService == 'none'
       ? l10n.actionDetailManualPathNoService
       : l10n.actionDetailManualPath(
@@ -97,23 +160,98 @@ String actionManualPath(AppLocalizations l10n, ActionEntity action) {
         );
 }
 
+/// The undo section headline for a reversal the provider refuses.
+String actionUnavailableLabel(AppLocalizations l10n, ActivityAction record) =>
+    record.action.category == 'purchase'
+    ? l10n.actionDetailRefundUnavailable
+    : l10n.actionDetailUndoUnavailable;
+
+/// The primary reversal label: a purchase is refunded, not undone.
+String actionReversalLabel(AppLocalizations l10n, ActivityAction record) =>
+    record.action.category == 'purchase'
+    ? l10n.actionDetailRefundAction
+    : l10n.actionDetailUndo;
+
+String actionReversalProgressLabel(
+  AppLocalizations l10n,
+  ActivityAction record,
+) => record.action.category == 'purchase'
+    ? l10n.actionDetailRefunding
+    : l10n.actionDetailUndoing;
+
+String actionReversalTitle(AppLocalizations l10n, ActivityAction record) =>
+    record.action.category == 'purchase'
+    ? l10n.actionDetailRefundTitle
+    : l10n.actionDetailUndoTitle;
+
+String actionReversalConfirmLabel(
+  AppLocalizations l10n,
+  ActivityAction record,
+) => record.action.category == 'purchase'
+    ? l10n.actionDetailRefundConfirm
+    : l10n.actionDetailUndoConfirm;
+
+String actionReversalSucceededLabel(
+  AppLocalizations l10n,
+  ActivityAction record,
+) => record.action.category == 'purchase'
+    ? l10n.actionDetailRefundSucceeded
+    : l10n.actionDetailUndoSucceeded;
+
+String actionReversalFailedLabel(
+  AppLocalizations l10n,
+  ActivityAction record,
+) => record.action.category == 'purchase'
+    ? l10n.actionDetailRefundFailed
+    : l10n.actionDetailUndoFailed;
+
+/// The already-reversed line; a refunded purchase reads as a refund.
+String actionAlreadyReversedLabel(
+  AppLocalizations l10n,
+  ActivityAction record,
+) => record.action.category == 'purchase'
+    ? l10n.actionDetailRefunded
+    : l10n.actionDetailAlreadyUndone;
+
+/// A one-line plan summary for a version snapshot.
+String actionParameterSummary(
+  AppLocalizations l10n,
+  ActionParameters parameters,
+) {
+  return switch (parameters) {
+    MessagingParameters(:final subject) => subject,
+    SchedulingParameters(:final title) => title,
+    PurchaseParameters(:final merchant) => merchant,
+    DataShareParameters(:final recipient) => recipient,
+  };
+}
+
+String actionVersionSourceLabel(AppLocalizations l10n, String source) =>
+    source == 'approved'
+    ? l10n.actionDetailVersionApproved
+    : l10n.actionDetailVersionProposed;
+
+String actionVersionAmountLabel(AppLocalizations l10n, ActionVersion version) =>
+    version.parameters is PurchaseParameters
+    ? purchaseAmountLabel(l10n, version.parameters as PurchaseParameters)
+    : costLabel(l10n, version.costCents);
+
 /// The time an action was proposed or completed, in the owner's locale.
 String actionTimeLabel(AppLocalizations l10n, DateTime time) {
-  return DateFormat.yMMMd(
-    l10n.localeName,
-  ).add_jm().format(time.toLocal());
+  return DateFormat.yMMMd(l10n.localeName).add_jm().format(time.toLocal());
 }
 
 /// Whether a free-text query matches the action's description or category.
 bool actionMatchesQuery(
   AppLocalizations l10n,
-  ActionEntity action,
+  ActivityAction record,
   String query,
 ) {
   final needle = query.trim().toLowerCase();
   if (needle.isEmpty) {
     return true;
   }
+  final action = record.action;
   final category = actionCategoryLabel(l10n, action.category).toLowerCase();
   return action.description.toLowerCase().contains(needle) ||
       category.contains(needle);
@@ -143,8 +281,7 @@ ApprovalEntity? latestApproval(List<ApprovalEntity> approvals) {
   if (approvals.isEmpty) {
     return null;
   }
-  final ordered = [...approvals]..sort(
-    (first, second) => second.createdAt.compareTo(first.createdAt),
-  );
+  final ordered = [...approvals]
+    ..sort((first, second) => second.createdAt.compareTo(first.createdAt));
   return ordered.first;
 }

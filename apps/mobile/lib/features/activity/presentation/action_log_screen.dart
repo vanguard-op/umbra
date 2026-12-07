@@ -58,9 +58,8 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
   }
 
   void _openAction(String actionId) {
-    GoRouter.maybeOf(
-      context,
-    )?.push('/activity/${Uri.encodeComponent(actionId)}');
+    GoRouter.maybeOf(context)
+        ?.push('/activity/${Uri.encodeComponent(actionId)}');
   }
 
   void _goHome() {
@@ -94,7 +93,8 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
             headline: l10n.activityLoadError,
             body: l10n.onboardingGenericError,
             retryLabel: l10n.retryLabel,
-            onRetry: () => ref.read(actionLogControllerProvider.notifier).retry(),
+            onRetry: () =>
+                ref.read(actionLogControllerProvider.notifier).retry(),
           ),
         ),
         data: (data) => _buildBody(context, data),
@@ -180,9 +180,9 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
     } else {
       children.add(
         ActionLeadCard(
-          action: visible.first,
+          record: visible.first,
           now: now,
-          onOpen: () => _openAction(visible.first.id),
+          onOpen: () => _openAction(visible.first.action.id),
         ),
       );
       if (visible.length > 1) {
@@ -199,10 +199,10 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
         for (var index = 1; index < visible.length; index++) {
           children.add(
             ActionLogRow(
-              action: visible[index],
+              record: visible[index],
               now: now,
               showDivider: index < visible.length - 1,
-              onOpen: () => _openAction(visible[index].id),
+              onOpen: () => _openAction(visible[index].action.id),
             ),
           );
         }

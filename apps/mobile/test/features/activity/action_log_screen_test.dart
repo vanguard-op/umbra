@@ -3,18 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbra/core/api/api_failure.dart';
+import 'package:umbra/features/activity/data/activity_models.dart';
 import 'package:umbra/features/activity/presentation/action_log_screen.dart';
-import 'package:umbra/features/home/data/home_models.dart';
 import 'package:umbra/l10n/app_localizations.dart';
 
 import 'support/activity_fakes.dart';
 import 'support/activity_harness.dart';
 
 class _PendingActivityApi extends FakeActivityApi {
-  final _page = Completer<ActionPage>();
+  final _page = Completer<ActivityActionPage>();
 
   @override
-  Future<ActionPage> listActions({
+  Future<ActivityActionPage> listActions({
     List<String> statuses = const [],
     String? category,
     String? cursor,
@@ -42,29 +42,22 @@ void main() {
       status: 'executed',
       createdAt: activityTestNow.subtract(const Duration(hours: 3)),
     );
-    await pumpActionLog(
-      tester,
-      api: FakeActivityApi(actions: [newest, older]),
-    );
+    await pumpActionLog(tester, api: FakeActivityApi(actions: [newest, older]));
 
     expect(find.text(l10n.activityLatestLabel), findsOneWidget);
-    expect(find.text(newest.description), findsOneWidget);
+    expect(find.text(newest.action.description), findsOneWidget);
     expect(find.text(l10n.activityStatusFailed), findsWidgets);
     expect(find.text(l10n.activityEarlierHeading), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text(newest.description)).dy,
-      lessThan(tester.getTopLeft(find.text(older.description)).dy),
+      tester.getTopLeft(find.text(newest.action.description)).dy,
+      lessThan(tester.getTopLeft(find.text(older.action.description)).dy),
     );
   });
 
   testWidgets('loading shows the lead-card skeleton and row badges', (
     tester,
   ) async {
-    await pumpActionLog(
-      tester,
-      api: _PendingActivityApi(),
-      settle: false,
-    );
+    await pumpActionLog(tester, api: _PendingActivityApi(), settle: false);
 
     expect(find.bySemanticsLabel(l10n.loadingLabel), findsOneWidget);
     expect(find.text(l10n.activityLatestLabel), findsNothing);
@@ -130,12 +123,12 @@ void main() {
       tester,
       online: false,
       cache: FakeActivityCache(
-        page: ActionPage(items: [cached], nextCursor: null),
+        page: ActivityActionPage(items: [cached], nextCursor: null),
       ),
     );
 
     expect(find.text(l10n.activityOffline), findsOneWidget);
-    expect(find.text(cached.description), findsOneWidget);
+    expect(find.text(cached.action.description), findsOneWidget);
   });
 
   testWidgets('a long description truncates without losing the status', (
@@ -143,8 +136,10 @@ void main() {
   ) async {
     final long = activityAction(
       'action-long',
-      description: List.filled(30, 'A deliberately long action description')
-          .join(' '),
+      description: List.filled(
+        30,
+        'A deliberately long action description',
+      ).join(' '),
       status: 'executed',
     );
     await pumpActionLog(
@@ -182,5 +177,53 @@ void main() {
       expect(find.text(l10n.activityLatestLabel), findsOneWidget);
       expect(find.byType(ActionLogScreen), findsOneWidget);
     }
+  });
+  testWidgets('an edited action carries the edited marker', (tester) async {
+    final edited = activityAction(
+      'action-edited',
+      description: 'Buy the drafting tablet',
+      category: 'purchase',
+      targetService: 'stripe',
+      costCents: 1299,
+      versions: [
+        activityVersion(
+          'proposed',
+          versionNumber: 1,
+          category: 'purchase',
+          description: 'Buy the drafting tablet',
+          parameters: const PurchaseParameters(
+            merchant: 'Acme Supply',
+            amountCents: 1499,
+            currency: 'USD',
+          ),
+          costCents: 1499,
+        ),
+        activityVersion(
+          'approved',
+          versionNumber: 2,
+          category: 'purchase',
+          description: 'Buy the drafting tablet',
+          parameters: const PurchaseParameters(
+            merchant: 'Acme Supply',
+            amountCents: 1299,
+            currency: 'USD',
+          ),
+          costCents: 1299,
+          createdAt: DateTime.utc(2026, 12, 5, 10),
+        ),
+      ],
+    );
+    await pumpActionLog(tester, api: FakeActivityApi(actions: [edited]));
+
+    expect(find.text(l10n.activityEditedMarker), findsOneWidget);
+  });
+
+  testWidgets('an unedited action has no edited marker', (tester) async {
+    await pumpActionLog(
+      tester,
+      api: FakeActivityApi(actions: [activityAction('action-1')]),
+    );
+
+    expect(find.text(l10n.activityEditedMarker), findsNothing);
   });
 }

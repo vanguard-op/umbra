@@ -10,24 +10,66 @@ import '../../home/data/home_models.dart';
 import '../../home/presentation/home_format.dart';
 import '../activity_routes.dart';
 import '../controllers/action_detail_controller.dart';
+import '../data/activity_models.dart';
 import 'activity_format.dart';
+import 'widgets/action_edited_badge.dart';
 import 'widgets/action_status_badge.dart';
 
 /// Screen 16: one action, the rule behind it, and whether it can be undone.
 ///
-/// The result and the undo control own the screen; the policy and approval
+/// The result and the undo control own the screen; the policy and version
 /// history read as supporting context beneath them. Every declared state is
 /// composed here: loading, missing, error, undo confirming/submitting/success/
-/// failure, and the non-reversible explanation (FEAT-006, FEAT-008).
-class ActionDetailScreen extends ConsumerWidget {
+/// failure, Stripe authentication waiting/opened/failed, a declined or
+/// abandoned purchase, a refunded purchase, and the non-refundable manual path
+/// (FEAT-006, FEAT-008).
+class ActionDetailScreen extends ConsumerStatefulWidget {
   const ActionDetailScreen({super.key, required this.actionId});
 
   final String actionId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActionDetailScreen> createState() => _ActionDetailScreenState();
+}
+
+class _ActionDetailScreenState extends ConsumerState<ActionDetailScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// A confirmed Stripe charge arrives while the owner is at the bank or back
+  /// in the app, so a resume re-reads a purchase still waiting on
+  /// authentication. Nothing is confirmed locally (Screen 16 Authenticating).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      return;
+    }
+    final provider = actionDetailControllerProvider(widget.actionId);
+    final data = ref.read(provider).value;
+    final record = data?.action;
+    if (record == null) {
+      return;
+    }
+    if (record.action.status == 'authenticating' ||
+        (data?.authenticationOpened ?? false)) {
+      ref.read(provider.notifier).checkStatus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final provider = actionDetailControllerProvider(actionId);
+    final provider = actionDetailControllerProvider(widget.actionId);
     final async = ref.watch(provider);
     final router = GoRouter.maybeOf(context);
 
@@ -73,8 +115,8 @@ class ActionDetailScreen extends ConsumerWidget {
               ),
             );
           }
-          final action = data.action;
-          if (data.failed || action == null) {
+          final record = data.action;
+          if (data.failed || record == null) {
             return _frame(
               context,
               UmbraErrorState(
@@ -85,7 +127,7 @@ class ActionDetailScreen extends ConsumerWidget {
               ),
             );
           }
-          return _buildDetail(context, ref, data, action);
+          return _buildDetail(context, ref, data, record);
         },
       ),
     );
@@ -95,22 +137,51 @@ class ActionDetailScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     ActionDetailData data,
-    ActionEntity action,
+    ActivityAction record,
   ) {
+    final l10n = AppLocalizations.of(context);
     final spacing = context.umbraSpace;
-    final provider = actionDetailControllerProvider(actionId);
+    final provider = actionDetailControllerProvider(widget.actionId);
+    final action = record.action;
     final canUndo = action.reversible && action.status == 'executed';
+    final authenticating =
+        action.category == 'purchase' && action.status == 'authenticating';
+    final purchaseFailed =
+        action.category == 'purchase' && action.status == 'failed';
 
     final children = <Widget>[
-      _SummaryCard(action: action),
+      _SummaryCard(record: record),
+      if (authenticating) ...[
+        SizedBox(height: spacing.space5),
+        _AuthenticationSection(
+          record: record,
+          opening: data.openingAuthentication,
+          opened: data.authenticationOpened,
+          failed: data.authenticationFailed,
+          expiresAt: data.authenticationExpiresAt,
+          checkingStatus: data.checkingStatus,
+          statusCheckFailed: data.statusCheckFailed,
+          onContinue: () => ref.read(provider.notifier).openAuthentication(),
+          onCheckStatus: () => ref.read(provider.notifier).checkStatus(),
+        ),
+      ],
+      if (purchaseFailed) ...[
+        SizedBox(height: spacing.space5),
+        UmbraErrorState(
+          headline: l10n.actionDetailPurchaseFailedHeadline,
+          body: record.failureReason == null
+              ? l10n.actionDetailPurchaseFailedBody
+              : l10n.actionDetailPurchaseFailedNext,
+        ),
+      ],
       SizedBox(height: spacing.space5),
       _UndoSection(
-        action: action,
+        record: record,
         undoing: data.undoing,
         undoFailed: data.undoFailed,
         undoSucceeded: data.undoSucceeded,
         canUndo: canUndo,
-        onUndo: () => _confirmUndo(context, ref, provider, action),
+        onUndo: () => _confirmUndo(context, ref, provider, record),
         onOpenThread: () => _openThread(context, action.threadId),
       ),
       SizedBox(height: spacing.space5),
@@ -119,6 +190,10 @@ class ActionDetailScreen extends ConsumerWidget {
         failed: data.approvalsFailed,
         onRetry: () => ref.read(provider.notifier).retry(),
       ),
+      if (record.isEdited) ...[
+        SizedBox(height: spacing.space5),
+        _VersionHistoryCard(record: record),
+      ],
     ];
 
     return _list(context, children);
@@ -128,15 +203,15 @@ class ActionDetailScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AsyncNotifierProvider<ActionDetailController, ActionDetailData> provider,
-    ActionEntity action,
+    ActivityAction record,
   ) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await UmbraDialog.show(
       context,
-      title: l10n.actionDetailUndoTitle,
-      content: Text(actionUndoBody(l10n, action)),
+      title: actionReversalTitle(l10n, record),
+      content: Text(actionUndoBody(l10n, record)),
       cancelLabel: l10n.actionDetailUndoCancel,
-      confirmLabel: l10n.actionDetailUndoConfirm,
+      confirmLabel: actionReversalConfirmLabel(l10n, record),
     );
     if (confirmed != true || !context.mounted) {
       return;
@@ -146,9 +221,9 @@ class ActionDetailScreen extends ConsumerWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.action});
+  const _SummaryCard({required this.record});
 
-  final ActionEntity action;
+  final ActivityAction record;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +231,9 @@ class _SummaryCard extends StatelessWidget {
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
     final type = context.umbraType;
+    final action = record.action;
     final at = action.executedAt;
+    final parameters = record.parameters;
 
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
@@ -175,6 +252,7 @@ class _SummaryCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               ActionStatusBadge(status: action.status),
+              if (record.isEdited) const ActionEditedBadge(isEdited: true),
               Text(
                 actionCategoryLabel(l10n, action.category),
                 style: type.label.copyWith(color: colors.textSecondary),
@@ -196,8 +274,10 @@ class _SummaryCard extends StatelessWidget {
             value: approvalRiskLabel(l10n, action.riskLevel),
           ),
           _Fact(
-            label: l10n.actionDetailCost,
-            value: costLabel(l10n, action.costCents),
+            label: action.category == 'purchase'
+                ? l10n.actionDetailAmount
+                : l10n.actionDetailCost,
+            value: actionAmountLabel(l10n, record),
           ),
           if (action.externalReference != null &&
               action.externalReference!.isNotEmpty)
@@ -212,8 +292,298 @@ class _SummaryCard extends StatelessWidget {
                 : l10n.actionDetailCompleted,
             value: actionTimeLabel(l10n, at ?? action.createdAt),
           ),
+          if (action.status == 'failed' && record.failureReason != null) ...[
+            SizedBox(height: spacing.space2),
+            UmbraInlineNotice(
+              message: record.failureReason!,
+              tone: UmbraNoticeTone.danger,
+              liveRegion: true,
+            ),
+          ],
+          if (parameters != null) ...[
+            SizedBox(height: spacing.space3),
+            Divider(height: spacing.space5, color: colors.border),
+            SizedBox(height: spacing.space2),
+            Text(
+              l10n.actionDetailParametersHeading,
+              style: type.label.copyWith(color: colors.textSecondary),
+            ),
+            SizedBox(height: spacing.space2),
+            ..._parameterRows(l10n, parameters),
+          ],
         ],
       ),
+    );
+  }
+
+  /// The category-specific plan fields Screen 16 shows under the result.
+  List<Widget> _parameterRows(
+    AppLocalizations l10n,
+    ActionParameters parameters,
+  ) {
+    return switch (parameters) {
+      MessagingParameters() => [
+        _Fact(
+          label: l10n.actionDetailParameterRecipient,
+          value: parameters.recipient,
+        ),
+        _Fact(
+          label: l10n.actionDetailParameterSubject,
+          value: parameters.subject,
+        ),
+        _BlockFact(
+          label: l10n.actionDetailParameterBody,
+          value: parameters.body,
+        ),
+      ],
+      SchedulingParameters() => [
+        _Fact(label: l10n.actionDetailParameterTitle, value: parameters.title),
+        _Fact(
+          label: l10n.actionDetailParameterStarts,
+          value: actionTimeLabel(l10n, parameters.startsAt),
+        ),
+        _Fact(
+          label: l10n.actionDetailParameterEnds,
+          value: actionTimeLabel(l10n, parameters.endsAt),
+        ),
+        _Fact(
+          label: l10n.actionDetailParameterParticipants,
+          value: parameters.participants.join(', '),
+        ),
+        if (parameters.location != null)
+          _Fact(
+            label: l10n.actionDetailParameterLocation,
+            value: parameters.location!,
+          ),
+      ],
+      PurchaseParameters() => [
+        _Fact(
+          label: l10n.actionDetailParameterMerchant,
+          value: parameters.merchant,
+        ),
+        _Fact(
+          label: l10n.actionDetailParameterCurrency,
+          value: parameters.currency,
+        ),
+      ],
+      DataShareParameters() => [
+        _Fact(
+          label: l10n.actionDetailParameterRecipient,
+          value: parameters.recipient,
+        ),
+        _BlockFact(
+          label: l10n.actionDetailParameterData,
+          value: parameters.dataDescription,
+        ),
+        _Fact(
+          label: l10n.actionDetailParameterPurpose,
+          value: parameters.purpose,
+        ),
+      ],
+    };
+  }
+}
+
+/// The Stripe-hosted step a challenged purchase waits on (Screen 16
+/// Authenticating). The charge is pending until Stripe reports success, so no
+/// result is asserted here; the owner can continue the step or re-check it.
+class _AuthenticationSection extends StatelessWidget {
+  const _AuthenticationSection({
+    required this.record,
+    required this.opening,
+    required this.opened,
+    required this.failed,
+    required this.expiresAt,
+    required this.checkingStatus,
+    required this.statusCheckFailed,
+    required this.onContinue,
+    required this.onCheckStatus,
+  });
+
+  final ActivityAction record;
+  final bool opening;
+  final bool opened;
+  final bool failed;
+  final DateTime? expiresAt;
+  final bool checkingStatus;
+  final bool statusCheckFailed;
+  final VoidCallback onContinue;
+  final VoidCallback onCheckStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final merchant = actionMerchant(record);
+
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      padding: EdgeInsets.all(spacing.space5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.actionDetailAuthHeading,
+            style: type.heading2.copyWith(color: colors.textPrimary),
+          ),
+          SizedBox(height: spacing.space2),
+          Text(
+            l10n.actionDetailAuthBody,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+          SizedBox(height: spacing.space3),
+          if (merchant != null)
+            _Fact(label: l10n.actionDetailParameterMerchant, value: merchant),
+          _Fact(
+            label: l10n.actionDetailAuthPendingCharge,
+            value: actionAmountLabel(l10n, record),
+          ),
+          if (expiresAt != null)
+            _Fact(
+              label: l10n.actionDetailAuthExpires,
+              value: actionTimeLabel(l10n, expiresAt!),
+            ),
+          if (failed) ...[
+            SizedBox(height: spacing.space2),
+            UmbraInlineNotice(
+              message: l10n.actionDetailAuthFailed,
+              tone: UmbraNoticeTone.danger,
+              liveRegion: true,
+            ),
+          ],
+          if (opened) ...[
+            SizedBox(height: spacing.space2),
+            UmbraInlineNotice(
+              message: l10n.actionDetailAuthOpened,
+              tone: UmbraNoticeTone.info,
+              liveRegion: true,
+            ),
+          ],
+          if (statusCheckFailed) ...[
+            SizedBox(height: spacing.space2),
+            UmbraInlineNotice(
+              message: l10n.actionDetailAuthStatusFailed,
+              tone: UmbraNoticeTone.warning,
+              liveRegion: true,
+            ),
+          ],
+          SizedBox(height: spacing.space4),
+          UmbraButton(
+            label: l10n.actionDetailAuthContinue,
+            icon: Icons.open_in_new,
+            expand: true,
+            loading: opening,
+            onPressed: opening ? null : onContinue,
+          ),
+          if (opened || statusCheckFailed) ...[
+            SizedBox(height: spacing.space2),
+            UmbraButton(
+              label: checkingStatus
+                  ? l10n.actionDetailAuthChecking
+                  : l10n.actionDetailAuthCheckStatus,
+              variant: UmbraButtonVariant.secondary,
+              expand: true,
+              loading: checkingStatus,
+              onPressed: checkingStatus ? null : onCheckStatus,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Both immutable plan snapshots after an owner edit (Screen 16 Version
+/// history, FEAT-008).
+class _VersionHistoryCard extends StatelessWidget {
+  const _VersionHistoryCard({required this.record});
+
+  final ActivityAction record;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      padding: EdgeInsets.all(spacing.space5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.actionDetailVersionsHeading,
+            style: type.heading2.copyWith(color: colors.textPrimary),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(
+            l10n.actionDetailVersionsBody,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+          for (var index = 0; index < record.versions.length; index++) ...[
+            if (index > 0)
+              Divider(height: spacing.space6, color: colors.border),
+            if (index == 0) SizedBox(height: spacing.space4),
+            _VersionEntry(version: record.versions[index]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _VersionEntry extends StatelessWidget {
+  const _VersionEntry({required this.version});
+
+  final ActionVersion version;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final approved = version.source == 'approved';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: spacing.space2,
+          runSpacing: spacing.space1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            UmbraBadge(
+              label: actionVersionSourceLabel(l10n, version.source),
+              tone: approved ? UmbraBadgeTone.success : UmbraBadgeTone.info,
+            ),
+            Text(
+              l10n.actionDetailVersionRecorded(
+                actionTimeLabel(l10n, version.createdAt),
+              ),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
+        SizedBox(height: spacing.space2),
+        Text(
+          version.description,
+          style: type.bodyLg.copyWith(color: colors.textPrimary),
+        ),
+        SizedBox(height: spacing.space2),
+        _Fact(
+          label: l10n.actionDetailAmount,
+          value: actionVersionAmountLabel(l10n, version),
+        ),
+        _Fact(
+          label: l10n.actionDetailVersionPlan,
+          value: actionParameterSummary(l10n, version.parameters),
+        ),
+      ],
     );
   }
 }
@@ -299,7 +669,8 @@ class _PolicyCard extends StatelessWidget {
                 style: type.label.copyWith(color: colors.textSecondary),
               ),
               SizedBox(height: spacing.space2),
-              for (final approval in approvals) _ApprovalRow(approval: approval),
+              for (final approval in approvals)
+                _ApprovalRow(approval: approval),
             ],
           ],
         ],
@@ -348,7 +719,7 @@ class _ApprovalRow extends StatelessWidget {
 
 class _UndoSection extends StatelessWidget {
   const _UndoSection({
-    required this.action,
+    required this.record,
     required this.undoing,
     required this.undoFailed,
     required this.undoSucceeded,
@@ -357,7 +728,7 @@ class _UndoSection extends StatelessWidget {
     required this.onOpenThread,
   });
 
-  final ActionEntity action;
+  final ActivityAction record;
   final bool undoing;
   final bool undoFailed;
   final bool undoSucceeded;
@@ -371,6 +742,28 @@ class _UndoSection extends StatelessWidget {
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
     final type = context.umbraType;
+    final action = record.action;
+    // A failed, denied, or cancelled action can never be reversed, so the
+    // section keeps only the thread exit instead of showing a dead Undo
+    // control (Screen 16 Failed).
+    final terminal =
+        action.status == 'failed' ||
+        action.status == 'denied' ||
+        action.status == 'cancelled';
+
+    if (terminal) {
+      return UmbraSurface(
+        tone: UmbraSurfaceTone.secondary,
+        padding: EdgeInsets.all(spacing.space5),
+        child: UmbraButton(
+          label: l10n.actionDetailOpenThread,
+          icon: Icons.chat_bubble_outline,
+          variant: UmbraButtonVariant.secondary,
+          expand: true,
+          onPressed: onOpenThread,
+        ),
+      );
+    }
 
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
@@ -379,13 +772,15 @@ class _UndoSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l10n.actionDetailUndoHeading,
+            action.category == 'purchase'
+                ? l10n.actionDetailRefundHeading
+                : l10n.actionDetailUndoHeading,
             style: type.heading2.copyWith(color: colors.textPrimary),
           ),
           SizedBox(height: spacing.space3),
           if (undoSucceeded) ...[
             UmbraInlineNotice(
-              message: l10n.actionDetailUndoSucceeded,
+              message: actionReversalSucceededLabel(l10n, record),
               tone: UmbraNoticeTone.success,
               liveRegion: true,
             ),
@@ -393,43 +788,47 @@ class _UndoSection extends StatelessWidget {
           ],
           if (undoFailed) ...[
             UmbraInlineNotice(
-              message: l10n.actionDetailUndoFailed,
+              message: actionReversalFailedLabel(l10n, record),
               tone: UmbraNoticeTone.danger,
               liveRegion: true,
             ),
             SizedBox(height: spacing.space1),
             Text(
-              actionUndoRecovery(l10n, action),
+              actionUndoRecovery(l10n, record),
               style: type.body.copyWith(color: colors.textSecondary),
             ),
             SizedBox(height: spacing.space3),
           ],
           if (canUndo) ...[
             Text(
-              actionUndoBody(l10n, action),
+              actionUndoBody(l10n, record),
               style: type.body.copyWith(color: colors.textSecondary),
             ),
             SizedBox(height: spacing.space4),
             UmbraButton(
-              label: undoing ? l10n.actionDetailUndoing : l10n.actionDetailUndo,
-              icon: Icons.undo,
+              label: undoing
+                  ? actionReversalProgressLabel(l10n, record)
+                  : actionReversalLabel(l10n, record),
+              icon: action.category == 'purchase'
+                  ? Icons.currency_exchange
+                  : Icons.undo,
               expand: true,
               loading: undoing,
               onPressed: undoing ? null : onUndo,
             ),
           ] else if (action.status == 'undone')
             Text(
-              l10n.actionDetailAlreadyUndone,
+              actionAlreadyReversedLabel(l10n, record),
               style: type.body.copyWith(color: colors.textSecondary),
             )
           else if (!action.reversible) ...[
             Text(
-              l10n.actionDetailUndoUnavailable,
+              actionUnavailableLabel(l10n, record),
               style: type.body.copyWith(color: colors.textPrimary),
             ),
             SizedBox(height: spacing.space1),
             Text(
-              actionManualPath(l10n, action),
+              actionManualPath(l10n, record),
               style: type.body.copyWith(color: colors.textSecondary),
             ),
           ] else
@@ -492,6 +891,36 @@ class _Fact extends StatelessWidget {
   }
 }
 
+/// A labelled multiline value such as a message body or shared data.
+class _BlockFact extends StatelessWidget {
+  const _BlockFact({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: spacing.space2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(value, style: type.body.copyWith(color: colors.textPrimary)),
+        ],
+      ),
+    );
+  }
+}
+
 class _DetailSkeleton extends StatelessWidget {
   const _DetailSkeleton();
 
@@ -524,6 +953,12 @@ class _DetailSkeleton extends StatelessWidget {
                     widthFactor: 0.8,
                     alignment: Alignment.centerLeft,
                     child: UmbraSkeleton(height: spacing.space4),
+                  ),
+                  SizedBox(height: spacing.space3),
+                  FractionallySizedBox(
+                    widthFactor: 0.6,
+                    alignment: Alignment.centerLeft,
+                    child: UmbraSkeleton(height: spacing.space3),
                   ),
                 ],
               ),
@@ -596,9 +1031,7 @@ void _openLog(BuildContext context) {
 }
 
 void _openThread(BuildContext context, String threadId) {
-  GoRouter.maybeOf(
-    context,
-  )?.push('/threads/${Uri.encodeComponent(threadId)}');
+  GoRouter.maybeOf(context)?.push('/threads/${Uri.encodeComponent(threadId)}');
 }
 
 double _gutter(BuildContext context) {

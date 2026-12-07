@@ -4,9 +4,10 @@ import '../../../../app/theme/umbra_theme.dart';
 import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../theme/generated/umbra_tokens.dart';
-import '../../../home/data/home_models.dart';
 import '../../../home/presentation/home_format.dart';
+import '../../data/activity_models.dart';
 import '../activity_format.dart';
+import 'action_edited_badge.dart';
 import 'action_status_badge.dart';
 
 /// The lead card for the most recent action (Screen 15 Visual Focus).
@@ -17,12 +18,12 @@ import 'action_status_badge.dart';
 class ActionLeadCard extends StatelessWidget {
   const ActionLeadCard({
     super.key,
-    required this.action,
+    required this.record,
     required this.now,
     required this.onOpen,
   });
 
-  final ActionEntity action;
+  final ActivityAction record;
   final DateTime now;
   final VoidCallback onOpen;
 
@@ -33,6 +34,7 @@ class ActionLeadCard extends StatelessWidget {
     final spacing = context.umbraSpace;
     final sizing = context.umbraSize;
     final type = context.umbraType;
+    final action = record.action;
     final at = action.executedAt ?? action.createdAt;
 
     return Semantics(
@@ -59,6 +61,7 @@ class ActionLeadCard extends StatelessWidget {
                     style: type.caption.copyWith(color: colors.textSecondary),
                   ),
                   ActionStatusBadge(status: action.status),
+                  if (record.isEdited) const ActionEditedBadge(isEdited: true),
                 ],
               ),
               SizedBox(height: spacing.space3),
@@ -84,7 +87,7 @@ class ActionLeadCard extends StatelessWidget {
                   ),
                   _Meta(
                     icon: Icons.payments_outlined,
-                    label: costLabel(l10n, action.costCents),
+                    label: actionAmountLabel(l10n, record),
                   ),
                   Text(
                     relativePast(l10n, at, now),
@@ -126,13 +129,13 @@ class ActionLeadCard extends StatelessWidget {
 class ActionLogRow extends StatelessWidget {
   const ActionLogRow({
     super.key,
-    required this.action,
+    required this.record,
     required this.now,
     required this.onOpen,
     this.showDivider = false,
   });
 
-  final ActionEntity action;
+  final ActivityAction record;
   final DateTime now;
   final VoidCallback onOpen;
   final bool showDivider;
@@ -144,6 +147,7 @@ class ActionLogRow extends StatelessWidget {
     final spacing = context.umbraSpace;
     final sizing = context.umbraSize;
     final type = context.umbraType;
+    final action = record.action;
     final at = action.executedAt ?? action.createdAt;
     final radius = BorderRadius.circular(UmbraRadii.md);
 
@@ -194,6 +198,8 @@ class ActionLogRow extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ActionStatusBadge(status: action.status),
+                          if (record.isEdited)
+                            const ActionEditedBadge(isEdited: true),
                           Text(
                             actionCategoryLabel(l10n, action.category),
                             style: type.caption.copyWith(

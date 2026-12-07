@@ -33,9 +33,8 @@ Widget activityApp(
     builder: textScale == 1
         ? null
         : (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -92,6 +91,7 @@ Future<void> pumpActionDetail(
   WidgetTester tester, {
   required String actionId,
   FakeActivityApi? api,
+  FakeActivityBrowserLauncher? launcher,
   bool online = true,
   Size size = const Size(390, 844),
   Brightness brightness = Brightness.light,
@@ -105,6 +105,9 @@ Future<void> pumpActionDetail(
         activityApiProvider.overrideWithValue(api ?? FakeActivityApi()),
         activityCacheProvider.overrideWithValue(FakeActivityCache()),
         activityNowProvider.overrideWithValue(activityTestNow),
+        activityBrowserLauncherProvider.overrideWithValue(
+          launcher ?? FakeActivityBrowserLauncher(),
+        ),
         isOnlineProvider.overrideWithValue(online),
         sessionStateProvider.overrideWithValue(AsyncData(SignedIn(testUser()))),
       ],

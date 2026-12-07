@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/session/session_providers.dart';
 import '../../../core/storage/cache_store.dart';
@@ -23,3 +24,29 @@ final activityCacheProvider = Provider<ActivityCache>(
 /// A single "now" so every relative time on a screen agrees; tests override it
 /// with a fixed clock.
 final activityNowProvider = Provider<DateTime>((ref) => DateTime.now());
+
+/// Opens the Stripe-hosted authentication step outside the app.
+///
+/// The seam lets a widget test observe the launched URL without the platform
+/// plugin, and keeps the plugin call out of the screen's build path. Activity
+/// owns its launcher rather than reaching into the Connections feature.
+abstract class ActivityBrowserLauncher {
+  Future<bool> open(String url);
+}
+
+class UrlLauncherActivityBrowserLauncher implements ActivityBrowserLauncher {
+  const UrlLauncherActivityBrowserLauncher();
+
+  @override
+  Future<bool> open(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return false;
+    }
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+}
+
+final activityBrowserLauncherProvider = Provider<ActivityBrowserLauncher>(
+  (ref) => const UrlLauncherActivityBrowserLauncher(),
+);
