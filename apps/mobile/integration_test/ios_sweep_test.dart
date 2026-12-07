@@ -24,7 +24,9 @@ import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/offline/offline_providers.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
+import 'package:umbra/features/activity/data/activity_models.dart';
 import 'package:umbra/features/activity/data/activity_providers.dart';
+import 'package:umbra/features/activity/presentation/action_detail_screen.dart';
 import 'package:umbra/features/connections/data/connections_providers.dart';
 import 'package:umbra/features/friends/data/friends_providers.dart';
 import 'package:umbra/features/home/data/home_providers.dart';
@@ -33,16 +35,19 @@ import 'package:umbra/features/onboarding/data/onboarding_providers.dart';
 import 'package:umbra/features/policy/data/policy_providers.dart';
 import 'package:umbra/features/settings/data/settings_providers.dart';
 import 'package:umbra/features/threads/data/thread_providers.dart';
+import 'package:umbra/l10n/app_localizations.dart';
 import 'package:umbra/main.dart' as app;
 import 'package:umbra/theme/generated/umbra_tokens.dart';
 
 import '../test/core/support/fakes.dart' as core;
 import '../test/features/activity/support/activity_fakes.dart' as activity;
-import '../test/features/connections/support/connections_fakes.dart' as connections;
+import '../test/features/connections/support/connections_fakes.dart'
+    as connections;
 import '../test/features/friends/support/friends_fakes.dart' as friends;
 import '../test/features/home/support/home_fakes.dart' as home;
 import '../test/features/memory/support/memory_fakes.dart' as memory;
-import '../test/features/onboarding/support/onboarding_fakes.dart' as onboarding;
+import '../test/features/onboarding/support/onboarding_fakes.dart'
+    as onboarding;
 import '../test/features/policy/support/policy_fakes.dart' as policy;
 import '../test/features/settings/support/settings_fakes.dart' as settings;
 import '../test/features/threads/support/thread_fakes.dart' as threads;
@@ -119,10 +124,18 @@ Future<void> _capture(
   );
   await _pumpFrames(tester, 30);
 
+  // A state whose evidence is produced by an interaction (a refused refund)
+  // or sits below the fold (the edited plan) is driven before the capture.
+  if (sweepCase.arrange != null) {
+    await sweepCase.arrange!(tester);
+    await _pumpFrames(tester, 16);
+  }
+
   expect(
     tester.takeException(),
     isNull,
-    reason: 'The ${sweepCase.name} frame rendered an exception; a RenderFlex '
+    reason:
+        'The ${sweepCase.name} frame rendered an exception; a RenderFlex '
         'overflow or a failed provider is a failed state (NFR-030).',
   );
 
@@ -147,12 +160,8 @@ List<Override> _onboardingOverrides(_SweepCase sweepCase) {
     profilePhotoPickerProvider.overrideWithValue(
       onboarding.FakeProfilePhotoPicker(),
     ),
-    timeZoneServiceProvider.overrideWithValue(
-      onboarding.FakeTimeZoneService(),
-    ),
-    onboardingDraftStoreProvider.overrideWithValue(
-      onboarding.FakeDraftStore(),
-    ),
+    timeZoneServiceProvider.overrideWithValue(onboarding.FakeTimeZoneService()),
+    onboardingDraftStoreProvider.overrideWithValue(onboarding.FakeDraftStore()),
     onboardingSessionProvider.overrideWithValue(
       onboarding.FakeOnboardingSession(
         user: sweepCase.signedIn ? core.testUser() : null,
@@ -184,6 +193,7 @@ class _SweepCase {
     this.onboardingScreen = false,
     this.online = true,
     this.overrides,
+    this.arrange,
   });
 
   final String name;
@@ -192,6 +202,87 @@ class _SweepCase {
   final bool onboardingScreen;
   final bool online;
   final List<Override> Function()? overrides;
+  final Future<void> Function(WidgetTester tester)? arrange;
+}
+
+/// A purchase fixture for Screen 16's Stripe states.
+ActivityAction _purchaseAction({
+  String id = 'action-1',
+  String status = 'executed',
+  bool reversible = true,
+  int costCents = 1299,
+  List<ActionVersion>? versions,
+  String? failureReason,
+}) {
+  return activity.activityAction(
+    id,
+    status: status,
+    category: 'purchase',
+    targetService: 'stripe',
+    description: 'Buy the drafting tablet',
+    reversible: reversible,
+    costCents: costCents,
+    merchant: 'Acme Supply',
+    versions: versions,
+    failureReason: failureReason,
+  );
+}
+
+/// The proposed and approved snapshots Screen 16's Edited state shows.
+List<ActionVersion> _editedPurchaseVersions() {
+  final proposedAt = DateTime.utc(2026, 12, 5, 9);
+  final approvedAt = DateTime.utc(2026, 12, 5, 10);
+  return [
+    activity.activityVersion(
+      'proposed',
+      versionNumber: 1,
+      category: 'purchase',
+      description: 'Buy the drafting tablet',
+      parameters: const PurchaseParameters(
+        merchant: 'Acme Supply',
+        amountCents: 1499,
+        currency: 'USD',
+      ),
+      costCents: 1499,
+      createdAt: proposedAt,
+    ),
+    activity.activityVersion(
+      'approved',
+      versionNumber: 2,
+      category: 'purchase',
+      description: 'Buy the drafting tablet',
+      parameters: const PurchaseParameters(
+        merchant: 'Acme Supply',
+        amountCents: 1299,
+        currency: 'USD',
+      ),
+      costCents: 1299,
+      createdAt: approvedAt,
+    ),
+  ];
+}
+
+/// Scrolls the detail to the version history the Edited state is about.
+Future<void> _showVersionHistory(WidgetTester tester) async {
+  final l10n = AppLocalizations.of(
+    tester.element(find.byType(ActionDetailScreen)),
+  );
+  await tester.ensureVisible(find.text(l10n.actionDetailVersionsHeading));
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, -280));
+}
+
+/// A refused refund: the action stays executed and the recovery note shows.
+Future<void> _rejectRefund(WidgetTester tester) async {
+  final l10n = AppLocalizations.of(
+    tester.element(find.byType(ActionDetailScreen)),
+  );
+  await tester.ensureVisible(find.text(l10n.actionDetailRefundAction));
+  await tester.tap(find.text(l10n.actionDetailRefundAction));
+  await _pumpFrames(tester, 6);
+  await tester.tap(
+    find.widgetWithText(TextButton, l10n.actionDetailRefundConfirm),
+  );
+  await _pumpFrames(tester, 16);
 }
 
 final List<_SweepCase> _cases = <_SweepCase>[
@@ -316,9 +407,7 @@ final List<_SweepCase> _cases = <_SweepCase>[
     location: AppRoute.conversations.path,
     signedIn: true,
     overrides: () => <Override>[
-      homeApiProvider.overrideWithValue(
-        home.FakeHomeApi(threadsError: true),
-      ),
+      homeApiProvider.overrideWithValue(home.FakeHomeApi(threadsError: true)),
       homeCacheProvider.overrideWithValue(home.FakeHomeCache()),
       homeNowProvider.overrideWithValue(_sweepNow),
     ],
@@ -536,9 +625,7 @@ final List<_SweepCase> _cases = <_SweepCase>[
               quietEnd: '07:00',
             ),
           ],
-          scopes: policy.policyScopes(
-            friendships: {'user-2': 'Ravi Menon'},
-          ),
+          scopes: policy.policyScopes(friendships: {'user-2': 'Ravi Menon'}),
         ),
       ),
       policyCacheProvider.overrideWithValue(policy.FakePolicyCache()),
@@ -578,7 +665,9 @@ final List<_SweepCase> _cases = <_SweepCase>[
     location: '/settings/connections',
     signedIn: true,
     overrides: () => <Override>[
-      connectionsApiProvider.overrideWithValue(connections.FakeConnectionsApi()),
+      connectionsApiProvider.overrideWithValue(
+        connections.FakeConnectionsApi(),
+      ),
       connectionsCacheProvider.overrideWithValue(
         connections.FakeConnectionsCache(),
       ),
@@ -689,6 +778,98 @@ final List<_SweepCase> _cases = <_SweepCase>[
       activityCacheProvider.overrideWithValue(activity.FakeActivityCache()),
       activityNowProvider.overrideWithValue(_sweepNow),
     ],
+  ),
+  _SweepCase(
+    name: '16-action-detail-authenticating',
+    location: '/activity/action-1',
+    signedIn: true,
+    overrides: () => <Override>[
+      activityApiProvider.overrideWithValue(
+        activity.FakeActivityApi(
+          actions: [
+            _purchaseAction(status: 'authenticating', reversible: false),
+          ],
+        ),
+      ),
+      activityCacheProvider.overrideWithValue(activity.FakeActivityCache()),
+      activityNowProvider.overrideWithValue(_sweepNow),
+      activityBrowserLauncherProvider.overrideWithValue(
+        activity.FakeActivityBrowserLauncher(),
+      ),
+    ],
+  ),
+  _SweepCase(
+    name: '16-action-detail-authentication-abandoned',
+    location: '/activity/action-1',
+    signedIn: true,
+    overrides: () => <Override>[
+      activityApiProvider.overrideWithValue(
+        activity.FakeActivityApi(
+          actions: [
+            _purchaseAction(
+              status: 'failed',
+              reversible: false,
+              failureReason:
+                  'The authentication step was abandoned or expired. '
+                  'Nothing was charged.',
+            ),
+          ],
+        ),
+      ),
+      activityCacheProvider.overrideWithValue(activity.FakeActivityCache()),
+      activityNowProvider.overrideWithValue(_sweepNow),
+    ],
+  ),
+  _SweepCase(
+    name: '16-action-detail-failed',
+    location: '/activity/action-1',
+    signedIn: true,
+    overrides: () => <Override>[
+      activityApiProvider.overrideWithValue(
+        activity.FakeActivityApi(
+          actions: [
+            _purchaseAction(
+              status: 'failed',
+              reversible: false,
+              failureReason: 'Your card was declined. Nothing was charged.',
+            ),
+          ],
+        ),
+      ),
+      activityCacheProvider.overrideWithValue(activity.FakeActivityCache()),
+      activityNowProvider.overrideWithValue(_sweepNow),
+    ],
+  ),
+  _SweepCase(
+    name: '16-action-detail-edited',
+    location: '/activity/action-1',
+    signedIn: true,
+    overrides: () => <Override>[
+      activityApiProvider.overrideWithValue(
+        activity.FakeActivityApi(
+          actions: [_purchaseAction(versions: _editedPurchaseVersions())],
+        ),
+      ),
+      activityCacheProvider.overrideWithValue(activity.FakeActivityCache()),
+      activityNowProvider.overrideWithValue(_sweepNow),
+    ],
+    arrange: _showVersionHistory,
+  ),
+  _SweepCase(
+    name: '16-action-detail-undo-failed',
+    location: '/activity/action-1',
+    signedIn: true,
+    overrides: () => <Override>[
+      activityApiProvider.overrideWithValue(
+        activity.FakeActivityApi(
+          actions: [_purchaseAction()],
+          undoFailure: const ConflictFailure(),
+        ),
+      ),
+      activityCacheProvider.overrideWithValue(activity.FakeActivityCache()),
+      activityNowProvider.overrideWithValue(_sweepNow),
+    ],
+    arrange: _rejectRefund,
   ),
   _SweepCase(
     name: '17-memory-default',

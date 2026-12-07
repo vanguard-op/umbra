@@ -50,10 +50,10 @@ keep the repository small.
 
 ## Coverage
 
-39 states at both device classes in light and dark (156 frames). The
-**default/data, empty, and error** states of each implemented screen were
-reviewed; the loading, offline, submitting, validation, success, and overlay
-states were not captured and are therefore **unverified**.
+44 states at both device classes in light and dark (176 frames). The
+**default/data, empty, error, and Screen 16 Stripe** states were reviewed; the
+loading, offline, submitting, validation, success, and overlay states of the
+other screens were not captured and are therefore **unverified**.
 
 | Screen | Captured |
 |---|---|
@@ -72,11 +72,35 @@ states were not captured and are therefore **unverified**.
 | 13 Policy Rule Editor | default |
 | 14 Connections | default (Google, Microsoft, Stripe), empty, error |
 | 15 Action Log | default, empty, error |
-| 16 Action Detail | default, not reversible |
+| 16 Action Detail | default, authenticating, abandoned authentication, failed, edited, undo-failed, not reversible |
 | 17 Shadow Memory | default, empty, error |
 | 18 Settings | default, no device, error |
 
 Screens 19-22 are web/admin surfaces and are not rendered by this client.
+
+## Screen 16 action-detail extension (issue #371)
+
+The sweep renders every Screen 16 state the gate finding named, not only
+default and not reversible:
+
+- **Authenticating** — a purchase in `authenticating`: the pending charge,
+  the reason the bank needs confirmation, and **Continue authentication**.
+- **Authentication abandoned** — a failed purchase whose reason names the
+  abandoned or expired step, with no charge confirmation and no Undo.
+- **Failed** — a declined purchase: the plain-language reason, the fresh
+  purchase path, and no Undo.
+- **Edited** — a purchase with proposed ($14.99) and approved ($12.99)
+  snapshots. The capture scrolls to **Plan history**, because that card is the
+  state; at the mobile class it sits below the first view.
+- **Undo failed** — a refund the fake Stripe connector rejects. The action
+  stays executed, the recovery note names the merchant and card issuer, and
+  the refund control remains for a retry.
+
+All five were captured for the mobile and tablet classes in light and dark. The
+frames render without an exception and match the state table in
+`docs/Umbra/screens/16-action-detail.md`; no new finding was opened. The
+edited capture is intentionally scrolled, so its contact-sheet tile starts at
+the supporting **Why it ran** card rather than the app bar.
 
 ## Findings
 
@@ -138,7 +162,14 @@ above.
 | Run | Result |
 |---|---|
 | `flutter analyze` | No issues found |
-| `flutter test test/ios` | 156 tests passed |
+| `flutter test test/ios` | 176 tests passed |
 | `flutter test` | Full suite passed |
 
 Specification: NFR-030, Screens 1-18, `apps/mobile/AGENTS.md` rendered review.
+
+The evidence run for issue #371 used
+`UMBRA_SWEEP_CAPTURE=1 flutter test test/ios` from `apps/mobile`; the
+committed sheets in [`sweep/sheets/`](sweep/sheets/) were regenerated from its
+frames. The macOS simulator run is the `iOS simulator sweep` workflow, which
+boots the iPhone and iPad simulators and uploads the untouched captures; its
+result is reported on the issue, not in this file.
