@@ -12,6 +12,7 @@ unavailable (503) instead of receiving a fabricated URL.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
@@ -26,7 +27,33 @@ from app.connections.schemas import (
 from app.errors import ProblemException
 from app.persistence.database import Database
 from app.persistence.models._common import utcnow
-from app.persistence.models.enums import ConnectionProvider, ConnectionStatus
+from app.persistence.models.enums import (
+    ConnectionProvider,
+    ConnectionStatus,
+    TargetService,
+)
+
+# Which connected providers can serve one action's target service. Calendar and
+# email are the same grant on both vendors; Stripe is the purchase rail only
+# (FEAT-006).
+_TARGET_PROVIDERS: dict[TargetService, tuple[ConnectionProvider, ...]] = {
+    TargetService.EMAIL: (ConnectionProvider.GOOGLE, ConnectionProvider.MICROSOFT),
+    TargetService.CALENDAR: (ConnectionProvider.GOOGLE, ConnectionProvider.MICROSOFT),
+    TargetService.STRIPE: (ConnectionProvider.STRIPE,),
+}
+
+
+@dataclass(frozen=True)
+class ConnectionGrant:
+    """The grant facts an action executor needs, without token material.
+
+    `tokenRef` is deliberately absent: the connector resolves it inside its own
+    vault, and this service never sees or passes token material (C-006).
+    """
+
+    id: str
+    provider: ConnectionProvider
+    scopes: str
 
 
 class ConnectionService:
@@ -77,6 +104,43 @@ class ConnectionService:
             expiresAt=utcnow()
             + timedelta(seconds=self._settings.authorization_ttl_seconds),
         )
+
+    async def active_grant_for(
+        self, *, owner_user_id: str, target_service: TargetService
+    ) -> ConnectionGrant | None:
+        """Return the active grant that can serve one action, or ``None``.
+
+        A target service with no connected provider, such as the in-product data
+        share, needs no grant. The newest active grant wins when both Google and
+        Microsoft are connected; the connector still checks the capability and
+        granted scope before any call (C-006).
+        """
+        providers = _TARGET_PROVIDERS.get(target_service)
+        if not providers:
+            return None
+        async with self._database.session() as session:
+            row = await repository.get_active_connection_for_providers(
+                session,
+                owner_user_id=owner_user_id,
+                providers=providers,
+            )
+        if row is None:
+            return None
+        return ConnectionGrant(id=row.id, provider=row.provider, scopes=row.scopes)
+
+    async def mark_provider_unusable(self, connection_id: str) -> bool:
+        """Mirror a provider-reported revocation or invalidation (C-006).
+
+        The connector has already made the grant unusable; this keeps the local
+        list and the executor's status check consistent until the owner
+        reconnects. A repeated event changes nothing.
+        """
+        async with self._database.unit_of_work() as uow:
+            row = await repository.get_connection_by_id(uow.session, connection_id)
+            if row is None or row.status is not ConnectionStatus.ACTIVE:
+                return False
+            repository.mark_provider_unusable(row)
+        return True
 
     async def revoke_connection(self, *, owner_user_id: str, connection_id: str) -> None:
         """Revoke one owned grant and clear its vault reference (NFR-035)."""
@@ -129,4 +193,4 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
             raise ProblemException(status=400, detail="The cursor is not valid.") from exc
 
 
-__all__ = ["ConnectionService"]
+__all__ = ["ConnectionGrant", "ConnectionService"]

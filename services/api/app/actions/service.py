@@ -65,7 +65,7 @@ from app.policy.service import PolicyService
 
 # The C-003 proposal uses the Action entity's category vocabulary; a policy rule
 # is keyed by the PolicyRule vocabulary (schema.md).
-_POLICY_CATEGORY: dict[ActionClass, ActionCategory] = {
+POLICY_CATEGORY: dict[ActionClass, ActionCategory] = {
     ActionClass.MESSAGING: ActionCategory.MESSAGING,
     ActionClass.SCHEDULING: ActionCategory.SCHEDULING,
     ActionClass.PURCHASE: ActionCategory.PURCHASES,
@@ -239,12 +239,12 @@ class ActionService:
                 policy = self._policy or PolicyService.for_session(uow.session)
                 resolution = await policy.resolve_for_user(
                     proposal.owner_user_id,
-                    action_category=_POLICY_CATEGORY[proposal.category],
+                    action_category=POLICY_CATEGORY[proposal.category],
                     scope=proposal.scope,
                     spend_cents=proposal.cost_cents,
                     now=now,
                 )
-                requires_approval, window = _approval_requirement(
+                requires_approval, window = approval_requirement(
                     resolution, proposal.risk_level
                 )
                 status = (
@@ -286,7 +286,7 @@ class ActionService:
                     )
                 created = action
 
-            action_model = _action_model(action)
+            proposed_action = action_model(action)
             approval_model = (
                 None if approval_row is None else _approval_model(approval_row)
             )
@@ -294,7 +294,7 @@ class ActionService:
         if created is not None:
             self._analytics.action_proposed(created)
         return ProposalResult(
-            action=action_model,
+            action=proposed_action,
             approval=approval_model,
             approval_required=approval_model is not None,
         )
@@ -328,7 +328,7 @@ class ActionService:
             page_rows = rows[:limit]
             next_cursor = _next_cursor(page_rows, limit, rows)
         return ActionPage(
-            items=[_action_model(row) for row in page_rows], nextCursor=next_cursor
+            items=[action_model(row) for row in page_rows], nextCursor=next_cursor
         )
 
     async def get_action(self, *, owner_user_id: str, action_id: str) -> ActionModel:
@@ -339,7 +339,7 @@ class ActionService:
             )
             if action is None:
                 raise ProblemException(status=404, detail="The action was not found.")
-            return _action_model(action)
+            return action_model(action)
 
     # -- Approvals ---------------------------------------------------------
 
@@ -376,7 +376,7 @@ class ActionService:
             items=[
                 ApprovalListItem(
                     approval=_approval_model(approval),
-                    action=_action_model(action),
+                    action=action_model(action),
                 )
                 for approval, action in page_rows
             ],
@@ -423,11 +423,11 @@ class ActionService:
             if approval.status in (ApprovalStatus.APPROVED, ApprovalStatus.DENIED):
                 return ApprovalDecision(
                     approval=_approval_model(approval),
-                    action=_action_model(action),
+                    action=action_model(action),
                 )
             if approval.status is ApprovalStatus.EXPIRED:
                 refusal = _EXPIRED_DETAIL
-            elif _as_utc(approval.expires_at) <= now:
+            elif as_utc(approval.expires_at) <= now:
                 approval.status = ApprovalStatus.EXPIRED
                 refusal = _EXPIRED_DETAIL
             else:
@@ -438,7 +438,7 @@ class ActionService:
                 )
                 resolution = await policy.resolve_for_user(
                     owner_user_id,
-                    action_category=_POLICY_CATEGORY[action.category],
+                    action_category=POLICY_CATEGORY[action.category],
                     scope=scope,
                     spend_cents=edited.cost_cents,
                     now=now,
@@ -502,7 +502,7 @@ class ActionService:
             self._analytics.action_denied(decided.action)
         return ApprovalDecision(
             approval=_approval_model(decided.approval),
-            action=_action_model(decided.action),
+            action=action_model(decided.action),
         )
 
     async def _record_decision(
@@ -632,7 +632,7 @@ class ActionProposalRecorder:
         )
 
 
-def _approval_requirement(
+def approval_requirement(
     resolution: PolicyResolution, risk_level: RiskLevel
 ) -> tuple[bool, int | None]:
     """Return whether the proposal needs approval and the window to apply.
@@ -751,7 +751,7 @@ def _version_snapshot(
         description=description,
         parameters=parameters,
         costCents=cost_cents,
-        createdAt=_as_utc(created_at),
+        createdAt=as_utc(created_at),
     ).model_dump(mode="json")
 
 
@@ -785,7 +785,7 @@ def _edit_reason(
     return reason[: _AUDIT_REASON_MAX_LENGTH - 3] + "..."
 
 
-def _action_model(action: Action) -> ActionModel:
+def action_model(action: Action) -> ActionModel:
     return ActionModel(
         id=action.id,
         threadId=action.thread_id,
@@ -801,8 +801,8 @@ def _action_model(action: Action) -> ActionModel:
         costCents=action.cost_cents,
         externalReference=action.external_reference,
         versions=[ActionVersionModel.model_validate(version) for version in action.versions],
-        createdAt=_as_utc(action.created_at),
-        executedAt=None if action.executed_at is None else _as_utc(action.executed_at),
+        createdAt=as_utc(action.created_at),
+        executedAt=None if action.executed_at is None else as_utc(action.executed_at),
     )
 
 
@@ -813,15 +813,15 @@ def _approval_model(approval: Approval) -> ApprovalModel:
         ownerUserId=approval.owner_user_id,
         status=approval.status,
         note=approval.note,
-        createdAt=_as_utc(approval.created_at),
-        expiresAt=_as_utc(approval.expires_at),
+        createdAt=as_utc(approval.created_at),
+        expiresAt=as_utc(approval.expires_at),
         decidedAt=(
-            None if approval.decided_at is None else _as_utc(approval.decided_at)
+            None if approval.decided_at is None else as_utc(approval.decided_at)
         ),
     )
 
 
-def _as_utc(value: datetime) -> datetime:
+def as_utc(value: datetime) -> datetime:
     """Normalize a database timestamp to UTC (SQLite returns naive values)."""
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
@@ -834,10 +834,10 @@ def _next_cursor(rows: Sequence[object], limit: int, all_rows: Sequence[object])
         return None
     last = rows[-1]
     if isinstance(last, Approval):
-        return encode_cursor(_as_utc(last.created_at), last.id)
+        return encode_cursor(as_utc(last.created_at), last.id)
     action = last
     assert isinstance(action, Action)
-    return encode_cursor(_as_utc(action.created_at), action.id)
+    return encode_cursor(as_utc(action.created_at), action.id)
 
 
 def _cursor_or_bad_request(cursor: str | None) -> None:
