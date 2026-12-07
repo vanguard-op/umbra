@@ -58,3 +58,27 @@ A new sign-in to your Umbra account was approved. If this was you, no action is 
 If this was not you, open Settings to review your active sessions and remove any device you do not recognize.
 
 — Umbra"""
+
+[kinds.action_failed.push]
+title = "An action could not finish"
+body = "Open Umbra to see what happened and what to do next."
+
+[kinds.action_failed.email]
+subject = "An action could not finish"
+body = """Hello,
+
+An action your shadow started could not be completed, so nothing more will happen without you. Open Umbra to see the result and decide what to do next.
+
+— Umbra"""
+
+[kinds.action_authentication.push]
+title = "Your bank needs you to confirm a payment"
+body = "Open Umbra to finish confirming this payment. Nothing is charged until you do."
+
+[kinds.action_authentication.email]
+subject = "Confirm a payment for your Umbra action"
+body = """Hello,
+
+A purchase your shadow prepared is waiting for your bank's confirmation step. Open Umbra to finish it. Nothing is charged until the payment is confirmed.
+
+— Umbra"""

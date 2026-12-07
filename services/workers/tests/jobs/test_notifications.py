@@ -579,3 +579,53 @@ async def test_receipts_carry_no_recipient_or_copy(
     assert "dana@example.test" not in rendered
     assert "Open Umbra" not in rendered
     assert receipts[0].user_id == user_id
+
+
+# -- Action notices (FEAT-006, FEAT-007) --------------------------------------
+
+
+async def test_action_authentication_bypasses_quiet_hours(
+    notification_jobs: NotificationJobs,
+    notification_seeder: NotificationSeeder,
+    notification_clock: MutableClock,
+    push_client: FakePushClient,
+    scheduler: FakeScheduler,
+) -> None:
+    """A challenged payment expires, so its prompt is not held for quiet hours."""
+    user_id = await notification_seeder.owner(
+        time_zone="Europe/Berlin", quiet_start="22:00", quiet_end="07:00"
+    )
+    notification_clock.now = BERLIN_NIGHT
+
+    await notification_jobs.handle_delivery(
+        make_envelope(
+            NOTIFICATION_DELIVERY_TOPIC,
+            _payload(user_id, kind=NotificationKind.ACTION_AUTHENTICATION.value),
+        )
+    )
+
+    assert scheduler.scheduled == []
+    assert len(push_client.messages) == 1
+    assert "confirm" in push_client.messages[0].body.lower()
+
+
+async def test_an_action_failure_notice_uses_its_own_copy(
+    notification_jobs: NotificationJobs,
+    notification_seeder: NotificationSeeder,
+    notification_clock: MutableClock,
+    push_client: FakePushClient,
+) -> None:
+    """FEAT-006: the failure notice tells the owner the action could not finish."""
+    user_id = await notification_seeder.owner()
+    notification_clock.now = datetime(2027, 1, 5, 12, 0, tzinfo=UTC)
+
+    await notification_jobs.handle_delivery(
+        make_envelope(
+            NOTIFICATION_DELIVERY_TOPIC,
+            _payload(user_id, kind=NotificationKind.ACTION_FAILED.value),
+        )
+    )
+
+    assert len(push_client.messages) == 1
+    assert push_client.messages[0].title == "An action could not finish"
+    assert "nothing more will happen" not in push_client.messages[0].body

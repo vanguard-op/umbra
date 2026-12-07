@@ -6,8 +6,9 @@ The handler is the asynchronous half of the Notification Service
 ``templates/notifications.toml``, and delivers over the configured push or email
 boundary. A non-urgent notice inside the owner's quiet window is not dropped: the
 handler re-queues the same envelope for the instant the window ends, so the
-notice arrives when the owner is available. Approval prompts and security
-notices bypass quiet hours because NFR-004 fixes their visibility budget.
+notice arrives when the owner is available. Approval prompts, account-security
+notices, and a Stripe authentication prompt bypass quiet hours: NFR-004 fixes
+the prompt's visibility budget and the challenge expires.
 
 An invite is the one notice addressed to a person who is not an owner: it carries
 the single-use link and goes by email immediately, whatever the inviter's own
@@ -76,6 +77,8 @@ class NotificationKind(StrEnum):
     FRIEND_REQUEST = "friend_request"
     APPROVAL_PROMPT = "approval_prompt"
     SECURITY_NOTICE = "security_notice"
+    ACTION_FAILED = "action_failed"
+    ACTION_AUTHENTICATION = "action_authentication"
 
 
 class NotificationChannel(StrEnum):
@@ -115,10 +118,15 @@ class DeliveryReason(StrEnum):
     TIMEOUT = "timeout"
 
 
-# NFR-004 and architecture.md: these two notices arrive immediately, whatever
-# the owner's quiet window says.
+# NFR-004 and architecture.md: an approval prompt, an account-security notice,
+# and a payment-authentication prompt arrive immediately, whatever the owner's
+# quiet window says.
 _QUIET_HOURS_BYPASS = frozenset(
-    {NotificationKind.APPROVAL_PROMPT, NotificationKind.SECURITY_NOTICE}
+    {
+        NotificationKind.APPROVAL_PROMPT,
+        NotificationKind.SECURITY_NOTICE,
+        NotificationKind.ACTION_AUTHENTICATION,
+    }
 )
 
 

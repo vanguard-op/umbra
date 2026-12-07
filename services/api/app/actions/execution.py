@@ -41,7 +41,9 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.actions import repository
+from app.actions.events import ActionAnalytics
 from app.actions.models import Action, Approval
+from app.actions.notifications import ActionNotifier
 from app.actions.schemas import ActionAuthentication, ActionModel, validate_parameters
 from app.actions.scope import (
     NoThreadPolicyScope,
@@ -284,6 +286,8 @@ class ActionExecutionService:
         connections: ConnectionGrants,
         policy: PolicyEvaluator | None = None,
         thread_scope: ThreadExecutionScope | None = None,
+        analytics: ActionAnalytics | None = None,
+        notifier: ActionNotifier | None = None,
         clock: Callable[[], datetime] = utcnow,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
@@ -292,6 +296,8 @@ class ActionExecutionService:
         self._connections = connections
         self._policy = policy
         self._thread_scope = thread_scope or NoThreadPolicyScope()
+        self._analytics = analytics or ActionAnalytics()
+        self._notifier = notifier
         self._clock = clock
         self._sleep = sleep
 
@@ -409,6 +415,7 @@ class ActionExecutionService:
         if refusal is not None:
             raise refusal
         assert result is not None
+        await self._record_outcome(result)
         return result
 
     async def _execute_action(
@@ -529,6 +536,7 @@ class ActionExecutionService:
         if refusal is not None:
             raise refusal
         assert result is not None
+        self._analytics.action_undone(result)
         return result
 
     async def _attempt_undo(
@@ -629,7 +637,15 @@ class ActionExecutionService:
         an abandoned or expired challenge ends failed with no charge. A refund
         confirmation ends undone. A repeated event changes nothing, and an event
         that names no action this executor started is ignored (C-006, NFR-040).
+
+        The connector has already applied grant state before it returns the
+        event, so an ``authorization_granted`` is recorded as EVT-020 here and
+        settles no action. Every other settled event emits its taxonomy event
+        after the unit of work commits.
         """
+        if event.kind == "authorization_granted":
+            self._analytics.connection_linked(event.provider)
+            return False
         if event.external_reference is None:
             return False
         settled = (
@@ -640,6 +656,8 @@ class ActionExecutionService:
         if not settled:
             return False
         now = self._clock()
+        applied: Action | None = None
+        outcome: ActionStatus | None = None
         async with self._database.unit_of_work() as uow:
             action = await repository.get_action_by_external_reference(
                 uow.session, external_reference=event.external_reference
@@ -660,8 +678,8 @@ class ActionExecutionService:
                     action_name="execute_action",
                     reason="Stripe confirmed the payment.",
                 )
-                return True
-            if event.kind in _SETTLED_FAILED:
+                outcome = ActionStatus.EXECUTED
+            elif event.kind in _SETTLED_FAILED:
                 if action.status is not ActionStatus.AUTHENTICATING:
                     return False
                 action.status = ActionStatus.FAILED
@@ -677,19 +695,53 @@ class ActionExecutionService:
                     action_name="execute_action",
                     reason="The authentication step ended without a charge.",
                 )
-                return True
-            if action.status is not ActionStatus.EXECUTED:
-                return False
-            action.status = ActionStatus.UNDONE
-            action.failure_reason = None
-            await self._record(
-                uow.session,
-                action,
-                owner_user_id=action.owner_user_id,
-                action_name="undo_action",
-                reason="Stripe confirmed the refund.",
-            )
-            return True
+                outcome = ActionStatus.FAILED
+            else:
+                if action.status is not ActionStatus.EXECUTED:
+                    return False
+                action.status = ActionStatus.UNDONE
+                action.failure_reason = None
+                await self._record(
+                    uow.session,
+                    action,
+                    owner_user_id=action.owner_user_id,
+                    action_name="undo_action",
+                    reason="Stripe confirmed the refund.",
+                )
+                outcome = ActionStatus.UNDONE
+            applied = action
+
+        assert applied is not None and outcome is not None
+        if outcome is ActionStatus.EXECUTED:
+            self._analytics.action_executed(applied)
+        elif outcome is ActionStatus.FAILED:
+            await self._record_outcome(action_model(applied))
+        else:
+            self._analytics.action_undone(applied)
+        return True
+
+    async def _record_outcome(self, result: ActionModel) -> None:
+        """Emit the execution event and the owner notice a typed outcome raises.
+
+        A completed action emits EVT-017; a failure emits EVT-018 and notifies
+        the owner; a challenged purchase asks the owner to finish the Stripe step
+        and emits no event until the provider confirms it (FEAT-006, NFR-004).
+        """
+        if result.status is ActionStatus.EXECUTED:
+            self._analytics.action_executed(result)
+        elif result.status is ActionStatus.FAILED:
+            self._analytics.action_failed(result)
+            if self._notifier is not None:
+                await self._notifier.execution_failed(
+                    owner_user_id=result.ownerUserId,
+                    action_id=result.id,
+                )
+        elif result.status is ActionStatus.AUTHENTICATING:
+            if self._notifier is not None:
+                await self._notifier.authentication_required(
+                    owner_user_id=result.ownerUserId,
+                    action_id=result.id,
+                )
 
     # -- Shared helpers ----------------------------------------------------
 

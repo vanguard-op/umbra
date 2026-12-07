@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.actions import repository
 from app.actions.events import ActionAnalytics
 from app.actions.models import Action, Approval
+from app.actions.notifications import ActionNotifier
 from app.actions.pagination import decode_cursor, encode_cursor
 from app.actions.schemas import (
     ActionModel,
@@ -194,12 +195,14 @@ class ActionService:
         database: Database,
         policy: PolicyEvaluator | None = None,
         analytics: ActionAnalytics | None = None,
+        notifier: ActionNotifier | None = None,
         clock: Callable[[], datetime] = utcnow,
         thread_scope: ThreadPolicyScope | None = None,
     ) -> None:
         self._database = database
         self._policy = policy
         self._analytics = analytics or ActionAnalytics()
+        self._notifier = notifier
         self._clock = clock
         self._thread_scope = thread_scope or NoThreadPolicyScope()
 
@@ -293,6 +296,15 @@ class ActionService:
 
         if created is not None:
             self._analytics.action_proposed(created)
+            if approval_model is not None and self._notifier is not None:
+                # The approval prompt is urgent and bypasses quiet hours
+                # (NFR-004). A queue failure is recorded by the notifier and
+                # never undoes the committed proposal (FEAT-007).
+                await self._notifier.approval_requested(
+                    owner_user_id=created.owner_user_id,
+                    action_id=created.id,
+                    approval_id=approval_model.id,
+                )
         return ProposalResult(
             action=proposed_action,
             approval=approval_model,

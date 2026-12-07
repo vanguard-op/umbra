@@ -440,3 +440,23 @@ def test_event_models_match_the_canonical_schema() -> None:
         assert definition.get("additionalProperties") is False
         assert aliases == set(definition["properties"])
         assert required == set(definition["required"])
+
+
+# -- Provider vocabulary ------------------------------------------------------
+
+
+async def test_a_stripe_connection_link_is_accepted(
+    make_analytics_jobs, warehouse: FakeWarehouse
+) -> None:
+    """EVT-020 carries the provider the connector stored, Stripe included."""
+    jobs = make_analytics_jobs()
+
+    await jobs.handle_ingest(
+        analytics_envelope(
+            telemetry_event("connection_linked", {"provider": "stripe"})
+        )
+    )
+
+    assert len(warehouse.events) == 1
+    assert warehouse.events[0].name is EventName.CONNECTION_LINKED
+    assert warehouse.events[0].payload == {"provider": "stripe"}

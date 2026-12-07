@@ -41,6 +41,8 @@ from app.friends.router import get_friend_graph_service
 from app.friends.service import FriendGraphService
 from app.gateway.dependencies import get_database, get_redis
 from app.identity.dependencies import IdentityServiceDep
+from app.notifications.action_notices import QueuedActionNotifier
+from app.notifications.dependencies import NotificationJobQueueDep
 from app.persistence.database import Database
 from app.shadows.dependencies import ShadowServiceDep
 
@@ -64,13 +66,22 @@ def get_pending_approvals(
 
 
 def get_action_proposal_writer(
-    request: Request, database: Annotated[Database, Depends(get_database)]
+    request: Request,
+    database: Annotated[Database, Depends(get_database)],
+    jobs: NotificationJobQueueDep,
 ) -> ActionProposalWriter:
-    """Return the injected writer or the actions module's proposal recorder."""
+    """Return the injected writer or the actions module's proposal recorder.
+
+    A shadow-turn proposal can create an Approval, so the recorder is built with
+    the owner-notice adapter: FEAT-007 and NFR-004 require the prompt to be
+    queued when that approval is created.
+    """
     injected = getattr(request.app.state, "action_proposal_writer", None)
     if injected is not None:
         return injected
-    return ActionProposalRecorder(ActionService(database=database))
+    return ActionProposalRecorder(
+        ActionService(database=database, notifier=QueuedActionNotifier(jobs))
+    )
 
 
 def get_safety_jobs(
