@@ -24,6 +24,14 @@ export interface UndoActionInput {
   idempotencyKey: string;
 }
 
+export interface AuthenticationActionInput {
+  actionId: string;
+}
+
+export type AuthenticationActionResult =
+  | { ok: true; url: string; expiresAt: string }
+  | { ok: false; code: ActionErrorCode; correlationId?: string };
+
 /**
  * Reverses one executed, reversible action. A replay with the same key is safe; the gateway returns
  * the first result. A conflict means the action already changed, which the screen explains rather
@@ -50,4 +58,31 @@ export async function undoAction(input: UndoActionInput): Promise<UndoActionResu
   revalidatePath(`/activity/${actionId}`);
   revalidatePath("/home");
   return { ok: true, action: result.data };
+}
+
+/**
+ * Opens or resumes the Stripe-hosted authentication step for a purchase waiting in `authenticating`
+ * (FEAT-006, NFR-040; C-001 `createActionAuthentication`). The response is a capability URL that
+ * never charges; a repeated call may return a fresh handoff. It stays on the server until the
+ * browser leaves for Stripe, so the URL is never rendered into the page.
+ */
+export async function continueAuthentication(
+  input: AuthenticationActionInput,
+): Promise<AuthenticationActionResult> {
+  const actionId = typeof input.actionId === "string" ? input.actionId.trim() : "";
+  if (actionId.length === 0) return { ok: false, code: "invalid" };
+
+  const owner = await ownerClient();
+  if (!owner.ok) return actionFailure(owner.failure);
+
+  const result = await owner.client.call("createActionAuthentication", {
+    path: { actionId },
+  });
+  if (!result.ok) return actionFailure(result.failure);
+
+  return {
+    ok: true,
+    url: result.data.authenticationUrl,
+    expiresAt: result.data.expiresAt,
+  };
 }

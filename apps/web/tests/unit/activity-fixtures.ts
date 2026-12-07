@@ -1,12 +1,37 @@
-import type { components } from "../../lib/api/schema";
+import type {
+  ActionRecord,
+  ActionVersion,
+  Approval as ApprovalRecord,
+} from "../../app/(owner)/activity/format";
 
-export type ActionRecord = components["schemas"]["Action"];
-export type ApprovalRecord = components["schemas"]["Approval"];
+export type { ActionRecord, ActionVersion, ApprovalRecord };
 
 const CREATED_AT = "2026-12-06T08:00:00.000Z";
 
+const PURCHASE = {
+  merchant: "The Corner Table",
+  amountCents: 1_200,
+  currency: "USD",
+} as const;
+
+/** One immutable plan snapshot, so a version-history test never invents the contract shape. */
+export function actionVersion(
+  overrides: Partial<ActionVersion> = {},
+): ActionVersion {
+  return {
+    versionNumber: 1,
+    source: "proposed",
+    description: "Book the corner table for four.",
+    parameters: PURCHASE,
+    costCents: 1_200,
+    createdAt: CREATED_AT,
+    ...overrides,
+  };
+}
+
 /** A complete Action entity so a view test never invents a partial contract shape. */
 export function actionRecord(overrides: Partial<ActionRecord> = {}): ActionRecord {
+  const description = overrides.description ?? "Book the corner table for four.";
   return {
     id: "action-1",
     threadId: "thread-1",
@@ -14,12 +39,14 @@ export function actionRecord(overrides: Partial<ActionRecord> = {}): ActionRecor
     ownerUserId: "user-owner",
     category: "purchase",
     targetService: "email",
-    description: "Book the corner table for four.",
+    description,
+    parameters: PURCHASE,
     riskLevel: "medium",
     status: "executed",
     reversible: true,
     costCents: 1_200,
     externalReference: "provider-123",
+    versions: [actionVersion({ description })],
     createdAt: CREATED_AT,
     executedAt: "2026-12-06T09:30:00.000Z",
     ...overrides,

@@ -71,6 +71,10 @@ export const OPERATIONS = {
   getAction: { method: "GET", path: "/v1/actions/{actionId}" },
   executeAction: { method: "POST", path: "/v1/actions/{actionId}/execution" },
   undoAction: { method: "POST", path: "/v1/actions/{actionId}/undo" },
+  createActionAuthentication: {
+    method: "POST",
+    path: "/v1/actions/{actionId}/authentication",
+  },
   listApprovals: { method: "GET", path: "/v1/approvals" },
   decideApproval: { method: "POST", path: "/v1/approvals/{approvalId}/decision" },
   listConnections: { method: "GET", path: "/v1/connections" },

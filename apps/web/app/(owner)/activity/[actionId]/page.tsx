@@ -7,7 +7,7 @@ import { getSessionApi } from "../../../../lib/api/server";
 import { ActivityHeader } from "../activity-header";
 import { actionDetailCopy } from "../copy";
 import { ActionDetailView } from "./action-detail-view";
-import { undoAction } from "./actions";
+import { continueAuthentication, undoAction } from "./actions";
 import { RetryButton } from "../../home/notices";
 
 export const metadata: Metadata = {
@@ -102,6 +102,7 @@ export default async function ActionDetailPage({ params }: ActionDetailPageProps
       locale={user.ok ? user.data.locale : "en-US"}
       timeZone={user.ok ? user.data.timeZone : "Etc/UTC"}
       onUndo={undoAction}
+      onAuthenticate={continueAuthentication}
     />
   );
 }

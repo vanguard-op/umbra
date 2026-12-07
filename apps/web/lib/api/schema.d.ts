@@ -842,7 +842,7 @@ export interface paths {
         };
         /**
          * Read one action. Derived from Action and Screen 16.
-         * @description Returns the action's parameters, policy decision, and external reference as the Action entity carries them.
+         * @description Returns the action's category parameters, its proposed and approved versions, its policy decision, and its external reference as the Action entity carries them. An authenticating purchase is returned with its current status so Action Detail can offer the Stripe-hosted step.
          */
         get: operations["getAction"];
         put?: never;
@@ -864,7 +864,7 @@ export interface paths {
         put?: never;
         /**
          * Execute an action once. Derived from Action, FEAT-006, and Flow 3.
-         * @description Executes an allowed or approved action, including a purchase action. The Idempotency-Key is derived from the thread, the owner, and the action plan hash so a retry returns the first result and never creates a second event or payment.
+         * @description Executes an allowed or approved action, including a purchase action. The response carries the Action after the attempt: executed with the provider reference, authenticating when Stripe requires strong customer authentication, or failed with the reason. A challenged purchase charges nothing until Stripe confirms the hosted step, and an abandoned or expired step ends failed with no charge. The Idempotency-Key is derived from the thread, the owner, and the action plan hash so a retry returns the first result and never creates a second event or payment.
          */
         post: operations["executeAction"];
         delete?: never;
@@ -883,10 +883,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Undo a reversible executed action. Derived from Action.reversible, FEAT-008, and Screen 16.
-         * @description Reverses the external change and records the undone state. An action whose provider does not allow reversal is not eligible. The Idempotency-Key makes a retry safe.
+         * Undo a reversible executed action. Derived from Action.reversible, FEAT-006, FEAT-008, and Screen 16.
+         * @description Reverses the external change and records the undone state. A purchase is refunded in full to the original payment method through Stripe, and the action is reported undone only after Stripe confirms the refund. An action whose provider does not allow reversal is not eligible; a purchase Stripe cannot refund stays executed with no undo. The Idempotency-Key makes a retry safe and never refunds twice.
          */
         post: operations["undoAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/actions/{actionId}/authentication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open or resume the Stripe-hosted authentication step. Derived from Action.status, FEAT-006, and Screen 16.
+         * @description Returns a Stripe-hosted authentication handoff for a purchase action waiting in authenticating. The handoff is a capability URL and carries no card data or provider token. Completing the step happens at Stripe, and the action moves to executed only after Stripe confirms the charge. Abandoning the step or letting the handoff expire charges nothing and ends the action failed. A repeated call may return a fresh handoff and never charges.
+         */
+        post: operations["createActionAuthentication"];
         delete?: never;
         options?: never;
         head?: never;
@@ -924,7 +944,7 @@ export interface paths {
         put?: never;
         /**
          * Approve, edit, or deny an action. Derived from Approval, Action, FEAT-007, and Screen 8.
-         * @description Records the owner's decision against Approval.expiresAt. An approved decision may carry edits to Action.description and Action.costCents; the edited values replace the proposed ones and the response returns both versions. Edits are accepted only with an approved decision, must contain at least one editable parameter with a value different from the proposed one, and are validated against the Action schema. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. A pending approval is re-evaluated against the current policy before it commits; a block withdraws it with 409. The Idempotency-Key makes a retry safe, and its fingerprint includes the edits.
+         * @description Records the owner's decision against Approval.expiresAt. An approved decision may carry edits to Action.description and the category parameters the Action carries; the edited values replace the proposed ones, the approved version is appended to Action.versions, and the response returns the Action with both snapshots. Edits are accepted only with an approved decision, must change at least one field, must name only fields the category carries, and are validated against the category's Action.parameters shape after merging. An approval is single-use and stays bound to the exact description, parameters, merchant, amount, and currency it showed when the owner decided. The first decision wins; a later decision returns the current result. A decision at or after expiresAt is refused with 409 and the approval is reported as expired. A pending approval is re-evaluated against the current policy before it commits; a block withdraws it with 409. The Idempotency-Key makes a retry safe, and its fingerprint includes the edit.
          */
         post: operations["decideApproval"];
         delete?: never;
@@ -942,7 +962,7 @@ export interface paths {
         };
         /**
          * List connected accounts. Derived from Connection, FEAT-006, and Screen 14.
-         * @description Returns the owner's Google and Microsoft grants as a cursor page. The vault reference is never returned.
+         * @description Returns the owner's Google, Microsoft, and Stripe grants as a cursor page. The vault reference is never returned; a Stripe grant lists the payment capabilities the owner approved.
          */
         get: operations["listConnections"];
         put?: never;
@@ -964,7 +984,7 @@ export interface paths {
         put?: never;
         /**
          * Start a provider consent flow. Derived from Connection, FEAT-006, and Screen 14.
-         * @description Returns the provider consent URL for Google or Microsoft. The provider callback and the vault write happen outside this JSON surface.
+         * @description Returns the provider consent URL for Google, Microsoft, or Stripe. A Stripe consent includes the payment-method setup, and card data stays with Stripe. The provider callback and the vault write happen outside this JSON surface; the callback returns the owner to the client with the grant state.
          */
         post: operations["createConnectionAuthorization"];
         delete?: never;
@@ -985,7 +1005,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke a connected account. Derived from Connection.status, FEAT-006, and Screen 14.
-         * @description Revokes the grant, deletes the vault reference, and stops actions that depend on it. NFR-035 requires immediate deletion of the token.
+         * @description Revokes the grant, deletes the vault reference immediately, and stops actions that depend on it. A revoked Stripe grant stops new purchases and refunds until Stripe is reconnected; a payment already made stays in the action log. NFR-035 requires immediate deletion of the token.
          */
         delete: operations["revokeConnection"];
         options?: never;
@@ -2142,18 +2162,88 @@ export interface components {
             body: components["schemas"]["body"];
         };
         /**
-         * @description Action lifecycle state.
+         * @description Action lifecycle state; authenticating holds a purchase while Stripe waits for the owner to complete strong customer authentication.
          * @enum {string}
          */
-        "Action_properties-status": "proposed" | "approved" | "denied" | "executed" | "failed" | "undone" | "cancelled";
+        "Action_properties-status": "proposed" | "approved" | "authenticating" | "executed" | "denied" | "failed" | "undone" | "cancelled";
         /**
          * @description Action class; purchase is the only category Stripe executes.
          * @enum {string}
          */
         "properties-category": "messaging" | "scheduling" | "purchase" | "data_share";
+        /** @description Payload for a messaging action. */
+        MessagingParameters: {
+            /** @description Email address or in-product recipient the message is sent to. Personal data. */
+            recipient: string;
+            /** @description Subject line the recipient sees. */
+            subject: string;
+            /** @description Message text. Sensitive personal data. */
+            body: string;
+        };
+        /** @description Payload for a scheduling action. */
+        SchedulingParameters: {
+            /** @description Event title the participants see. */
+            title: string;
+            /**
+             * Format: date-time
+             * @description Event start time in UTC.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Event end time in UTC.
+             */
+            endsAt: string;
+            /** @description Email addresses of the people invited. */
+            participants: string[];
+            /** @description Place or link where the event happens; omitted when none is set. */
+            location?: string;
+        };
+        /** @description Payload for a purchase paid through Stripe. */
+        PurchaseParameters: {
+            /** @description Merchant the payment goes to. */
+            merchant: string;
+            /** @description Amount to charge in the currency's minor unit; equals Action.costCents. */
+            amountCents: number;
+            /** @description ISO 4217 currency code of the charge. */
+            currency: string;
+        };
+        /** @description Payload for a data_share action. */
+        DataShareParameters: {
+            /** @description Person or service the data is shared with. Personal data. */
+            recipient: string;
+            /** @description The owner data shared. Sensitive personal data. */
+            dataDescription: string;
+            /** @description Why the data is shared. */
+            purpose: string;
+        };
+        /** @description Plain description of the action. */
+        description: string;
+        /** @description The payload shape its category selects. */
+        ActionParameters: components["schemas"]["MessagingParameters"] | components["schemas"]["SchedulingParameters"] | components["schemas"]["PurchaseParameters"] | components["schemas"]["DataShareParameters"];
+        /** @description Expected or actual cost in the currency's minor unit; for a purchase it equals parameters.amountCents and uses parameters.currency. */
+        costCents: number;
+        /** @description One immutable snapshot of an action's plan. */
+        ActionVersion: {
+            /** @description Position in the action's history, starting at 1 for the proposed version. */
+            versionNumber: number;
+            /**
+             * @description The step that produced this version: proposed when the shadow proposed the action, approved when the owner approved an edited action.
+             * @enum {string}
+             */
+            source: "proposed" | "approved";
+            description: components["schemas"]["description"];
+            parameters: components["schemas"]["ActionParameters"];
+            costCents: components["schemas"]["costCents"];
+            /**
+             * Format: date-time
+             * @description Time this version was recorded in UTC.
+             */
+            createdAt: string;
+        };
         /**
          * Action
-         * @description One proposed or executed action a shadow takes on the owner's behalf.
+         * @description One proposed or executed action a shadow takes on the owner's behalf, with the category parameters the executor uses and the versions the owner decided.
          */
         Action: {
             /** @description Stable identifier. */
@@ -2176,22 +2266,28 @@ export interface components {
             targetService: "email" | "calendar" | "stripe" | "none";
             /** @description Plain description of the action. */
             description: string;
+            /** @description Category-specific payload the executor uses. A messaging action names the recipient, subject, and body; a scheduling action names the event title, start and end, participants, and location when one is set; a purchase names the merchant, amount, and currency; a data_share action names the recipient, the data shared, and its purpose. */
+            parameters: components["schemas"]["ActionParameters"];
             /**
              * @description Risk assigned by policy.
              * @enum {string}
              */
             riskLevel: "low" | "medium" | "high";
             /**
-             * @description Action lifecycle state.
+             * @description Action lifecycle state; authenticating holds a purchase while Stripe waits for the owner to complete strong customer authentication.
              * @enum {string}
              */
-            status: "proposed" | "approved" | "denied" | "executed" | "failed" | "undone" | "cancelled";
+            status: "proposed" | "approved" | "authenticating" | "executed" | "denied" | "failed" | "undone" | "cancelled";
             /** @description Whether the provider allows the action to be undone; a Stripe purchase is reversible only while a full refund is possible. */
             reversible: boolean;
-            /** @description Expected or actual cost in cents. */
+            /** @description Expected or actual cost in the currency's minor unit; for a purchase it equals parameters.amountCents and uses parameters.currency. */
             costCents: number;
             /** @description Provider identifier for the created or changed object. */
             externalReference?: string;
+            /** @description Plain-language reason the action failed, shown to the owner on Action Detail. Present only while status is failed; the product writes it and never copies a provider response body, token, card datum, or payment-method detail. */
+            failureReason?: string;
+            /** @description Durable version history: the proposed version always, then the approved version when the owner changed a parameter before approving. Each version is an immutable snapshot, and the Action carries the values currently in force. */
+            versions: components["schemas"]["ActionVersion"][];
             /**
              * Format: date-time
              * @description Creation time in UTC.
@@ -2202,11 +2298,97 @@ export interface components {
              * @description Time the action completed.
              */
             executedAt?: string;
-        };
+            /**
+             * @description JSON Schema definitions carried by Action.json. They describe the
+             * entity for validation and are not serialised on the wire, so the field stays
+             * optional for consumers; the API never returns it.
+             */
+            $defs?: {
+                /** @description The payload shape its category selects. */
+                ActionParameters: components["schemas"]["MessagingParameters"] | components["schemas"]["SchedulingParameters"] | components["schemas"]["PurchaseParameters"] | components["schemas"]["DataShareParameters"];
+                /** @description Payload for a messaging action. */
+                MessagingParameters: {
+                    /** @description Email address or in-product recipient the message is sent to. Personal data. */
+                    recipient: string;
+                    /** @description Subject line the recipient sees. */
+                    subject: string;
+                    /** @description Message text. Sensitive personal data. */
+                    body: string;
+                };
+                /** @description Payload for a scheduling action. */
+                SchedulingParameters: {
+                    /** @description Event title the participants see. */
+                    title: string;
+                    /**
+                     * Format: date-time
+                     * @description Event start time in UTC.
+                     */
+                    startsAt: string;
+                    /**
+                     * Format: date-time
+                     * @description Event end time in UTC.
+                     */
+                    endsAt: string;
+                    /** @description Email addresses of the people invited. */
+                    participants: string[];
+                    /** @description Place or link where the event happens; omitted when none is set. */
+                    location?: string;
+                };
+                /** @description Payload for a purchase paid through Stripe. */
+                PurchaseParameters: {
+                    /** @description Merchant the payment goes to. */
+                    merchant: string;
+                    /** @description Amount to charge in the currency's minor unit; equals Action.costCents. */
+                    amountCents: number;
+                    /** @description ISO 4217 currency code of the charge. */
+                    currency: string;
+                };
+                /** @description Payload for a data_share action. */
+                DataShareParameters: {
+                    /** @description Person or service the data is shared with. Personal data. */
+                    recipient: string;
+                    /** @description The owner data shared. Sensitive personal data. */
+                    dataDescription: string;
+                    /** @description Why the data is shared. */
+                    purpose: string;
+                };
+                /** @description One immutable snapshot of an action's plan. */
+                ActionVersion: {
+                    /** @description Position in the action's history, starting at 1 for the proposed version. */
+                    versionNumber: number;
+                    /**
+                     * @description The step that produced this version: proposed when the shadow proposed the action, approved when the owner approved an edited action.
+                     * @enum {string}
+                     */
+                    source: "proposed" | "approved";
+                    description: components["schemas"]["description"];
+                    parameters: components["schemas"]["ActionParameters"];
+                    costCents: components["schemas"]["costCents"];
+                    /**
+                     * Format: date-time
+                     * @description Time this version was recorded in UTC.
+                     */
+                    createdAt: string;
+                };
+            };
+        } & (unknown & unknown & unknown & unknown & unknown);
         ActionPage: {
             items: components["schemas"]["Action"][];
             /** @description Transport-only cursor for the next page, or null on the last page. */
             nextCursor: string | null;
+        };
+        /** @description Transport-only Stripe-hosted handoff for a purchase Action waiting in authenticating (FEAT-006, Screen 16, NFR-040). The URL is a capability secret; the client opens it in the system browser, completes or abandons the step at Stripe, and never receives card data. No charge is confirmed by this response. */
+        ActionAuthentication: {
+            /**
+             * Format: uri
+             * @description Transport-only Stripe-hosted authentication URL. Never logged, telemetered, or stored as an Action reference.
+             */
+            authenticationUrl: string;
+            /**
+             * Format: date-time
+             * @description Transport-only time the handoff stops being usable. Abandonment or expiry charges nothing and ends the Action failed.
+             */
+            expiresAt: string;
         };
         /**
          * @description Decision state.
@@ -2247,7 +2429,7 @@ export interface components {
              */
             decidedAt?: string;
         };
-        /** @description One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. This list does not project a previous version of an edited action; the decision response carries previousAction at decision time, and durable previous-version history lands with the FEAT-008 action log (C-001 revision 6). */
+        /** @description One approval with its proposed action. The Approval carries expiresAt; a request past that time is expired and cannot be decided. The action carries the proposed version and, after an edit, the approved version, so the list needs no separate previous copy (FEAT-007, FEAT-008, C-001 revision 11). */
         ApprovalListItem: {
             approval: components["schemas"]["Approval"];
             action: components["schemas"]["Action"];
@@ -2259,30 +2441,71 @@ export interface components {
         };
         /** @description Owner note or denial reason. Personal data. */
         note: string;
-        /** @description Plain description of the action. */
-        description: string;
-        /** @description Expected or actual cost in cents. */
-        costCents: number;
-        /** @description Transport-only envelope for the Action parameters the owner changes before approving (FEAT-007 AC3, Screen 8). At least one parameter is required. description carries the plan text, including the time, place, and recipient the sheet shows, so editing it is how the owner changes the time; costCents is the amount. Every other Action property is server-owned and cannot be edited. */
+        /** @description Email address or in-product recipient the message is sent to. Personal data. */
+        recipient: string;
+        /** @description Subject line the recipient sees. */
+        subject: string;
+        /** @description Event title the participants see. */
+        title: string;
+        /**
+         * Format: date-time
+         * @description Event start time in UTC.
+         */
+        startsAt: string;
+        /**
+         * Format: date-time
+         * @description Event end time in UTC.
+         */
+        endsAt: string;
+        /** @description Email addresses of the people invited. */
+        participants: string[];
+        /** @description Place or link where the event happens; omitted when none is set. */
+        location: string;
+        /** @description Merchant the payment goes to. */
+        merchant: string;
+        /** @description Amount to charge in the currency's minor unit; equals Action.costCents. */
+        amountCents: number;
+        /** @description ISO 4217 currency code of the charge. */
+        currency: string;
+        /** @description The owner data shared. Sensitive personal data. */
+        dataDescription: string;
+        /** @description Why the data is shared. */
+        purpose: string;
+        /** @description Transport-only partial payload of the Action's category parameters. Each field references the property the Action schema defines, so no type, enum, format, or constraint is retyped. The owner may change only the fields the Action's category carries; every unmentioned field keeps its proposed value. */
+        ApprovalParameterEdits: {
+            /** @description The edited recipient of a messaging or data_share action. */
+            recipient?: components["schemas"]["recipient"];
+            subject?: components["schemas"]["subject"];
+            body?: components["schemas"]["body"];
+            title?: components["schemas"]["title"];
+            startsAt?: components["schemas"]["startsAt"];
+            endsAt?: components["schemas"]["endsAt"];
+            participants?: components["schemas"]["participants"];
+            location?: components["schemas"]["location"];
+            merchant?: components["schemas"]["merchant"];
+            /** @description The edited purchase amount. An approved decision sets Action.costCents to this value and records it in the approved version. */
+            amountCents?: components["schemas"]["amountCents"];
+            currency?: components["schemas"]["currency"];
+            dataDescription?: components["schemas"]["dataDescription"];
+            purpose?: components["schemas"]["purpose"];
+        };
+        /** @description Transport-only envelope for the Action plan the owner changes before approving (FEAT-007, Screen 8). description carries the plan text; parameters carries only the fields of the Action's category that the owner changes, and each supplied field replaces its proposed value. The server rejects a parameter the Action's category does not carry and validates the merged payload against Action.parameters. At least one of description or parameters is required. */
         ApprovalActionEdits: {
-            /** @description The edited plan text, including the time, place, and recipient. An approved decision replaces Action.description with this value. */
+            /** @description The edited plan text. An approved decision replaces Action.description with this value. */
             description?: components["schemas"]["description"];
-            /** @description The edited amount in cents. An approved decision replaces Action.costCents with this value. */
-            costCents?: components["schemas"]["costCents"];
+            parameters?: components["schemas"]["ApprovalParameterEdits"];
         } | unknown | unknown;
-        /** @description The owner's decision on one approval. An approved decision may carry edits to the action's plan text or amount; a denied decision never does. */
+        /** @description The owner's decision on one approval. An approved decision may carry an edit to the plan text or the category parameters; a denied decision never does. */
         DecideApprovalRequest: {
             /** @description Decision envelope. Only approved or denied are accepted here; the resulting Approval carries the value. */
             status: components["schemas"]["Approval_properties-status"];
             note?: components["schemas"]["note"];
             edits?: components["schemas"]["ApprovalActionEdits"];
         } & unknown;
-        /** @description The recorded decision with the action it decided. previousAction is present only when the owner edited the action before approving, so the client can show both versions at decision time (FEAT-007). Durable previous-version history in the action log lands with FEAT-008. */
+        /** @description The recorded decision with the action it decided. When the owner edited the plan before approving, the action carries both the proposed and approved versions, so no separate copy is returned (FEAT-007, FEAT-008, C-001 revision 11). */
         ApprovalDecision: {
             approval: components["schemas"]["Approval"];
             action: components["schemas"]["Action"];
-            /** @description Transport-only copy of the Action as proposed before the owner's edit, present only for an approved decision that carried edits. This response is the only pre-edit copy returned until the durable history lands with the FEAT-008 action log (C-001 revision 6). */
-            previousAction?: components["schemas"]["Action"];
         };
         /** @description References the User who granted access. */
         "properties-userId": string;
@@ -4834,7 +5057,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The Action after execution. */
+            /** @description The Action after the execution attempt, including the authenticating state and both versions. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4917,6 +5140,60 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    createActionAuthentication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque Action identifier. */
+                actionId: components["parameters"]["ActionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Stripe-hosted authentication handoff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionAuthentication"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller does not own the action, or its Stripe connection is revoked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The action is not authenticating, is not a purchase, or the authentication step no longer requires owner action. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            /** @description Stripe is unavailable and no handoff can be issued; nothing is charged. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listApprovals: {
         parameters: {
             query?: {
@@ -4970,7 +5247,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The recorded decision, its action, and the proposed action when the owner edited it. */
+            /** @description The recorded decision and its action, including both versions when the owner edited it. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5000,7 +5277,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description An edit accompanies a denied decision, omits both editable parameters, repeats the proposed values, or violates the Action schema; the approval stays pending. */
+            /** @description An edit accompanies a denied decision, changes no field, names a parameter the category does not carry, or violates the Action schema; the approval stays pending. */
             422: {
                 headers: {
                     [name: string]: unknown;

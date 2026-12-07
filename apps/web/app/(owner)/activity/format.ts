@@ -10,9 +10,19 @@ import type { components } from "../../../lib/api/schema";
 
 import { actionDetailCopy, actionLogCopy } from "./copy";
 
-export type ActionRecord = components["schemas"]["Action"];
+/**
+ * The Action entity as it travels on the wire.
+ *
+ * C-001 projects `Action.json` directly, so openapi-typescript also emits the schema's `$defs`
+ * block as if it were a required instance property. `$defs` is a JSON Schema keyword the API never
+ * serialises, so the projection drops it while keeping every property the contract defines.
+ */
+export type ActionRecord = Omit<components["schemas"]["Action"], "$defs">;
 export type ActionStatus = ActionRecord["status"];
 export type ActionCategory = ActionRecord["category"];
+export type ActionParameters = ActionRecord["parameters"];
+export type ActionVersion = ActionRecord["versions"][number];
+export type PurchaseParameters = Extract<ActionParameters, { merchant: string }>;
 export type Approval = components["schemas"]["Approval"];
 
 export type ActivityStatusFilter = "all" | "waiting" | "executed" | "failed" | "undone";
@@ -40,7 +50,7 @@ const CATEGORY_SET = new Set<string>(ACTIVITY_CATEGORIES);
 export const STATUS_QUERY: Readonly<
   Record<Exclude<ActivityStatusFilter, "all">, readonly ActionStatus[]>
 > = {
-  waiting: ["proposed", "approved"],
+  waiting: ["proposed", "approved", "authenticating"],
   executed: ["executed"],
   failed: ["failed", "cancelled"],
   undone: ["undone"],
@@ -126,6 +136,8 @@ export function statusTone(status: ActionStatus): BadgeTone {
       return "warning";
     case "approved":
       return "accent";
+    case "authenticating":
+      return "warning";
     case "undone":
     case "cancelled":
       return "neutral";
@@ -186,16 +198,61 @@ const CURRENCY_BY_LOCALE: Readonly<Record<string, string>> = {
   "en-GB": "GBP",
 };
 
-export function formatActionCost(costCents: number, locale: string): string {
-  if (!Number.isFinite(costCents) || costCents <= 0) return actionLogCopy.noCost;
-  const currency = CURRENCY_BY_LOCALE[locale] ?? "USD";
+function minorUnitDigits(locale: string, currency: string): number {
   try {
-    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(
-      costCents / 100,
+    return (
+      new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
     );
   } catch {
-    return `${currency} ${(costCents / 100).toFixed(2)}`;
+    return 2;
   }
+}
+
+/**
+ * Formats an amount held in the currency's minor unit (Action.costCents, PurchaseParameters).
+ * A zero-decimal currency such as JPY divides by one, not one hundred, so the amount never shifts
+ * by two orders of magnitude.
+ */
+export function formatMoney(
+  amountCents: number,
+  currency: string,
+  locale: string,
+): string {
+  const digits = minorUnitDigits(locale, currency);
+  const amount = amountCents / 10 ** digits;
+  try {
+    return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(digits)}`;
+  }
+}
+
+export function formatActionCost(
+  costCents: number,
+  locale: string,
+  currency?: string,
+): string {
+  if (!Number.isFinite(costCents) || costCents <= 0) return actionLogCopy.noCost;
+  return formatMoney(costCents, currency ?? CURRENCY_BY_LOCALE[locale] ?? "USD", locale);
+}
+
+/** Whether the category payload is the purchase shape; the union carries no discriminant. */
+export function isPurchaseParameters(
+  parameters: ActionParameters | null | undefined,
+): parameters is PurchaseParameters {
+  return parameters != null && "merchant" in parameters;
+}
+
+/** A purchase carries its own ISO 4217 code; every other category uses the owner's currency. */
+export function actionCurrency(action: ActionRecord, locale: string): string {
+  if (isPurchaseParameters(action.parameters)) return action.parameters.currency;
+  return CURRENCY_BY_LOCALE[locale] ?? "USD";
+}
+
+export function versionCurrency(version: ActionVersion, locale: string): string {
+  if (isPurchaseParameters(version.parameters)) return version.parameters.currency;
+  return CURRENCY_BY_LOCALE[locale] ?? "USD";
 }
 
 /** One action projected into the presentation shape both the feature block and rows share. */
@@ -212,6 +269,8 @@ export interface ActionRowData {
   readonly costLabel: string;
   readonly timeLabel: string;
   readonly timeIso: string;
+  /** True when the owner edited the plan before approving it (Action.versions). */
+  readonly edited: boolean;
 }
 
 export function actionRowFor(
@@ -230,10 +289,26 @@ export function actionRowFor(
     riskTone: riskTone(action.riskLevel),
     statusLabel: statusLabel(action.status),
     statusTone: statusTone(action.status),
-    costLabel: formatActionCost(action.costCents, locale),
+    costLabel: formatActionCost(
+      action.costCents,
+      locale,
+      actionCurrency(action, locale),
+    ),
     timeLabel: formatActionDateTime(timeIso, locale, timeZone),
     timeIso,
+    edited: isEdited(action),
   };
+}
+
+/** A second version exists only when the owner changed the plan before approving (FEAT-008). */
+export function isEdited(action: ActionRecord): boolean {
+  return Array.isArray(action.versions) && action.versions.length > 1;
+}
+
+export function versionLabel(version: ActionVersion): string {
+  return version.source === "approved"
+    ? actionDetailCopy.versions.approved
+    : actionDetailCopy.versions.proposed;
 }
 
 export function approvalStatusLabel(status: Approval["status"]): string {

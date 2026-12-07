@@ -34,6 +34,7 @@ import { ActionDetailView } from "../../app/(owner)/activity/[actionId]/action-d
 import { actionRecord, approvalRecord } from "./activity-fixtures";
 
 const onUndo = vi.fn();
+const onAuthenticate = vi.fn();
 
 function renderDetail(
   overrides: Partial<ComponentProps<typeof ActionDetailView>> = {},
@@ -46,6 +47,7 @@ function renderDetail(
       locale="en-US"
       timeZone="Etc/UTC"
       onUndo={onUndo}
+      onAuthenticate={onAuthenticate}
       {...overrides}
     />,
   );
@@ -85,9 +87,11 @@ describe("ActionDetailView (Screen 16)", () => {
     expect(
       screen.queryByRole("button", { name: "Undo this action" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("This action cannot be undone here.")).toBeInTheDocument();
     expect(
-      screen.getByText(/does not allow this change to be reversed/),
+      screen.getByText("Stripe will not refund this payment."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ask The Corner Table for a refund/),
     ).toBeInTheDocument();
   });
 
@@ -127,7 +131,7 @@ describe("ActionDetailView (Screen 16)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo this action" }));
 
     expect(
-      await screen.findByText("This action has been undone."),
+      await screen.findByText("This purchase has been refunded in full."),
     ).toBeInTheDocument();
     expect(refresh).toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledWith("action_undone", {

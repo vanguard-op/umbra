@@ -24,6 +24,8 @@ export interface UndoControlProps {
   readonly category: ActionRecord["category"];
   readonly status: string;
   readonly reversible: boolean;
+  /** The merchant a purchase paid; named in the manual path when Stripe will not refund. */
+  readonly merchant?: string;
   readonly onUndo: (input: UndoActionInput) => Promise<UndoActionResult>;
 }
 
@@ -58,6 +60,7 @@ export function UndoControl({
   category,
   status,
   reversible,
+  merchant,
   onUndo,
 }: UndoControlProps) {
   const router = useRouter();
@@ -69,6 +72,7 @@ export function UndoControl({
 
   const alreadyUndone = undone || status === "undone";
   const executed = status === "executed";
+  const purchase = category === "purchase";
 
   async function undo(): Promise<void> {
     if (pending) return;
@@ -93,8 +97,21 @@ export function UndoControl({
       </h2>
 
       {alreadyUndone ? (
-        <Alert tone="success" title={actionDetailCopy.undo.undoneTitle}>
-          {actionDetailCopy.undo.undoneBody}
+        <Alert
+          tone="success"
+          title={
+            purchase
+              ? actionDetailCopy.undo.purchaseRefundedTitle
+              : actionDetailCopy.undo.undoneTitle
+          }
+        >
+          {purchase
+            ? actionDetailCopy.undo.purchaseRefundedBody
+            : actionDetailCopy.undo.undoneBody}
+        </Alert>
+      ) : status === "authenticating" ? (
+        <Alert tone="info" title={actionDetailCopy.undo.authenticatingTitle}>
+          {actionDetailCopy.undo.authenticatingBody}
         </Alert>
       ) : status === "denied" ? (
         <Alert tone="info" title={actionDetailCopy.undo.deniedTitle}>
@@ -102,13 +119,21 @@ export function UndoControl({
         </Alert>
       ) : executed && reversible ? (
         <>
-          <p className="text-body text-text-secondary">{actionDetailCopy.undo.body}</p>
+          <p className="text-body text-text-secondary">
+            {purchase
+              ? actionDetailCopy.undo.purchaseBody
+              : actionDetailCopy.undo.body}
+          </p>
 
           {failure === null ? null : (
             <Alert tone="error" title={actionDetailCopy.undo.failureTitle}>
               <div className="flex flex-col gap-1">
                 <p>{failureMessage(failure)}</p>
-                <p>{actionDetailCopy.undo.failureBody}</p>
+                <p>
+                  {purchase
+                    ? actionDetailCopy.undo.purchaseFailureBody
+                    : actionDetailCopy.undo.failureBody}
+                </p>
               </div>
             </Alert>
           )}
@@ -132,8 +157,17 @@ export function UndoControl({
           </div>
         </>
       ) : executed ? (
-        <Alert tone="warning" title={actionDetailCopy.undo.notReversibleTitle}>
-          {actionDetailCopy.undo.notReversibleBody}
+        <Alert
+          tone="warning"
+          title={
+            purchase
+              ? actionDetailCopy.undo.notReversiblePurchaseTitle
+              : actionDetailCopy.undo.notReversibleTitle
+          }
+        >
+          {purchase
+            ? actionDetailCopy.undo.notReversiblePurchaseBody(merchant)
+            : actionDetailCopy.undo.notReversibleBody}
         </Alert>
       ) : (
         <div className="flex flex-col gap-1">

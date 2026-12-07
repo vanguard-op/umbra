@@ -121,10 +121,33 @@ const APPROVAL: ApprovalListItem = {
     category: "scheduling",
     targetService: "calendar",
     description: "Reserve the corner table for four.",
+    parameters: {
+      title: "Dinner at the Corner Table",
+      startsAt: AT,
+      endsAt: "2026-12-06T12:00:00.000Z",
+      participants: ["ravi@example.com"],
+      location: "The Corner Table",
+    },
     riskLevel: "medium",
     status: "proposed",
     reversible: false,
     costCents: 0,
+    versions: [
+      {
+        versionNumber: 1,
+        source: "proposed",
+        description: "Reserve the corner table for four.",
+        parameters: {
+          title: "Dinner at the Corner Table",
+          startsAt: AT,
+          endsAt: "2026-12-06T12:00:00.000Z",
+          participants: ["ravi@example.com"],
+          location: "The Corner Table",
+        },
+        costCents: 0,
+        createdAt: AT,
+      },
+    ],
     createdAt: AT,
   },
 };

@@ -70,10 +70,29 @@ export function approvalItem(
       category: "purchase",
       targetService: "email",
       description,
+      parameters: {
+        merchant: "The Corner Table",
+        amountCents: 1_200,
+        currency: "USD",
+      },
       riskLevel: "medium",
       status: "proposed",
       reversible: false,
       costCents: 1_200,
+      versions: [
+        {
+          versionNumber: 1,
+          source: "proposed",
+          description,
+          parameters: {
+            merchant: "The Corner Table",
+            amountCents: 1_200,
+            currency: "USD",
+          },
+          costCents: 1_200,
+          createdAt: "2026-12-05T08:00:00.000Z",
+        },
+      ],
       createdAt: "2026-12-05T08:00:00.000Z",
     },
   };

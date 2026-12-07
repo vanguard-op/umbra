@@ -122,10 +122,29 @@ function approval(expiresAt = "2026-12-06T12:00:00.000Z"): ApprovalListItem {
       category: "purchase",
       targetService: "none",
       description: "Reserve the corner table for four.",
+      parameters: {
+        merchant: "The Corner Table",
+        amountCents: 1_200,
+        currency: "USD",
+      },
       riskLevel: "medium",
       status: "proposed",
       reversible: false,
       costCents: 1_200,
+      versions: [
+        {
+          versionNumber: 1,
+          source: "proposed",
+          description: "Reserve the corner table for four.",
+          parameters: {
+            merchant: "The Corner Table",
+            amountCents: 1_200,
+            currency: "USD",
+          },
+          costCents: 1_200,
+          createdAt: AT,
+        },
+      ],
       createdAt: AT,
     },
   };
