@@ -73,6 +73,7 @@ function LatestAction({ action }: { readonly action: ActionRowData }) {
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Badge tone={action.riskTone}>{action.riskLabel}</Badge>
+        {action.edited ? <Badge tone="accent">{actionLogCopy.edited}</Badge> : null}
         <span className="text-caption text-text-secondary">{action.categoryLabel}</span>
         <span className="text-caption text-text-secondary">{action.serviceLabel}</span>
         <span className="font-mono text-caption text-text-primary">{action.costLabel}</span>
@@ -99,6 +100,9 @@ function ActionRow({ action }: { readonly action: ActionRowData }) {
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={action.statusTone}>{action.statusLabel}</Badge>
             <span className="text-caption text-text-secondary">{action.categoryLabel}</span>
+            {action.edited ? (
+              <Badge tone="accent">{actionLogCopy.edited}</Badge>
+            ) : null}
           </div>
           <p className="line-clamp-2 text-body text-text-primary">{action.description}</p>
           <p className="flex flex-wrap gap-x-2 font-mono text-caption text-text-secondary">

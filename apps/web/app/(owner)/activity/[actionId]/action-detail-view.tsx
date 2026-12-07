@@ -15,6 +15,8 @@ import {
   categoryLabel,
   formatActionCost,
   formatActionDateTime,
+  formatMoney,
+  isPurchaseParameters,
   riskLabel,
   riskTone,
   serviceLabel,
@@ -23,9 +25,18 @@ import {
   statusTone,
   type ActionRecord,
   type Approval,
+  type PurchaseParameters,
 } from "../format";
+import { ActionParametersView } from "./action-parameters";
+import { AuthenticationControl } from "./authentication-control";
 import { UndoControl } from "./undo-control";
-import type { UndoActionInput, UndoActionResult } from "./actions";
+import { VersionHistory } from "./version-history";
+import type {
+  AuthenticationActionInput,
+  AuthenticationActionResult,
+  UndoActionInput,
+  UndoActionResult,
+} from "./actions";
 
 export interface ActionDetailViewProps {
   readonly action: ActionRecord;
@@ -34,6 +45,9 @@ export interface ActionDetailViewProps {
   readonly locale: string;
   readonly timeZone: string;
   readonly onUndo: (input: UndoActionInput) => Promise<UndoActionResult>;
+  readonly onAuthenticate: (
+    input: AuthenticationActionInput,
+  ) => Promise<AuthenticationActionResult>;
 }
 
 function SummaryRow({
@@ -110,9 +124,18 @@ function ApprovalHistory({
   );
 }
 
+function purchaseOf(action: ActionRecord): PurchaseParameters | null {
+  return isPurchaseParameters(action.parameters) ? action.parameters : null;
+}
+
 /**
- * Screen 16, Action Detail. The result and the undo control own the screen; the policy decision
- * and its history read as supporting context beneath them (Screen 16 → Visual Focus).
+ * Screen 16, Action Detail. The result and the undo control own the screen; the category
+ * parameters, the durable version history, and the policy decision read as supporting context
+ * beneath them (Screen 16 → Visual Focus).
+ *
+ * A purchase carries its own states: the Stripe-hosted authentication handoff while it is
+ * authenticating, a completion failure that names a decline or an abandoned challenge, and the
+ * full refund or the manual merchant-and-issuer path when the owner reverses it (FEAT-006).
  */
 export function ActionDetailView({
   action,
@@ -121,6 +144,7 @@ export function ActionDetailView({
   locale,
   timeZone,
   onUndo,
+  onAuthenticate,
 }: ActionDetailViewProps) {
   const ordered = sortApprovals(approvals);
   const createdLabel = formatActionDateTime(action.createdAt, locale, timeZone);
@@ -128,6 +152,14 @@ export function ActionDetailView({
     action.executedAt === undefined
       ? actionDetailCopy.summary.notExecuted
       : formatActionDateTime(action.executedAt, locale, timeZone);
+
+  const purchase = purchaseOf(action);
+  const authenticating = action.status === "authenticating" && purchase !== null;
+  const failedPurchase = action.status === "failed" && purchase !== null;
+  const costLabel =
+    purchase === null
+      ? formatActionCost(action.costCents, locale)
+      : formatMoney(purchase.amountCents, purchase.currency, locale);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
@@ -157,6 +189,36 @@ export function ActionDetailView({
           {action.description}
         </h2>
 
+        {authenticating ? (
+          <AuthenticationControl
+            actionId={action.id}
+            merchant={purchase.merchant}
+            amountLabel={costLabel}
+            onContinue={onAuthenticate}
+          />
+        ) : null}
+
+        {failedPurchase ? (
+          <Alert tone="error" title={actionDetailCopy.summary.failedPurchase.title}>
+            {action.failureReason ?? actionDetailCopy.summary.failedPurchase.fallback}
+          </Alert>
+        ) : null}
+
+        <section aria-labelledby="action-parameters-heading" className="flex flex-col gap-3">
+          <h3
+            id="action-parameters-heading"
+            className="text-label text-text-secondary"
+          >
+            {actionDetailCopy.summary.detailsHeading}
+          </h3>
+          <ActionParametersView
+            parameters={action.parameters}
+            locale={locale}
+            timeZone={timeZone}
+            omitAmount
+          />
+        </section>
+
         <dl className="grid grid-cols-1 gap-4 phablet:grid-cols-2 desktop:grid-cols-3">
           <SummaryRow label={actionDetailCopy.summary.category}>
             {categoryLabel(action.category)}
@@ -165,9 +227,17 @@ export function ActionDetailView({
             {serviceLabel(action.targetService)}
           </SummaryRow>
           <SummaryRow label={actionDetailCopy.summary.cost}>
-            <span className="font-mono">
-              {formatActionCost(action.costCents, locale)}
-            </span>
+            {failedPurchase ? (
+              <span className="text-text-secondary">
+                {actionDetailCopy.summary.notCharged}
+              </span>
+            ) : authenticating ? (
+              <span className="text-text-secondary">
+                {actionDetailCopy.summary.notChargedYet}
+              </span>
+            ) : (
+              <span className="font-mono">{costLabel}</span>
+            )}
           </SummaryRow>
           <SummaryRow label={actionDetailCopy.summary.created}>
             {createdLabel}
@@ -196,7 +266,14 @@ export function ActionDetailView({
         category={action.category}
         status={action.status}
         reversible={action.reversible}
+        {...(purchase === null ? {} : { merchant: purchase.merchant })}
         onUndo={onUndo}
+      />
+
+      <VersionHistory
+        versions={action.versions}
+        locale={locale}
+        timeZone={timeZone}
       />
 
       <Card as="section" tone="secondary" className="flex flex-col gap-4">

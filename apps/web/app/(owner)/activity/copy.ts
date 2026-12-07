@@ -35,6 +35,7 @@ export const actionLogCopy = {
   status: {
     proposed: "Pending",
     approved: "Approved",
+    authenticating: "Authenticating",
     denied: "Denied",
     executed: "Executed",
     failed: "Failed",
@@ -59,6 +60,7 @@ export const actionLogCopy = {
     none: "No service",
   },
   noCost: "No cost",
+  edited: "Edited",
   empty: {
     title: "No action has been recorded yet.",
     body: "When your shadow proposes or completes something, it shows up here.",
@@ -92,6 +94,7 @@ export const actionDetailCopy = {
   back: "Back to action log",
   summary: {
     heading: "What happened",
+    detailsHeading: "Action details",
     category: "Action",
     service: "Service",
     risk: "Risk",
@@ -101,20 +104,84 @@ export const actionDetailCopy = {
     created: "Proposed",
     reference: "External reference",
     referenceNone: "No external reference was recorded.",
+    notCharged: "Nothing was charged",
+    notChargedYet: "Not yet charged",
+    pendingCharge: "Pending charge",
+    pendingNote:
+      "Nothing is charged until Stripe confirms the payment. If the step is abandoned or expires, the action ends with no charge.",
+    authenticate: {
+      heading: "Finish this payment",
+      body: "Your card issuer asked Stripe to confirm this payment with strong customer authentication.",
+      action: "Continue authentication",
+      submitting: "Opening Stripe",
+      offline: "Authentication waits until you reconnect.",
+      failureTitle: "Stripe could not open the authentication step.",
+      failure: {
+        signedOut: "Your session ended. Sign in again to finish this payment.",
+        conflict: "This payment no longer needs authentication. Reload to see its current state.",
+        forbidden:
+          "Your Stripe connection is unavailable. Reconnect Stripe in Connections to finish this payment.",
+        notFound: "This action is no longer available.",
+        rateLimited: "That was too fast. Wait a moment and try again.",
+        offline: "The connection dropped. The authentication step was not opened.",
+        generic: "Something went wrong. Try again.",
+      },
+    },
+    failedPurchase: {
+      title: "This purchase did not complete.",
+      fallback:
+        "Stripe declined the card, or the authentication step was abandoned or expired.",
+    },
+  },
+  parameters: {
+    recipient: "Recipient",
+    subject: "Subject",
+    message: "Message",
+    event: "Event",
+    startsAt: "Starts",
+    endsAt: "Ends",
+    participants: "Invited",
+    location: "Location",
+    merchant: "Merchant",
+    amount: "Amount",
+    dataDescription: "Data shared",
+    purpose: "Purpose",
+  },
+  versions: {
+    heading: "Version history",
+    body: "You changed this action before approving it. The approved version is the one the shadow carried out.",
+    proposed: "Proposed",
+    approved: "Approved",
+    time: "Recorded",
   },
   undo: {
     heading: "Undo",
     body: "Undoing reverses the change at the connected service and records the action as undone.",
+    purchaseBody:
+      "Undoing refunds the full amount to the original payment method through Stripe.",
     action: "Undo this action",
     submitting: "Undoing",
     undoneTitle: "This action has been undone.",
     undoneBody: "The change was reversed at the connected service.",
+    purchaseRefundedTitle: "This purchase has been refunded in full.",
+    purchaseRefundedBody:
+      "Stripe returned the full amount to the original payment method.",
     failureTitle: "The action could not be undone.",
     failureBody:
       "The action is still recorded as executed. Try again, or reverse it at the connected service.",
+    purchaseFailureBody:
+      "The purchase is still recorded as executed. Try again, or ask the merchant about a refund.",
     notReversibleTitle: "This action cannot be undone here.",
     notReversibleBody:
       "The connected service does not allow this change to be reversed. Open the service to correct it manually.",
+    notReversiblePurchaseTitle: "Stripe will not refund this payment.",
+    notReversiblePurchaseBody: (merchant?: string) =>
+      merchant === undefined || merchant.length === 0
+        ? "Ask the merchant for a refund, or contact your card issuer about the payment. Umbra cannot reverse it here."
+        : `Ask ${merchant} for a refund, or contact your card issuer about the payment. Umbra cannot reverse it here.`,
+    authenticatingTitle: "The charge is waiting on authentication.",
+    authenticatingBody:
+      "There is nothing to undo until Stripe confirms the payment.",
     notExecutedTitle: "There is nothing to undo.",
     notExecutedBody: "Undo is only available after an action runs.",
     deniedTitle: "This action was denied.",
