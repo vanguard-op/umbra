@@ -72,7 +72,7 @@
         "resolved",
         "dismissed"
       ],
-      "description": "Case state."
+      "description": "Case state: open until a reviewer triages it, triaged while under review, resolved when the review took action, or dismissed when it found no violation."
     },
     "createdAt": {
       "type": "string",
