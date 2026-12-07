@@ -9,7 +9,9 @@
 # This is deliberately NOT a required check yet: it becomes required only after
 # it has passed twice (issue #325). Until then it reports without blocking a
 # merge, because simulator availability and Xcode updates can fail for reasons
-# outside a pull request.
+# outside a pull request. To keep that true once it is required, a host that
+# cannot provide the simulator platform or boot a device reports what was
+# missing instead of failing the check (issue #363).
 name: iOS simulator sweep
 
 on:
@@ -79,20 +81,106 @@ jobs:
           xcodebuild -version
       # The macOS 26 image ships newer simulator runtimes but not the iOS 26.1
       # platform that the pinned Xcode 26.1 compiles storyboards against, so
-      # xcodebuild reports "iOS 26.1 Platform Not Installed". Fetch it; when it
-      # is already present, the command is a no-op.
-      - name: Install the Xcode's iOS simulator platform
-        run: sudo xcodebuild -downloadPlatform iOS
+      # xcodebuild reports "iOS 26.1 Platform Not Installed". Resolve it before
+      # anything else: skip the download when a runtime matching the selected
+      # Xcode's simulator SDK is already installed, retry a flaky download a
+      # bounded number of times, and always print what was installed. A host
+      # that cannot provide the platform is reported, never treated as a
+      # product failure (issue #363).
+      - name: Ensure the Xcode's iOS simulator platform
+        id: platform
+        continue-on-error: true
+        env:
+          # One download attempt plus at most two retries, with a bounded wait
+          # between them.
+          INSTALL_ATTEMPTS: "3"
+          RETRY_WAIT_SECONDS: "30"
+        run: |
+          set -euo pipefail
+
+          sdk_version="$(xcodebuild -showsdks 2>/dev/null \
+            | awk '/-sdk iphonesimulator/ { sub(/.*-sdk iphonesimulator/, ""); print; exit }' \
+            || true)"
+          echo "Xcode ${XCODE_VERSION} simulator SDK: ${sdk_version:-unknown}"
+          # Reads as "iOS 26.1" with a probed SDK, or "iOS" without one.
+          platform_label="iOS${sdk_version:+ ${sdk_version}}"
+
+          # The iOS runtime versions simctl reports as available. An unavailable
+          # runtime ends with "(unavailable, ...)", so the marker is exact.
+          installed_ios_runtimes() {
+            xcrun simctl list runtimes 2>/dev/null \
+              | awk '$1 == "iOS" && /\(available\)$/ { print $2 }' \
+              || true
+          }
+
+          # A runtime satisfies the sweep when an available iOS runtime matches
+          # the SDK version; with no SDK version to match against, any available
+          # iOS runtime is enough.
+          has_runtime() {
+            available="$(installed_ios_runtimes)"
+            if [ -z "${available}" ]; then
+              return 1
+            fi
+            if [ -z "${sdk_version}" ]; then
+              return 0
+            fi
+            printf '%s\n' "${available}" \
+              | grep -qE "^${sdk_version}([.]|$)"
+          }
+
+          if has_runtime; then
+            echo "The ${platform_label} simulator runtime is already installed; skipping the download."
+            ready=true
+          else
+            echo "No ${platform_label} simulator runtime installed; downloading the platform."
+            ready=false
+            for attempt in $(seq 1 "${INSTALL_ATTEMPTS}"); do
+              if sudo xcodebuild -downloadPlatform iOS; then
+                ready=true
+                break
+              fi
+              if [ "${attempt}" -lt "${INSTALL_ATTEMPTS}" ]; then
+                echo "::warning::The ${platform_label} platform download failed (attempt ${attempt}/${INSTALL_ATTEMPTS}); retrying in ${RETRY_WAIT_SECONDS}s."
+                sleep "${RETRY_WAIT_SECONDS}"
+              else
+                echo "::warning::The ${platform_label} platform download failed on the last attempt (${attempt}/${INSTALL_ATTEMPTS})."
+              fi
+            done
+          fi
+
+          if [ "${ready}" = "true" ] && ! has_runtime; then
+            echo "::warning::The platform download reported success but no ${platform_label} runtime is available."
+            ready=false
+          fi
+
+          echo "Installed simulator runtimes:"
+          xcrun simctl list runtimes 2>&1 || true
+
+          if [ "${ready}" = "true" ]; then
+            echo "ready=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::warning::This runner has no usable ${platform_label} simulator runtime, so the sweep is skipped. That is host trouble, not a product failure (issue #363); re-run the workflow."
+            echo "ready=false" >> "${GITHUB_OUTPUT}"
+          fi
+      # Everything below needs a simulator platform, so a runner without one
+      # spends no minutes on the Flutter toolchain or the build.
       - uses: subosito/flutter-action@v2.23.0
+        if: steps.platform.outputs.ready == 'true'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
           pub-cache: true
       - name: Install dependencies
+        if: steps.platform.outputs.ready == 'true'
         run: flutter pub get
+      # A device that will not boot on the runner is host trouble like a
+      # missing platform: report it and skip the sweep rather than fail the
+      # check (issue #363).
       - name: Boot a simulator for this device class
         id: simulator
+        if: steps.platform.outputs.ready == 'true'
+        continue-on-error: true
         env:
           DEVICE_NAMES: "${{ matrix.device }}, ${{ matrix.fallbacks }}"
           DEVICE_KIND: ${{ matrix.kind }}
@@ -151,16 +239,23 @@ jobs:
           UDID="$(printf '%s\n' "${SELECTED}" | sed -n '1p')"
           SIMULATOR_NAME="$(printf '%s\n' "${SELECTED}" | sed -n '2p')"
           echo "Simulator: ${SIMULATOR_NAME} (${UDID})"
-          xcrun simctl boot "${UDID}"
+          # Anchored to #363: booting an already booted device is not an error,
+          # and bootstatus -b boots it when it is not up yet.
+          xcrun simctl boot "${UDID}" || true
           open -a Simulator || true
           xcrun simctl bootstatus "${UDID}" -b
           {
             echo "UDID=${UDID}"
             echo "SIMULATOR_NAME=${SIMULATOR_NAME}"
           } >> "${GITHUB_ENV}"
+      # From here on a failure is the product's: the host proved it can boot a
+      # simulator, so a red check means the app or the sweep is broken.
       - name: Build the simulator app without codesigning
+        if: steps.simulator.outcome == 'success'
         run: flutter build ios --simulator --no-codesign
       - name: Launch the app and run the screen sweep
+        id: sweep
+        if: steps.simulator.outcome == 'success'
         env:
           # The driver writes one PNG per declared screen, state, and theme.
           UMBRA_SWEEP_OUTPUT: ${{ github.workspace }}/apps/mobile/build/ios-sweep
@@ -169,22 +264,45 @@ jobs:
             --driver=test_driver/integration_test.dart \
             --target=integration_test/ios_sweep_test.dart \
             -d "${UDID}"
+      # Evidence runs whatever happened above, including a platform or boot
+      # failure, so a skipped sweep reports why instead of hiding the cause
+      # (issue #363). Every probe tolerates a missing toolchain.
       - name: Record the toolchain and simulator evidence
         if: always()
+        env:
+          PLATFORM_READY: ${{ steps.platform.outputs.ready }}
+          SIMULATOR_OUTCOME: ${{ steps.simulator.outcome }}
+          SWEEP_OUTCOME: ${{ steps.sweep.outcome }}
         run: |
+          set -uo pipefail
           mkdir -p build/ios-sweep
           {
-            echo "# iOS sweep environment (issue #325)"
+            echo "# iOS sweep environment (issues #325, #363)"
             echo
-            echo "Runner: ${ImageOS} ${ImageVersion}"
-            echo "Simulator: ${SIMULATOR_NAME} (${UDID})"
+            echo "Runner: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "Device class: ${{ matrix.device }} (${{ matrix.kind }})"
+            echo "Platform ready: ${PLATFORM_READY:-not reported}"
+            echo "Simulator boot: ${SIMULATOR_OUTCOME:-not run}"
+            echo "Screen sweep: ${SWEEP_OUTCOME:-not run}"
+            echo "Simulator: ${SIMULATOR_NAME:-not booted} (${UDID:-none})"
             echo
-            xcodebuild -version
+            echo "## Xcode"
+            xcodebuild -version 2>&1 || true
             echo
-            flutter --version
+            echo "## Flutter"
+            if command -v flutter > /dev/null 2>&1; then
+              flutter --version 2>&1 || true
+            else
+              echo "not installed; the sweep was skipped"
+            fi
             echo
-            xcrun simctl list devices | sed -n '/-- iOS/,/--/p'
+            echo "## Installed simulator runtimes"
+            xcrun simctl list runtimes 2>&1 || true
+            echo
+            echo "## Available simulator devices"
+            xcrun simctl list devices available 2>&1 || true
           } > build/ios-sweep/environment.txt
+          cat build/ios-sweep/environment.txt
       - name: Upload the captured screens
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -192,6 +310,37 @@ jobs:
           name: ${{ matrix.artifact }}
           path: apps/mobile/build/ios-sweep
           if-no-files-found: error
+      # A skipped sweep still has to say so where a reviewer looks: the job
+      # summary and an annotation, not a silent green tick.
+      - name: Report the sweep outcome
+        if: always()
+        env:
+          PLATFORM_READY: ${{ steps.platform.outputs.ready }}
+          SIMULATOR_OUTCOME: ${{ steps.simulator.outcome }}
+          SWEEP_OUTCOME: ${{ steps.sweep.outcome }}
+        run: |
+          set -uo pipefail
+          {
+            echo "### iOS sweep: ${{ matrix.device }} (${{ matrix.kind }})"
+            echo
+            echo "| Stage | Result |"
+            echo "| --- | --- |"
+            echo "| Simulator platform | ${PLATFORM_READY:-not reported} |"
+            echo "| Simulator boot | ${SIMULATOR_OUTCOME:-not run} |"
+            echo "| Screen sweep | ${SWEEP_OUTCOME:-not run} |"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          if [ "${PLATFORM_READY:-}" != "true" ]; then
+            echo "::warning::${{ matrix.device }} was not swept: the runner did not provide the iOS simulator platform. That is host trouble, not a product failure (issue #363); re-run the workflow."
+          elif [ "${SIMULATOR_OUTCOME:-}" != "success" ]; then
+            echo "::warning::${{ matrix.device }} was not swept: no ${{ matrix.kind }} simulator booted on the runner. That is host trouble, not a product failure (issue #363); re-run the workflow."
+          elif [ "${SWEEP_OUTCOME:-}" != "success" ]; then
+            echo "::warning::${{ matrix.device }} was swept and did not pass; the captured screens are in the ${{ matrix.artifact }} artifact."
+          fi
       - name: Shut down the simulator
         if: always()
-        run: xcrun simctl shutdown "${UDID}" || true
+        run: |
+          if [ -n "${UDID:-}" ]; then
+            xcrun simctl shutdown "${UDID}" || true
+          fi
