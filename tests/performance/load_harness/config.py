@@ -22,6 +22,19 @@ from .seed import SESSION_TTL_SECONDS
 ACTION_ACCOUNT_TARGET = 100
 """Enough owners to stay under the 30/min approval-write limit at 2x load."""
 
+DEFAULT_MAX_IN_FLIGHT = 200
+"""Operations the driver keeps open at once, one per client connection.
+
+The schedule is open-loop: an operation is due at an absolute time whatever the
+server does. A high cap lets a slow window pile hundreds of timed-out turns into
+the next second, which turns a brief stall into a connection storm the declared
+concurrency never offered. The cap is the driver's own resource, not a rate
+limit; a run that cannot issue the declared schedule still fails the issued-load
+check. 200 covers the concurrency the NFR-001 p99 budget implies at 2x
+(27.8 turns/s x 12s = 333) without holding more connections than the client
+opens by default.
+"""
+
 
 @dataclass(frozen=True)
 class HarnessConfig:
@@ -42,6 +55,7 @@ class HarnessConfig:
     poll_interval_seconds: float = 1.0
     accounts: int | None = None
     action_parameters: dict[str, Any] | None = None
+    max_in_flight: int = DEFAULT_MAX_IN_FLIGHT
 
     @property
     def require_nfr001(self) -> bool:
@@ -78,6 +92,8 @@ class HarnessConfig:
             raise ValueError("duration must be positive")
         if self.poll_interval_seconds <= 0:
             raise ValueError("poll interval must be positive")
+        if self.max_in_flight < 1:
+            raise ValueError("the in-flight cap must be at least one operation")
         if self.duration_seconds + 180 > SESSION_TTL_SECONDS:
             raise ValueError(
                 "one measured window must fit inside the access-token lifetime; "
@@ -136,6 +152,7 @@ class HarnessConfig:
             "durationSeconds": self.duration_seconds,
             "accounts": self.account_count,
             "pollIntervalSeconds": self.poll_interval_seconds,
+            "maxInFlight": self.max_in_flight,
             "scenarios": [
                 {
                     "key": workload.profile.key,

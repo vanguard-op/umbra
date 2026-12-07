@@ -40,6 +40,19 @@ SESSION_TTL_SECONDS = 1800
 """NFR-019's access-token lifetime; a run must finish inside it."""
 
 CHUNK = 500
+"""Concurrent session writes per seed batch.
+
+The pool below is sized for this fan-out: every create or revoke in a batch can
+hold its own client connection until it answers.
+"""
+
+REDIS_POOL_SIZE = CHUNK * 2
+"""Client connections the seeder opens for one batch.
+
+redis-py defaults a client pool to 100 connections, which raises
+MaxConnectionsError before a 2x seed when 500 session writes run at once. The
+seeder owns this pool and closes it after seeding; no wrapper patches it.
+"""
 
 
 @dataclass(frozen=True)
@@ -134,7 +147,11 @@ def _proposal_fields() -> set[str]:
 def _redis_client(redis_url: str) -> Any:
     import redis.asyncio as redis
 
-    return redis.from_url(redis_url, decode_responses=True)
+    return redis.from_url(
+        redis_url,
+        decode_responses=True,
+        max_connections=REDIS_POOL_SIZE,
+    )
 
 
 async def _close_redis(client: Any) -> None:

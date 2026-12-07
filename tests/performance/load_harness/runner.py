@@ -30,7 +30,7 @@ from typing import Any
 
 from .accounts import SyntheticAccount
 from .api import LoadApi, TimedResponse
-from .config import HarnessConfig, env, load_action_parameters
+from .config import DEFAULT_MAX_IN_FLIGHT, HarnessConfig, env, load_action_parameters
 from .profile import parse_scenarios
 from .report import HARNESS_VERSION, Environment, LoadReport
 from .scenarios import POLL_INTERVAL_SECONDS, run_action_scenario, run_message_scenario
@@ -128,6 +128,15 @@ def build_parser() -> argparse.ArgumentParser:
         target.add_argument(
             "--connection-token-ref", default=env("UMBRA_LOAD_CONNECTION_TOKEN_REF")
         )
+        target.add_argument(
+            "--max-in-flight",
+            type=int,
+            default=int(env("UMBRA_LOAD_MAX_IN_FLIGHT") or str(DEFAULT_MAX_IN_FLIGHT)),
+            help=(
+                "operations the driver keeps open at once, and the HTTP client's "
+                "connection ceiling; the offered schedule does not change"
+            ),
+        )
 
     plan = subparsers.add_parser("plan", help="print the resolved load plan")
     add_common(plan)
@@ -157,6 +166,7 @@ def config_from_args(args: argparse.Namespace) -> HarnessConfig:
         poll_interval_seconds=args.poll_interval,
         accounts=args.accounts,
         action_parameters=load_action_parameters(args.action_parameters),
+        max_in_flight=args.max_in_flight,
     )
 
 
@@ -217,7 +227,7 @@ async def _execute(config: HarnessConfig) -> int:
     add_api_to_path()
     from .api import HttpLoadApi
 
-    api = HttpLoadApi(config.base_url)
+    api = HttpLoadApi(config.base_url, max_connections=config.max_in_flight)
     overall_started = datetime.now(UTC)
     accounts: list[SyntheticAccount] = []
     approvals: list[SeededApproval] = []
@@ -254,6 +264,7 @@ async def _execute(config: HarnessConfig) -> int:
                     workload=workload,
                     run_id=config.run_id,
                     poll_interval=config.poll_interval_seconds,
+                    max_in_flight=config.max_in_flight,
                 )
                 results.append(result)
                 logger.info(
@@ -291,6 +302,7 @@ async def _execute(config: HarnessConfig) -> int:
                 workload=workload,
                 run_id=config.run_id,
                 poll_interval=config.poll_interval_seconds,
+                max_in_flight=config.max_in_flight,
             )
             results.append(result)
             logger.info(
