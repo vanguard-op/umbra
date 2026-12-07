@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import urllib.error
+import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -11,7 +13,9 @@ import pytest
 from evaluation_harness import opencode_bridge
 from evaluation_harness.opencode_bridge import (
     BridgeError,
+    BridgeServer,
     ModelRef,
+    OpenCodeClient,
     _completion,
     extract_json_object,
     flatten_messages,
@@ -144,3 +148,118 @@ def test_a_non_mapping_chat_body_is_rejected() -> None:
 
     with pytest.raises(BridgeError, match="message list"):
         _completion(client, payload)  # type: ignore[arg-type]
+
+
+class _FakeProcess:
+    """Stand in for the private ``opencode serve`` process."""
+
+    def __init__(self, exit_code: int | None = None) -> None:
+        self.exit_code = exit_code
+
+    def poll(self) -> int | None:
+        return self.exit_code
+
+    def terminate(self) -> None:
+        self.exit_code = 0
+
+    def wait(self, timeout: float | None = None) -> int | None:
+        del timeout
+        return self.exit_code
+
+    def kill(self) -> None:
+        self.exit_code = -9
+
+
+class _ScriptedTransport(OpenCodeClient):
+    """An OpenCode client whose private server lives and dies on cue.
+
+    ``_start`` and ``_post`` are the two seams the real client uses to reach
+    the private server. Replacing them keeps the restart path under test
+    without a CLI install or a provider call.
+    """
+
+    def __init__(self, *, exit_after_restart: bool = False) -> None:
+        super().__init__(_PIN)
+        self.starts = 0
+        self._exit_after_restart = exit_after_restart
+
+    def _start(self) -> None:
+        self.starts += 1
+        already_dead = self._exit_after_restart and self.starts > 1
+        self._process = _FakeProcess(1 if already_dead else None)  # type: ignore[assignment]
+        self._base_url = f"http://127.0.0.1:{18000 + self.starts}"
+
+    def _post(self, path: str, payload: Mapping[str, Any]) -> Mapping[str, Any]:
+        del path, payload
+        # The real transport starts the server on first use through this URL.
+        _ = self.base_url
+        if self._server_exited():
+            raise BridgeError("the OpenCode server could not be reached")
+        return {"data": {"text": "Tuesday works."}}
+
+    def exit_now(self) -> None:
+        """Simulate the private server exiting between two model calls."""
+        assert self._process is not None
+        self._process.exit_code = 1  # type: ignore[attr-defined]
+
+
+def test_the_next_call_restarts_an_exited_server_and_succeeds() -> None:
+    client = _ScriptedTransport()
+
+    assert client.generate("first") == "Tuesday works."
+    client.exit_now()
+
+    assert client.generate("second") == "Tuesday works."
+    assert client.starts == 2
+    assert client.model is _PIN
+    assert client.base_url == "http://127.0.0.1:18002"
+
+
+def test_a_healthy_call_after_a_restart_renews_the_failure_streak() -> None:
+    client = _ScriptedTransport()
+
+    client.generate("first")
+    client.exit_now()
+    client.generate("second")
+    client.exit_now()
+
+    assert client.generate("third") == "Tuesday works."
+    assert client.starts == 3
+
+
+def test_a_second_consecutive_exit_is_a_typed_unavailable_failure() -> None:
+    client = _ScriptedTransport(exit_after_restart=True)
+
+    assert client.generate("first") == "Tuesday works."
+    client.exit_now()
+
+    with pytest.raises(BridgeError, match="restart budget is exhausted"):
+        client.generate("second")
+    assert client.starts == 2
+
+
+def test_the_bridge_answers_a_spent_restart_budget_with_the_unavailable_status() -> None:
+    client = _ScriptedTransport(exit_after_restart=True)
+    client._start()
+    client.exit_now()
+    server = BridgeServer(client)
+    server.start()
+    request = urllib.request.Request(
+        f"{server.base_url}/chat/completions",
+        data=json.dumps(
+            {"model": _PIN.model, "messages": [{"role": "user", "content": "hello"}]}
+        ).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request, timeout=5)
+    finally:
+        server.close()
+
+    # 502 is the bridge failure the Model Gateway maps to model_unavailable (C-004).
+    assert error.value.code == 502
+    assert json.loads(error.value.read()) == {
+        "error": {"message": "the evaluation bridge could not answer"}
+    }
