@@ -51,4 +51,3 @@ def test_shared_redis_and_http_pools_are_sized_for_2x(settings: Settings, monkey
     # The stock redis-py default (100) is smaller than the turns a 2x window can
     # hold open, so a regression to the default fails here.
     assert settings.redis_max_connections > 100
-    assert settings.service_max_connections > 100

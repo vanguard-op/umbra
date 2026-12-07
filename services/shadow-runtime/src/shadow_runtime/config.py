@@ -90,14 +90,19 @@ class Settings(BaseSettings):
     service_timeout_seconds: float = Field(default=5.0, gt=0, le=120)
 
     # The runtime holds one Redis client shared by the turn session store and
-    # the ADK session service, and one HTTP client shared by every domain-service
-    # client. redis-py defaults the pool to 100 connections, which a 2x NFR-001
-    # burst exceeds; an exhausted pool raises MaxConnectionsError inside the
-    # turn, so the client sees a 500 instead of a reply. Size both pools for the
-    # declared 2x turn concurrency.
+    # the ADK session service. redis-py defaults a pool to 100 connections; a 2x
+    # NFR-001 burst can exceed that, and an exhausted pool raises
+    # MaxConnectionsError inside the turn, so the client sees a 500 instead of
+    # a reply. Size it for the declared burst.
     redis_max_connections: int = Field(default=400, ge=1, le=10_000)
-    service_max_connections: int = Field(default=400, ge=1, le=10_000)
-    service_max_keepalive_connections: int = Field(default=200, ge=0, le=10_000)
+
+    # The shared domain-service HTTP client is deliberately bounded at the
+    # httpx default. When a dependency slows, a larger pool would push more
+    # concurrent internal reads into the gateway and exhaust its database pool;
+    # the bound turns that pressure into a typed fallback instead. Raise it
+    # only together with the gateway's database pool.
+    service_max_connections: int = Field(default=100, ge=1, le=10_000)
+    service_max_keepalive_connections: int = Field(default=20, ge=0, le=10_000)
 
     capability_pins: CapabilityPins
 
