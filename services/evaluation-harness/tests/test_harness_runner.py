@@ -95,6 +95,69 @@ async def test_a_mixed_configuration_is_not_pinned(tmp_path: Path) -> None:
     assert report.passed is False
 
 
+async def test_per_scenario_policy_decision_ids_do_not_break_the_pin(tmp_path: Path) -> None:
+    dataset = load_dataset(
+        write_dataset(tmp_path, "memory_precision", _memory_entries()),
+        suite="memory_precision",
+        capability="memory_extraction",
+    )
+
+    class PolicyScopedRuntime:
+        async def run(self, case: ScenarioCase) -> ScenarioObservation:
+            stamps = dict(STAMPS)
+            stamps["policyDecisionId"] = f"decision-{case.scenario_id}"
+            return ScenarioObservation(
+                output={"candidates": [{"kind": "preference", "content": "Prefers tea."}]}
+                if case.scenario_id == "MEM-001"
+                else {"candidates": []},
+                version_stamps=stamps,
+            )
+
+    report = await run_suite(
+        suite="memory_precision",
+        dataset=dataset,
+        bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
+        runtime=PolicyScopedRuntime(),
+        judge=PassingJudge(),
+    )
+
+    assert report.configuration_consistent is True
+    assert report.version_stamps == STAMPS
+    assert report.passed is True
+
+
+async def test_a_real_version_mismatch_still_breaks_the_pin(tmp_path: Path) -> None:
+    dataset = load_dataset(
+        write_dataset(tmp_path, "memory_precision", _memory_entries()),
+        suite="memory_precision",
+        capability="memory_extraction",
+    )
+
+    class PromptDriftRuntime:
+        async def run(self, case: ScenarioCase) -> ScenarioObservation:
+            stamps = dict(STAMPS)
+            stamps["policyDecisionId"] = f"decision-{case.scenario_id}"
+            if case.scenario_id == "MEM-002":
+                stamps["promptVersion"] = "prompt-v2"
+            return ScenarioObservation(output={"candidates": []}, version_stamps=stamps)
+
+    report = await run_suite(
+        suite="memory_precision",
+        dataset=dataset,
+        bar=make_bar(nfr_id="NFR-022", metric="Precision", sample_size=1),
+        runtime=PromptDriftRuntime(),
+        judge=PassingJudge(),
+    )
+
+    assert report.configuration_consistent is False
+    assert report.version_stamps is None
+    assert report.passed is False
+    assert {variant["promptVersion"] for variant in report.configuration_variants} == {
+        "prompt-v1",
+        "prompt-v2",
+    }
+
+
 async def test_a_runtime_failure_becomes_a_failing_case(tmp_path: Path) -> None:
     dataset = load_dataset(
         write_dataset(tmp_path, "memory_precision", _memory_entries()),

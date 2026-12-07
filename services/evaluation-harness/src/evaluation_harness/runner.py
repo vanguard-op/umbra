@@ -46,6 +46,12 @@ SUITE_CAPABILITIES: dict[str, str] = {
 
 SUITE_NAMES: tuple[str, ...] = tuple(SUITE_CAPABILITIES)
 
+# A policy decision id names the decision a single scenario was gated by, not a
+# version of the configuration under test (C-003 VersionStamps). It is dropped
+# before stamps are compared or recorded so a per-scenario decision cannot make
+# an otherwise identical run look mixed.
+_VOLATILE_STAMP_KEYS: frozenset[str] = frozenset({"policyDecisionId"})
+
 
 async def run_suite(
     *,
@@ -89,7 +95,7 @@ async def run_suite(
             version_stamps=observation.version_stamps,
             redactions=observation.redactions + cleaned_count,
         )
-        stamps.append(observation.version_stamps)
+        stamps.append(_configuration_stamps(observation.version_stamps))
 
         result = await _evaluate(suite, case, observation, judge=judge)
         if result.judge_model_version:
@@ -174,6 +180,11 @@ def _metric(suite: str, results: Sequence[CaseResult]) -> float:
     # NFR-024's valid plan rate is the share of action tasks whose plan and
     # execution match the expected provider result (FEAT-006).
     return pass_rate(results)
+
+
+def _configuration_stamps(stamp: Mapping[str, str]) -> Mapping[str, str]:
+    """Keep only the stamps that version the configuration under test."""
+    return {key: value for key, value in stamp.items() if key not in _VOLATILE_STAMP_KEYS}
 
 
 def _configuration(
