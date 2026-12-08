@@ -1654,7 +1654,7 @@ export interface components {
             status?: components["schemas"]["properties-status"];
         };
         /**
-         * @description Friendship state.
+         * @description Friendship state; blocked when either person has blocked the other.
          * @enum {string}
          */
         "Friendship_properties-status": "pending" | "accepted" | "declined" | "revoked" | "blocked";
@@ -1670,7 +1670,7 @@ export interface components {
             /** @description References the User who received the request. */
             addresseeId: string;
             /**
-             * @description Friendship state.
+             * @description Friendship state; blocked when either person has blocked the other.
              * @enum {string}
              */
             status: "pending" | "accepted" | "declined" | "revoked" | "blocked";
@@ -1852,7 +1852,7 @@ export interface components {
         };
         /**
          * Block
-         * @description One person's block against another person.
+         * @description One person's block against another person; it covers both the blocked person and their shadow.
          */
         Block: {
             /** @description Stable identifier. */
@@ -2096,12 +2096,38 @@ export interface components {
             /** @description The hold reviewing this message, present when Message.status is held or blocked. */
             hold?: components["schemas"]["MessageHoldView"];
         };
+        /** @description Plain description of the action. */
+        description: string;
+        /**
+         * @description Action class; purchase is the only category Stripe executes.
+         * @enum {string}
+         */
+        "properties-category": "messaging" | "scheduling" | "purchase" | "data_share";
+        /** @description Expected or actual cost in the currency's minor unit; for a purchase it equals parameters.amountCents and uses parameters.currency. */
+        costCents: number;
+        /**
+         * Format: date-time
+         * @description Time the request stops being decidable, set from the rule's approval window.
+         */
+        "properties-expiresAt": string;
+        /** @description Transport-only summary of the pending Approval that makes a conversation row wait on its owner. It carries only what the row shows; no message body, recipient, subject, or shared-data description enters the list read (FEAT-007, Screen 7, C-001 revision 13). */
+        PendingDecision: {
+            approvalId: components["schemas"]["id"];
+            actionDescription: components["schemas"]["description"];
+            actionCategory: components["schemas"]["properties-category"];
+            costCents: components["schemas"]["costCents"];
+            /** @description Transport-only ISO 4217 code of a purchase amount, read from Action.parameters.currency while the action is a purchase; absent when the action costs nothing or is not a purchase. */
+            currency?: string;
+            expiresAt: components["schemas"]["properties-expiresAt"];
+        };
         ThreadListItem: {
             thread: components["schemas"]["Thread"];
             counterpart?: components["schemas"]["UserSummary"];
             lastMessage?: components["schemas"]["ThreadMessage"];
             /** @description Transport-only view flag for threads with an Approval still pending and before its expiresAt; the Thread entity does not carry it. */
             waitingForOwner: boolean;
+            /** @description The decision that makes this thread wait on its owner, present only while that Approval is pending and before its expiresAt, and null otherwise. When several approvals are pending the earliest-expiring one is projected (FEAT-007, Screen 7, C-001 revision 13). */
+            pendingDecision: components["schemas"]["PendingDecision"] | null;
         };
         ThreadPage: {
             items: components["schemas"]["ThreadListItem"][];
@@ -2166,11 +2192,6 @@ export interface components {
          * @enum {string}
          */
         "Action_properties-status": "proposed" | "approved" | "authenticating" | "executed" | "denied" | "failed" | "undone" | "cancelled";
-        /**
-         * @description Action class; purchase is the only category Stripe executes.
-         * @enum {string}
-         */
-        "properties-category": "messaging" | "scheduling" | "purchase" | "data_share";
         /** @description Payload for a messaging action. */
         MessagingParameters: {
             /** @description Email address or in-product recipient the message is sent to. Personal data. */
@@ -2217,12 +2238,8 @@ export interface components {
             /** @description Why the data is shared. */
             purpose: string;
         };
-        /** @description Plain description of the action. */
-        description: string;
         /** @description The payload shape its category selects. */
         ActionParameters: components["schemas"]["MessagingParameters"] | components["schemas"]["SchedulingParameters"] | components["schemas"]["PurchaseParameters"] | components["schemas"]["DataShareParameters"];
-        /** @description Expected or actual cost in the currency's minor unit; for a purchase it equals parameters.amountCents and uses parameters.currency. */
-        costCents: number;
         /** @description One immutable snapshot of an action's plan. */
         ActionVersion: {
             /** @description Position in the action's history, starting at 1 for the proposed version. */
@@ -2562,7 +2579,7 @@ export interface components {
             expiresAt: string;
         };
         /**
-         * @description Case state.
+         * @description Case state: open until a reviewer triages it, triaged while under review, resolved when the review took action, or dismissed when it found no violation.
          * @enum {string}
          */
         "Report_properties-status": "open" | "triaged" | "resolved" | "dismissed";
@@ -2596,7 +2613,7 @@ export interface components {
             /** @description Reporter description, or the hold reason when the safety check opened the case. Sensitive personal data. */
             detail: string;
             /**
-             * @description Case state.
+             * @description Case state: open until a reviewer triages it, triaged while under review, resolved when the review took action, or dismissed when it found no violation.
              * @enum {string}
              */
             status: "open" | "triaged" | "resolved" | "dismissed";

@@ -33,7 +33,10 @@ import {
   type HomeDigestView,
 } from "../../app/(owner)/home/home-view";
 import { ConversationsView } from "../../app/(owner)/home/conversations-view";
-import type { ThreadRowData } from "../../app/(owner)/home/thread-row";
+import type {
+  ThreadRowData,
+  ThreadRowDecision,
+} from "../../app/(owner)/home/thread-row";
 
 function digest(overrides: Partial<HomeDigestView> = {}): HomeDigestView {
   return {
@@ -61,17 +64,21 @@ const decision: HomeDecisionView = {
 };
 
 function row(id: string, options: Partial<ThreadRowData> = {}): ThreadRowData {
+  const waiting = options.waiting ?? false;
+  const name = options.name ?? "Mira Chen";
+  const statusLabel = options.statusLabel ?? (waiting ? "Waiting on you" : "In progress");
   return {
     href: `/threads/${id}`,
-    name: options.name ?? "Mira Chen",
+    name,
     preview: options.preview ?? "Saturday at ten works for both of us.",
     timeLabel: options.timeLabel ?? "2 hours ago",
     timeIso: "2026-12-05T10:00:00.000Z",
     status: options.status ?? "active",
-    statusLabel: options.statusLabel ?? "In progress",
-    statusTone: options.statusTone ?? null,
-    waiting: options.waiting ?? false,
-    ariaLabel: options.ariaLabel ?? "Open conversation with Mira Chen. In progress.",
+    statusLabel,
+    statusTone: options.statusTone ?? (waiting ? "accent" : null),
+    waiting,
+    decision: options.decision ?? null,
+    ariaLabel: options.ariaLabel ?? `Open conversation with ${name}. ${statusLabel}.`,
   };
 }
 
@@ -196,6 +203,13 @@ describe("HomeView (Screen 6)", () => {
   });
 });
 
+const purchaseDecision: ThreadRowDecision = {
+  description: "Book the corner table for four on Saturday.",
+  categoryLabel: "Purchase",
+  costLabel: "$12.00",
+  expiresLabel: "Expires in 22 hours",
+};
+
 describe("ConversationsView (Screen 7)", () => {
   const rows = [
     row("waiting", {
@@ -203,6 +217,7 @@ describe("ConversationsView (Screen 7)", () => {
       waiting: true,
       statusTone: "accent",
       statusLabel: "Waiting on you",
+      decision: purchaseDecision,
     }),
     row("quiet", { name: "Mira Chen" }),
     row("closed", {
@@ -252,5 +267,93 @@ describe("ConversationsView (Screen 7)", () => {
       "href",
       "/friends",
     );
+  });
+});
+
+describe("Thread row pending decision (Screen 7)", () => {
+  it("leads a waiting row with the purchase decision, then the latest message", () => {
+    render(
+      <ConversationsView
+        rows={[
+          row("waiting", {
+            name: "Ravi Menon",
+            waiting: true,
+            decision: purchaseDecision,
+          }),
+        ]}
+        loadError={false}
+      />,
+    );
+
+    const link = screen.getByRole("link", { name: /Ravi Menon/ });
+    expect(link).toHaveAttribute("href", "/threads/waiting");
+    expect(link).toHaveTextContent(
+      /Book the corner table for four on Saturday\..*Purchase.*\$12\.00.*Expires in 22 hours.*Saturday at ten works for both of us\./,
+    );
+    expect(screen.getByText("Waiting on you")).toBeInTheDocument();
+    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+  });
+
+  it("shows a scheduling decision with its expiry and no cost when the action has none", () => {
+    render(
+      <ConversationsView
+        rows={[
+          row("scheduling", {
+            name: "Mira Chen",
+            waiting: true,
+            decision: {
+              description: "Move the dentist appointment to Thursday.",
+              categoryLabel: "Scheduling",
+              costLabel: null,
+              expiresLabel: "Expires in 6 hours",
+            },
+          }),
+        ]}
+        loadError={false}
+      />,
+    );
+
+    expect(screen.getByText("Scheduling")).toBeInTheDocument();
+    expect(screen.getByText("Expires in 6 hours")).toBeInTheDocument();
+    expect(screen.queryByText("No cost")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Move the dentist appointment to Thursday."),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to the latest message and time when no approval is pending", () => {
+    render(<ConversationsView rows={[row("lapsed")]} loadError={false} />);
+
+    expect(screen.queryByText("Waiting on you")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Saturday at ten works for both of us."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+  });
+
+  it("truncates a long decision without breaking the row link or its timestamp", () => {
+    const description =
+      "Book the corner table for four on Saturday and ask them to hold the quiet table by the window until everyone arrives.";
+
+    render(
+      <ConversationsView
+        rows={[
+          row("waiting", {
+            name: "Ravi Menon",
+            waiting: true,
+            decision: { ...purchaseDecision, description },
+          }),
+        ]}
+        loadError={false}
+      />,
+    );
+
+    expect(screen.getByText(description)).toHaveClass("line-clamp-2");
+    expect(screen.getByRole("link", { name: /Ravi Menon/ })).toHaveAttribute(
+      "href",
+      "/threads/waiting",
+    );
+    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+    expect(screen.getByText("Expires in 22 hours")).toBeInTheDocument();
   });
 });

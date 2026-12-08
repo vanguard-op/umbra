@@ -3,6 +3,17 @@ import Link from "next/link";
 import { Badge, type BadgeTone } from "../../../components/primitives";
 import { cx } from "../../../lib/cn";
 
+/**
+ * The pending approval summary a waiting row leads with (Screen 7 → Thread row, Waiting).
+ * The contract sends only these fields; the message preview stays the row's second line.
+ */
+export interface ThreadRowDecision {
+  readonly description: string;
+  readonly categoryLabel: string;
+  readonly costLabel: string | null;
+  readonly expiresLabel: string | null;
+}
+
 export interface ThreadRowData {
   readonly href: string;
   readonly name: string;
@@ -13,6 +24,7 @@ export interface ThreadRowData {
   readonly statusLabel: string;
   readonly statusTone: BadgeTone | null;
   readonly waiting: boolean;
+  readonly decision: ThreadRowDecision | null;
   readonly ariaLabel: string;
 }
 
@@ -24,8 +36,9 @@ export interface ThreadRowProps {
  * One conversation row, shared by Home's active list and Conversations (Screens 6 and 7).
  *
  * The row with the clearest next action is the focus on Conversations, so a waiting row carries
- * the accent rule and its status in words; every row keeps the timestamp even when the preview
- * truncates (Screen 7 → Thread row, long text).
+ * the accent rule and its status in words, and names the pending decision before the latest
+ * message. Every row keeps the timestamp even when the preview or the decision truncates
+ * (Screen 7 → Thread row, Long text).
  */
 export function ThreadRow({ row }: ThreadRowProps) {
   return (
@@ -45,14 +58,25 @@ export function ThreadRow({ row }: ThreadRowProps) {
               <Badge tone={row.statusTone}>{row.statusLabel}</Badge>
             )}
           </div>
-          <p
-            className={cx(
-              "line-clamp-2 text-body",
-              row.waiting ? "text-text-primary" : "text-text-secondary",
-            )}
-          >
-            {row.preview}
-          </p>
+
+          {row.decision === null ? null : (
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="line-clamp-2 text-body text-text-primary">
+                {row.decision.description}
+              </p>
+              <p className="flex min-w-0 flex-wrap items-center gap-x-3 font-mono text-caption text-text-secondary">
+                <span>{row.decision.categoryLabel}</span>
+                {row.decision.costLabel === null ? null : (
+                  <span className="text-text-primary">{row.decision.costLabel}</span>
+                )}
+                {row.decision.expiresLabel === null ? null : (
+                  <span>{row.decision.expiresLabel}</span>
+                )}
+              </p>
+            </div>
+          )}
+
+          <p className="line-clamp-2 text-body text-text-secondary">{row.preview}</p>
         </div>
 
         <time

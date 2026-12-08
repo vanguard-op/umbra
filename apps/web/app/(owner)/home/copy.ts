@@ -77,7 +77,10 @@ export const homeCopy = {
     unknownTime: "No activity yet",
     open: (name: string, action: string) =>
       `Open conversation with ${name}. ${action}.`,
+    openDecision: (name: string, action: string, decision: string) =>
+      `Open conversation with ${name}. ${action}. ${decision}`,
     openFallback: (action: string) => `Open conversation. ${action}.`,
+    expires: (when: string) => `Expires ${when}`,
     status: {
       waiting: "Waiting on you",
       paused: "Paused",
@@ -141,7 +144,10 @@ export const conversationsCopy = {
     unknownTime: "No activity yet",
     open: (name: string, action: string) =>
       `Open conversation with ${name}. ${action}.`,
+    openDecision: (name: string, action: string, decision: string) =>
+      `Open conversation with ${name}. ${action}. ${decision}`,
     openFallback: (action: string) => `Open conversation. ${action}.`,
+    expires: (when: string) => `Expires ${when}`,
     status: {
       waiting: "Waiting on you",
       paused: "Paused",
