@@ -14,9 +14,12 @@ import '../controllers/settings_controller.dart';
 import '../data/settings_format.dart';
 import '../data/settings_models.dart';
 import 'widgets/device_section.dart';
+import 'widgets/hour_picker.dart';
+import 'widgets/locale_picker.dart';
 import 'widgets/notification_section.dart';
 import 'widgets/privacy_sheet.dart';
 import 'widgets/reports_section.dart';
+import 'widgets/settings_value_field.dart';
 import 'widgets/time_zone_picker.dart';
 
 /// Screen 18: the owner profile, the notification choice, the registered
@@ -34,6 +37,12 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _localeController = TextEditingController();
+  final _timeZoneController = TextEditingController();
+  final _digestHourController = TextEditingController(
+    text: formatDigestHour(9),
+  );
   final _quietStartController = TextEditingController();
   final _quietEndController = TextEditingController();
 
@@ -60,12 +69,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _emailController.dispose();
+    _localeController.dispose();
+    _timeZoneController.dispose();
+    _digestHourController.dispose();
     _quietStartController.dispose();
     _quietEndController.dispose();
     super.dispose();
   }
 
-  void _seedIfNeeded(SettingsData data) {
+  void _seedIfNeeded(SettingsData data, AppLocalizations l10n) {
     final user = data.user;
     if (user == null) {
       return;
@@ -76,8 +89,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _seeded = true;
     _seededUserId = user.id;
     _nameController.text = user.displayName;
+    _emailController.text = user.email;
     _locale = user.locale;
     _timeZone = user.timeZone;
+    _localeController.text = _localeLabel(l10n, user.locale);
+    _timeZoneController.text = _zoneLabelFrom(l10n, user.timeZone);
   }
 
   void _seedNotificationIfNeeded(SettingsData data) {
@@ -92,6 +108,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _notificationSeeded = true;
     _seededNotification = preference;
     _digestHour = preference.digestHour;
+    _digestHourController.text = formatDigestHour(preference.digestHour);
     _channels = preference.channels;
     _quietStartController.text = preference.quietStart ?? '';
     _quietEndController.text = preference.quietEnd ?? '';
@@ -194,6 +211,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
     setState(() {
       _timeZone = selected;
+      _timeZoneController.text = _zoneLabelFrom(
+        AppLocalizations.of(context),
+        selected,
+      );
+      _markDirty();
+    });
+  }
+
+  Future<void> _pickDigestHour() async {
+    final selected = await HourPicker.show(context, current: _digestHour);
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _digestHour = selected;
+      _digestHourController.text = formatDigestHour(selected);
+      _markNotificationDirty();
+    });
+  }
+
+  Future<void> _pickLocale() async {
+    final l10n = AppLocalizations.of(context);
+    final locales = <String>['en-US', 'en-GB'];
+    if (!locales.contains(_locale)) {
+      locales.add(_locale);
+    }
+    final selected = await LocalePicker.show(
+      context,
+      current: _locale,
+      options: {for (final value in locales) value: _localeLabel(l10n, value)},
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _locale = selected;
+      _localeController.text = _localeLabel(
+        AppLocalizations.of(context),
+        selected,
+      );
       _markDirty();
     });
   }
@@ -212,7 +269,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final data = next.asData?.value;
       final userId = data?.user?.id;
       if (data != null && userId != null && userId != _seededUserId) {
-        setState(() => _seedIfNeeded(data));
+        setState(() => _seedIfNeeded(data, AppLocalizations.of(context)));
       }
     });
 
@@ -248,7 +305,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             );
           }
-          _seedIfNeeded(data);
+          _seedIfNeeded(data, l10n);
           _seedNotificationIfNeeded(data);
           return _buildContent(context, data);
         },
@@ -264,26 +321,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         context.umbra.deviceClass == UmbraDeviceClass.desktop;
 
     final profile = _ProfileSection(
-      embedded: !wide,
       data: data,
       nameController: _nameController,
-      locale: _locale,
-      timeZone: _timeZone,
+      emailController: _emailController,
+      localeController: _localeController,
+      timeZoneController: _timeZoneController,
       saving: _saving,
       saved: _saved,
       saveFailed: _saveFailed,
       onNameChanged: () => setState(_markDirty),
-      onLocaleChanged: (value) => setState(() {
-        _locale = value;
-        _markDirty();
-      }),
+      onPickLocale: _pickLocale,
       onPickTimeZone: _pickTimeZone,
       onSave: _save,
       onRetry: _save,
     );
 
     final notification = NotificationSection(
-      embedded: !wide,
       preference: data.notification,
       missing: data.notificationMissing,
       loading: data.notificationLoading,
@@ -292,15 +345,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       saving: _savingNotification,
       saved: _notificationSaved,
       saveFailed: _notificationSaveFailed,
-      digestHour: _digestHour,
+      digestHourController: _digestHourController,
       channels: _channels,
       quietStart: _quietStartController,
       quietEnd: _quietEndController,
       timeZoneLabel: _zoneLabelFrom(l10n, _timeZone),
-      onDigestHourChanged: (value) => setState(() {
-        _digestHour = value;
-        _markNotificationDirty();
-      }),
+      onPickDigestHour: _pickDigestHour,
       onChannelsChanged: (value) => setState(() {
         _channels = value;
         _markNotificationDirty();
@@ -383,18 +433,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 SizedBox(height: spacing.space6),
                 reports,
               ] else ...[
-                UmbraSurface(
-                  tone: UmbraSurfaceTone.secondary,
-                  padding: EdgeInsets.all(spacing.space4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      profile,
-                      Divider(height: spacing.space3),
-                      notification,
-                    ],
-                  ),
-                ),
+                // The profile and the notification choice are the screen's two
+                // visual focuses; each keeps its own card, heading, and save
+                // action so they never read as one continuous form (Screen 18
+                // Visual Focus, Design note).
+                profile,
+                SizedBox(height: spacing.space4),
+                notification,
                 SizedBox(height: spacing.space6),
                 devices,
                 SizedBox(height: spacing.space6),
@@ -414,35 +459,32 @@ class _ProfileSection extends StatelessWidget {
   const _ProfileSection({
     required this.data,
     required this.nameController,
-    required this.locale,
-    required this.timeZone,
+    required this.emailController,
+    required this.localeController,
+    required this.timeZoneController,
     required this.saving,
     required this.saved,
     required this.saveFailed,
     required this.onNameChanged,
-    required this.onLocaleChanged,
+    required this.onPickLocale,
     required this.onPickTimeZone,
     required this.onSave,
     required this.onRetry,
-    this.embedded = false,
   });
 
   final SettingsData data;
   final TextEditingController nameController;
-  final String locale;
-  final String timeZone;
+  final TextEditingController emailController;
+  final TextEditingController localeController;
+  final TextEditingController timeZoneController;
   final bool saving;
   final bool saved;
   final bool saveFailed;
   final VoidCallback onNameChanged;
-  final ValueChanged<String> onLocaleChanged;
+  final VoidCallback onPickLocale;
   final VoidCallback onPickTimeZone;
   final VoidCallback onSave;
   final VoidCallback onRetry;
-
-  /// Renders without its own card when it shares the focus surface with the
-  /// notification section on mobile (Screen 18 Visual Focus).
-  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -450,28 +492,14 @@ class _ProfileSection extends StatelessWidget {
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
     final type = context.umbraType;
-    final user = data.user;
     final name = nameController.text.trim();
     final nameError = name.isEmpty ? l10n.profileNameRequired : null;
     final canSave = !data.offline && !saving && name.isNotEmpty;
 
-    final locales = <String>['en-US', 'en-GB'];
-    if (!locales.contains(locale)) {
-      locales.add(locale);
-    }
-
     // The profile block is one of the screen's two visual focuses. On mobile
-    // it stays compact: the save action shares the heading row, the email sits
-    // on one line, and the locale and time zone share a row, so the
-    // notification controls still reach the first view (Screen 18 Visual
-    // Focus, Design note).
-    final language = _LocaleField(
-      label: l10n.localeLabel,
-      value: locale,
-      options: {for (final value in locales) value: _localeLabel(l10n, value)},
-      onChanged: data.offline ? null : onLocaleChanged,
-    );
-
+    // it stays compact: the save action shares the heading row, and the locale
+    // and time zone share a row, so the notification controls still reach the
+    // first view (Screen 18 Visual Focus, Design note).
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -525,22 +553,36 @@ class _ProfileSection extends StatelessWidget {
           onChanged: (_) => onNameChanged(),
         ),
         SizedBox(height: spacing.space3),
-        _ReadOnlyField(
+        SettingsValueField(
           label: l10n.settingsEmailLabel,
-          value: user?.email ?? '',
-          helper: l10n.settingsEmailHint,
+          controller: emailController,
+          readOnly: true,
+        ),
+        SizedBox(height: spacing.space1),
+        Text(
+          l10n.settingsEmailHint,
+          style: type.caption.copyWith(color: colors.textSecondary),
         ),
         SizedBox(height: spacing.space3),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(flex: 5, child: language),
+            Expanded(
+              flex: 5,
+              child: SettingsValueField(
+                label: l10n.localeLabel,
+                controller: localeController,
+                picker: true,
+                onTap: data.offline ? null : onPickLocale,
+              ),
+            ),
             SizedBox(width: spacing.space4),
             Expanded(
               flex: 4,
-              child: _PickerField(
+              child: SettingsValueField(
                 label: l10n.timeZoneLabel,
-                value: _zoneLabelFrom(l10n, timeZone),
+                controller: timeZoneController,
+                picker: true,
                 onTap: data.offline ? null : onPickTimeZone,
               ),
             ),
@@ -554,22 +596,11 @@ class _ProfileSection extends StatelessWidget {
       ],
     );
 
-    if (embedded) {
-      return content;
-    }
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
       padding: EdgeInsets.all(spacing.space4),
       child: content,
     );
-  }
-
-  String _localeLabel(AppLocalizations l10n, String value) {
-    return switch (value) {
-      'en-US' => l10n.localeEnUs,
-      'en-GB' => l10n.localeEnGb,
-      _ => value,
-    };
   }
 }
 
@@ -694,150 +725,12 @@ class _ControlsSection extends StatelessWidget {
   }
 }
 
-class _ReadOnlyField extends StatelessWidget {
-  const _ReadOnlyField({
-    required this.label,
-    required this.value,
-    required this.helper,
-  });
-
-  final String label;
-  final String value;
-  final String helper;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.umbraColors;
-    final spacing = context.umbraSpace;
-    final type = context.umbraType;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: type.label.copyWith(color: colors.textSecondary),
-            ),
-            SizedBox(width: spacing.space3),
-            Expanded(
-              child: SelectableText(
-                value,
-                style: type.body.copyWith(color: colors.textPrimary),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: spacing.space1),
-        Text(helper, style: type.caption.copyWith(color: colors.textSecondary)),
-      ],
-    );
-  }
-}
-
-/// The profile locale choice, kept as a field rather than a pill row so two
-/// long locale names do not add a second line to the compact profile block
-/// (Screen 18 Visual Focus, Design note).
-class _LocaleField extends StatelessWidget {
-  const _LocaleField({
-    required this.label,
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String value;
-  final Map<String, String> options;
-  final ValueChanged<String>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.umbraColors;
-    final type = context.umbraType;
-    final enabled = onChanged != null;
-
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, enabled: enabled),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isExpanded: true,
-          onChanged: enabled
-              ? (selected) {
-                  if (selected != null) {
-                    onChanged!(selected);
-                  }
-                }
-              : null,
-          items: [
-            for (final entry in options.entries)
-              DropdownMenuItem<String>(
-                value: entry.key,
-                child: Text(
-                  entry.value,
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PickerField extends StatelessWidget {
-  const _PickerField({
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.umbraColors;
-    final sizing = context.umbraSize;
-    final type = context.umbraType;
-    final enabled = onTap != null;
-
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: '$label, $value',
-      child: ExcludeSemantics(
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(UmbraRadii.md),
-            focusColor: colors.dusk100,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: label,
-                suffixIcon: Icon(
-                  Icons.expand_more,
-                  size: sizing.iconMd,
-                  color: colors.textSecondary,
-                ),
-              ),
-              child: Text(
-                value,
-                style: type.body.copyWith(
-                  color: enabled ? colors.textPrimary : colors.textSecondary,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+String _localeLabel(AppLocalizations l10n, String value) {
+  return switch (value) {
+    'en-US' => l10n.localeEnUs,
+    'en-GB' => l10n.localeEnGb,
+    _ => value,
+  };
 }
 
 String _zoneLabelFrom(AppLocalizations l10n, String zone) {

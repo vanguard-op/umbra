@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/core/widgets/umbra_kit.dart';
@@ -10,6 +11,7 @@ import 'package:umbra/l10n/app_localizations.dart';
 
 import 'support/connections_fakes.dart';
 import 'support/connections_harness.dart';
+import 'support/test_fonts.dart';
 
 class _PendingConnectionsApi extends FakeConnectionsApi {
   final _page = Completer<ConnectionPage>();
@@ -23,6 +25,7 @@ void main() {
   late AppLocalizations l10n;
 
   setUpAll(() async {
+    await loadUmbraFonts();
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
@@ -46,6 +49,22 @@ void main() {
 
     expect(find.bySemanticsLabel(l10n.connectionsLoading), findsOneWidget);
     expect(find.text(l10n.connectionsProviderGoogle), findsNothing);
+  });
+
+  testWidgets('the header line keeps the Stripe payment purpose on one line', (
+    tester,
+  ) async {
+    await pumpConnections(tester);
+
+    final header = tester.renderObject<RenderParagraph>(
+      find.text(l10n.connectionsIntro),
+    );
+    expect(l10n.connectionsIntro.toLowerCase(), contains('stripe'));
+    expect(
+      header.didExceedMaxLines,
+      isFalse,
+      reason: 'the app bar subtitle must not ellipsize Stripe away',
+    );
   });
 
   testWidgets('the empty state offers a Connect action', (tester) async {

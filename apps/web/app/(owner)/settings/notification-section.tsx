@@ -120,7 +120,7 @@ export function NotificationSection({
             : settingsCopy.notifications.invalid;
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-5 border-t border-border pt-6 desktop:border-t-0 desktop:pt-0">
+    <section aria-labelledby={headingId} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <h2 id={headingId} className="font-display text-heading-1 text-text-primary">
           {settingsCopy.notifications.heading}
@@ -146,32 +146,30 @@ export function NotificationSection({
             <p className="text-caption text-text-secondary">{settingsCopy.notifications.empty}</p>
           ) : null}
 
-          <div className="grid gap-5 phablet:grid-cols-2">
-            <Field
-              id={digestId}
-              label={settingsCopy.notifications.digestLabel}
-              hint={settingsCopy.notifications.digestHint(timeZone)}
-            >
-              {(control) => (
-                <Select
-                  {...control}
-                  name="digestHour"
-                  value={String(digestHour)}
-                  disabled={pending}
-                  onChange={(event) => {
-                    setDigestHour(Number.parseInt(event.target.value, 10));
-                    markDirty();
-                  }}
-                >
-                  {HOURS.map((hour) => (
-                    <option key={hour} value={String(hour)}>
-                      {formatHour(hour, locale)}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          </div>
+          <Field
+            id={digestId}
+            label={settingsCopy.notifications.digestLabel}
+            hint={settingsCopy.notifications.digestHint(timeZone)}
+          >
+            {(control) => (
+              <Select
+                {...control}
+                name="digestHour"
+                value={String(digestHour)}
+                disabled={pending}
+                onChange={(event) => {
+                  setDigestHour(Number.parseInt(event.target.value, 10));
+                  markDirty();
+                }}
+              >
+                {HOURS.map((hour) => (
+                  <option key={hour} value={String(hour)}>
+                    {formatHour(hour, locale)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
 
           <fieldset className="flex flex-col gap-3">
             <legend className="text-label text-text-primary">

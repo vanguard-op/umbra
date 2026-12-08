@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:umbra/features/settings/presentation/widgets/settings_value_field.dart';
 import 'package:umbra/theme/generated/umbra_tokens.dart';
 
 import 'support/screen_harness.dart';
@@ -63,6 +64,76 @@ void main() {
     ]) {
       expectVisible(tester, label);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the profile controls share one field height', (tester) async {
+    await pumpSettings(tester);
+
+    double fieldHeight(String value) => tester
+        .getSize(
+          find.byWidgetPredicate(
+            (widget) => widget is TextField && widget.controller?.text == value,
+          ),
+        )
+        .height;
+
+    double pickerHeight(String value) => tester
+        .getSize(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (widget) =>
+                  widget is SettingsValueField &&
+                  widget.picker &&
+                  widget.controller.text == value,
+            ),
+            matching: find.byType(InputDecorator),
+          ),
+        )
+        .height;
+
+    final heights = <double>[
+      fieldHeight('Dana Whitfield'),
+      fieldHeight('dana@example.com'),
+      pickerHeight('English (US)'),
+      pickerHeight('UTC'),
+      pickerHeight('09:00'),
+    ];
+
+    // The display name, the read-only email, the language picker, the time
+    // zone picker, and the digest picker use the same field chrome, so every
+    // control owns the input height token (Screen 18 profile).
+    expect(heights.toSet(), {UmbraSizing.mobile.inputHeight});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long time zone value stays on one line', (tester) async {
+    await pumpSettings(
+      tester,
+      api: FakeSettingsApi(
+        user: settingsUser(timeZone: 'Africa/Bangui'),
+        notification: settingsPreference(),
+      ),
+    );
+
+    final zone = tester.widget<Text>(find.text('Africa/Bangui'));
+    expect(zone.maxLines, 1);
+    expect(zone.overflow, TextOverflow.ellipsis);
+    expect(
+      tester
+          .getSize(
+            find.descendant(
+              of: find.byWidgetPredicate(
+                (widget) =>
+                    widget is SettingsValueField &&
+                    widget.controller.text == 'Africa/Bangui',
+              ),
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .height,
+      UmbraSizing.mobile.inputHeight,
+    );
     expect(tester.takeException(), isNull);
   });
 

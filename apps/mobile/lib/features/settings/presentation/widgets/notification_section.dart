@@ -7,6 +7,7 @@ import '../../../../theme/generated/umbra_tokens.dart';
 import '../../data/settings_format.dart';
 import '../../data/settings_models.dart';
 import 'settings_choice_pill.dart';
+import 'settings_value_field.dart';
 
 /// The Screen 18 notification section: the digest hour, the delivery channels,
 /// and the quiet-hours window (FEAT-012, NotificationPreference).
@@ -26,17 +27,16 @@ class NotificationSection extends StatelessWidget {
     required this.saving,
     required this.saved,
     required this.saveFailed,
-    required this.digestHour,
+    required this.digestHourController,
     required this.channels,
     required this.quietStart,
     required this.quietEnd,
     required this.timeZoneLabel,
-    required this.onDigestHourChanged,
+    required this.onPickDigestHour,
     required this.onChannelsChanged,
     required this.onQuietChanged,
     required this.onSave,
     required this.onRetry,
-    this.embedded = false,
   });
 
   final NotificationPreference? preference;
@@ -47,28 +47,20 @@ class NotificationSection extends StatelessWidget {
   final bool saving;
   final bool saved;
   final bool saveFailed;
-  final int digestHour;
+  final TextEditingController digestHourController;
   final String channels;
   final TextEditingController quietStart;
   final TextEditingController quietEnd;
   final String timeZoneLabel;
-  final ValueChanged<int> onDigestHourChanged;
+  final VoidCallback onPickDigestHour;
   final ValueChanged<String> onChannelsChanged;
   final VoidCallback onQuietChanged;
   final VoidCallback onSave;
   final VoidCallback onRetry;
 
-  /// Renders without its own card when it shares a surface with the profile
-  /// block (Screen 18: the two visual focuses compose as one band on mobile).
-  final bool embedded;
-
   @override
   Widget build(BuildContext context) {
-    final content = _buildContent(context);
-    if (embedded) {
-      return content;
-    }
-    return _SectionCard(child: content);
+    return _SectionCard(child: _buildContent(context));
   }
 
   Widget _buildContent(BuildContext context) {
@@ -142,11 +134,18 @@ class NotificationSection extends StatelessWidget {
           ),
         ],
         SizedBox(height: spacing.space4),
-        _DigestHourField(
-          hour: digestHour,
-          timeZoneLabel: timeZoneLabel,
-          enabled: canEdit,
-          onChanged: onDigestHourChanged,
+        SettingsValueField(
+          label: l10n.settingsDigestHourLabel,
+          controller: digestHourController,
+          picker: true,
+          onTap: canEdit ? onPickDigestHour : null,
+        ),
+        SizedBox(height: spacing.space1),
+        Text(
+          l10n.settingsDigestHourZone(timeZoneLabel),
+          style: context.umbraType.caption.copyWith(
+            color: context.umbraColors.textSecondary,
+          ),
         ),
         SizedBox(height: spacing.space4),
         Text(
@@ -352,6 +351,19 @@ class _ChannelChoices extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final spacing = context.umbraSpace;
+    final deviceClass = context.umbra.deviceClass;
+    // One column layouts flow the pills at their natural width so the whole
+    // choice reaches the first view. The narrower notification card in the two
+    // column layouts keeps an even two-by-two grid instead of orphaning the
+    // last option (Screen 18 notification choice).
+    if (deviceClass == UmbraDeviceClass.mobile ||
+        deviceClass == UmbraDeviceClass.phablet) {
+      return Wrap(
+        spacing: spacing.space2,
+        runSpacing: spacing.space2,
+        children: [for (final option in _options) _pill(l10n, option)],
+      );
+    }
     return Column(
       children: [
         for (var index = 0; index < _options.length; index += 2) ...[
@@ -379,58 +391,6 @@ class _ChannelChoices extends StatelessWidget {
       },
       selected: channels == value,
       onTap: canEdit ? () => onChanged(value) : null,
-    );
-  }
-}
-
-class _DigestHourField extends StatelessWidget {
-  const _DigestHourField({
-    required this.hour,
-    required this.timeZoneLabel,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final int hour;
-  final String timeZoneLabel;
-  final bool enabled;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = context.umbraColors;
-    final type = context.umbraType;
-
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: l10n.settingsDigestHourLabel,
-        helperText: l10n.settingsDigestHourZone(timeZoneLabel),
-        enabled: enabled,
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<int>(
-          value: hour,
-          isExpanded: true,
-          onChanged: enabled
-              ? (value) {
-                  if (value != null) {
-                    onChanged(value);
-                  }
-                }
-              : null,
-          items: [
-            for (var value = 0; value < 24; value++)
-              DropdownMenuItem<int>(
-                value: value,
-                child: Text(
-                  formatDigestHour(value),
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

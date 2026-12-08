@@ -2248,7 +2248,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsNotificationIntro =>
-      'Choose when your digest arrives and when non-urgent messages should wait.';
+      'Choose your digest hour and quiet window.';
 
   @override
   String get settingsNotificationLoading => 'Loading notification settings';
@@ -2417,7 +2417,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsConnectionsTitle => 'Connections';
 
   @override
-  String get settingsConnectionsAction => 'Email and calendar accounts';
+  String get settingsConnectionsAction =>
+      'Email, calendar, and Stripe payments';
 
   @override
   String get activityTitle => 'Activity';
@@ -2819,8 +2820,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionsTitle => 'Connections';
 
   @override
-  String get connectionsIntro =>
-      'The email and calendar accounts and the Stripe payment method your shadow may act with.';
+  String get connectionsIntro => 'Email, calendar, and Stripe payments';
 
   @override
   String get connectionsLoading => 'Loading connections';

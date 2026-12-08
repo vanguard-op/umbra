@@ -2791,7 +2791,7 @@
   "@settingsNotificationHeading": {
     "description": "Screen 18 notification section heading and visual focus."
   },
-  "settingsNotificationIntro": "Choose when your digest arrives and when non-urgent messages should wait.",
+  "settingsNotificationIntro": "Choose your digest hour and quiet window.",
   "@settingsNotificationIntro": {
     "description": "Screen 18 notification section explanation."
   },
@@ -3014,7 +3014,7 @@
   "@settingsConnectionsTitle": {
     "description": "Screen 18 control path that opens Screen 14."
   },
-  "settingsConnectionsAction": "Email and calendar accounts",
+  "settingsConnectionsAction": "Email, calendar, and Stripe payments",
   "@settingsConnectionsAction": {
     "description": "Screen 18 supporting line for the Connections path."
   },
@@ -3538,7 +3538,7 @@
   "@connectionsTitle": {
     "description": "Screen 14 app bar title."
   },
-  "connectionsIntro": "The email and calendar accounts and the Stripe payment method your shadow may act with.",
+  "connectionsIntro": "Email, calendar, and Stripe payments",
   "@connectionsIntro": {
     "description": "Screen 14 supporting line under the app bar title."
   },

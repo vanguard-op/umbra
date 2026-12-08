@@ -63,6 +63,44 @@ describe("settings (Screen 18)", () => {
     );
   });
 
+  it("separates the profile and notifications into their own cards", () => {
+    renderSettings();
+
+    const profileHeading = screen.getByRole("heading", {
+      name: "Your profile",
+      level: 2,
+    });
+    const notificationHeading = screen.getByRole("heading", {
+      name: "Notifications",
+      level: 2,
+    });
+    const profileCard = profileHeading.closest("section")?.parentElement;
+    const notificationCard = notificationHeading.closest("section")?.parentElement;
+
+    if (!(profileCard instanceof HTMLElement) || !(notificationCard instanceof HTMLElement)) {
+      throw new Error("expected each focus to sit in its own card");
+    }
+    expect(profileCard).not.toBe(notificationCard);
+    expect(profileCard.className).toContain("border-border");
+    expect(notificationCard.className).toContain("border-border");
+    expect(
+      within(profileCard).getByRole("button", { name: "Save profile" }),
+    ).toBeInTheDocument();
+    expect(
+      within(notificationCard).getByRole("button", { name: "Save notifications" }),
+    ).toBeInTheDocument();
+  });
+
+  it("names the Stripe payment method on the Connections path", () => {
+    renderSettings();
+
+    expect(
+      screen.getByText(
+        "Connect the mail and calendar accounts and the Stripe payment method your shadow may act with.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("saves the trimmed display name and reports success", async () => {
     renderSettings();
 
