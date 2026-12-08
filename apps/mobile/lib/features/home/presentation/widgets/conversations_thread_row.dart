@@ -61,16 +61,13 @@ class ConversationsThreadRow extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(minHeight: sizing.buttonHeight),
           decoration: BoxDecoration(
-            color: focused ? colors.surfaceSecondary : colors.surface,
+            // A waiting row is tinted rather than outlined: a one-sided
+            // border on a rounded rect draws broken corner arcs at every
+            // scale, and the tint keeps the row reading as one surface.
+            color: waiting || focused
+                ? colors.surfaceSecondary
+                : colors.surface,
             borderRadius: BorderRadius.circular(UmbraRadii.md),
-            border: waiting
-                ? Border(
-                    left: BorderSide(
-                      color: colors.dusk700,
-                      width: context.umbra.focus.width,
-                    ),
-                  )
-                : null,
           ),
           padding: EdgeInsets.symmetric(
             horizontal: spacing.space3,

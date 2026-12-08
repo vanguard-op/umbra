@@ -75,6 +75,6 @@ bool _matchesQuery(ThreadListItem item, String needle) {
     return true;
   }
   final name = item.counterpart?.displayName.toLowerCase() ?? '';
-  final body = item.lastMessage?.body.toLowerCase() ?? '';
+  final body = item.lastMessage?.message.body.toLowerCase() ?? '';
   return name.contains(needle) || body.contains(needle);
 }

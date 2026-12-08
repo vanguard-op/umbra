@@ -559,8 +559,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conversationsTitle => 'Conversations';
 
   @override
-  String get conversationsSubtitle =>
-      'Every conversation your shadow is part of, in one place.';
+  String get conversationsSubtitle => 'Every conversation, in one place.';
 
   @override
   String get conversationsSearchLabel => 'Search conversations';
@@ -584,8 +583,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conversationsTabClosed => 'Closed';
 
   @override
-  String get conversationsStateActive =>
-      'Ongoing exchanges between the shadows.';
+  String get conversationsStateActive => 'Conversations with recent activity.';
 
   @override
   String get conversationsStateWaiting =>

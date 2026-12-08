@@ -168,9 +168,11 @@ void main() {
           withCounterpart: false,
         )
         .copyWith(
-          lastMessage: home
-              .threadMessage('owner-shadow')
-              .copyWith(disclosureLabel: label),
+          lastMessage: ThreadLastMessage(
+            message: home
+                .threadMessage('owner-shadow')
+                .copyWith(disclosureLabel: label),
+          ),
         );
 
     await pump(tester, [item]);

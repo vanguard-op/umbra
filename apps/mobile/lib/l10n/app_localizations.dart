@@ -1069,7 +1069,7 @@ abstract class AppLocalizations {
   /// Screen 7 supporting line under the title.
   ///
   /// In en, this message translates to:
-  /// **'Every conversation your shadow is part of, in one place.'**
+  /// **'Every conversation, in one place.'**
   String get conversationsSubtitle;
 
   /// Accessible label and placeholder for the Screen 7 search field.
@@ -1117,7 +1117,7 @@ abstract class AppLocalizations {
   /// Screen 7 filter explanation for the active state: an ongoing exchange.
   ///
   /// In en, this message translates to:
-  /// **'Ongoing exchanges between the shadows.'**
+  /// **'Conversations with recent activity.'**
   String get conversationsStateActive;
 
   /// Screen 7 filter explanation for the waiting state: a pending decision or handoff.

@@ -21,7 +21,7 @@ String conversationRowName(AppLocalizations l10n, ThreadListItem item) {
 /// The row's primary line: a waiting row carries its next action instead of
 /// claiming there is no message.
 String conversationRowPreview(AppLocalizations l10n, ThreadListItem item) {
-  final body = item.lastMessage?.body.trim() ?? '';
+  final body = item.lastMessage?.message.body.trim() ?? '';
   if (body.isNotEmpty) {
     return body;
   }
@@ -45,7 +45,7 @@ String conversationRowNextAction(AppLocalizations l10n, ThreadListItem item) {
 /// The agent label is "\{shadow\} · agent for \{owner\}" (C-003), so the part
 /// before the separator is the shadow's own name.
 String? _shadowName(ThreadListItem item) {
-  final label = item.lastMessage?.disclosureLabel.trim() ?? '';
+  final label = item.lastMessage?.message.disclosureLabel.trim() ?? '';
   if (label.isEmpty) {
     return null;
   }

@@ -688,7 +688,7 @@
   "@conversationsTitle": {
     "description": "Screen 7 app bar title."
   },
-  "conversationsSubtitle": "Every conversation your shadow is part of, in one place.",
+  "conversationsSubtitle": "Every conversation, in one place.",
   "@conversationsSubtitle": {
     "description": "Screen 7 supporting line under the title."
   },
@@ -720,7 +720,7 @@
   "@conversationsTabClosed": {
     "description": "Screen 7 closed filter tab."
   },
-  "conversationsStateActive": "Ongoing exchanges between the shadows.",
+  "conversationsStateActive": "Conversations with recent activity.",
   "@conversationsStateActive": {
     "description": "Screen 7 filter explanation for the active state: an ongoing exchange."
   },
