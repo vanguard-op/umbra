@@ -18,6 +18,17 @@ String conversationRowName(AppLocalizations l10n, ThreadListItem item) {
   return l10n.threadFallbackName;
 }
 
+/// The decision a waiting row leads with (C-001 revision 13, Screen 7).
+///
+/// The contract keeps [ThreadListItem.pendingDecision] null unless the thread
+/// waits, so a lapsed or quiet row falls back to the latest message. A waiting
+/// row that arrived without a decision (an older server, a malformed list
+/// page) still renders its waiting state; it simply has nothing further to
+/// name.
+PendingDecision? conversationRowDecision(ThreadListItem item) {
+  return item.waitingForOwner ? item.pendingDecision : null;
+}
+
 /// The row's primary line: a waiting row carries its next action instead of
 /// claiming there is no message.
 String conversationRowPreview(AppLocalizations l10n, ThreadListItem item) {

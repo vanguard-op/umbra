@@ -51,12 +51,19 @@ void main() {
       'waiting-1',
       name: 'Ravi Menon',
       waitingForOwner: true,
+      decision: home.pendingDecision(
+        description: 'Confirm the deposit',
+        category: 'purchase',
+        costCents: 2500,
+        currency: 'USD',
+      ),
       lastMessageAt: DateTime.utc(2026, 12, 5, 10),
     ),
     home.threadItem(
       'waiting-2',
       name: 'Maya Chen',
       waitingForOwner: true,
+      decision: home.pendingDecision(description: 'Move the planning call'),
       lastMessageAt: DateTime.utc(2026, 12, 5, 9),
     ),
     home.threadItem(
@@ -149,6 +156,7 @@ void main() {
         name: 'Ravi Menon',
         body: null,
         waitingForOwner: true,
+        decision: home.pendingDecision(description: 'Pick a time for dinner'),
       ),
     ]);
 

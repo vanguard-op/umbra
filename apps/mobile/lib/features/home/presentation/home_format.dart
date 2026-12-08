@@ -95,6 +95,22 @@ String costLabel(AppLocalizations l10n, int cents) {
   ).format(cents / 100);
 }
 
+/// Formats a pending decision's amount in the currency the list read carries
+/// (C-001 PendingDecision.currency), falling back to the locale's currency
+/// when the contract omits it. A scheduling action has no amount, so it reads
+/// "No cost" (Screen 7 Waiting).
+String decisionCostLabel(AppLocalizations l10n, PendingDecision decision) {
+  if (decision.costCents <= 0) {
+    return l10n.threadApprovalNoCost;
+  }
+  final code = decision.currency?.trim() ?? '';
+  return NumberFormat.currency(
+    locale: l10n.localeName,
+    name: code.isEmpty ? null : code,
+    decimalDigits: 2,
+  ).format(decision.costCents / 100);
+}
+
 /// Formats the saved digest hour as a local clock time for the Home card.
 String digestTimeLabel(AppLocalizations l10n, int hour) {
   return DateFormat.jm(l10n.localeName).format(DateTime(2000, 1, 1, hour));

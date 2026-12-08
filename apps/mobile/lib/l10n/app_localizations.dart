@@ -1180,6 +1180,12 @@ abstract class AppLocalizations {
   /// **'Loading conversations'**
   String get conversationsLoading;
 
+  /// Screen 7 waiting row line that names when the pending decision expires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {when}'**
+  String conversationsDecisionExpires(String when);
+
   /// Row name when the counterpart is absent from the thread list page.
   ///
   /// In en, this message translates to:
