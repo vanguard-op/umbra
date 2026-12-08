@@ -70,6 +70,7 @@ from app.conversations.schemas import (
     TurnResult,
     UpdateThreadRequest,
     UserSummary,
+    thread_pause_causes,
 )
 from app.errors import ProblemException
 from app.persistence.database import Database
@@ -916,6 +917,11 @@ def _thread_model(thread: Thread) -> ThreadModel:
         id=thread.id,
         kind=thread.kind,
         status=thread.status,
+        pauseCauses=thread_pause_causes(thread.status, thread.pause_causes or []),
+        pausedByUserId=thread.paused_by_user_id,
+        pausedAt=(
+            None if thread.paused_at is None else _as_utc(thread.paused_at)
+        ),
         disclosureState=thread.disclosure_state,
         createdAt=_as_utc(thread.created_at),
         lastMessageAt=_as_utc(thread.last_message_at),

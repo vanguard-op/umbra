@@ -84,12 +84,26 @@ class ShadowModel(_ResponseModel):
     createdAt: datetime
 
 
+def thread_pause_causes(status: ThreadStatus, causes: list[str]) -> list[str]:
+    """The causes holding a thread (C-001 revision 14).
+
+    A thread recorded as paused before the causes existed carries the safety
+    cause, so an old row never reads as paused with nothing holding it.
+    """
+    if causes:
+        return list(causes)
+    return ["safety"] if status == ThreadStatus.PAUSED else []
+
+
 class ThreadModel(_ResponseModel):
     """One Thread entity."""
 
     id: str
     kind: ThreadKind
     status: ThreadStatus
+    pauseCauses: list[str]
+    pausedByUserId: str | None
+    pausedAt: datetime | None
     disclosureState: DisclosureState
     createdAt: datetime
     lastMessageAt: datetime
