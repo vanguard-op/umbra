@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
+from app.actions.models import Action, Approval
 from app.actions.service import ActionProposalRecorder, ActionService
 from app.conversations.runtime_client import TurnClient
 from app.conversations.safety_jobs import SafetyCheckContext, SafetyJobsUnavailable
@@ -22,14 +23,19 @@ from app.conversations.service import ConversationService
 from app.persistence.database import Database
 from app.persistence.models.conversations import Message, Thread, ThreadParticipant
 from app.persistence.models.enums import (
+    ActionClass,
+    ActionStatus,
+    ApprovalStatus,
     DisclosureState,
     FriendshipStatus,
     MessageStatus,
     ParticipantRole,
+    RiskLevel,
     SenderType,
     ShadowConsent,
     ShadowStatus,
     ShadowTone,
+    TargetService,
     ThreadKind,
     ThreadStatus,
     UserLocale,
@@ -326,6 +332,55 @@ async def create_thread(
             )
         await session.commit()
     return thread
+
+
+async def create_pending_approval(
+    database: Database,
+    *,
+    thread: Thread,
+    owner: User,
+    shadow: Shadow,
+    category: ActionClass = ActionClass.SCHEDULING,
+    description: str = "Book a table for two on Thursday at seven.",
+    cost_cents: int = 0,
+    parameters: dict[str, object] | None = None,
+    expires_at: datetime | None = None,
+    status: ApprovalStatus = ApprovalStatus.PENDING,
+) -> tuple[Action, Approval]:
+    """Seed the Approval and Action a waiting thread row projects (C-001 rev 13)."""
+    action = Action(
+        id=str(uuid4()),
+        thread_id=thread.id,
+        actor_shadow_id=shadow.id,
+        owner_user_id=owner.id,
+        category=category,
+        target_service=(
+            TargetService.STRIPE
+            if category == ActionClass.PURCHASE
+            else TargetService.CALENDAR
+        ),
+        description=description,
+        parameters=parameters or {},
+        risk_level=RiskLevel.LOW,
+        status=ActionStatus.PROPOSED,
+        reversible=True,
+        cost_cents=cost_cents,
+        created_at=NOW,
+        idempotency_key=str(uuid4()),
+    )
+    approval = Approval(
+        id=str(uuid4()),
+        action_id=action.id,
+        owner_user_id=owner.id,
+        status=status,
+        created_at=NOW,
+        expires_at=expires_at or NOW + timedelta(hours=1),
+    )
+    async with database.session() as session:
+        session.add(action)
+        session.add(approval)
+        await session.commit()
+    return action, approval
 
 
 async def add_message(
