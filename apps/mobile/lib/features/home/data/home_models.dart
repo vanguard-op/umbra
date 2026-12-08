@@ -51,6 +51,19 @@ abstract class ThreadMessage with _$ThreadMessage {
       _$ThreadMessageFromJson(json);
 }
 
+/// One message in a thread row with the optional hold that withheld it
+/// (C-001 ThreadMessage). The list only needs the message, but the wire shape
+/// always wraps it, so the model unwraps the same object the thread screen
+/// reads.
+@freezed
+abstract class ThreadLastMessage with _$ThreadLastMessage {
+  const factory ThreadLastMessage({required ThreadMessage message}) =
+      _ThreadLastMessage;
+
+  factory ThreadLastMessage.fromJson(Map<String, Object?> json) =>
+      _$ThreadLastMessageFromJson(json);
+}
+
 /// One thread row with its counterpart, last message, and the waiting flag
 /// (C-001 ThreadListItem, Screens 6 and 7).
 @freezed
@@ -58,7 +71,7 @@ abstract class ThreadListItem with _$ThreadListItem {
   const factory ThreadListItem({
     required ThreadEntity thread,
     UserSummary? counterpart,
-    ThreadMessage? lastMessage,
+    ThreadLastMessage? lastMessage,
     required bool waitingForOwner,
   }) = _ThreadListItem;
 
