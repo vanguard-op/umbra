@@ -13,13 +13,22 @@ void main() {
     l10n = await AppLocalizations.delegate.load(const Locale('en'));
   });
 
-  test('the intro names email, calendar, and the Stripe payment method', () {
+  test('the intro names email, calendar, and Stripe payments', () {
     final intro = l10n.connectionsIntro.toLowerCase();
 
     expect(intro, contains('email'));
     expect(intro, contains('calendar'));
     expect(intro, contains('stripe'));
-    expect(intro, contains('payment method'));
+    expect(intro, contains('payment'));
+  });
+
+  test('the Settings path names mail, calendar, and Stripe payments', () {
+    final action = l10n.settingsConnectionsAction.toLowerCase();
+
+    expect(action, contains('email'));
+    expect(action, contains('calendar'));
+    expect(action, contains('stripe'));
+    expect(action, contains('payment'));
   });
 
   test('the empty state names Stripe and the saved payment method', () {

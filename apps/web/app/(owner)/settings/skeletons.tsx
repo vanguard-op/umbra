@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/primitives/skeleton";
+import { Card } from "@/components/primitives/surface";
 
 import type { ReactNode } from "react";
 
@@ -46,24 +47,28 @@ export function SettingsSkeleton() {
   return (
     <LoadingRegion label={settingsCopy.loading}>
       <HeaderSkeleton />
-      <div className="grid gap-8 desktop:grid-cols-3">
-        <div className="flex flex-col gap-4 desktop:col-span-2" aria-hidden="true">
-          <Skeleton className="h-6 w-40" />
-          {[0, 1, 2, 3].map((index) => (
-            <div key={index} className="flex flex-col gap-2">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-12 w-full" />
-            </div>
-          ))}
-          <Skeleton className="h-12 w-40" />
+      <div className="grid items-start gap-4 tablet:gap-6 desktop:grid-cols-2">
+        <div aria-hidden="true">
+          <Card className="flex flex-col gap-4">
+            <Skeleton className="h-6 w-40" />
+            {[0, 1, 2, 3].map((index) => (
+              <div key={index} className="flex flex-col gap-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ))}
+            <Skeleton className="h-12 w-40" />
+          </Card>
         </div>
-        <div className="flex flex-col gap-4" aria-hidden="true">
-          <Skeleton className="h-6 w-32" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-12 w-full" />
-          {[0, 1, 2].map((index) => (
-            <Skeleton key={index} className="h-12 w-full" />
-          ))}
+        <div aria-hidden="true">
+          <Card className="flex flex-col gap-4">
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-12 w-full" />
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} className="h-12 w-full" />
+            ))}
+          </Card>
         </div>
       </div>
       <div className="flex flex-col gap-3" aria-hidden="true">

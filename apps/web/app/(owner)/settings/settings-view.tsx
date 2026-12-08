@@ -9,6 +9,7 @@ import { Button } from "@/components/primitives/button";
 import { Dialog } from "@/components/primitives/dialog";
 import { Icon, type IconName } from "@/components/primitives/icon";
 import { focusRing } from "@/components/primitives/focus";
+import { Card } from "@/components/primitives/surface";
 import { cx } from "@/lib/cn";
 
 import { ProfileSection } from "./profile-section";
@@ -161,19 +162,26 @@ export function SettingsView({
         </Alert>
       )}
 
-      <div className="grid items-start gap-8 desktop:grid-cols-5">
-        <div className="desktop:col-span-3">
-          <ProfileSection user={user} online={online} onSave={onSaveProfile} />
+      {/* The profile and the notification choice are the screen's two visual focuses
+          (Screen 18). Each keeps its own card, heading, and save action so they never
+          read as one continuous form. */}
+      <div className="grid items-start gap-4 tablet:gap-6 desktop:grid-cols-2">
+        <div>
+          <Card>
+            <ProfileSection user={user} online={online} onSave={onSaveProfile} />
+          </Card>
         </div>
-        <div className="desktop:col-span-2">
-          <NotificationSection
-            preference={notification}
-            timeZone={user.timeZone}
-            locale={user.locale}
-            online={online}
-            loadFailed={notificationFailed}
-            onSave={onSaveNotification}
-          />
+        <div>
+          <Card>
+            <NotificationSection
+              preference={notification}
+              timeZone={user.timeZone}
+              locale={user.locale}
+              online={online}
+              loadFailed={notificationFailed}
+              onSave={onSaveNotification}
+            />
+          </Card>
         </div>
       </div>
 

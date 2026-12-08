@@ -3943,7 +3943,7 @@ abstract class AppLocalizations {
   /// Screen 18 notification section explanation.
   ///
   /// In en, this message translates to:
-  /// **'Choose when your digest arrives and when non-urgent messages should wait.'**
+  /// **'Choose your digest hour and quiet window.'**
   String get settingsNotificationIntro;
 
   /// Screen 18 notification loading semantics label.
@@ -4243,7 +4243,7 @@ abstract class AppLocalizations {
   /// Screen 18 supporting line for the Connections path.
   ///
   /// In en, this message translates to:
-  /// **'Email and calendar accounts'**
+  /// **'Email, calendar, and Stripe payments'**
   String get settingsConnectionsAction;
 
   /// Screen 15 app bar title and Activity tab destination label.
@@ -4957,7 +4957,7 @@ abstract class AppLocalizations {
   /// Screen 14 supporting line under the app bar title.
   ///
   /// In en, this message translates to:
-  /// **'The email and calendar accounts and the Stripe payment method your shadow may act with.'**
+  /// **'Email, calendar, and Stripe payments'**
   String get connectionsIntro;
 
   /// Screen 14 loading semantics label.

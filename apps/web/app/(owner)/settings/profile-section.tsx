@@ -90,7 +90,7 @@ export function ProfileSection({ user, online, onSave }: ProfileSectionProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-5 border-t border-border pt-6 first:border-t-0 first:pt-0"
+      className="flex flex-col gap-5"
     >
       <div className="flex flex-col gap-1">
         <h2 id={headingId} className="font-display text-heading-1 text-text-primary">
@@ -130,7 +130,7 @@ export function ProfileSection({ user, online, onSave }: ProfileSectionProps) {
           </span>
         </div>
 
-        <div className="grid gap-5 phablet:grid-cols-2">
+        <div className="grid gap-5">
           <Field id={localeId} label={settingsCopy.profile.locale}>
             {(control) => (
               <Select

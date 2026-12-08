@@ -70,7 +70,7 @@ export const settingsCopy = {
     },
     connections: {
       title: "Connections",
-      body: "Connect the calendars and mailboxes your shadow may act in.",
+      body: "Connect the mail and calendar accounts and the Stripe payment method your shadow may act with.",
       action: "Open connections",
     },
     memory: {

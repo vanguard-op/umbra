@@ -7,6 +7,7 @@ import 'package:umbra/core/api/api_models.dart';
 import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/settings/data/settings_models.dart';
 import 'package:umbra/features/settings/presentation/settings_screen.dart';
+import 'package:umbra/features/settings/presentation/widgets/settings_value_field.dart';
 import 'package:umbra/theme/generated/umbra_tokens.dart';
 
 import 'support/screen_harness.dart';
@@ -25,6 +26,82 @@ void main() {
     expect(find.text('Connections'), findsOneWidget);
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Registered devices'), findsOneWidget);
+  });
+
+  testWidgets('the profile and notifications own separate cards', (
+    tester,
+  ) async {
+    await pumpSettingsScreen(tester, api: FakeSettingsApi());
+
+    final profileHeading = find.text('Your profile');
+    final notificationHeading = find.text('Notifications');
+    final profileCard = find
+        .ancestor(of: profileHeading, matching: find.byType(UmbraSurface))
+        .first;
+    final notificationCard = find
+        .ancestor(of: notificationHeading, matching: find.byType(UmbraSurface))
+        .first;
+
+    // Two distinct surfaces, not one card split by a divider (Screen 18
+    // Visual Focus, Design note).
+    expect(
+      identical(tester.element(profileCard), tester.element(notificationCard)),
+      isFalse,
+    );
+    expect(
+      find.descendant(
+        of: notificationCard,
+        matching: find.text('Your profile'),
+      ),
+      findsNothing,
+    );
+    expect(
+      tester.getRect(profileCard).bottom,
+      lessThan(tester.getRect(notificationCard).top),
+    );
+
+    // Each card carries the save action for the fields it owns.
+    expect(
+      find.descendant(
+        of: profileCard,
+        matching: find.widgetWithText(UmbraButton, 'Save profile'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: notificationCard,
+        matching: find.widgetWithText(UmbraButton, 'Save notifications'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('saves at every device class in both themes', (tester) async {
+    for (final entry in <(Size, UmbraDeviceClass, bool)>[
+      (const Size(390, 844), UmbraDeviceClass.mobile, false),
+      (const Size(390, 844), UmbraDeviceClass.mobile, true),
+      (const Size(600, 900), UmbraDeviceClass.phablet, false),
+      (const Size(600, 900), UmbraDeviceClass.phablet, true),
+      (const Size(834, 1112), UmbraDeviceClass.tablet, false),
+      (const Size(834, 1112), UmbraDeviceClass.tablet, true),
+      (const Size(1280, 900), UmbraDeviceClass.desktop, false),
+      (const Size(1280, 900), UmbraDeviceClass.desktop, true),
+    ]) {
+      await pumpSettingsScreen(
+        tester,
+        api: FakeSettingsApi(),
+        size: entry.$1,
+        deviceClass: entry.$2,
+        dark: entry.$3,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Your profile'), findsOneWidget);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('Save profile'), findsOneWidget);
+      expect(find.text('Save notifications'), findsOneWidget);
+    }
   });
 
   testWidgets('saving the profile sends the draft and confirms', (
@@ -147,6 +224,42 @@ void main() {
     expect(find.text('Europe/London'), findsOneWidget);
   });
 
+  testWidgets('picking a language updates the profile draft', (tester) async {
+    final api = FakeSettingsApi();
+    await pumpSettingsScreen(tester, api: api);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SettingsValueField &&
+            widget.controller.text == 'English (US)',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('English (UK)'), findsOneWidget);
+    await tester.tap(find.text('English (UK)'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<SettingsValueField>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is SettingsValueField &&
+                  widget.controller.text == 'English (UK)',
+            ),
+          )
+          .controller
+          .text,
+      'English (UK)',
+    );
+
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save profile'));
+    await tester.pumpAndSettle();
+    expect(api.lastLocale, 'en-GB');
+  });
+
   testWidgets('loading shows profile skeletons and a disabled save', (
     tester,
   ) async {
@@ -218,6 +331,43 @@ void main() {
     );
   });
 
+  testWidgets('picking a digest hour updates the notification draft', (
+    tester,
+  ) async {
+    final api = FakeSettingsApi(notification: settingsPreference());
+    await pumpSettingsScreen(tester, api: api);
+
+    final digestField = find.byWidgetPredicate(
+      (widget) =>
+          widget is SettingsValueField && widget.controller.text == '09:00',
+    );
+    await tester.ensureVisible(digestField);
+    await tester.pumpAndSettle();
+    await tester.tap(digestField);
+    await tester.pumpAndSettle();
+
+    expect(find.text('01:00'), findsOneWidget);
+    await tester.tap(find.text('01:00'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SettingsValueField && widget.controller.text == '01:00',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Save notifications'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(UmbraButton, 'Save notifications'));
+    await tester.pumpAndSettle();
+    expect(api.lastSavedNotification?.digestHour, 1);
+  });
+
   testWidgets('equal quiet times show that no window applies', (tester) async {
     await pumpSettingsScreen(
       tester,
@@ -268,7 +418,10 @@ void main() {
       api: FakeSettingsApi(notification: settingsPreference()),
     );
 
-    final startField = find.byType(TextField).at(1);
+    final startField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == 'Starts',
+    );
     await tester.ensureVisible(startField);
     await tester.enterText(startField, '22:00');
     await tester.pump();
@@ -434,7 +587,15 @@ void main() {
     expect(find.textContaining('Never used. Registered'), findsOneWidget);
     expect(find.byTooltip('Remove device'), findsNothing);
     expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).readOnly,
+      tester
+          .widget<TextField>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is TextField &&
+                  widget.decoration?.labelText == 'Starts',
+            ),
+          )
+          .readOnly,
       isTrue,
     );
     expect(

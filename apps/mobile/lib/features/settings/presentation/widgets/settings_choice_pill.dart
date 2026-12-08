@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/umbra_theme.dart';
 import '../../../../theme/generated/umbra_tokens.dart';
 
-/// A token-bound single-choice pill used by the profile locale and the
-/// notification channels (Screen 18).
+/// A token-bound single-choice pill used by the notification channels
+/// (Screen 18).
 ///
 /// The selected fill, border, text, and radius come from the theme; a disabled
 /// pill stays readable at the muted text shade.
@@ -42,7 +42,10 @@ class SettingsChoicePill extends StatelessWidget {
             borderRadius: radius,
             focusColor: colors.dusk100,
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              constraints: BoxConstraints(
+                minWidth: sizing.buttonHeight,
+                minHeight: sizing.buttonHeight,
+              ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: selected ? colors.dusk100 : colors.surface,
@@ -53,7 +56,7 @@ class SettingsChoicePill extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: spacing.space4,
+                    horizontal: spacing.space2,
                     vertical: spacing.space2,
                   ),
                   child: Center(
