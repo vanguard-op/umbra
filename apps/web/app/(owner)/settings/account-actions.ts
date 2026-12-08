@@ -62,20 +62,3 @@ export async function signOutAction(): Promise<void> {
   await clearSession();
   redirect("/welcome");
 }
-
-/**
- * Requests account deletion (C-001 `deleteCurrentUser`, NFR-026, NFR-031).
- *
- * Deletion revokes every session server-side, so the local cookie goes too and the owner lands on
- * Welcome rather than a signed-in route whose reads will now fail.
- */
-export async function deleteAccountAction(): Promise<ActionResult> {
-  const owner = await ownerClient();
-  if (!owner.ok) return actionFailure(owner.failure);
-
-  const result = await owner.client.call("deleteCurrentUser");
-  if (!result.ok) return actionFailure(result.failure);
-
-  await clearSession();
-  redirect("/welcome");
-}

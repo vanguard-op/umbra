@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/primitives/button";
 import { getMessages } from "@/lib/messages";
 import { getSessionApi } from "@/lib/api/server";
 
-import { deleteAccountAction, signOutAction, updateProfileAction } from "./account-actions";
+import { signOutAction, updateProfileAction } from "./account-actions";
 import { settingsCopy } from "./copy";
 import { DevicesSection } from "./devices-section";
 import { saveNotificationAction } from "./notification-actions";
@@ -79,7 +79,6 @@ export default async function SettingsPage() {
       onSaveProfile={updateProfileAction}
       onSaveNotification={saveNotificationAction}
       onSignOut={signOutAction}
-      onDeleteAccount={deleteAccountAction}
       devices={
         <Suspense fallback={<DevicesSkeleton />}>
           <DevicesLoader
