@@ -37,7 +37,7 @@ x-contract-revisions:
     summary: Carry the category Action.parameters and the proposed ActionVersion in the ActionProposal, so the executor records the exact plan the runtime planned (FEAT-006, FEAT-007, FEAT-008).
   - revision: 3
     settledBy: '#440'
-    summary: Report the reply's memory outcome: an empty extraction (including every candidate below threshold) reports nothing_extracted, a memory dependency failure reports limited, and a retrieval fallback reports the normal outcome (FEAT-002, C-001 revision 17).
+    summary: 'Report the reply memory outcome. An empty extraction, including every candidate below threshold, reports nothing_extracted; a memory dependency failure reports limited; and a retrieval fallback reports the normal outcome (FEAT-002, C-001 revision 17).'
 x-contract-entities: [Thread, Message, Connection, ShadowMemory, Action, PolicyRule]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
