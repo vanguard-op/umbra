@@ -89,7 +89,8 @@ async def test_owner_thread_does_not_require_shadow_consent(pipeline, conversati
     result = await pipeline.run(make_request())
 
     assert result.resultType == "reply"
-    assert model_gateway.calls == 1
+    # The owner statement is also extracted in the same turn (FEAT-002).
+    assert model_gateway.capabilities == ["conversation", "memory_extraction"]
 
 
 async def test_reply_carries_agent_label_and_first_message_disclosure(pipeline, conversation):

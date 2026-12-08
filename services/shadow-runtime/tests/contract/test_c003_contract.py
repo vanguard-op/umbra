@@ -133,6 +133,65 @@ def test_reply_body_and_label_limits_come_from_the_message_entity():
         Reply(body="ok", intent="question", disclosureLabel="x" * 121)
 
 
+def test_reply_carries_the_memory_outcome_the_contract_declares():
+    # C-003 revision 4: required and nullable, so a reply that ran no extraction
+    # reports null and every other reply names exactly one declared state.
+    assert "memoryOutcome" in Reply.model_fields
+    assert Reply(body="ok", intent="question", disclosureLabel="Agent").memoryOutcome is None
+    for outcome in ("proposed", "nothing_extracted", "limited"):
+        reply = Reply(
+            body="ok", intent="question", disclosureLabel="Agent", memoryOutcome=outcome
+        )
+        assert reply.memoryOutcome == outcome
+    with pytest.raises(ValidationError):
+        Reply(
+            body="ok", intent="question", disclosureLabel="Agent", memoryOutcome="saved"
+        )
+
+
+def test_a_reply_may_carry_the_candidates_its_own_extraction_proposed():
+    stamps = VersionStamps(
+        runtimeVersion="0.0.0",
+        adkVersion="2.15.1",
+        promptVersion="v3",
+        templateVersion="v1",
+        toolSchemaVersion="v3",
+        modelVersion="gemini-2.5-pro-001",
+    )
+    candidate = MemoryCandidate(
+        kind="preference",
+        content="Prefers afternoon calls.",
+        confidence=0.94,
+        sourceThreadId="thread_1",
+        sourceMessageId="msg_1",
+    )
+
+    result = TurnResult(
+        turnId="t1",
+        resultType="reply",
+        reply=Reply(
+            body="Noted.",
+            intent="confirmation",
+            disclosureLabel="Dana's shadow",
+            memoryOutcome="proposed",
+        ),
+        memoryCandidates=[candidate],
+        confidence=0.9,
+        versionStamps=stamps,
+    )
+    assert result.memoryCandidates == [candidate]
+
+    with pytest.raises(ValidationError):
+        TurnResult(
+            turnId="t1",
+            resultType="handoff",
+            handoff=Handoff(reason="low_confidence", notifyOwner=True),
+            memoryCandidates=[candidate],
+            confidence=0.2,
+            versionStamps=stamps,
+        )
+
+
 def _version(*, description: str = "Book Tuesday at 10.") -> ActionVersion:
     return ActionVersion(
         versionNumber=1,

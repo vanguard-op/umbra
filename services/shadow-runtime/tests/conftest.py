@@ -197,7 +197,12 @@ class FakeSafetyClient:
 
 
 class FakeModelGateway:
-    """Returns one C-004 response or a typed failure, counting invocations."""
+    """Returns one C-004 response or a typed failure, counting invocations.
+
+    A turn can call more than one capability (an owner statement also runs
+    memory extraction), so output and failures may be set per runtime
+    capability; the plain attributes stay the default.
+    """
 
     def __init__(self) -> None:
         self.text = json.dumps(
@@ -207,29 +212,47 @@ class FakeModelGateway:
                 "confidence": 0.93,
             }
         )
+        self.texts: dict[str, str] = {}
         self.finish_reason = "stop"
+        self.finish_reasons: dict[str, str] = {}
         self.fail = False
         self.error: Exception | None = None
+        self.errors: dict[str, Exception] = {}
         self.calls = 0
+        self.capabilities: list[str] = []
         self.last_request: CapabilityRequest | None = None
 
     async def invoke(self, request: CapabilityRequest) -> CapabilityResponse:
         self.calls += 1
         self.last_request = request
-        if self.error is not None:
-            raise self.error
+        capability = _capability_of(request)
+        self.capabilities.append(capability)
+        error = self.errors.get(capability, self.error)
+        if error is not None:
+            raise error
         if self.fail:
             raise ServiceUnavailable()
         return CapabilityResponse(
             capability="generation",
             modelVersion="gemini-2.5-pro-001",
             output=GenerationOutput(
-                kind="generation", text=self.text, finishReason=self.finish_reason
+                kind="generation",
+                text=self.texts.get(capability, self.text),
+                finishReason=self.finish_reasons.get(capability, self.finish_reason),
             ),
             usage=Usage(inputTokens=120, outputTokens=30, totalTokens=150),
             cost=Cost(currency="USD", amountMicros=420),
             latencyMs=880,
         )
+
+
+def _capability_of(request: CapabilityRequest) -> str:
+    """Read the runtime capability from the rendered prompt header."""
+    system = next((item.text for item in request.input if item.role == "system"), "")
+    for name in ("conversation", "memory_extraction", "action_planning", "tone"):
+        if f"{name}@" in system:
+            return name
+    return "conversation"
 
 
 def make_thread_context(
