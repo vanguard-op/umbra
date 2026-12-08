@@ -352,8 +352,6 @@ class ConversationFilterBar extends StatelessWidget {
         SizedBox(height: spacing.space2),
         Text(
           description,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
       ],
