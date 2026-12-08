@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0020_thread_pause_causes"
+HEAD_REVISION = "0021_message_memory_outcome"
 
 EXPECTED_TABLES = {
     "actions",

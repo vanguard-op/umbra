@@ -165,6 +165,7 @@ class MessageModel(_ResponseModel):
     body: str
     disclosureLabel: str
     status: MessageStatus
+    memoryOutcome: str | None = None
     createdAt: datetime
 
 

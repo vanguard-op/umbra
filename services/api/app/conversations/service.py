@@ -948,6 +948,7 @@ def _message_model(row: Message) -> MessageModel:
         body=row.body,
         disclosureLabel=row.disclosure_label,
         status=row.status,
+        memoryOutcome=row.memory_outcome,
         createdAt=_as_utc(row.created_at),
     )
 

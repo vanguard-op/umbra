@@ -140,6 +140,7 @@ def _message_model(row: Message) -> MessageModel:
         senderShadowId=row.sender_shadow_id,
         body=row.body,
         disclosureLabel=row.disclosure_label,
+        memoryOutcome=row.memory_outcome,
         status=row.status,
         createdAt=_as_utc(row.created_at),
     )
