@@ -209,7 +209,9 @@ ThreadListItem threadItem(
         : null,
     lastMessage: body == null
         ? null
-        : threadMessage(id, body: body, createdAt: at),
+        : ThreadLastMessage(
+            message: threadMessage(id, body: body, createdAt: at),
+          ),
     waitingForOwner: waitingForOwner,
   );
 }

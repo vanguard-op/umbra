@@ -62,7 +62,7 @@ String threadRowName(AppLocalizations l10n, ThreadListItem item) {
 }
 
 String threadRowPreview(AppLocalizations l10n, ThreadListItem item) {
-  final body = item.lastMessage?.body.trim() ?? '';
+  final body = item.lastMessage?.message.body.trim() ?? '';
   return body.isEmpty ? l10n.threadNoMessage : body;
 }
 

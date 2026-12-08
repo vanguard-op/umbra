@@ -60,6 +60,14 @@ Map<String, dynamic> _$ThreadMessageToJson(_ThreadMessage instance) =>
       'createdAt': instance.createdAt.toIso8601String(),
     };
 
+_ThreadLastMessage _$ThreadLastMessageFromJson(Map<String, dynamic> json) =>
+    _ThreadLastMessage(
+      message: ThreadMessage.fromJson(json['message'] as Map<String, dynamic>),
+    );
+
+Map<String, dynamic> _$ThreadLastMessageToJson(_ThreadLastMessage instance) =>
+    <String, dynamic>{'message': instance.message};
+
 _ThreadListItem _$ThreadListItemFromJson(Map<String, dynamic> json) =>
     _ThreadListItem(
       thread: ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
@@ -68,7 +76,9 @@ _ThreadListItem _$ThreadListItemFromJson(Map<String, dynamic> json) =>
           : UserSummary.fromJson(json['counterpart'] as Map<String, dynamic>),
       lastMessage: json['lastMessage'] == null
           ? null
-          : ThreadMessage.fromJson(json['lastMessage'] as Map<String, dynamic>),
+          : ThreadLastMessage.fromJson(
+              json['lastMessage'] as Map<String, dynamic>,
+            ),
       waitingForOwner: json['waitingForOwner'] as bool,
     );
 
