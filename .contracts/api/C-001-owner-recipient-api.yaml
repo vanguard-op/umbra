@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-14
+x-contract-status: frozen-revision-15
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -44,6 +44,9 @@ x-contract-revisions:
   - revision: 14
     settledBy: '#424'
     summary: Project Thread.pauseCauses, pausedByUserId, and pausedAt so an owner pause, a safety review, and a provider outage are independent causes and delivery resumes only when all clear; status derives from the causes (FEAT-004, Screens 7 and 8, EVT-035, EVT-036).
+  - revision: 15
+    settledBy: '#440'
+    summary: Project Message.memoryOutcome so a shadow reply reports what extraction did with the owner statement (proposed, nothing_extracted, or limited) and the client stops inferring it (FEAT-002, Screens 8 and 17, Flow 7).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

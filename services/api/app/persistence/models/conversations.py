@@ -129,6 +129,10 @@ class Message(Base):
     status: Mapped[MessageStatus] = mapped_column(
         enum_type(MessageStatus, "message_status"), nullable=False
     )
+    # What extraction did with the owner statement this reply answers:
+    # proposed, nothing_extracted, or limited; null when no extraction ran or
+    # the reply predates the outcome (FEAT-002, C-001 revision 17).
+    memory_outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
