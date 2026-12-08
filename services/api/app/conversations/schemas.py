@@ -165,13 +165,48 @@ class ThreadMessage(_ResponseModel):
     hold: MessageHoldView | None = None
 
 
-class ThreadListItem(_ResponseModel):
-    """A thread with the counterpart and last message the list row shows."""
+class PendingDecision(_ResponseModel):
+    """The decision that makes a conversation row wait on its owner (C-001 rev 13).
+
+    Transport-only. The row shows the action's description, category, cost, a
+    purchase's currency, and the expiry, and reads nothing else out of the
+    action's parameters (FEAT-007, Screen 7).
+    """
+
+    approvalId: str
+    actionDescription: str = Field(max_length=500)
+    actionCategory: ActionClass
+    costCents: int = Field(ge=0)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    expiresAt: datetime
+
+
+class ThreadListItem(BaseModel):
+    """A thread with the counterpart, last message, and pending decision.
+
+    ``pendingDecision`` is required and null when the thread is not waiting, so a
+    client can tell "no decision" from a missing field. The other optional
+    projections stay omitted, as the rest of C-001 requires.
+    """
+
+    model_config = ConfigDict(extra="forbid")
 
     thread: ThreadModel
     counterpart: UserSummary | None = None
     lastMessage: ThreadMessage | None = None
     waitingForOwner: bool
+    pendingDecision: PendingDecision | None
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_but_keep_decision(self, handler: object) -> object:
+        data = handler(self)  # type: ignore[operator]
+        if isinstance(data, dict):
+            return {
+                key: value
+                for key, value in data.items()
+                if value is not None or key == "pendingDecision"
+            }
+        return data
 
 
 class ThreadPage(BaseModel):
@@ -415,6 +450,7 @@ __all__ = [
     "MessageHoldView",
     "MessageModel",
     "MessagePage",
+    "PendingDecision",
     "ProblemCode",
     "ShadowModel",
     "ThreadContextRequest",

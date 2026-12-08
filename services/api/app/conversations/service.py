@@ -197,11 +197,14 @@ class ConversationService:
                 uow.session, [message.id for message in latest.values()]
             )
             counterparts = await self._counterpart_summaries(uow.session, user_id, thread_ids)
-            pending = await self._approvals.pending_thread_ids(thread_ids, now=now)
+            pending = await self._approvals.pending_decisions(
+                thread_ids, owner_user_id=user_id, now=now
+            )
 
             items: list[ThreadListItem] = []
             for thread in page_rows:
-                waiting = thread.id in pending
+                decision = pending.get(thread.id)
+                waiting = decision is not None
                 if waiting_for_owner is True and not waiting:
                     continue
                 if waiting_for_owner is False and waiting:
@@ -217,6 +220,7 @@ class ConversationService:
                             else _thread_message(last_message, holds.get(last_message.id))
                         ),
                         waitingForOwner=waiting,
+                        pendingDecision=decision,
                     )
                 )
             next_cursor = None

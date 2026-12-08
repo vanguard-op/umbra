@@ -19,11 +19,10 @@ from fastapi import Depends, Request
 from redis.asyncio import Redis
 
 from app.actions.service import (
-    ActionApprovalReader,
     ActionProposalRecorder,
     ActionService,
 )
-from app.conversations.approvals import PendingApprovalReader
+from app.conversations.approvals import ActionPendingDecisions, PendingApprovalReader
 from app.conversations.directories import (
     IdentityCounterparts,
     ServiceFriends,
@@ -58,11 +57,11 @@ def get_turn_client(request: Request) -> TurnClient:
 def get_pending_approvals(
     request: Request, database: Annotated[Database, Depends(get_database)]
 ) -> PendingApprovalReader:
-    """Return the injected reader or the actions module's pending query."""
+    """Return the injected reader or the actions service's pending projection."""
     injected = getattr(request.app.state, "pending_approval_reader", None)
     if injected is not None:
         return injected
-    return ActionApprovalReader(database)
+    return ActionPendingDecisions(ActionService(database=database))
 
 
 def get_action_proposal_writer(
