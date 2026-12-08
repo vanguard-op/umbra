@@ -6,12 +6,15 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../theme/generated/umbra_tokens.dart';
 import '../../data/home_models.dart';
 import '../home_format.dart';
+import 'conversation_row_text.dart';
 import 'flexible_badge.dart';
 
 /// One conversation row (Screen 7).
 ///
-/// The row waiting on the owner carries the accent and a label, so the next
-/// action is visible before the name; every other row stays quiet.
+/// The next action is the row's primary line: a waiting row leads with the
+/// pending decision, a paused or closed row carries its state, and the last
+/// message stays the supporting line. The name keeps one weight across the
+/// list so the action, not the first row, owns the focus.
 class ConversationsThreadRow extends StatelessWidget {
   const ConversationsThreadRow({
     super.key,
@@ -35,22 +38,19 @@ class ConversationsThreadRow extends StatelessWidget {
     final sizing = context.umbraSize;
     final type = context.umbraType;
     final l10n = AppLocalizations.of(context);
-    final name = threadRowName(l10n, item);
-    final preview = threadRowPreview(l10n, item);
-    final status = threadRowStatus(l10n, item);
+    final name = conversationRowName(l10n, item);
+    final preview = conversationRowPreview(l10n, item);
+    final nextAction = conversationRowNextAction(l10n, item);
     final timestamp = relativePast(l10n, item.thread.lastMessageAt, now);
     final waiting = item.waitingForOwner;
+    final paused = item.thread.status == 'paused';
+    final closed = item.thread.status == 'closed';
 
-    final leadingIcon = switch (item.thread.status) {
-      _ when waiting => Icons.mark_chat_unread_outlined,
-      'paused' => Icons.pause_circle_outline,
-      'closed' => Icons.lock_outline,
-      _ => Icons.chat_bubble_outline,
-    };
-    final leadingColor = switch (item.thread.status) {
-      _ when waiting => colors.dusk700,
-      'paused' => colors.clay700,
-      _ => colors.textSecondary,
+    final (leadingIcon, leadingColor) = switch (item.thread.status) {
+      _ when waiting => (Icons.mark_chat_unread_outlined, colors.dusk700),
+      'paused' => (Icons.pause_circle_outline, colors.clay700),
+      'closed' => (Icons.lock_outline, colors.textSecondary),
+      _ => (Icons.chat_bubble_outline, colors.textSecondary),
     };
 
     final row = Material(
@@ -61,19 +61,16 @@ class ConversationsThreadRow extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(minHeight: sizing.buttonHeight),
           decoration: BoxDecoration(
-            color: focused ? colors.surfaceSecondary : colors.surface,
+            // A waiting row is tinted rather than outlined: a one-sided
+            // border on a rounded rect draws broken corner arcs at every
+            // scale, and the tint keeps the row reading as one surface.
+            color: waiting || focused
+                ? colors.surfaceSecondary
+                : colors.surface,
             borderRadius: BorderRadius.circular(UmbraRadii.md),
-            border: waiting
-                ? Border(
-                    left: BorderSide(
-                      color: colors.dusk700,
-                      width: context.umbra.focus.width,
-                    ),
-                  )
-                : null,
           ),
           padding: EdgeInsets.symmetric(
-            horizontal: spacing.space4,
+            horizontal: spacing.space3,
             vertical: spacing.space3,
           ),
           child: Row(
@@ -92,49 +89,70 @@ class ConversationsThreadRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: (focused ? type.heading2 : type.bodyLg)
-                                .copyWith(color: colors.textPrimary),
-                          ),
-                        ),
-                        SizedBox(width: spacing.space2),
-                        Flexible(
-                          child: Text(
-                            timestamp,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: type.caption.copyWith(
-                              color: colors.textSecondary,
+                    LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.bodyLg.copyWith(
+                                color: colors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          SizedBox(width: spacing.space2),
+                          // The timestamp keeps a bounded share so the largest
+                          // text scale ellipsizes it instead of overflowing.
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * 0.4,
+                            ),
+                            child: Text(
+                              timestamp,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: type.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    if (waiting) ...[
+                      SizedBox(height: spacing.space1),
+                      _NextAction(
+                        label: nextAction,
+                        icon: Icons.schedule_outlined,
+                        color: colors.dusk700,
+                        emphasise: true,
+                      ),
+                    ],
                     SizedBox(height: spacing.space1),
                     Text(
                       preview,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: type.body.copyWith(color: colors.textSecondary),
+                      style: type.body.copyWith(
+                        color: waiting
+                            ? colors.textPrimary
+                            : colors.textSecondary,
+                      ),
                     ),
-                    if (waiting || item.thread.status == 'paused') ...[
+                    if (!waiting && (paused || closed)) ...[
                       SizedBox(height: spacing.space2),
                       FlexibleBadge(
-                        label: status,
-                        tone: waiting
-                            ? UmbraBadgeTone.info
-                            : UmbraBadgeTone.warning,
-                        icon: waiting
-                            ? Icons.schedule_outlined
-                            : Icons.pause_circle_outline,
+                        label: nextAction,
+                        tone: paused
+                            ? UmbraBadgeTone.warning
+                            : UmbraBadgeTone.neutral,
+                        icon: paused
+                            ? Icons.pause_circle_outline
+                            : Icons.lock_outline,
                       ),
                     ],
                   ],
@@ -158,7 +176,7 @@ class ConversationsThreadRow extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: '$name. $status. $preview. $timestamp',
+      label: '$name. $nextAction. $preview. $timestamp',
       child: ExcludeSemantics(
         child: showDivider
             ? Column(
@@ -170,6 +188,42 @@ class ConversationsThreadRow extends StatelessWidget {
               )
             : row,
       ),
+    );
+  }
+}
+
+class _NextAction extends StatelessWidget {
+  const _NextAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    this.emphasise = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final bool emphasise;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    return Row(
+      children: [
+        Icon(icon, size: context.umbraSize.iconSm, color: color),
+        SizedBox(width: spacing.space1),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: (emphasise ? type.label : type.caption).copyWith(
+              color: color,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

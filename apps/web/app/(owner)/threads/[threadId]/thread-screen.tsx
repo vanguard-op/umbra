@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Alert } from "../../../../components/primitives";
+import { Alert, Icon } from "../../../../components/primitives";
 
 import { OfflineNotice, RetryButton } from "../../home/notices";
 import { ThreadApproval } from "./thread-approval";
@@ -75,6 +75,26 @@ export function ThreadScreen({
         ? threadCopy.composer.paused
         : null;
 
+  // The decision belongs to the exchange it came from, so it renders inside the
+  // timeline rather than as a detached block below it.
+  const approvalRegion = locked ? null : approvalsError ? (
+    <Alert
+      tone="error"
+      title={threadCopy.approval.errorTitle}
+      action={<RetryButton label={threadCopy.error.retry} />}
+    >
+      {threadCopy.error.body}
+    </Alert>
+  ) : approval === null ? null : (
+    <ThreadApproval
+      threadId={thread.thread.id}
+      item={approval}
+      locale={locale}
+      timeZone={timeZone}
+      initialNow={initialNow}
+    />
+  );
+
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <ThreadTelemetry kind={thread.thread.kind} />
@@ -99,9 +119,16 @@ export function ThreadScreen({
 
       <OfflineNotice title={threadCopy.offline.title} body={threadCopy.offline.body} />
 
-      <Alert tone="info" title={disclosureTitle}>
-        {disclosureBody}
-      </Alert>
+      <section
+        aria-label={disclosureTitle}
+        className="flex items-start gap-2 rounded-sm bg-dusk-100 px-3 py-2"
+      >
+        <Icon name="info" size="sm" className="mt-0.5 text-dusk-700" />
+        <div className="flex flex-col gap-0.5">
+          <p className="text-label text-dusk-700">{disclosureTitle}</p>
+          <p className="text-caption text-text-secondary">{disclosureBody}</p>
+        </div>
+      </section>
 
       <ThreadBlockNotice
         threadId={thread.thread.id}
@@ -133,13 +160,16 @@ export function ThreadScreen({
       />
 
       {messagesError ? (
-        <Alert
-          tone="error"
-          title={threadCopy.error.title}
-          action={<RetryButton label={threadCopy.error.retry} />}
-        >
-          {threadCopy.error.body}
-        </Alert>
+        <>
+          <Alert
+            tone="error"
+            title={threadCopy.error.title}
+            action={<RetryButton label={threadCopy.error.retry} />}
+          >
+            {threadCopy.error.body}
+          </Alert>
+          {approvalRegion}
+        </>
       ) : (
         <ThreadMessages
           messages={messages}
@@ -149,24 +179,7 @@ export function ThreadScreen({
           currentUserId={currentUserId}
           locale={locale}
           timeZone={timeZone}
-        />
-      )}
-
-      {locked ? null : approvalsError ? (
-        <Alert
-          tone="error"
-          title={threadCopy.approval.errorTitle}
-          action={<RetryButton label={threadCopy.error.retry} />}
-        >
-          {threadCopy.error.body}
-        </Alert>
-      ) : approval === null ? null : (
-        <ThreadApproval
-          threadId={thread.thread.id}
-          item={approval}
-          locale={locale}
-          timeZone={timeZone}
-          initialNow={initialNow}
+          footer={approvalRegion}
         />
       )}
 

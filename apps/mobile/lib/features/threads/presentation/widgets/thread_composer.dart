@@ -4,12 +4,15 @@ import '../../../../app/theme/umbra_theme.dart';
 import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../data/thread_selection.dart';
+import '../thread_layout.dart';
 
-/// The owner's composer (Screen 8 Composer; FEAT-004).
+/// The owner's composer, pinned to the bottom of Screen 8 (FEAT-004).
 ///
-/// It stays secondary to the latest agent message and the approval control,
-/// validates the declared message limit, and reports an offline write as
-/// queued rather than sent.
+/// It sits in its own bar above the safe area so the timeline, the empty
+/// prompt, and the approval card scroll above it; opening the keyboard shrinks
+/// the timeline and leaves the composer in place. It stays secondary to the
+/// latest agent message and the approval control, validates the declared
+/// message limit, and reports an offline write as queued rather than sent.
 class ThreadComposer extends StatefulWidget {
   const ThreadComposer({
     super.key,
@@ -58,19 +61,36 @@ class _ThreadComposerState extends State<ThreadComposer> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
     final spacing = context.umbraSpace;
 
-    if (widget.state == ThreadComposerState.readOnly) {
-      return Padding(
-        padding: EdgeInsets.all(spacing.space4),
-        child: UmbraInlineNotice(
-          message: l10n.threadComposerReadOnly,
-          tone: UmbraNoticeTone.neutral,
-          icon: Icons.lock_outline,
-        ),
-      );
-    }
+    final content = widget.state == ThreadComposerState.readOnly
+        ? Padding(
+            padding: EdgeInsets.all(spacing.space4),
+            child: UmbraInlineNotice(
+              message: l10n.threadComposerReadOnly,
+              tone: UmbraNoticeTone.neutral,
+              icon: Icons.lock_outline,
+            ),
+          )
+        : _composer(context, l10n);
 
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: threadReadingWidth(context)),
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  Widget _composer(BuildContext context, AppLocalizations l10n) {
+    final spacing = context.umbraSpace;
     final paused = widget.state == ThreadComposerState.paused;
     final tooLong = _controller.text.length > _maxLength;
     final error = tooLong ? l10n.threadComposerTooLong : _validation;
@@ -85,10 +105,10 @@ class _ThreadComposerState extends State<ThreadComposer> {
             value.text.length <= _maxLength;
         return Padding(
           padding: EdgeInsets.fromLTRB(
-            spacing.space4,
+            threadGutter(context),
             spacing.space2,
-            spacing.space4,
-            spacing.space4,
+            threadGutter(context),
+            spacing.space3,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,

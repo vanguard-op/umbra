@@ -1069,7 +1069,7 @@ abstract class AppLocalizations {
   /// Screen 7 supporting line under the title.
   ///
   /// In en, this message translates to:
-  /// **'Every conversation your shadow is part of, in one place.'**
+  /// **'Every conversation, in one place.'**
   String get conversationsSubtitle;
 
   /// Accessible label and placeholder for the Screen 7 search field.
@@ -1113,6 +1113,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Closed'**
   String get conversationsTabClosed;
+
+  /// Screen 7 filter explanation for the active state: an ongoing exchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations with recent activity.'**
+  String get conversationsStateActive;
+
+  /// Screen 7 filter explanation for the waiting state: a pending decision or handoff.
+  ///
+  /// In en, this message translates to:
+  /// **'A decision or handoff is waiting on you.'**
+  String get conversationsStateWaiting;
+
+  /// Screen 7 filter explanation for the closed state.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused, consent-ended, blocked, or safety-closed.'**
+  String get conversationsStateClosed;
+
+  /// Screen 7 filter tab label for assistive technology, with its count.
+  ///
+  /// In en, this message translates to:
+  /// **'{tab}, {count, plural, =1{1 conversation} other{{count} conversations}}'**
+  String conversationsFilterSemantics(String tab, int count);
 
   /// Screen 7 Empty thread illustration description for assistive technology.
   ///
@@ -1321,7 +1345,7 @@ abstract class AppLocalizations {
   /// Disclosure banner body naming both owners (FEAT-009).
   ///
   /// In en, this message translates to:
-  /// **'This conversation is between {owner}\'s shadow and {friend}\'s shadow. Each one speaks only for the person it represents.'**
+  /// **'{owner}\'s shadow and {friend}\'s shadow are talking here. Each one speaks only for the person it represents.'**
   String threadDisclosureShadowBody(String owner, String friend);
 
   /// Disclosure banner title for an owner-shadow thread (FEAT-009).
@@ -1333,7 +1357,7 @@ abstract class AppLocalizations {
   /// Disclosure banner body for an owner-shadow thread (FEAT-009).
   ///
   /// In en, this message translates to:
-  /// **'{shadow} speaks for you in this conversation. It is an automated agent, and it says so on every message.'**
+  /// **'{shadow} speaks for you here. It is an automated agent and says so on every message.'**
   String threadDisclosureOwnerBody(String shadow);
 
   /// Paused notice title (Screen 8 Paused).
@@ -1513,8 +1537,14 @@ abstract class AppLocalizations {
   /// Empty thread body (Screen 8 Empty).
   ///
   /// In en, this message translates to:
-  /// **'Your shadow will open with the request. You can also write the first message yourself.'**
+  /// **'Your shadow will open with the request. You can also write first.'**
   String get threadEmptyBody;
+
+  /// Thread row focus when an approval waits and the thread has no message yet (Screen 7 thread row).
+  ///
+  /// In en, this message translates to:
+  /// **'A decision is waiting for you.'**
+  String get threadWaitingNoMessage;
 
   /// Held message notice title (Screen 8 Message list Held).
   ///
@@ -1945,7 +1975,7 @@ abstract class AppLocalizations {
   /// Composer note while the thread is paused.
   ///
   /// In en, this message translates to:
-  /// **'Messages are on hold while this thread is paused.'**
+  /// **'Paused until the thread resumes.'**
   String get threadComposerPaused;
 
   /// Composer note while offline.

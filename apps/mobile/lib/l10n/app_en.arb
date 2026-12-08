@@ -688,7 +688,7 @@
   "@conversationsTitle": {
     "description": "Screen 7 app bar title."
   },
-  "conversationsSubtitle": "Every conversation your shadow is part of, in one place.",
+  "conversationsSubtitle": "Every conversation, in one place.",
   "@conversationsSubtitle": {
     "description": "Screen 7 supporting line under the title."
   },
@@ -719,6 +719,30 @@
   "conversationsTabClosed": "Closed",
   "@conversationsTabClosed": {
     "description": "Screen 7 closed filter tab."
+  },
+  "conversationsStateActive": "Conversations with recent activity.",
+  "@conversationsStateActive": {
+    "description": "Screen 7 filter explanation for the active state: an ongoing exchange."
+  },
+  "conversationsStateWaiting": "A decision or handoff is waiting on you.",
+  "@conversationsStateWaiting": {
+    "description": "Screen 7 filter explanation for the waiting state: a pending decision or handoff."
+  },
+  "conversationsStateClosed": "Paused, consent-ended, blocked, or safety-closed.",
+  "@conversationsStateClosed": {
+    "description": "Screen 7 filter explanation for the closed state."
+  },
+  "conversationsFilterSemantics": "{tab}, {count, plural, =1{1 conversation} other{{count} conversations}}",
+  "@conversationsFilterSemantics": {
+    "description": "Screen 7 filter tab label for assistive technology, with its count.",
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "conversationsEmptyIllustrationAlt": "Two blank message cards with an empty gap between them",
   "@conversationsEmptyIllustrationAlt": {
@@ -887,7 +911,7 @@
   "@threadDisclosureShadowTitle": {
     "description": "Disclosure banner title for a shadow-to-shadow thread (FEAT-009)."
   },
-  "threadDisclosureShadowBody": "This conversation is between {owner}'s shadow and {friend}'s shadow. Each one speaks only for the person it represents.",
+  "threadDisclosureShadowBody": "{owner}'s shadow and {friend}'s shadow are talking here. Each one speaks only for the person it represents.",
   "@threadDisclosureShadowBody": {
     "description": "Disclosure banner body naming both owners (FEAT-009).",
     "placeholders": {
@@ -903,7 +927,7 @@
   "@threadDisclosureOwnerTitle": {
     "description": "Disclosure banner title for an owner-shadow thread (FEAT-009)."
   },
-  "threadDisclosureOwnerBody": "{shadow} speaks for you in this conversation. It is an automated agent, and it says so on every message.",
+  "threadDisclosureOwnerBody": "{shadow} speaks for you here. It is an automated agent and says so on every message.",
   "@threadDisclosureOwnerBody": {
     "description": "Disclosure banner body for an owner-shadow thread (FEAT-009).",
     "placeholders": {
@@ -1033,9 +1057,13 @@
   "@threadEmptyTitle": {
     "description": "Empty thread headline (Screen 8 Empty)."
   },
-  "threadEmptyBody": "Your shadow will open with the request. You can also write the first message yourself.",
+  "threadEmptyBody": "Your shadow will open with the request. You can also write first.",
   "@threadEmptyBody": {
     "description": "Empty thread body (Screen 8 Empty)."
+  },
+  "threadWaitingNoMessage": "A decision is waiting for you.",
+  "@threadWaitingNoMessage": {
+    "description": "Thread row focus when an approval waits and the thread has no message yet (Screen 7 thread row)."
   },
   "threadHeldTitle": "This message is held for review",
   "@threadHeldTitle": {
@@ -1321,7 +1349,7 @@
   "@threadComposerReadOnly": {
     "description": "Composer note when the thread is closed or consent ended."
   },
-  "threadComposerPaused": "Messages are on hold while this thread is paused.",
+  "threadComposerPaused": "Paused until the thread resumes.",
   "@threadComposerPaused": {
     "description": "Composer note while the thread is paused."
   },

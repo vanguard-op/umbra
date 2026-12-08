@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -234,6 +234,15 @@ describe("ThreadScreen (Screen 8)", () => {
     expect(screen.getByText("Self-harm risk")).toBeInTheDocument();
     expect(screen.getByText("The message describes self-harm intent.")).toBeInTheDocument();
     expect(screen.getByText("If you or someone else is in danger")).toBeInTheDocument();
+  });
+
+  it("keeps the decision card inside the message timeline", () => {
+    renderScreen({ approval: approval() });
+
+    const timeline = screen.getByRole("region", { name: "Messages" });
+    expect(
+      within(timeline).getByRole("heading", { name: "A decision needs you" }),
+    ).toBeInTheDocument();
   });
 
   it("opens the approval sheet and approves the proposed action", async () => {

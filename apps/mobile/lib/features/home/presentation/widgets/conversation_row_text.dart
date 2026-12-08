@@ -1,0 +1,54 @@
+import '../../../../l10n/app_localizations.dart';
+import '../../data/home_models.dart';
+
+/// The name, next action, and preview a Screen 7 row reads (FEAT-004,
+/// FEAT-007).
+///
+/// An owner-shadow thread has no counterpart in the list page, so the row
+/// names the shadow from the agent label it signs its messages with rather
+/// than falling back to "A friend".
+String conversationRowName(AppLocalizations l10n, ThreadListItem item) {
+  final counterpart = item.counterpart?.displayName.trim() ?? '';
+  if (counterpart.isNotEmpty) {
+    return counterpart;
+  }
+  if (item.thread.kind == 'owner_shadow') {
+    return _shadowName(item) ?? l10n.threadYourShadow;
+  }
+  return l10n.threadFallbackName;
+}
+
+/// The row's primary line: a waiting row carries its next action instead of
+/// claiming there is no message.
+String conversationRowPreview(AppLocalizations l10n, ThreadListItem item) {
+  final body = item.lastMessage?.message.body.trim() ?? '';
+  if (body.isNotEmpty) {
+    return body;
+  }
+  return item.waitingForOwner
+      ? l10n.threadWaitingNoMessage
+      : l10n.threadNoMessage;
+}
+
+/// "Waiting on you", "Paused", "Closed", or "In progress" for the row.
+String conversationRowNextAction(AppLocalizations l10n, ThreadListItem item) {
+  if (item.waitingForOwner) {
+    return l10n.threadStatusWaiting;
+  }
+  return switch (item.thread.status) {
+    'paused' => l10n.threadStatusPaused,
+    'closed' => l10n.threadStatusClosed,
+    _ => l10n.threadStatusActive,
+  };
+}
+
+/// The agent label is "\{shadow\} · agent for \{owner\}" (C-003), so the part
+/// before the separator is the shadow's own name.
+String? _shadowName(ThreadListItem item) {
+  final label = item.lastMessage?.message.disclosureLabel.trim() ?? '';
+  if (label.isEmpty) {
+    return null;
+  }
+  final name = label.split('·').first.trim();
+  return name.isEmpty ? null : name;
+}

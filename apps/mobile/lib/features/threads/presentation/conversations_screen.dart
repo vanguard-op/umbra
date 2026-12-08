@@ -13,15 +13,16 @@ import '../../home/data/home_providers.dart';
 import '../../home/data/home_selection.dart';
 import '../../home/presentation/home_layout.dart';
 import '../../home/presentation/widgets/conversations_thread_row.dart';
+import 'conversation_filters.dart';
 
 const String _emptyThreadMaster = 'assets/empty-thread/master.svg';
 const String _emptyThreadDark = 'assets/empty-thread/dark.svg';
 
 /// Screen 7: every thread the owner can read.
 ///
-/// The row with the clearest next action leads the list; search and filters
-/// stay quieter above it. The declared empty illustration is used only when
-/// the owner has no thread at all (FEAT-004).
+/// The row with the clearest next action leads the list; one search field and
+/// one compact segmented filter stay quieter above it. The declared empty
+/// illustration is used only when the owner has no thread at all (FEAT-004).
 class ConversationsScreen extends ConsumerStatefulWidget {
   const ConversationsScreen({super.key});
 
@@ -32,12 +33,10 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   final TextEditingController _search = TextEditingController();
-  final FocusNode _searchFocus = FocusNode();
 
   @override
   void dispose() {
     _search.dispose();
-    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -56,22 +55,11 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     final l10n = AppLocalizations.of(context);
     final conversations = ref.watch(conversationsControllerProvider);
     final filter = ref.watch(conversationsFilterProvider);
-    // With no thread at all there is nothing to search or filter, so those
-    // controls step aside and the declared empty state owns the first view.
-    final hasThreads = conversations.asData?.value.threads.isNotEmpty ?? true;
 
     return UmbraScaffold(
       appBar: UmbraAppBar(
         title: l10n.conversationsTitle,
         subtitle: l10n.conversationsSubtitle,
-        actions: [
-          if (hasThreads)
-            IconButton(
-              tooltip: l10n.conversationsSearchLabel,
-              icon: const Icon(Icons.search),
-              onPressed: _searchFocus.requestFocus,
-            ),
-        ],
       ),
       body: conversations.when(
         loading: () => _loadingFrame(context),
@@ -98,11 +86,12 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     final spacing = context.umbraSpace;
     final gutter = homeGutter(context);
     final maxWidth = homeContentWidth(context);
-    final visible = filterConversations(
+    final visible = filterConversationsBySection(
       data.threads,
       tab: filter.tab,
       query: filter.query,
     );
+    final counts = conversationCounts(data.threads);
     final hasThreads = data.threads.isNotEmpty;
 
     return Column(
@@ -132,7 +121,6 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                   if (hasThreads) ...[
                     UmbraField(
                       controller: _search,
-                      focusNode: _searchFocus,
                       label: l10n.conversationsSearchLabel,
                       hint: l10n.conversationsSearchPlaceholder,
                       textInputAction: TextInputAction.search,
@@ -148,8 +136,9 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                             ),
                     ),
                     SizedBox(height: spacing.space3),
-                    _FilterTabs(
+                    ConversationFilterBar(
                       selected: filter.tab,
+                      counts: counts,
                       onSelected: (tab) => ref
                           .read(conversationsFilterProvider.notifier)
                           .setTab(tab),
@@ -300,54 +289,92 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   }
 }
 
-class _FilterTabs extends StatelessWidget {
-  const _FilterTabs({required this.selected, required this.onSelected});
+/// Screen 7's one-row segmented filter (Screen 7 Filter tabs).
+///
+/// The count lives in the segment and the selected state explains itself in a
+/// single supporting line, so the control stays compact at 393 width and the
+/// meaning of each state is never carried by colour alone.
+class ConversationFilterBar extends StatelessWidget {
+  const ConversationFilterBar({
+    super.key,
+    required this.selected,
+    required this.counts,
+    required this.onSelected,
+  });
 
   final ConversationsTab selected;
+  final ConversationCounts counts;
   final ValueChanged<ConversationsTab> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
     final spacing = context.umbraSpace;
+    final type = context.umbraType;
     final tabs = <(ConversationsTab, String)>[
       (ConversationsTab.active, l10n.conversationsTabActive),
       (ConversationsTab.waiting, l10n.conversationsTabWaiting),
       (ConversationsTab.closed, l10n.conversationsTabClosed),
     ];
+    final description = switch (selected) {
+      ConversationsTab.active => l10n.conversationsStateActive,
+      ConversationsTab.waiting => l10n.conversationsStateWaiting,
+      ConversationsTab.closed => l10n.conversationsStateClosed,
+    };
 
-    return Semantics(
-      container: true,
-      label: l10n.conversationsFiltersLabel,
-      child: Wrap(
-        spacing: spacing.space2,
-        runSpacing: spacing.space2,
-        children: [
-          for (final (tab, label) in tabs)
-            _FilterTab(
-              label: label,
-              selected: selected == tab,
-              onTap: () => onSelected(tab),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          label: l10n.conversationsFiltersLabel,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surfaceSecondary,
+              borderRadius: BorderRadius.circular(UmbraRadii.full),
             ),
-        ],
-      ),
+            child: Row(
+              children: [
+                for (final (tab, label) in tabs)
+                  Expanded(
+                    child: _FilterSegment(
+                      label: label,
+                      count: counts.countFor(tab),
+                      selected: selected == tab,
+                      onTap: () => onSelected(tab),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(height: spacing.space2),
+        Text(
+          description,
+          style: type.caption.copyWith(color: colors.textSecondary),
+        ),
+      ],
     );
   }
 }
 
-class _FilterTab extends StatelessWidget {
-  const _FilterTab({
+class _FilterSegment extends StatelessWidget {
+  const _FilterSegment({
     required this.label,
+    required this.count,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final int count;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
     final sizing = context.umbraSize;
@@ -356,24 +383,47 @@ class _FilterTab extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(UmbraRadii.full),
-          child: Container(
-            constraints: BoxConstraints(minHeight: sizing.buttonHeight),
-            alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: spacing.space4),
-            decoration: BoxDecoration(
-              color: selected ? colors.dusk100 : colors.surface,
-              borderRadius: BorderRadius.circular(UmbraRadii.full),
-            ),
-            child: Text(
-              label,
-              style: type.label.copyWith(
-                color: selected ? colors.dusk700 : colors.textSecondary,
+      label: l10n.conversationsFilterSemantics(label, count),
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(UmbraRadii.full),
+            child: AnimatedContainer(
+              duration: UmbraMotion.resolve(context, UmbraMotion.fast),
+              curve: UmbraMotion.curveFor(context),
+              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              alignment: Alignment.center,
+              padding: EdgeInsets.symmetric(horizontal: spacing.space2),
+              decoration: selected
+                  ? BoxDecoration(
+                      color: colors.dusk100,
+                      borderRadius: BorderRadius.circular(UmbraRadii.full),
+                    )
+                  : null,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.label.copyWith(
+                        color: selected ? colors.dusk700 : colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: spacing.space1),
+                  Text(
+                    '$count',
+                    maxLines: 1,
+                    style: type.caption.copyWith(
+                      color: selected ? colors.dusk700 : colors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

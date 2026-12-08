@@ -559,8 +559,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conversationsTitle => 'Conversations';
 
   @override
-  String get conversationsSubtitle =>
-      'Every conversation your shadow is part of, in one place.';
+  String get conversationsSubtitle => 'Every conversation, in one place.';
 
   @override
   String get conversationsSearchLabel => 'Search conversations';
@@ -582,6 +581,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get conversationsTabClosed => 'Closed';
+
+  @override
+  String get conversationsStateActive => 'Conversations with recent activity.';
+
+  @override
+  String get conversationsStateWaiting =>
+      'A decision or handoff is waiting on you.';
+
+  @override
+  String get conversationsStateClosed =>
+      'Paused, consent-ended, blocked, or safety-closed.';
+
+  @override
+  String conversationsFilterSemantics(String tab, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count conversations',
+      one: '1 conversation',
+    );
+    return '$tab, $_temp0';
+  }
 
   @override
   String get conversationsEmptyIllustrationAlt =>
@@ -739,7 +760,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String threadDisclosureShadowBody(String owner, String friend) {
-    return 'This conversation is between $owner\'s shadow and $friend\'s shadow. Each one speaks only for the person it represents.';
+    return '$owner\'s shadow and $friend\'s shadow are talking here. Each one speaks only for the person it represents.';
   }
 
   @override
@@ -747,7 +768,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String threadDisclosureOwnerBody(String shadow) {
-    return '$shadow speaks for you in this conversation. It is an automated agent, and it says so on every message.';
+    return '$shadow speaks for you here. It is an automated agent and says so on every message.';
   }
 
   @override
@@ -851,7 +872,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadEmptyBody =>
-      'Your shadow will open with the request. You can also write the first message yourself.';
+      'Your shadow will open with the request. You can also write first.';
+
+  @override
+  String get threadWaitingNoMessage => 'A decision is waiting for you.';
 
   @override
   String get threadHeldTitle => 'This message is held for review';
@@ -1082,8 +1106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadComposerReadOnly => 'This thread is read-only.';
 
   @override
-  String get threadComposerPaused =>
-      'Messages are on hold while this thread is paused.';
+  String get threadComposerPaused => 'Paused until the thread resumes.';
 
   @override
   String get threadComposerOfflineNote =>
