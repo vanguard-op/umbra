@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/storage/cache_store.dart';
+import '../../memory/data/memory_models.dart';
 import 'home_models.dart';
 
 /// The cached reads Screens 6 and 7 show while offline.
@@ -26,6 +27,14 @@ abstract class HomeCache {
   Future<HomeDigestPreference?> readDigest();
 
   Future<void> writeDigest(HomeDigestPreference preference);
+
+  Future<HomeShadow?> readShadow();
+
+  Future<void> writeShadow(HomeShadow shadow);
+
+  Future<ShadowMemoryPage?> readMemories();
+
+  Future<void> writeMemories(ShadowMemoryPage page);
 }
 
 class PreferencesHomeCache implements HomeCache {
@@ -35,6 +44,8 @@ class PreferencesHomeCache implements HomeCache {
   static const _approvalsKey = 'home.approvals.v1';
   static const _actionsKey = 'home.actions.v1';
   static const _digestKey = 'home.digest.v1';
+  static const _shadowKey = 'home.shadow.v1';
+  static const _memoriesKey = 'home.memories.v1';
 
   final JsonCacheStore _store;
 
@@ -69,6 +80,22 @@ class PreferencesHomeCache implements HomeCache {
   @override
   Future<void> writeDigest(HomeDigestPreference preference) =>
       _store.write(_digestKey, preference.toJson());
+
+  @override
+  Future<HomeShadow?> readShadow() async =>
+      _decode(await _store.read(_shadowKey), HomeShadow.fromJson);
+
+  @override
+  Future<void> writeShadow(HomeShadow shadow) =>
+      _store.write(_shadowKey, shadow.toJson());
+
+  @override
+  Future<ShadowMemoryPage?> readMemories() async =>
+      _decode(await _store.read(_memoriesKey), ShadowMemoryPage.fromJson);
+
+  @override
+  Future<void> writeMemories(ShadowMemoryPage page) =>
+      _store.write(_memoriesKey, page.toJson());
 
   T? _decode<T>(
     CachedValue? cached,

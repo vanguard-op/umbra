@@ -47,6 +47,7 @@ class FakeMemoryApi implements MemoryApi {
   int updateCalls = 0;
   int deleteCalls = 0;
 
+  String? lastListedStatus;
   String? lastCreatedKind;
   String? lastCreatedContent;
   String? lastUpdatedContent;
@@ -54,12 +55,19 @@ class FakeMemoryApi implements MemoryApi {
   final List<String> deletedIds = [];
 
   @override
-  Future<ShadowMemoryPage> list({int limit = 100}) async {
+  Future<ShadowMemoryPage> list({String? status, int limit = 100}) async {
     listCalls++;
+    lastListedStatus = status;
     if (listFailure != null) {
       throw ApiException(listFailure!);
     }
-    return ShadowMemoryPage(items: List.of(memories), nextCursor: null);
+    final items = status == null
+        ? List.of(memories)
+        : [
+            for (final memory in memories)
+              if (memory.status == status) memory,
+          ];
+    return ShadowMemoryPage(items: items, nextCursor: null);
   }
 
   @override

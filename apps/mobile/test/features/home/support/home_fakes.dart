@@ -4,6 +4,7 @@ import 'package:umbra/core/telemetry/telemetry_event.dart';
 import 'package:umbra/features/home/data/home_api.dart';
 import 'package:umbra/features/home/data/home_cache.dart';
 import 'package:umbra/features/home/data/home_models.dart';
+import 'package:umbra/features/memory/data/memory_models.dart';
 
 /// Captures the product events a screen emits without building the telemetry
 /// envelope or touching the preferences plugin.
@@ -36,9 +37,14 @@ class FakeHomeApi implements HomeApi {
     this.threads = const [],
     this.approvals = const [],
     this.actions = const [],
+    this.memories = const [],
+    this.shadow,
     this.threadsError = false,
     this.approvalsError = false,
     this.actionsError = false,
+    this.memoriesError = false,
+    this.shadowError = false,
+    this.createThreadError,
     this.digestHour = 9,
     this.digestNotFound = false,
     this.digestError = false,
@@ -47,9 +53,14 @@ class FakeHomeApi implements HomeApi {
   List<ThreadListItem> threads;
   List<ApprovalListItem> approvals;
   List<ActionEntity> actions;
+  List<ShadowMemory> memories;
+  HomeShadow? shadow;
   bool threadsError;
   bool approvalsError;
   bool actionsError;
+  bool memoriesError;
+  bool shadowError;
+  ApiFailure? createThreadError;
   int? digestHour;
   bool digestNotFound;
   bool digestError;
@@ -57,6 +68,9 @@ class FakeHomeApi implements HomeApi {
   int approvalCalls = 0;
   int actionCalls = 0;
   int digestCalls = 0;
+  int memoryCalls = 0;
+  int shadowCalls = 0;
+  int createThreadCalls = 0;
 
   @override
   Future<ThreadPage> listThreads({String? cursor, int limit = 100}) async {
@@ -103,21 +117,80 @@ class FakeHomeApi implements HomeApi {
     }
     return ActionPage(items: actions, nextCursor: null);
   }
+
+  @override
+  Future<HomeShadow> getShadow() async {
+    shadowCalls++;
+    if (shadowError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return shadow ?? const HomeShadow(id: 'shadow-1', name: 'Sable');
+  }
+
+  @override
+  Future<ShadowMemoryPage> listProposedMemories({int limit = 100}) async {
+    memoryCalls++;
+    if (memoriesError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return ShadowMemoryPage(
+      items: [
+        for (final memory in memories)
+          if (memory.status == 'proposed') memory,
+      ],
+      nextCursor: null,
+    );
+  }
+
+  @override
+  Future<ThreadEntity> createOwnerShadowThread() async {
+    createThreadCalls++;
+    if (createThreadError != null) {
+      throw ApiException(createThreadError!);
+    }
+    final created = threadEntity(
+      'thread-owner',
+      kind: 'owner_shadow',
+      lastMessageAt: DateTime.utc(2026, 12, 5, 11),
+    );
+    if (!threads.any((item) => item.thread.id == created.id)) {
+      threads = [
+        ThreadListItem(
+          thread: created,
+          waitingForOwner: false,
+          pendingDecision: null,
+        ),
+        ...threads,
+      ];
+    }
+    return created;
+  }
 }
 
 /// An in-memory [HomeCache] so a widget test never touches the preferences
 /// plugin.
 class FakeHomeCache implements HomeCache {
-  FakeHomeCache({this.threads, this.approvals, this.actions, this.digest});
+  FakeHomeCache({
+    this.threads,
+    this.approvals,
+    this.actions,
+    this.digest,
+    this.shadow,
+    this.memories,
+  });
 
   ThreadPage? threads;
   ApprovalPage? approvals;
   ActionPage? actions;
   HomeDigestPreference? digest;
+  HomeShadow? shadow;
+  ShadowMemoryPage? memories;
   int threadWrites = 0;
   int approvalWrites = 0;
   int actionWrites = 0;
   int digestWrites = 0;
+  int shadowWrites = 0;
+  int memoryWrites = 0;
 
   @override
   Future<ThreadPage?> readThreads() async => threads;
@@ -153,6 +226,24 @@ class FakeHomeCache implements HomeCache {
   Future<void> writeDigest(HomeDigestPreference preference) async {
     digest = preference;
     digestWrites++;
+  }
+
+  @override
+  Future<HomeShadow?> readShadow() async => shadow;
+
+  @override
+  Future<void> writeShadow(HomeShadow value) async {
+    shadow = value;
+    shadowWrites++;
+  }
+
+  @override
+  Future<ShadowMemoryPage?> readMemories() async => memories;
+
+  @override
+  Future<void> writeMemories(ShadowMemoryPage page) async {
+    memories = page;
+    memoryWrites++;
   }
 }
 
@@ -269,6 +360,31 @@ ApprovalListItem approvalItem(
       costCents: costCents,
       createdAt: created,
     ),
+  );
+}
+
+/// One proposed memory for the Your shadow card tests.
+ShadowMemory homeProposal({
+  String id = 'memory-1',
+  String kind = 'preference',
+  String content = 'Prefers morning calls.',
+  String? sourceThreadId,
+  String? sourceMessageId,
+  String status = 'proposed',
+  DateTime? updatedAt,
+}) {
+  final at = updatedAt ?? DateTime.utc(2026, 12, 5, 10);
+  return ShadowMemory(
+    id: id,
+    shadowId: 'shadow-1',
+    kind: kind,
+    content: content,
+    sourceThreadId: sourceThreadId,
+    sourceMessageId: sourceMessageId,
+    confidence: 0.9,
+    status: status,
+    createdAt: at,
+    updatedAt: at,
   );
 }
 

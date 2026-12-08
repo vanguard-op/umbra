@@ -659,6 +659,52 @@
   "@homeGenericError": {
     "description": "Screen 6 Error state when the screen itself fails to compose."
   },
+  "homeShadowHeading": "Your shadow",
+  "@homeShadowHeading": {
+    "description": "Screen 6 Your shadow card heading."
+  },
+  "homeShadowStart": "Tell {name} something worth remembering, and it will keep it for next time.",
+  "@homeShadowStart": {
+    "description": "Screen 6 Your shadow card Start state: no owner-shadow conversation exists.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeShadowDefault": "Open the conversation with {name}.",
+  "@homeShadowDefault": {
+    "description": "Screen 6 Your shadow card Default state: the conversation exists with nothing waiting.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeShadowProposal": "A memory is waiting for your confirmation.",
+  "@homeShadowProposal": {
+    "description": "Screen 6 Your shadow card Proposal state."
+  },
+  "homeShadowStartAction": "Start a conversation",
+  "@homeShadowStartAction": {
+    "description": "Screen 6 Your shadow card action in the Start state."
+  },
+  "homeShadowOpenAction": "Open conversation",
+  "@homeShadowOpenAction": {
+    "description": "Screen 6 Your shadow card action in the Default state."
+  },
+  "homeShadowProposalAction": "Review memory",
+  "@homeShadowProposalAction": {
+    "description": "Screen 6 Your shadow card action in the Proposal state."
+  },
+  "homeShadowError": "Your shadow could not load. Check your connection and try again.",
+  "@homeShadowError": {
+    "description": "Screen 6 inline error when the Your shadow card fails to load."
+  },
+  "homeShadowCreateError": "The conversation could not open. Try again.",
+  "@homeShadowCreateError": {
+    "description": "Screen 6 inline error when starting the owner-shadow conversation fails."
+  },
   "homeDigestHeading": "Daily digest",
   "@homeDigestHeading": {
     "description": "Screen 6 digest section heading."
@@ -944,6 +990,75 @@
         "type": "String"
       }
     }
+  },
+  "threadMemoryProposalTitle": "A memory to keep",
+  "@threadMemoryProposalTitle": {
+    "description": "Screen 8 Memory proposal card title."
+  },
+  "threadMemoryProposalLead": "Your shadow would remember this.",
+  "@threadMemoryProposalLead": {
+    "description": "Screen 8 Memory proposal card supporting line."
+  },
+  "threadMemoryProposalSource": "From your message at {when}",
+  "@threadMemoryProposalSource": {
+    "description": "Screen 8 Memory proposal source time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "threadMemoryConfirm": "Confirm",
+  "@threadMemoryConfirm": {
+    "description": "Screen 8 action that makes a proposed memory active."
+  },
+  "threadMemoryEdit": "Edit",
+  "@threadMemoryEdit": {
+    "description": "Screen 8 action that opens the memory proposal editor."
+  },
+  "threadMemoryDismiss": "Dismiss",
+  "@threadMemoryDismiss": {
+    "description": "Screen 8 action that discards a proposed memory."
+  },
+  "threadMemorySavedTitle": "Remembered",
+  "@threadMemorySavedTitle": {
+    "description": "Screen 8 Memory proposal card Saved state title."
+  },
+  "threadMemorySavedLead": "Your shadow can use this from now on.",
+  "@threadMemorySavedLead": {
+    "description": "Screen 8 Memory proposal card Saved state supporting line."
+  },
+  "threadMemorySavedOpen": "Open Shadow Memory",
+  "@threadMemorySavedOpen": {
+    "description": "Screen 8 Memory proposal card Saved state link to Screen 17."
+  },
+  "threadMemoryNotSaved": "Your shadow didn't find anything to remember in that message.",
+  "@threadMemoryNotSaved": {
+    "description": "Screen 8 Not saved state note."
+  },
+  "threadMemoryDismissed": "Not remembered.",
+  "@threadMemoryDismissed": {
+    "description": "Screen 8 quiet note after a proposal is dismissed."
+  },
+  "threadMemoryLimitedTitle": "Memory is unavailable",
+  "@threadMemoryLimitedTitle": {
+    "description": "Screen 8 Limited state notice title."
+  },
+  "threadMemoryLimited": "The memory store is unavailable, so this reply uses your profile only and may not reflect what your shadow has learned.",
+  "@threadMemoryLimited": {
+    "description": "Screen 8 Limited state notice body."
+  },
+  "threadMemoryWriteError": "That memory could not be updated. Try again.",
+  "@threadMemoryWriteError": {
+    "description": "Screen 8 Memory proposal card Error state."
+  },
+  "threadMemoryEditorNote": "Saving keeps this waiting for your confirmation.",
+  "@threadMemoryEditorNote": {
+    "description": "Screen 8 memory proposal editor note."
+  },
+  "threadMemoryEditorTitle": "Edit the memory",
+  "@threadMemoryEditorTitle": {
+    "description": "Screen 8 memory proposal editor sheet title."
   },
   "threadPausedTitle": "This thread is paused",
   "@threadPausedTitle": {

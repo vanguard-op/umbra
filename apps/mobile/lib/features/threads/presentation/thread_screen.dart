@@ -18,6 +18,7 @@ import '../data/thread_selection.dart';
 import 'thread_format.dart';
 import 'thread_layout.dart';
 import 'widgets/approval_sheet.dart';
+import 'widgets/memory_proposal_card.dart';
 import 'widgets/thread_composer.dart';
 import 'widgets/thread_disclosure.dart';
 import 'widgets/thread_message_list.dart';
@@ -80,11 +81,14 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 icon: Icons.smart_toy_outlined,
               ),
             ),
-          _ThreadMenu(
-            data: data,
-            currentUserId: currentUserId,
-            onSelected: (action) => _onMenu(action, data),
-          ),
+          // An owner-shadow conversation offers no report, block, consent,
+          // pause, or takeover control (Screen 8 Owner shadow).
+          if (data != null && data.thread.kind != 'owner_shadow')
+            _ThreadMenu(
+              data: data,
+              currentUserId: currentUserId,
+              onSelected: (action) => _onMenu(action, data),
+            ),
         ],
       ),
       body: thread.when(
@@ -180,9 +184,11 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             data.approval!.approval.status == 'pending'
         ? data.approval
         : null;
-    // The approval and safety notices arrive after the latest message, inside
-    // the scrolling timeline; the composer keeps its own pinned bar below it.
+    // The memory card, the approval, and the safety notices arrive after the
+    // latest message, inside the scrolling timeline; the composer keeps its
+    // own pinned bar below it.
     final footer = <Widget>[
+      if (data.isOwnerShadow) ..._memory(data, l10n),
       ..._notices(context, data, currentUserId, l10n),
       if (selfHarm != null)
         ThreadCrisisNotice(
@@ -238,6 +244,42 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         ThreadComposer(state: composer, offline: data.offline, onSend: _send),
       ],
     );
+  }
+
+  /// The memory states an owner-shadow conversation can follow the reply with
+  /// (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  List<Widget> _memory(ThreadData data, AppLocalizations l10n) {
+    final proposal = data.proposal;
+    final remembered = data.remembered;
+    return [
+      if (proposal != null)
+        ThreadMemoryProposalCard(
+          threadId: widget.threadId,
+          proposal: proposal,
+          sourceTime: memorySourceTime(proposal, data.messages),
+        ),
+      if (remembered != null)
+        ThreadMemorySavedCard(memory: remembered, onOpenMemory: _openMemory),
+      if (data.notSaved)
+        UmbraInlineNotice(
+          message: l10n.threadMemoryNotSaved,
+          tone: UmbraNoticeTone.neutral,
+          icon: Icons.info_outline,
+          liveRegion: true,
+        ),
+      if (data.memoryLimited)
+        ThreadBanner(
+          title: l10n.threadMemoryLimitedTitle,
+          body: l10n.threadMemoryLimited,
+          tone: UmbraNoticeTone.warning,
+          icon: Icons.psychology_alt_outlined,
+          liveRegion: true,
+        ),
+    ];
+  }
+
+  void _openMemory() {
+    GoRouter.maybeOf(context)?.push(SettingsRoutes.memory);
   }
 
   List<Widget> _notices(

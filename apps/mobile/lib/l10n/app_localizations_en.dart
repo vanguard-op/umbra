@@ -537,6 +537,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t load your home. Check your connection and try again.';
 
   @override
+  String get homeShadowHeading => 'Your shadow';
+
+  @override
+  String homeShadowStart(String name) {
+    return 'Tell $name something worth remembering, and it will keep it for next time.';
+  }
+
+  @override
+  String homeShadowDefault(String name) {
+    return 'Open the conversation with $name.';
+  }
+
+  @override
+  String get homeShadowProposal => 'A memory is waiting for your confirmation.';
+
+  @override
+  String get homeShadowStartAction => 'Start a conversation';
+
+  @override
+  String get homeShadowOpenAction => 'Open conversation';
+
+  @override
+  String get homeShadowProposalAction => 'Review memory';
+
+  @override
+  String get homeShadowError =>
+      'Your shadow could not load. Check your connection and try again.';
+
+  @override
+  String get homeShadowCreateError =>
+      'The conversation could not open. Try again.';
+
+  @override
   String get homeDigestHeading => 'Daily digest';
 
   @override
@@ -775,6 +808,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String threadDisclosureOwnerBody(String shadow) {
     return '$shadow speaks for you here. It is an automated agent and says so on every message.';
   }
+
+  @override
+  String get threadMemoryProposalTitle => 'A memory to keep';
+
+  @override
+  String get threadMemoryProposalLead => 'Your shadow would remember this.';
+
+  @override
+  String threadMemoryProposalSource(String when) {
+    return 'From your message at $when';
+  }
+
+  @override
+  String get threadMemoryConfirm => 'Confirm';
+
+  @override
+  String get threadMemoryEdit => 'Edit';
+
+  @override
+  String get threadMemoryDismiss => 'Dismiss';
+
+  @override
+  String get threadMemorySavedTitle => 'Remembered';
+
+  @override
+  String get threadMemorySavedLead => 'Your shadow can use this from now on.';
+
+  @override
+  String get threadMemorySavedOpen => 'Open Shadow Memory';
+
+  @override
+  String get threadMemoryNotSaved =>
+      'Your shadow didn\'t find anything to remember in that message.';
+
+  @override
+  String get threadMemoryDismissed => 'Not remembered.';
+
+  @override
+  String get threadMemoryLimitedTitle => 'Memory is unavailable';
+
+  @override
+  String get threadMemoryLimited =>
+      'The memory store is unavailable, so this reply uses your profile only and may not reflect what your shadow has learned.';
+
+  @override
+  String get threadMemoryWriteError =>
+      'That memory could not be updated. Try again.';
+
+  @override
+  String get threadMemoryEditorNote =>
+      'Saving keeps this waiting for your confirmation.';
+
+  @override
+  String get threadMemoryEditorTitle => 'Edit the memory';
 
   @override
   String get threadPausedTitle => 'This thread is paused';

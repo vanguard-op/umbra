@@ -1030,6 +1030,60 @@ abstract class AppLocalizations {
   /// **'We couldn\'t load your home. Check your connection and try again.'**
   String get homeGenericError;
 
+  /// Screen 6 Your shadow card heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow'**
+  String get homeShadowHeading;
+
+  /// Screen 6 Your shadow card Start state: no owner-shadow conversation exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell {name} something worth remembering, and it will keep it for next time.'**
+  String homeShadowStart(String name);
+
+  /// Screen 6 Your shadow card Default state: the conversation exists with nothing waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the conversation with {name}.'**
+  String homeShadowDefault(String name);
+
+  /// Screen 6 Your shadow card Proposal state.
+  ///
+  /// In en, this message translates to:
+  /// **'A memory is waiting for your confirmation.'**
+  String get homeShadowProposal;
+
+  /// Screen 6 Your shadow card action in the Start state.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation'**
+  String get homeShadowStartAction;
+
+  /// Screen 6 Your shadow card action in the Default state.
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get homeShadowOpenAction;
+
+  /// Screen 6 Your shadow card action in the Proposal state.
+  ///
+  /// In en, this message translates to:
+  /// **'Review memory'**
+  String get homeShadowProposalAction;
+
+  /// Screen 6 inline error when the Your shadow card fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow could not load. Check your connection and try again.'**
+  String get homeShadowError;
+
+  /// Screen 6 inline error when starting the owner-shadow conversation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The conversation could not open. Try again.'**
+  String get homeShadowCreateError;
+
   /// Screen 6 digest section heading.
   ///
   /// In en, this message translates to:
@@ -1365,6 +1419,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{shadow} speaks for you here. It is an automated agent and says so on every message.'**
   String threadDisclosureOwnerBody(String shadow);
+
+  /// Screen 8 Memory proposal card title.
+  ///
+  /// In en, this message translates to:
+  /// **'A memory to keep'**
+  String get threadMemoryProposalTitle;
+
+  /// Screen 8 Memory proposal card supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow would remember this.'**
+  String get threadMemoryProposalLead;
+
+  /// Screen 8 Memory proposal source time.
+  ///
+  /// In en, this message translates to:
+  /// **'From your message at {when}'**
+  String threadMemoryProposalSource(String when);
+
+  /// Screen 8 action that makes a proposed memory active.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get threadMemoryConfirm;
+
+  /// Screen 8 action that opens the memory proposal editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get threadMemoryEdit;
+
+  /// Screen 8 action that discards a proposed memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get threadMemoryDismiss;
+
+  /// Screen 8 Memory proposal card Saved state title.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembered'**
+  String get threadMemorySavedTitle;
+
+  /// Screen 8 Memory proposal card Saved state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow can use this from now on.'**
+  String get threadMemorySavedLead;
+
+  /// Screen 8 Memory proposal card Saved state link to Screen 17.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Shadow Memory'**
+  String get threadMemorySavedOpen;
+
+  /// Screen 8 Not saved state note.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow didn\'t find anything to remember in that message.'**
+  String get threadMemoryNotSaved;
+
+  /// Screen 8 quiet note after a proposal is dismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not remembered.'**
+  String get threadMemoryDismissed;
+
+  /// Screen 8 Limited state notice title.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is unavailable'**
+  String get threadMemoryLimitedTitle;
+
+  /// Screen 8 Limited state notice body.
+  ///
+  /// In en, this message translates to:
+  /// **'The memory store is unavailable, so this reply uses your profile only and may not reflect what your shadow has learned.'**
+  String get threadMemoryLimited;
+
+  /// Screen 8 Memory proposal card Error state.
+  ///
+  /// In en, this message translates to:
+  /// **'That memory could not be updated. Try again.'**
+  String get threadMemoryWriteError;
+
+  /// Screen 8 memory proposal editor note.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving keeps this waiting for your confirmation.'**
+  String get threadMemoryEditorNote;
+
+  /// Screen 8 memory proposal editor sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the memory'**
+  String get threadMemoryEditorTitle;
 
   /// Paused notice title (Screen 8 Paused).
   ///

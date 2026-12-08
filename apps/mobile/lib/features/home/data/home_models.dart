@@ -22,6 +22,30 @@ abstract class ThreadEntity with _$ThreadEntity {
       _$ThreadEntityFromJson(json);
 }
 
+/// The owner's own shadow, as far as Home needs to name it (C-001
+/// `GET /v1/shadows/me`, Screen 6 Your shadow card).
+///
+/// Home only paints the name, so this projection keeps the identifier and the
+/// display name and ignores the voice and lifecycle fields the card never
+/// reads.
+class HomeShadow {
+  const HomeShadow({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory HomeShadow.fromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    final name = json['name'];
+    if (id is! String || name is! String) {
+      throw const FormatException('A shadow is missing a required field.');
+    }
+    return HomeShadow(id: id, name: name);
+  }
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name};
+}
+
 /// The other party in a thread row (C-001 UserSummary).
 @freezed
 abstract class UserSummary with _$UserSummary {

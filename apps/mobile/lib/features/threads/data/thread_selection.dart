@@ -1,3 +1,4 @@
+import '../../memory/data/memory_models.dart';
 import 'thread_models.dart';
 
 /// Selection rules for Screen 8 (FEAT-004, FEAT-009, FEAT-011).
@@ -198,6 +199,73 @@ bool contactUnavailableFor({
   return counterpart != null &&
       block == null &&
       friendship?.status == 'blocked';
+}
+
+/// The memory the shadow proposes to keep from this conversation, newest
+/// first (Screen 8 Memory proposal, FEAT-002).
+///
+/// A proposal belongs to the thread it was extracted from: the card must never
+/// show a memory captured in another conversation.
+ShadowMemory? proposedMemoryForThread(
+  Iterable<ShadowMemory> memories,
+  String threadId,
+) {
+  final proposed = [
+    for (final memory in memories)
+      if (memory.status == 'proposed' && memory.sourceThreadId == threadId)
+        memory,
+  ];
+  if (proposed.isEmpty) {
+    return null;
+  }
+  proposed.sort((first, second) => second.updatedAt.compareTo(first.updatedAt));
+  return proposed.first;
+}
+
+/// The time of the owner message a memory came from, when that message is in
+/// the loaded history (Screen 8 Memory proposal source time).
+DateTime? memorySourceTime(
+  ShadowMemory memory,
+  Iterable<ThreadMessageItem> messages,
+) {
+  final messageId = memory.sourceMessageId;
+  if (messageId == null || messageId.isEmpty) {
+    return null;
+  }
+  for (final item in messages) {
+    if (item.message.id == messageId) {
+      return item.message.createdAt;
+    }
+  }
+  return null;
+}
+
+/// Whether a statement already produced a memory the owner kept or is still
+/// deciding on. A dismissed memory is deleted and counts as not saved.
+bool statementProducedMemory(
+  Iterable<ShadowMemory> memories,
+  String messageId,
+) {
+  return memories.any(
+    (memory) =>
+        memory.sourceMessageId == messageId && memory.status != 'deleted',
+  );
+}
+
+/// Whether a shadow reply followed the named message, so the client knows the
+/// runtime finished its turn for that statement (Screen 8 Not saved).
+bool hasShadowReplyAfter(
+  Iterable<ThreadMessageItem> messages,
+  String messageId,
+) {
+  final ordered = chronologicalThreadMessages(messages);
+  final index = ordered.indexWhere((item) => item.message.id == messageId);
+  if (index < 0) {
+    return false;
+  }
+  return ordered
+      .skip(index + 1)
+      .any((item) => item.message.senderType == 'shadow');
 }
 
 ThreadComposerState composerStateFor(ThreadData data) {
