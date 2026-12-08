@@ -395,6 +395,34 @@ class ActionService:
             nextCursor=next_cursor,
         )
 
+    async def pending_decisions(
+        self,
+        thread_ids: Sequence[str],
+        *,
+        owner_user_id: str,
+        now: datetime,
+    ) -> list[repository.PendingDecisionSummary]:
+        """Return the decision each named thread waits on, if one is live.
+
+        One scoped read answers the conversation list: it expires lapsed requests
+        in the same unit of work, then selects only the summary columns for this
+        owner's pending approvals on these threads. No page of the approval
+        history is walked. Rows arrive ordered by thread, expiry, and approval id,
+        so the first row per thread is the earliest-expiring decision and a tie
+        resolves on the identifier (C-001 revision 13, FEAT-007, Screen 7).
+        """
+        if not thread_ids:
+            return []
+        async with self._database.unit_of_work() as uow:
+            await repository.expire_due(uow.session, now=now)
+            rows = await repository.pending_decisions(
+                uow.session, thread_ids, owner_user_id=owner_user_id, now=now
+            )
+        earliest: dict[str, repository.PendingDecisionSummary] = {}
+        for row in rows:
+            earliest.setdefault(row.thread_id, row)
+        return list(earliest.values())
+
     async def decide_approval(
         self,
         *,

@@ -3,8 +3,8 @@
 ``ThreadListItem.pendingDecision`` names the Approval that makes a conversation row
 wait on its owner, and ``waitingForOwner`` reports whether that decision exists, so
 the two never disagree. Approvals and Actions are owned by the actions module, so
-this module never queries their tables: it reads the service below and projects
-the summary the row shows (C-001 revision 13, FEAT-007, Screen 7).
+this module never queries their tables: it asks the service for the summary scoped
+to the page's threads and projects it (C-001 revision 13, FEAT-007, Screen 7).
 """
 
 from __future__ import annotations
@@ -14,14 +14,9 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
 
 from app.conversations.schemas import PendingDecision
-from app.persistence.models.enums import ActionClass, ApprovalStatus
 
 if TYPE_CHECKING:
     from app.actions.service import ActionService
-
-# The actions service pages an owner's approvals; the list read walks the pages
-# it needs to find the earliest-expiring decision per thread.
-_PAGE_SIZE = 100
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -59,7 +54,7 @@ class NoPendingApprovals:
 
 
 class ActionPendingDecisions:
-    """Project the actions service's pending approvals into the row summary.
+    """Project the actions service's pending decisions into the row summary.
 
     Only the fields C-001 revision 13 declares are carried: the approval, the
     action description, category, cost, a purchase's currency, and the expiry. No
@@ -76,50 +71,22 @@ class ActionPendingDecisions:
         owner_user_id: str,
         now: datetime,
     ) -> dict[str, PendingDecision]:
-        wanted = set(thread_ids)
-        if not wanted:
+        if not thread_ids:
             return {}
-        moment = _as_utc(now)
-        decisions: dict[str, PendingDecision] = {}
-        cursor: str | None = None
-        while True:
-            page = await self._actions.list_approvals(
-                owner_user_id=owner_user_id,
-                status=ApprovalStatus.PENDING,
-                cursor=cursor,
-                limit=_PAGE_SIZE,
+        summaries = await self._actions.pending_decisions(
+            thread_ids, owner_user_id=owner_user_id, now=_as_utc(now)
+        )
+        return {
+            summary.thread_id: PendingDecision(
+                approvalId=summary.approval_id,
+                actionDescription=summary.description,
+                actionCategory=summary.category,
+                costCents=summary.cost_cents,
+                currency=summary.currency,
+                expiresAt=_as_utc(summary.expires_at),
             )
-            for item in page.items:
-                thread_id = item.action.threadId
-                if thread_id not in wanted:
-                    continue
-                expires_at = _as_utc(item.approval.expiresAt)
-                if expires_at <= moment:
-                    continue
-                current = decisions.get(thread_id)
-                if current is not None and (
-                    _as_utc(current.expiresAt),
-                    current.approvalId,
-                ) <= (expires_at, item.approval.id):
-                    continue
-                parameters = item.action.parameters or {}
-                currency = parameters.get("currency")
-                decisions[thread_id] = PendingDecision(
-                    approvalId=item.approval.id,
-                    actionDescription=item.action.description,
-                    actionCategory=item.action.category,
-                    costCents=item.action.costCents,
-                    currency=(
-                        currency
-                        if item.action.category == ActionClass.PURCHASE
-                        and isinstance(currency, str)
-                        else None
-                    ),
-                    expiresAt=expires_at,
-                )
-            if page.nextCursor is None:
-                return decisions
-            cursor = page.nextCursor
+            for summary in summaries
+        }
 
 
 __all__ = [
