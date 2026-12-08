@@ -149,6 +149,27 @@ void main() {
     expect(text.overflow, TextOverflow.ellipsis);
   });
 
+  testWidgets('a system notice never becomes the shadow name', (tester) async {
+    await pump(tester, [
+      home
+          .threadItem(
+            'owner-shadow',
+            kind: 'owner_shadow',
+            withCounterpart: false,
+          )
+          .copyWith(
+            lastMessage: ThreadLastMessage(
+              message: home
+                  .threadMessage('owner-shadow')
+                  .copyWith(disclosureLabel: 'System notice'),
+            ),
+          ),
+    ]);
+
+    expect(find.text(l10n.threadYourShadow), findsOneWidget);
+    expect(find.text('System notice'), findsNothing);
+  });
+
   testWidgets('Screen 7 keeps one filter row and one search affordance', (
     tester,
   ) async {

@@ -6,7 +6,8 @@ import '../../data/home_models.dart';
 ///
 /// An owner-shadow thread has no counterpart in the list page, so the row
 /// names the shadow from the agent label it signs its messages with rather
-/// than falling back to "A friend".
+/// than falling back to "A friend". Only the C-003 agent label carries a name;
+/// a system notice or another non-agent label is not a name.
 String conversationRowName(AppLocalizations l10n, ThreadListItem item) {
   final counterpart = item.counterpart?.displayName.trim() ?? '';
   if (counterpart.isNotEmpty) {
@@ -57,7 +58,10 @@ String conversationRowNextAction(AppLocalizations l10n, ThreadListItem item) {
 /// before the separator is the shadow's own name.
 String? _shadowName(ThreadListItem item) {
   final label = item.lastMessage?.message.disclosureLabel.trim() ?? '';
-  if (label.isEmpty) {
+  // C-003 renders an agent label as "{shadow} · agent for {owner}". A message
+  // without that separator is a system or safety notice, not the shadow, so it
+  // must not become the row's name.
+  if (!label.contains('·')) {
     return null;
   }
   final name = label.split('·').first.trim();

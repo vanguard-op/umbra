@@ -98,6 +98,14 @@ void main() {
       ),
     );
 
+    // The screen opens on Waiting because a thread waits; the owner's own
+    // choice then lists the waiting row first inside Active.
+    expect(find.text(l10n.conversationsStateWaiting), findsOneWidget);
+    expect(find.text('Ravi Menon'), findsOneWidget);
+
+    await tester.tap(find.text(l10n.conversationsTabActive));
+    await tester.pumpAndSettle();
+
     expect(find.text(l10n.threadStatusWaiting), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Ravi Menon')).dy,

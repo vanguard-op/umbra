@@ -121,12 +121,13 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(393));
     }
 
-    // The selected state explains itself in one supporting line.
-    expect(find.text(l10n.conversationsStateActive), findsOneWidget);
-
-    await tester.tap(find.text(l10n.conversationsTabWaiting));
-    await tester.pumpAndSettle();
+    // Something waits, so the screen opens on Waiting; the selected state
+    // explains itself in one supporting line.
     expect(find.text(l10n.conversationsStateWaiting), findsOneWidget);
+
+    await tester.tap(find.text(l10n.conversationsTabActive));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.conversationsStateActive), findsOneWidget);
 
     await tester.tap(find.text(l10n.conversationsTabClosed));
     await tester.pumpAndSettle();
@@ -134,6 +135,42 @@ void main() {
     expect(find.text('Ada Lovelace'), findsOneWidget);
     expect(find.text('Grace Hopper'), findsOneWidget);
     expect(find.text('Ravi Menon'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a screen that opens with a waiting thread opens on Waiting', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester, [
+      home.threadItem(
+        'paused-waiting',
+        name: 'Ravi Menon',
+        status: 'paused',
+        waitingForOwner: true,
+        decision: home.pendingDecision(),
+      ),
+      home.threadItem('quiet', name: 'Maya Chen'),
+    ]);
+
+    expect(
+      find.bySemanticsLabel(l10n.conversationsFilterSemantics('Active', 1)),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(l10n.conversationsFilterSemantics('Waiting', 1)),
+      findsOneWidget,
+    );
+
+    // The waiting row is visible without the owner touching the filter.
+    expect(find.text('Ravi Menon'), findsOneWidget);
+    expect(find.text(l10n.conversationsStateWaiting), findsOneWidget);
+
+    // The owner's own choice wins from then on.
+    await tester.tap(find.text(l10n.conversationsTabActive));
+    await tester.pumpAndSettle();
+    expect(find.text('Ravi Menon'), findsNothing);
+    expect(find.text('Maya Chen'), findsOneWidget);
     semantics.dispose();
   });
 
