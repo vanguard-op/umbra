@@ -1,6 +1,6 @@
 """Analytics ingestion behavior: validation, consent, sampling, and warehouse.
 
-EVT-001..EVT-032 and the governance rules in ``docs/Umbra/analytics.md``.
+EVT-001..EVT-038 and the governance rules in ``docs/Umbra/analytics.md``.
 """
 
 from __future__ import annotations
@@ -440,6 +440,64 @@ def test_event_models_match_the_canonical_schema() -> None:
         assert definition.get("additionalProperties") is False
         assert aliases == set(definition["properties"])
         assert required == set(definition["required"])
+
+
+# -- Client and worker catalog parity (EVT-033..EVT-038) ----------------------
+
+
+NEW_CLIENT_EVENTS = [
+    ("data_copy_requested", {}, {}),
+    ("account_deletion_requested", {}, {}),
+    ("thread_paused", {"cause": "owner"}, {"cause": "owner"}),
+    ("thread_resumed", {"cause": "safety"}, {"cause": "safety"}),
+    ("friendship_revoked", {}, {}),
+    (
+        "voice_updated",
+        {"scope": "friendship", "tone": "warm"},
+        {"scope": "friendship", "tone": "warm"},
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("name", "payload", "canonical"),
+    NEW_CLIENT_EVENTS,
+    ids=[row[0] for row in NEW_CLIENT_EVENTS],
+)
+async def test_a_new_catalog_event_reaches_the_warehouse(
+    make_analytics_jobs,
+    warehouse: FakeWarehouse,
+    name: str,
+    payload: dict[str, object],
+    canonical: dict[str, object],
+) -> None:
+    jobs = make_analytics_jobs()
+
+    await jobs.handle_ingest(analytics_envelope(telemetry_event(name, payload)))
+
+    assert len(warehouse.events) == 1
+    assert warehouse.events[0].name.value == name
+    assert warehouse.events[0].payload == canonical
+
+
+@pytest.mark.parametrize(
+    ("name", "payload"),
+    [
+        ("data_copy_requested", {"cause": "owner"}),
+        ("account_deletion_requested", {"scope": "shadow"}),
+        ("thread_paused", {}),
+        ("thread_resumed", {"cause": "owner", "tone": "warm"}),
+        ("friendship_revoked", {"cause": "owner"}),
+        ("voice_updated", {"scope": "friendship"}),
+    ],
+)
+async def test_a_new_catalog_event_rejects_a_drifted_payload(
+    make_analytics_jobs, name: str, payload: dict[str, object]
+) -> None:
+    jobs = make_analytics_jobs()
+
+    with pytest.raises(TerminalJobError, match="does not match"):
+        await jobs.handle_ingest(analytics_envelope(telemetry_event(name, payload)))
 
 
 # -- Provider vocabulary ------------------------------------------------------

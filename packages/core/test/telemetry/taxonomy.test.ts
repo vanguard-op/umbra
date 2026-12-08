@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-// Taxonomy coverage for EVT-001 through EVT-032 in the analytics specification.
+// Taxonomy coverage for EVT-001 through EVT-038 in the analytics specification.
 import { createTelemetryDispatcher } from "../../src/telemetry/index.js";
 import {
   EVENT_IDS,
@@ -57,12 +57,18 @@ const samplePayloads: { [K in EventName]: EventPayloads[K] } = {
   memory_corrected: { kind: "preference" },
   digest_viewed: { digestHour: 9 },
   admin_case_opened: { status: "open", category: "spam" },
+  data_copy_requested: {},
+  account_deletion_requested: {},
+  thread_paused: { cause: "owner" },
+  thread_resumed: { cause: "safety" },
+  friendship_revoked: {},
+  voice_updated: { scope: "friendship", tone: "warm" },
 };
 
 describe("telemetry taxonomy", () => {
-  it("registers EVT-001 through EVT-032 exactly once and in order", () => {
+  it("registers EVT-001 through EVT-038 exactly once and in order", () => {
     expect(Object.values(EVENT_IDS)).toEqual(
-      Array.from({ length: 32 }, (_, index) => `EVT-${String(index + 1).padStart(3, "0")}`),
+      Array.from({ length: 38 }, (_, index) => `EVT-${String(index + 1).padStart(3, "0")}`),
     );
   });
 
@@ -100,5 +106,34 @@ describe("telemetry taxonomy", () => {
     await dispatcher.flush();
 
     expect(sent.map((event) => event.name)).toEqual(names);
+  });
+
+  it("rejects a 033-038 payload whose keys drift from the schema", () => {
+    const dispatcher = createTelemetryDispatcher({
+      transport: { send: () => {} },
+      clock: () => new Date("2026-01-02T03:04:05.678Z"),
+      idFactory: () => "evt_1",
+      consent: true,
+    });
+    const drifted: Array<[EventName, unknown]> = [
+      ["data_copy_requested", { cause: "owner" }],
+      ["account_deletion_requested", { scope: "shadow" }],
+      ["thread_paused", {}],
+      ["thread_resumed", { cause: "owner", tone: "warm" }],
+      ["friendship_revoked", { cause: "owner" }],
+      ["voice_updated", { scope: "friendship" }],
+    ];
+
+    for (const [name, payload] of drifted) {
+      const result = dispatcher.dispatch(
+        name,
+        payload as EventPayloads[EventName],
+        context,
+      );
+      expect(result, `${name} accepted a drifted payload`).toMatchObject({
+        status: "rejected",
+        reason: "invalid_payload",
+      });
+    }
   });
 });

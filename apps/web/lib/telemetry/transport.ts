@@ -1,5 +1,5 @@
 /**
- * Analytics transport for the owner web client (EVT-001–EVT-032; analytics.md → Error &
+ * Analytics transport for the owner web client (EVT-001–EVT-038; analytics.md → Error &
  * Performance Monitoring).
  *
  * Core validates and gates every event; this module only moves an accepted event to the collector.

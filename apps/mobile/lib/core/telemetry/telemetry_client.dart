@@ -176,7 +176,13 @@ class TelemetryClient {
     if (!_consentGranted || surface != TelemetrySurface.product) {
       return;
     }
-    _enqueue(name, properties);
+    // The shared taxonomy rejects a name it does not declare and a payload
+    // whose sanitized keys drift from the schema core validates against.
+    final cleaned = _sanitize(properties);
+    if (!TelemetryEvents.acceptsPayload(name, cleaned)) {
+      return;
+    }
+    _enqueue(name, cleaned);
   }
 
   void trackError(
