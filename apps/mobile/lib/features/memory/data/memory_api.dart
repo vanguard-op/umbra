@@ -13,10 +13,13 @@ class MemoryApi {
 
   /// Lists the owner's memories newest first (`GET /v1/shadow-memories`,
   /// Screen 17).
-  Future<ShadowMemoryPage> list({int limit = 100}) async {
+  ///
+  /// [status] narrows the page to one lifecycle state; the owner-shadow thread
+  /// reads the proposed page and Home reads it for the card's Proposal state.
+  Future<ShadowMemoryPage> list({String? status, int limit = 100}) async {
     final decoded = await _client.getJson(
       '/v1/shadow-memories',
-      query: {'limit': '$limit'},
+      query: {'limit': '$limit', 'status': ?status},
     );
     return ShadowMemoryPage.fromJson(decoded);
   }

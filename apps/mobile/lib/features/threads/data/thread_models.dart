@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/api/api_failure.dart';
+import '../../memory/data/memory_models.dart';
 
 part 'thread_models.freezed.dart';
 part 'thread_models.g.dart';
@@ -433,6 +434,10 @@ class ThreadData {
     this.reportFailed = false,
     this.block,
     this.contactUnavailable = false,
+    this.proposal,
+    this.remembered,
+    this.memoryLimited = false,
+    this.notSaved = false,
   });
 
   final ThreadDetailEntity detail;
@@ -465,7 +470,25 @@ class ThreadData {
   /// block label (Screen 8 Unavailable, FEAT-010).
   final bool contactUnavailable;
 
+  /// The memory the shadow proposes to keep from the latest owner statement
+  /// (C-001 ShadowMemory, Screen 8 Memory proposal, FEAT-002).
+  final ShadowMemory? proposal;
+
+  /// The proposal the owner confirmed in this session, so the card keeps its
+  /// Saved state until the screen leaves (Screen 8 Memory proposal Saved).
+  final ShadowMemory? remembered;
+
+  /// The memory store could not be read, so the reply uses the owner's profile
+  /// only (Screen 8 Limited, FEAT-002).
+  final bool memoryLimited;
+
+  /// The last owner statement produced no memory, so the card is replaced by
+  /// the quiet not-saved note (Screen 8 Not saved, FEAT-002).
+  final bool notSaved;
+
   ThreadEntity get thread => detail.thread;
+
+  bool get isOwnerShadow => thread.kind == 'owner_shadow';
 
   bool get readOnly =>
       thread.status == 'closed' ||
@@ -490,6 +513,10 @@ class ThreadData {
     bool? reportFailed,
     Object? block = _unset,
     bool? contactUnavailable,
+    Object? proposal = _unset,
+    Object? remembered = _unset,
+    bool? memoryLimited,
+    bool? notSaved,
   }) {
     return ThreadData(
       detail: detail ?? this.detail,
@@ -512,6 +539,14 @@ class ThreadData {
           ? this.block
           : block as ThreadBlockEntity?,
       contactUnavailable: contactUnavailable ?? this.contactUnavailable,
+      proposal: identical(proposal, _unset)
+          ? this.proposal
+          : proposal as ShadowMemory?,
+      remembered: identical(remembered, _unset)
+          ? this.remembered
+          : remembered as ShadowMemory?,
+      memoryLimited: memoryLimited ?? this.memoryLimited,
+      notSaved: notSaved ?? this.notSaved,
     );
   }
 }

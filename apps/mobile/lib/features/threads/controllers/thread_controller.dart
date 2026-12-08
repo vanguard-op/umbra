@@ -1,5 +1,6 @@
 // ignore_for_file: prefer_initializing_formals
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,9 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/storage/outbox_store.dart';
 import '../../../core/telemetry/telemetry_event.dart';
 import '../../../core/telemetry/telemetry_providers.dart';
+import '../../memory/controllers/memory_controller.dart';
+import '../../memory/data/memory_models.dart';
+import '../../memory/data/memory_providers.dart';
 import '../data/thread_models.dart';
 import '../data/thread_providers.dart';
 import '../data/thread_selection.dart';
@@ -162,6 +166,16 @@ class ThreadController extends AsyncNotifier<ThreadData> {
 
     final detail = results[0]! as ThreadDetailEntity;
     final messages = results[1]! as ThreadMessagePage;
+    // Only the owner's own conversation carries memory proposals, so the
+    // memory read is skipped for every thread between two people (FEAT-002).
+    final proposalRead = detail.thread.kind == 'owner_shadow'
+        ? await _read(
+            () => ref.read(memoryApiProvider).list(status: 'proposed'),
+          )
+        : const _Read<ShadowMemoryPage>();
+    final proposal = proposalRead.value == null
+        ? null
+        : proposedMemoryForThread(proposalRead.value!.items, threadId);
     final approvalPage = results[2] as ThreadApprovalPage?;
     final friendshipPage = results[3] as ThreadFriendshipPage?;
     final blocks =
@@ -208,6 +222,8 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       reportFailed: reports.failed,
       block: block,
       contactUnavailable: contactUnavailable,
+      proposal: proposal,
+      memoryLimited: proposalRead.failed,
     );
     await cache.write(
       threadId,
@@ -336,6 +352,11 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         );
       }
       _emitHolds([saved]);
+      if (state.value?.isOwnerShadow ?? false) {
+        // The message is delivered; the reply and its proposal follow as the
+        // runtime finishes, so the composer never waits on that refresh.
+        unawaited(_refreshAfterStatement(saved.message.id));
+      }
       return ThreadActionResult.success(saved);
     } on ApiException catch (error) {
       final latest = state.value;
@@ -351,6 +372,161 @@ class ThreadController extends AsyncNotifier<ThreadData> {
           ),
         );
       }
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Re-reads the reply and the memories after the owner's statement so the
+  /// proposal, the Not saved note, or the Limited notice follows the reply
+  /// (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  ///
+  /// C-001 exposes no extraction outcome, so the client reads the memories the
+  /// extraction owns: a memory that names the statement proves extraction
+  /// found one; a reply with none means the statement was not saved.
+  Future<void> _refreshAfterStatement(String messageId) async {
+    final messagesRead = await _read(
+      () => ref.read(threadApiProvider).listMessages(threadId),
+    );
+    final memoriesRead = await _read(() => ref.read(memoryApiProvider).list());
+    final latest = state.value;
+    if (!ref.mounted || latest == null) {
+      return;
+    }
+
+    var next = latest;
+    if (messagesRead.value != null) {
+      // The server page is the authority; a message it does not carry yet (a
+      // write from this session, a queued copy) stays visible rather than
+      // vanishing on the refresh.
+      final server = messagesRead.value!.items;
+      final serverIds = {for (final item in server) item.message.id};
+      final localOnly = [
+        for (final item in next.messages)
+          if (!serverIds.contains(item.message.id)) item,
+      ];
+      next = next.copyWith(messages: [...server, ...localOnly]);
+    }
+    next = next.copyWith(remembered: null);
+
+    if (memoriesRead.failed) {
+      state = AsyncData(next.copyWith(memoryLimited: true, notSaved: false));
+      return;
+    }
+    final memories = memoriesRead.value!.items;
+    final proposal = proposedMemoryForThread(memories, threadId);
+    final produced = statementProducedMemory(memories, messageId);
+    state = AsyncData(
+      next.copyWith(
+        proposal: proposal,
+        memoryLimited: false,
+        notSaved: !produced && hasShadowReplyAfter(next.messages, messageId),
+      ),
+    );
+  }
+
+  /// Confirms the proposed memory so it becomes active (Screen 8 Confirm
+  /// memory, FEAT-002).
+  Future<ThreadActionResult<ShadowMemory>> confirmProposal() async {
+    final proposal = state.value?.proposal;
+    if (proposal == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'No memory is proposed in this thread.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final updated = await ref
+          .read(memoryApiProvider)
+          .update(proposal.id, status: 'active');
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(
+          latest.copyWith(
+            proposal: null,
+            remembered: updated,
+            notSaved: false,
+            memoryLimited: false,
+          ),
+        );
+      }
+      // Screen 17 may already hold a stale list in memory; the next read
+      // rebuilds it with the confirmed state.
+      ref.invalidate(memoryControllerProvider);
+      return ThreadActionResult.success(updated);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Saves an edited statement, keeping it proposed until the owner confirms
+  /// it (Screen 8 Memory proposal editor, FEAT-002).
+  Future<ThreadActionResult<ShadowMemory>> editProposal(String content) async {
+    final proposal = state.value?.proposal;
+    final trimmed = content.trim();
+    if (proposal == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'No memory is proposed in this thread.'),
+      );
+    }
+    if (trimmed.isEmpty) {
+      return ThreadActionResult.failure(
+        const ValidationFailure(detail: 'A memory statement cannot be empty.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final updated = await ref
+          .read(memoryApiProvider)
+          .update(proposal.id, content: trimmed);
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(proposal: updated));
+      }
+      ref.invalidate(memoryControllerProvider);
+      // EVT-030 records the correction with the memory kind and never its text.
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            TelemetryEvents.memoryCorrected,
+            properties: {'kind': proposal.kind},
+          );
+      return ThreadActionResult.success(updated);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Discards the proposal and marks the memory deleted (Screen 8 Dismiss
+  /// memory, FEAT-002). The conversation continues without a note.
+  Future<ThreadActionResult<ShadowMemory>> dismissProposal() async {
+    final proposal = state.value?.proposal;
+    if (proposal == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'No memory is proposed in this thread.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      await ref.read(memoryApiProvider).delete(proposal.id);
+      final latest = state.value;
+      if (latest != null) {
+        state = AsyncData(latest.copyWith(proposal: null, notSaved: false));
+      }
+      ref.invalidate(memoryControllerProvider);
+      return ThreadActionResult.success(proposal);
+    } on ApiException catch (error) {
       return ThreadActionResult.failure(error.failure);
     }
   }

@@ -149,6 +149,34 @@ void main() {
     expect(find.text('Prefers morning calls.'), findsNothing);
   });
 
+  testWidgets('a proposed memory shows the Proposed badge and confirms from '
+      'the editor', (tester) async {
+    final api = FakeMemoryApi(
+      memories: [
+        shadowMemory(
+          'memory-1',
+          content: 'Prefers morning calls.',
+          status: 'proposed',
+          sourceThreadId: 'thread-1',
+        ),
+      ],
+    );
+    await pumpMemoryScreen(tester, api: api);
+
+    expect(find.text('Proposed'), findsOneWidget);
+    expect(find.text('Prefers morning calls.'), findsOneWidget);
+
+    await tester.tap(find.text('Prefers morning calls.'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm memory'), findsOneWidget);
+    await tester.tap(find.widgetWithText(UmbraButton, 'Confirm memory'));
+    await tester.pumpAndSettle();
+
+    expect(api.lastUpdatedStatus, 'active');
+    expect(find.text('Memory saved.'), findsOneWidget);
+  });
+
   testWidgets('tablet width composes the memory list without overflow', (
     tester,
   ) async {

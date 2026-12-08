@@ -16,6 +16,7 @@ import 'home_layout.dart';
 import 'widgets/home_decision_card.dart';
 import 'widgets/home_digest_card.dart';
 import 'widgets/home_loading.dart';
+import 'widgets/home_shadow_card.dart';
 import 'widgets/home_thread_row.dart';
 
 /// Screen 6: the decision surface.
@@ -109,9 +110,18 @@ class _HomeBody extends ConsumerWidget {
     );
     final approvalsFailed = data.approvalsError;
     final threadsFailed = data.threadsError;
+    final shadowThread = ownerShadowThread(data.threads);
+    final proposal = shadowProposal(data.memories, thread: shadowThread);
+    // The declared Empty state counts threads with other people, approvals,
+    // and a memory waiting for confirmation; the Your shadow card itself is
+    // always on the screen (Screen 6 Empty).
+    final hasOtherThread = data.threads.any(
+      (item) => item.thread.kind != 'owner_shadow',
+    );
     final screenEmpty =
-        data.threads.isEmpty &&
+        !hasOtherThread &&
         data.approvals.isEmpty &&
+        proposal == null &&
         !approvalsFailed &&
         !threadsFailed;
 
@@ -162,6 +172,15 @@ class _HomeBody extends ConsumerWidget {
               ref.read(homeControllerProvider.notifier).retryThreads(),
         ),
       ],
+      SizedBox(height: spacing.space6),
+      HomeShadowCard(
+        shadowName: data.shadow?.name,
+        thread: shadowThread,
+        proposal: proposal,
+        failed: data.shadowError,
+        onRetry: () => ref.read(homeControllerProvider.notifier).retryShadow(),
+        onOpen: (threadId) => _openThread(context, threadId),
+      ),
       SizedBox(height: spacing.space6),
       HomeDigestCard(
         summary: digestSummary,
@@ -229,17 +248,19 @@ class _ActiveThreads extends StatelessWidget {
             onRetry: onRetry,
           )
         else if (threads.isEmpty)
-          Row(
+          // A Wrap keeps the empty line and its link from competing for one
+          // row at the largest text scale.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: spacing.space1,
             children: [
-              Expanded(
-                child: Text(
-                  l10n.homeThreadsEmpty,
-                  style: context.umbraType.body.copyWith(
-                    color: context.umbraColors.textSecondary,
-                  ),
+              Text(
+                l10n.homeThreadsEmpty,
+                style: context.umbraType.body.copyWith(
+                  color: context.umbraColors.textSecondary,
                 ),
               ),
-              SizedBox(width: spacing.space3),
               TextButton(
                 onPressed: () => _open(context, '/friends'),
                 child: Text(l10n.homeThreadsFriends),

@@ -241,6 +241,7 @@ class FakeThreadApi implements ThreadApi {
     List<ThreadReportEntity>? reports,
     this.blocksError,
     this.reportsError,
+    this.autoReply = false,
   }) : detail = detail ?? threadDetail(),
        messages = messages ?? [threadItem()],
        friendships = friendships ?? threadFriendshipPage(),
@@ -263,6 +264,10 @@ class FakeThreadApi implements ThreadApi {
   List<ThreadReportEntity> reports;
   ApiFailure? blocksError;
   ApiFailure? reportsError;
+
+  /// When true, a sent message is followed by a shadow reply in the history
+  /// the next read returns, as the runtime turn would leave it.
+  bool autoReply;
 
   int getCalls = 0;
   int messageCalls = 0;
@@ -317,16 +322,32 @@ class FakeThreadApi implements ThreadApi {
     if (sendError != null) {
       throw ApiException(sendError!);
     }
-    return threadItem(
-      message: threadMessage(
-        id: 'message-sent',
-        body: body,
-        senderType: 'human',
-        senderUserId: 'user-1',
-        disclosureLabel: '',
-        status: 'sent',
-      ),
+    final sent = threadMessage(
+      id: 'message-sent',
+      body: body,
+      senderType: 'human',
+      senderUserId: 'user-1',
+      disclosureLabel: '',
+      status: 'sent',
+      createdAt: threadTestNow,
     );
+    if (autoReply) {
+      messages = [
+        ...messages,
+        threadItem(message: sent),
+        threadItem(
+          message: threadMessage(
+            id: 'message-reply',
+            body: 'Noted.',
+            senderType: 'shadow',
+            senderShadowId: 'shadow-1',
+            disclosureLabel: "Dana's shadow",
+            createdAt: threadTestNow.add(const Duration(minutes: 1)),
+          ),
+        ),
+      ];
+    }
+    return threadItem(message: sent);
   }
 
   @override

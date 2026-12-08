@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_failure.dart';
+import '../../memory/data/memory_models.dart';
 import 'home_models.dart';
 
 /// The Home and Conversations slice of C-001: the owner's thread rows, the
@@ -59,6 +60,60 @@ class HomeApi {
       },
     );
     return ActionPage.fromJson(decoded);
+  }
+
+  /// Reads the owner's own shadow so the Your shadow card can name it
+  /// (`GET /v1/shadows/me`, Screen 6).
+  Future<HomeShadow> getShadow() async {
+    final decoded = await _client.getJson('/v1/shadows/me');
+    return HomeShadow.fromJson(decoded);
+  }
+
+  /// Lists the owner's proposed memories, newest first
+  /// (`GET /v1/shadow-memories?status=proposed`, Screen 6 Your shadow card
+  /// Proposal state, FEAT-002).
+  Future<ShadowMemoryPage> listProposedMemories({int limit = 100}) async {
+    final decoded = await _client.getJson(
+      '/v1/shadow-memories',
+      query: {'status': 'proposed', 'limit': '$limit'},
+    );
+    return ShadowMemoryPage.fromJson(decoded);
+  }
+
+  /// Opens the owner's conversation with their own shadow
+  /// (`POST /v1/threads` with `kind: owner_shadow`, Screen 6, C-001).
+  ///
+  /// A 409 means the pair already has an open thread, so the existing one is
+  /// returned instead of surfacing a conflict the card cannot act on.
+  Future<ThreadEntity> createOwnerShadowThread() async {
+    try {
+      final decoded = await _client.postJson(
+        '/v1/threads',
+        body: {'kind': 'owner_shadow'},
+      );
+      return _threadFromDetail(decoded);
+    } on ApiException catch (error) {
+      if (error.failure is! ConflictFailure) {
+        rethrow;
+      }
+      final page = await listThreads();
+      for (final item in page.items) {
+        if (item.thread.kind == 'owner_shadow') {
+          return item.thread;
+        }
+      }
+      rethrow;
+    }
+  }
+
+  ThreadEntity _threadFromDetail(Map<String, Object?> decoded) {
+    final thread = decoded['thread'];
+    if (thread is! Map) {
+      throw const ApiException(
+        MalformedResponseFailure(detail: 'The created thread is absent.'),
+      );
+    }
+    return ThreadEntity.fromJson(asObjectMap(thread));
   }
 
   /// Reads the digest hour Home paints (`GET /v1/notification-preference`,

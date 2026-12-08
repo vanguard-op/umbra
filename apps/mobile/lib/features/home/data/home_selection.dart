@@ -1,3 +1,4 @@
+import '../../memory/data/memory_models.dart';
 import 'home_models.dart';
 
 /// Selection rules for Screens 6 and 7 (FEAT-004, FEAT-007).
@@ -27,8 +28,11 @@ List<ApprovalListItem> pendingApprovals(
   return pending;
 }
 
-/// Active threads touched inside the seven-day window, newest first (Screen 6
-/// Active threads).
+/// Active threads with other people touched inside the seven-day window,
+/// newest first (Screen 6 Active threads).
+///
+/// The owner-shadow conversation is excluded: the Your shadow card owns that
+/// thread, and the section lists threads with other people only.
 List<ThreadListItem> recentThreads(
   Iterable<ThreadListItem> items,
   DateTime now,
@@ -36,7 +40,8 @@ List<ThreadListItem> recentThreads(
   final cutoff = now.subtract(_recentWindow);
   final recent = [
     for (final item in items)
-      if (item.thread.status == 'active' &&
+      if (item.thread.kind != 'owner_shadow' &&
+          item.thread.status == 'active' &&
           item.thread.lastMessageAt.isAfter(cutoff))
         item,
   ];
@@ -45,6 +50,46 @@ List<ThreadListItem> recentThreads(
         second.thread.lastMessageAt.compareTo(first.thread.lastMessageAt),
   );
   return recent;
+}
+
+/// The owner's conversation with their own shadow, when it exists (Screen 6
+/// Your shadow card).
+ThreadListItem? ownerShadowThread(Iterable<ThreadListItem> items) {
+  ThreadListItem? latest;
+  for (final item in items) {
+    if (item.thread.kind != 'owner_shadow') {
+      continue;
+    }
+    if (latest == null ||
+        item.thread.lastMessageAt.isAfter(latest.thread.lastMessageAt)) {
+      latest = item;
+    }
+  }
+  return latest;
+}
+
+/// The proposed memory the Your shadow card names (Screen 6 Proposal state,
+/// FEAT-002).
+///
+/// A proposal belongs to the owner-shadow conversation it was extracted from;
+/// when that thread has not loaded yet, the newest proposal still stands so the
+/// confirmation is never hidden.
+ShadowMemory? shadowProposal(
+  Iterable<ShadowMemory> memories, {
+  ThreadListItem? thread,
+}) {
+  final threadId = thread?.thread.id;
+  final proposed = [
+    for (final memory in memories)
+      if (memory.status == 'proposed' &&
+          (threadId == null || memory.sourceThreadId == threadId))
+        memory,
+  ];
+  if (proposed.isEmpty) {
+    return null;
+  }
+  proposed.sort((first, second) => second.updatedAt.compareTo(first.updatedAt));
+  return proposed.first;
 }
 
 /// The conversation list order: a thread waiting on the owner first, then the
