@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://umbra.app/schemas/telemetry-event.json",
   "title": "Umbra telemetry event",
-  "description": "One product analytics event (EVT-001 through EVT-032), envelope and event-specific payload.",
+  "description": "One product analytics event (EVT-001 through EVT-038), envelope and event-specific payload.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -53,7 +53,13 @@
         "model_call_completed",
         "memory_corrected",
         "digest_viewed",
-        "admin_case_opened"
+        "admin_case_opened",
+        "data_copy_requested",
+        "account_deletion_requested",
+        "thread_paused",
+        "thread_resumed",
+        "friendship_revoked",
+        "voice_updated"
       ]
     },
     "occurred_at": { "$ref": "#/$defs/timestamp" },
@@ -260,6 +266,42 @@
       }
     },
     {
+      "if": { "properties": { "name": { "const": "data_copy_requested" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/data_copy_requested" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "account_deletion_requested" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/account_deletion_requested" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_paused" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_paused" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_resumed" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_resumed" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "friendship_revoked" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/friendship_revoked" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "voice_updated" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/voice_updated" } }
+      }
+    },
+    {
       "if": {
         "properties": {
           "name": { "enum": ["model_call_completed", "memory_corrected"] }
@@ -308,6 +350,14 @@
     "tone": {
       "type": "string",
       "enum": ["plain", "warm", "formal"]
+    },
+    "pause_cause": {
+      "type": "string",
+      "enum": ["owner", "safety", "provider"]
+    },
+    "voice_scope": {
+      "type": "string",
+      "enum": ["shadow", "friendship"]
     },
     "shadow_consent": {
       "type": "string",
@@ -583,6 +633,45 @@
       "properties": {
         "status": { "$ref": "#/$defs/report_status" },
         "category": { "$ref": "#/$defs/report_category" }
+      }
+    },
+    "data_copy_requested": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "account_deletion_requested": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "thread_paused": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cause"],
+      "properties": { "cause": { "$ref": "#/$defs/pause_cause" } }
+    },
+    "thread_resumed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cause"],
+      "properties": { "cause": { "$ref": "#/$defs/pause_cause" } }
+    },
+    "friendship_revoked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "voice_updated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "tone"],
+      "properties": {
+        "scope": { "$ref": "#/$defs/voice_scope" },
+        "tone": { "$ref": "#/$defs/tone" }
       }
     }
   }

@@ -1,7 +1,7 @@
 """Production provider adapters and the deployed-profile boot gate.
 
 FEAT-003 (invite email and push), NFR-004 (delivery budgets), NFR-017 (secrets),
-and EVT-001..EVT-032 (the analytics warehouse boundary). Every test runs offline.
+and EVT-001..EVT-038 (the analytics warehouse boundary). Every test runs offline.
 """
 
 from __future__ import annotations

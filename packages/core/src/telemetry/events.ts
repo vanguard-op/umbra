@@ -1,5 +1,5 @@
 /**
- * Event taxonomy for product analytics (EVT-001 through EVT-032).
+ * Event taxonomy for product analytics (EVT-001 through EVT-038).
  *
  * `EVENT_IDS` is the single registry of event names. `EventPayloads` declares the event-specific
  * fields each name carries; the dispatcher adds the common envelope from `TelemetryContext`.
@@ -9,6 +9,8 @@
 
 /** Value sets declared by the product entities; analytics reuses them rather than inventing one. */
 export type Tone = "plain" | "warm" | "formal";
+export type PauseCause = "owner" | "safety" | "provider";
+export type VoiceScope = "shadow" | "friendship";
 export type ShadowConsent = "none" | "one_time" | "persistent";
 export type ThreadKind = "shadow_shadow" | "owner_shadow";
 export type MemoryKind = "preference" | "boundary" | "relationship" | "fact";
@@ -88,6 +90,12 @@ export interface EventPayloads {
   memory_corrected: { kind: MemoryKind };
   digest_viewed: { digestHour: number };
   admin_case_opened: { status: ReportStatus; category: ReportCategory };
+  data_copy_requested: Record<string, never>;
+  account_deletion_requested: Record<string, never>;
+  thread_paused: { cause: PauseCause };
+  thread_resumed: { cause: PauseCause };
+  friendship_revoked: Record<string, never>;
+  voice_updated: { scope: VoiceScope; tone: Tone };
 }
 
 export type EventName = keyof EventPayloads;
@@ -130,6 +138,12 @@ export const EVENT_IDS = Object.freeze({
   memory_corrected: "EVT-030",
   digest_viewed: "EVT-031",
   admin_case_opened: "EVT-032",
+  data_copy_requested: "EVT-033",
+  account_deletion_requested: "EVT-034",
+  thread_paused: "EVT-035",
+  thread_resumed: "EVT-036",
+  friendship_revoked: "EVT-037",
+  voice_updated: "EVT-038",
 } as const satisfies Record<EventName, `EVT-${string}`>);
 
 export type EventId = (typeof EVENT_IDS)[EventName];

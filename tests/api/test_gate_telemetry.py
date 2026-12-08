@@ -1,4 +1,4 @@
-"""Telemetry acceptance for the Phase 1 event slice (analytics.md; EVT-001..032).
+"""Telemetry acceptance for the Phase 1 event slice (analytics.md; EVT-001..038).
 
 Two transports carry product events in this build. The identity module publishes
 the common envelope and the event-specific payload on the ``analytics.ingest``
@@ -66,6 +66,12 @@ EVENT_NAMES = {
     "EVT-030": "memory_corrected",
     "EVT-031": "digest_viewed",
     "EVT-032": "admin_case_opened",
+    "EVT-033": "data_copy_requested",
+    "EVT-034": "account_deletion_requested",
+    "EVT-035": "thread_paused",
+    "EVT-036": "thread_resumed",
+    "EVT-037": "friendship_revoked",
+    "EVT-038": "voice_updated",
 }
 
 PAYLOAD_FIELDS = {
@@ -95,6 +101,12 @@ PAYLOAD_FIELDS = {
     "EVT-029": {"status", "modelVersion"},
     "EVT-030": {"kind"},
     "EVT-032": {"status", "category"},
+    "EVT-033": set(),
+    "EVT-034": set(),
+    "EVT-035": {"cause"},
+    "EVT-036": {"cause"},
+    "EVT-037": set(),
+    "EVT-038": {"scope", "tone"},
 }
 
 

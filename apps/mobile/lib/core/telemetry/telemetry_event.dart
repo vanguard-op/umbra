@@ -36,6 +36,68 @@ abstract final class TelemetryEvents {
   static const memoryCorrected = 'memory_corrected';
   static const digestViewed = 'digest_viewed';
   static const adminCaseOpened = 'admin_case_opened';
+  static const dataCopyRequested = 'data_copy_requested';
+  static const accountDeletionRequested = 'account_deletion_requested';
+  static const threadPaused = 'thread_paused';
+  static const threadResumed = 'thread_resumed';
+  static const friendshipRevoked = 'friendship_revoked';
+  static const voiceUpdated = 'voice_updated';
+
+  /// The event-specific keys each event's payload carries, mirroring
+  /// `packages/core/src/telemetry/schema.json` so both clients validate alike.
+  static const Map<String, Set<String>> payloadKeys = {
+    accountCreated: {'locale'},
+    ageAttested: {'status'},
+    shadowCreated: {'tone'},
+    profileCompleted: {'locale'},
+    inviteSent: {'status'},
+    friendRequestReceived: {'status'},
+    friendRequestAccepted: {'shadowConsent'},
+    shadowConsentGranted: {'shadowConsent'},
+    threadOpened: {'kind'},
+    shadowMessageSent: {'kind'},
+    threadResolved: {'kind'},
+    takeoverStarted: {'kind'},
+    overrideRecorded: {'category', 'riskLevel'},
+    actionProposed: {'category', 'riskLevel', 'costCents'},
+    actionApproved: {'category', 'riskLevel'},
+    actionDenied: {'category', 'riskLevel'},
+    actionExecuted: {'category', 'targetService', 'costCents'},
+    actionFailed: {'category', 'status'},
+    actionUndone: {'category', 'status'},
+    connectionLinked: {'provider'},
+    connectionRevoked: {'provider'},
+    consentWithdrawn: {'shadowConsent'},
+    reportSubmitted: {'category'},
+    safetyFlagRaised: {'category', 'status'},
+    crisisResourceShown: {'category'},
+    reportResolved: {'status'},
+    policyRuleChanged: {'actionCategory', 'decision', 'scopeType'},
+    disclosureRendered: {'kind'},
+    modelCallCompleted: {'status', 'modelVersion'},
+    memoryCorrected: {'kind'},
+    digestViewed: {'digestHour'},
+    adminCaseOpened: {'status', 'category'},
+    dataCopyRequested: {},
+    accountDeletionRequested: {},
+    threadPaused: {'cause'},
+    threadResumed: {'cause'},
+    friendshipRevoked: {},
+    voiceUpdated: {'scope', 'tone'},
+  };
+
+  /// Whether the taxonomy declares [name].
+  static bool isDeclared(String name) => payloadKeys.containsKey(name);
+
+  /// Whether [properties] carry exactly the keys the taxonomy declares for
+  /// [name]; a missing or unexpected key rejects the event.
+  static bool acceptsPayload(String name, Map<String, Object?> properties) {
+    final declared = payloadKeys[name];
+    if (declared == null || properties.length != declared.length) {
+      return false;
+    }
+    return properties.keys.every(declared.contains);
+  }
 }
 
 /// The surfaces whose events the analytics document suppresses.

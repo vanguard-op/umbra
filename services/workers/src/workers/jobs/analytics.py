@@ -1,4 +1,4 @@
-"""Analytics worker: validate events before the warehouse (EVT-001..EVT-032).
+"""Analytics worker: validate events before the warehouse (EVT-001..EVT-038).
 
 The handler is the ingestion boundary ``docs/Umbra/analytics.md`` describes. It
 accepts one product event, validates the common envelope and the event-specific
@@ -96,6 +96,17 @@ class Tone(StrEnum):
     PLAIN = "plain"
     WARM = "warm"
     FORMAL = "formal"
+
+
+class PauseCause(StrEnum):
+    OWNER = "owner"
+    SAFETY = "safety"
+    PROVIDER = "provider"
+
+
+class VoiceScope(StrEnum):
+    SHADOW = "shadow"
+    FRIENDSHIP = "friendship"
 
 
 class ShadowConsent(StrEnum):
@@ -214,6 +225,12 @@ class EventName(StrEnum):
     MEMORY_CORRECTED = "memory_corrected"
     DIGEST_VIEWED = "digest_viewed"
     ADMIN_CASE_OPENED = "admin_case_opened"
+    DATA_COPY_REQUESTED = "data_copy_requested"
+    ACCOUNT_DELETION_REQUESTED = "account_deletion_requested"
+    THREAD_PAUSED = "thread_paused"
+    THREAD_RESUMED = "thread_resumed"
+    FRIENDSHIP_REVOKED = "friendship_revoked"
+    VOICE_UPDATED = "voice_updated"
 
 
 class _Payload(BaseModel):
@@ -369,6 +386,31 @@ class AdminCaseOpenedPayload(_Payload):
     category: ReportCategory
 
 
+class DataCopyRequestedPayload(_Payload):
+    pass
+
+
+class AccountDeletionRequestedPayload(_Payload):
+    pass
+
+
+class ThreadPausedPayload(_Payload):
+    cause: PauseCause
+
+
+class ThreadResumedPayload(_Payload):
+    cause: PauseCause
+
+
+class FriendshipRevokedPayload(_Payload):
+    pass
+
+
+class VoiceUpdatedPayload(_Payload):
+    scope: VoiceScope
+    tone: Tone
+
+
 PAYLOAD_MODELS: Mapping[EventName, type[_Payload]] = {
     EventName.ACCOUNT_CREATED: AccountCreatedPayload,
     EventName.AGE_ATTESTED: AgeAttestedPayload,
@@ -402,6 +444,12 @@ PAYLOAD_MODELS: Mapping[EventName, type[_Payload]] = {
     EventName.MEMORY_CORRECTED: MemoryCorrectedPayload,
     EventName.DIGEST_VIEWED: DigestViewedPayload,
     EventName.ADMIN_CASE_OPENED: AdminCaseOpenedPayload,
+    EventName.DATA_COPY_REQUESTED: DataCopyRequestedPayload,
+    EventName.ACCOUNT_DELETION_REQUESTED: AccountDeletionRequestedPayload,
+    EventName.THREAD_PAUSED: ThreadPausedPayload,
+    EventName.THREAD_RESUMED: ThreadResumedPayload,
+    EventName.FRIENDSHIP_REVOKED: FriendshipRevokedPayload,
+    EventName.VOICE_UPDATED: VoiceUpdatedPayload,
 }
 
 _EVENTS_REQUIRING_CORRELATION = frozenset(
@@ -655,7 +703,7 @@ class AnalyticsJobs:
         return {ANALYTICS_INGEST_TOPIC: self.handle_ingest}
 
     async def handle_ingest(self, envelope: Envelope) -> None:
-        """Validate and record one analytics event (EVT-001..EVT-032)."""
+        """Validate and record one analytics event (EVT-001..EVT-038)."""
         try:
             payload = AnalyticsIngestPayload.model_validate(dict(envelope.payload))
         except ValidationError as exc:

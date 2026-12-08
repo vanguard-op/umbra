@@ -108,10 +108,57 @@ void main() {
   test('withdrawing consent stops subsequent product events', () async {
     final (client, sink) = await clientWithSink();
     client.setConsent(true);
-    client.track(TelemetryEvents.threadOpened);
+    client.track(
+      TelemetryEvents.threadOpened,
+      properties: {'kind': 'owner_shadow'},
+    );
     client.setConsent(false);
-    client.track(TelemetryEvents.threadOpened);
+    client.track(
+      TelemetryEvents.threadOpened,
+      properties: {'kind': 'owner_shadow'},
+    );
 
     expect(sink.payloads, hasLength(1));
+  });
+
+  test('carries EVT-033 through EVT-038 with their declared keys', () async {
+    final (client, sink) = await clientWithSink();
+    client.setConsent(true);
+
+    const events = <String, Map<String, Object?>>{
+      TelemetryEvents.dataCopyRequested: {},
+      TelemetryEvents.accountDeletionRequested: {},
+      TelemetryEvents.threadPaused: {'cause': 'owner'},
+      TelemetryEvents.threadResumed: {'cause': 'safety'},
+      TelemetryEvents.friendshipRevoked: {},
+      TelemetryEvents.voiceUpdated: {'scope': 'friendship', 'tone': 'warm'},
+    };
+
+    events.forEach((name, properties) {
+      client.track(name, properties: properties);
+    });
+
+    expect(sink.payloads.map((payload) => payload['event']), events.keys);
+  });
+
+  test('rejects a 033-038 payload whose keys drift from the catalog', () async {
+    final (client, sink) = await clientWithSink();
+    client.setConsent(true);
+
+    client.track(
+      TelemetryEvents.dataCopyRequested,
+      properties: {'cause': 'owner'},
+    );
+    client.track(TelemetryEvents.threadPaused);
+    client.track(
+      TelemetryEvents.voiceUpdated,
+      properties: {'scope': 'friendship'},
+    );
+    client.track(
+      TelemetryEvents.friendshipRevoked,
+      properties: {'cause': 'owner'},
+    );
+
+    expect(sink.payloads, isEmpty);
   });
 }

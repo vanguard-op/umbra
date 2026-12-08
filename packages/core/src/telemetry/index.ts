@@ -15,6 +15,7 @@ export {
   type EventId,
   type EventName,
   type EventPayloads,
+  type PauseCause,
   type Platform,
   type PolicyActionCategory,
   type PolicyDecision,
@@ -28,4 +29,5 @@ export {
   type TelemetryEvent,
   type ThreadKind,
   type Tone,
+  type VoiceScope,
 } from "./events.js";
