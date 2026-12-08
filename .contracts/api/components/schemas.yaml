@@ -817,7 +817,7 @@ FriendshipListItem:
 ThreadListItem:
   type: object
   additionalProperties: false
-  required: [thread, waitingForOwner]
+  required: [thread, waitingForOwner, pendingDecision]
   properties:
     thread:
       $ref: '../../schemas/Thread.json'
@@ -828,6 +828,32 @@ ThreadListItem:
     waitingForOwner:
       type: boolean
       description: Transport-only view flag for threads with an Approval still pending and before its expiresAt; the Thread entity does not carry it.
+    pendingDecision:
+      description: The decision that makes this thread wait on its owner, present only while that Approval is pending and before its expiresAt, and null otherwise. When several approvals are pending the earliest-expiring one is projected (FEAT-007, Screen 7, C-001 revision 13).
+      anyOf:
+        - $ref: '#/PendingDecision'
+        - type: 'null'
+
+PendingDecision:
+  type: object
+  additionalProperties: false
+  description: Transport-only summary of the pending Approval that makes a conversation row wait on its owner. It carries only what the row shows; no message body, recipient, subject, or shared-data description enters the list read (FEAT-007, Screen 7, C-001 revision 13).
+  required: [approvalId, actionDescription, actionCategory, costCents, expiresAt]
+  properties:
+    approvalId:
+      $ref: '../../schemas/Approval.json#/properties/id'
+    actionDescription:
+      $ref: '../../schemas/Action.json#/properties/description'
+    actionCategory:
+      $ref: '../../schemas/Action.json#/properties/category'
+    costCents:
+      $ref: '../../schemas/Action.json#/properties/costCents'
+    currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      description: Transport-only ISO 4217 code of a purchase amount, read from Action.parameters.currency while the action is a purchase; absent when the action costs nothing or is not a purchase.
+    expiresAt:
+      $ref: '../../schemas/Approval.json#/properties/expiresAt'
 
 ThreadDetail:
   type: object
