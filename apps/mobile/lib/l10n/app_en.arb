@@ -2891,14 +2891,6 @@
   "@settingsPrivacyAction": {
     "description": "Screen 18 privacy link caption."
   },
-  "settingsPrivacyHeading": "Privacy and data",
-  "@settingsPrivacyHeading": {
-    "description": "Privacy sheet heading."
-  },
-  "settingsPrivacyIntro": "Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory.",
-  "@settingsPrivacyIntro": {
-    "description": "Privacy sheet explanation."
-  },
   "settingsPrivacyAnalyticsLabel": "Share anonymous product analytics",
   "@settingsPrivacyAnalyticsLabel": {
     "description": "Privacy sheet analytics switch label."
@@ -2913,7 +2905,148 @@
   },
   "settingsPrivacyClose": "Close",
   "@settingsPrivacyClose": {
-    "description": "Privacy sheet close action."
+    "description": "Close tooltip shared by the settings pickers."
+  },
+  "privacyTitle": "Privacy and data",
+  "@privacyTitle": {
+    "description": "Screen 24 app bar title."
+  },
+  "privacyLoading": "Loading privacy and data",
+  "@privacyLoading": {
+    "description": "Screen 24 loading semantics label."
+  },
+  "privacyIntro": "You decide what Umbra keeps. Ask for a copy of your data, or delete your account for good.",
+  "@privacyIntro": {
+    "description": "Screen 24 introduction beneath the deletion window."
+  },
+  "privacyDeletionWindowLabel": "Deletion window",
+  "@privacyDeletionWindowLabel": {
+    "description": "Screen 24 label above the deletion window statement."
+  },
+  "privacyDeletionWindow": "When you delete your account, everything it holds is removed within 30 days.",
+  "@privacyDeletionWindow": {
+    "description": "Screen 24 statement of the 30-day deletion window."
+  },
+  "privacyCopyHeading": "Request a copy",
+  "@privacyCopyHeading": {
+    "description": "Screen 24 data-copy section heading."
+  },
+  "privacyCopyBody": "Ask the privacy contact for a copy of the data Umbra holds about you.",
+  "@privacyCopyBody": {
+    "description": "Screen 24 data-copy section explanation."
+  },
+  "privacyCopyAction": "Request a copy",
+  "@privacyCopyAction": {
+    "description": "Screen 24 data-copy action."
+  },
+  "privacyCopyHelp": "Send the request from the email on your account. If your email app does not open, write to {email}. The privacy team responds within 30 days.",
+  "@privacyCopyHelp": {
+    "description": "Screen 24 copy-request help naming the contact address and the 30-day response window.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyDeleteHeading": "Delete account",
+  "@privacyDeleteHeading": {
+    "description": "Screen 24 delete-account section heading."
+  },
+  "privacyDeleteBody": "Deleting your account removes your profile, shadow and memories, messages, action history, connections, and passkeys.",
+  "@privacyDeleteBody": {
+    "description": "Screen 24 delete-account section explanation."
+  },
+  "privacyDeleteAction": "Delete account",
+  "@privacyDeleteAction": {
+    "description": "Screen 24 action that opens the deletion confirmation."
+  },
+  "privacyDeleteOffline": "Deleting your account needs a connection. You can still request a copy.",
+  "@privacyDeleteOffline": {
+    "description": "Screen 24 Offline notice beside the disabled delete action."
+  },
+  "privacyLoadError": "We couldn't load your account state. Try again before deleting your account.",
+  "@privacyLoadError": {
+    "description": "Screen 24 inline error when the account read fails."
+  },
+  "privacyPendingTitle": "Deletion requested",
+  "@privacyPendingTitle": {
+    "description": "Screen 24 pending-deletion notice heading."
+  },
+  "privacyPendingBody": "Your account is out of use. Everything it holds is removed within 30 days. We're signing you out and taking you to Welcome.",
+  "@privacyPendingBody": {
+    "description": "Screen 24 pending-deletion notice body before the session ends."
+  },
+  "privacySessionExpired": "Your session ended before the request could be sent. Sign in to try again.",
+  "@privacySessionExpired": {
+    "description": "Screen 24 session-expired notice after the confirmation closes."
+  },
+  "privacySignInAction": "Sign in",
+  "@privacySignInAction": {
+    "description": "Screen 24 action that returns to Welcome after an expired session."
+  },
+  "privacyDialogTitle": "Delete your account?",
+  "@privacyDialogTitle": {
+    "description": "Screen 24 delete-account confirmation title."
+  },
+  "privacyDialogLead": "Deleting your account removes:",
+  "@privacyDialogLead": {
+    "description": "Screen 24 confirmation lead into the consequence list."
+  },
+  "privacyRemoveAccount": "Your account and profile",
+  "@privacyRemoveAccount": {
+    "description": "Screen 24 consequence list item."
+  },
+  "privacyRemoveShadow": "Your shadow and its memories",
+  "@privacyRemoveShadow": {
+    "description": "Screen 24 consequence list item."
+  },
+  "privacyRemoveMessages": "Your messages",
+  "@privacyRemoveMessages": {
+    "description": "Screen 24 consequence list item."
+  },
+  "privacyRemoveHistory": "Your action history",
+  "@privacyRemoveHistory": {
+    "description": "Screen 24 consequence list item."
+  },
+  "privacyRemoveConnections": "Your connections",
+  "@privacyRemoveConnections": {
+    "description": "Screen 24 consequence list item."
+  },
+  "privacyRemovePasskeys": "Your passkeys",
+  "@privacyRemovePasskeys": {
+    "description": "Screen 24 consequence list item."
+  },
+  "privacyWithinThirtyDays": "All of this is removed within 30 days.",
+  "@privacyWithinThirtyDays": {
+    "description": "Screen 24 confirmation statement of the deletion window."
+  },
+  "privacyDialogSignout": "You are signed out on every device and cannot use the account again.",
+  "@privacyDialogSignout": {
+    "description": "Screen 24 confirmation statement about the session and account."
+  },
+  "privacyDialogReports": "Reports you filed stay as safety cases without your identity.",
+  "@privacyDialogReports": {
+    "description": "Screen 24 confirmation statement about filed reports."
+  },
+  "privacyDialogFinal": "This cannot be undone.",
+  "@privacyDialogFinal": {
+    "description": "Screen 24 confirmation statement of finality."
+  },
+  "privacyDialogCancel": "Cancel",
+  "@privacyDialogCancel": {
+    "description": "Screen 24 confirmation cancel action."
+  },
+  "privacyDialogConfirm": "Delete my account",
+  "@privacyDialogConfirm": {
+    "description": "Screen 24 destructive confirmation action."
+  },
+  "privacyDialogError": "We couldn't delete your account. Nothing changed. Try again.",
+  "@privacyDialogError": {
+    "description": "Screen 24 inline error inside the confirmation when deletion fails."
+  },
+  "privacyAnalyticsHeading": "Analytics on this device",
+  "@privacyAnalyticsHeading": {
+    "description": "Screen 24 heading for the device-local analytics choice."
   },
   "settingsSignOut": "Sign out",
   "@settingsSignOut": {

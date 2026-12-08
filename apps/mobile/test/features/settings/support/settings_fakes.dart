@@ -11,6 +11,7 @@ User settingsUser({
   String email = 'dana@example.com',
   String locale = 'en-US',
   String timeZone = 'Etc/UTC',
+  String status = 'active',
 }) {
   return User(
     id: 'user-1',
@@ -20,7 +21,7 @@ User settingsUser({
     timeZone: timeZone,
     role: 'user',
     ageAttestedAt: DateTime.utc(2026, 1, 11, 9),
-    status: 'active',
+    status: status,
     createdAt: DateTime.utc(2026, 1, 10, 9),
   );
 }
@@ -93,6 +94,7 @@ class FakeSettingsApi implements SettingsApi {
     List<ThreadNameView>? threadNames,
     this.reportsReadFailure,
     this.threadNamesReadFailure,
+    this.deleteFailure,
   }) : user = user ?? settingsUser(),
        reports = reports ?? const [],
        threadNames = threadNames ?? const [],
@@ -116,6 +118,9 @@ class FakeSettingsApi implements SettingsApi {
   ApiFailure? threadNamesReadFailure;
   int reportReadCalls = 0;
   int threadNameReadCalls = 0;
+
+  ApiFailure? deleteFailure;
+  int deleteCalls = 0;
 
   int readCalls = 0;
   int writeCalls = 0;
@@ -221,6 +226,14 @@ class FakeSettingsApi implements SettingsApi {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    deleteCalls++;
+    if (deleteFailure != null) {
+      throw ApiException(deleteFailure!);
+    }
+  }
+
+  @override
   Future<void> removePasskey(String passkeyId) async {
     passkeyRemoveCalls++;
     lastRemovedPasskeyId = passkeyId;
@@ -256,6 +269,7 @@ class FakeSettingsCache implements SettingsCache {
   int consentWrites = 0;
   int notificationWrites = 0;
   int passkeyWrites = 0;
+  int accountDataClears = 0;
 
   @override
   Future<User?> readProfile() async => profile;
@@ -311,5 +325,15 @@ class FakeSettingsCache implements SettingsCache {
   Future<void> writeAnalyticsConsent(bool granted) async {
     consent = granted;
     consentWrites++;
+  }
+
+  @override
+  Future<void> clearAccountData() async {
+    profile = null;
+    notification = null;
+    passkeys = null;
+    reports = null;
+    threadNames = null;
+    accountDataClears++;
   }
 }

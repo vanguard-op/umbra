@@ -34,6 +34,10 @@ abstract class SettingsCache {
   Future<bool?> readAnalyticsConsent();
 
   Future<void> writeAnalyticsConsent(bool granted);
+
+  /// Drops the account snapshots after an accepted deletion request
+  /// (FEAT-015, NFR-031), keeping only the device-local analytics choice.
+  Future<void> clearAccountData();
 }
 
 class PreferencesSettingsCache implements SettingsCache {
@@ -155,4 +159,13 @@ class PreferencesSettingsCache implements SettingsCache {
   @override
   Future<void> writeAnalyticsConsent(bool granted) =>
       _store.write(_consentKey, granted);
+
+  @override
+  Future<void> clearAccountData() async {
+    await _store.remove(_profileKey);
+    await _store.remove(_notificationKey);
+    await _store.remove(_passkeysKey);
+    await _store.remove(_reportsKey);
+    await _store.remove(_threadNamesKey);
+  }
 }

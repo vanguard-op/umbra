@@ -403,14 +403,6 @@ class SettingsController extends AsyncNotifier<SettingsData> {
     }
   }
 
-  /// Stores the local analytics choice and applies it to the shared client
-  /// (`docs/Umbra/analytics.md` consent gating).
-  Future<void> setAnalyticsConsent(bool granted) async {
-    await ref.read(settingsCacheProvider).writeAnalyticsConsent(granted);
-    ref.read(telemetryClientProvider).setConsent(granted);
-    _update((data) => data.copyWith(analyticsConsent: granted));
-  }
-
   /// Ends the session. The local credential is cleared even when the server
   /// cannot be reached, so a shared device never keeps a usable login.
   Future<void> signOut() =>

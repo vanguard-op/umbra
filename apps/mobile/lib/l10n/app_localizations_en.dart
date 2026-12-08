@@ -2316,13 +2316,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacyAction => 'Review your data controls';
 
   @override
-  String get settingsPrivacyHeading => 'Privacy and data';
-
-  @override
-  String get settingsPrivacyIntro =>
-      'Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory.';
-
-  @override
   String get settingsPrivacyAnalyticsLabel =>
       'Share anonymous product analytics';
 
@@ -2336,6 +2329,122 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPrivacyClose => 'Close';
+
+  @override
+  String get privacyTitle => 'Privacy and data';
+
+  @override
+  String get privacyLoading => 'Loading privacy and data';
+
+  @override
+  String get privacyIntro =>
+      'You decide what Umbra keeps. Ask for a copy of your data, or delete your account for good.';
+
+  @override
+  String get privacyDeletionWindowLabel => 'Deletion window';
+
+  @override
+  String get privacyDeletionWindow =>
+      'When you delete your account, everything it holds is removed within 30 days.';
+
+  @override
+  String get privacyCopyHeading => 'Request a copy';
+
+  @override
+  String get privacyCopyBody =>
+      'Ask the privacy contact for a copy of the data Umbra holds about you.';
+
+  @override
+  String get privacyCopyAction => 'Request a copy';
+
+  @override
+  String privacyCopyHelp(String email) {
+    return 'Send the request from the email on your account. If your email app does not open, write to $email. The privacy team responds within 30 days.';
+  }
+
+  @override
+  String get privacyDeleteHeading => 'Delete account';
+
+  @override
+  String get privacyDeleteBody =>
+      'Deleting your account removes your profile, shadow and memories, messages, action history, connections, and passkeys.';
+
+  @override
+  String get privacyDeleteAction => 'Delete account';
+
+  @override
+  String get privacyDeleteOffline =>
+      'Deleting your account needs a connection. You can still request a copy.';
+
+  @override
+  String get privacyLoadError =>
+      'We couldn\'t load your account state. Try again before deleting your account.';
+
+  @override
+  String get privacyPendingTitle => 'Deletion requested';
+
+  @override
+  String get privacyPendingBody =>
+      'Your account is out of use. Everything it holds is removed within 30 days. We\'re signing you out and taking you to Welcome.';
+
+  @override
+  String get privacySessionExpired =>
+      'Your session ended before the request could be sent. Sign in to try again.';
+
+  @override
+  String get privacySignInAction => 'Sign in';
+
+  @override
+  String get privacyDialogTitle => 'Delete your account?';
+
+  @override
+  String get privacyDialogLead => 'Deleting your account removes:';
+
+  @override
+  String get privacyRemoveAccount => 'Your account and profile';
+
+  @override
+  String get privacyRemoveShadow => 'Your shadow and its memories';
+
+  @override
+  String get privacyRemoveMessages => 'Your messages';
+
+  @override
+  String get privacyRemoveHistory => 'Your action history';
+
+  @override
+  String get privacyRemoveConnections => 'Your connections';
+
+  @override
+  String get privacyRemovePasskeys => 'Your passkeys';
+
+  @override
+  String get privacyWithinThirtyDays =>
+      'All of this is removed within 30 days.';
+
+  @override
+  String get privacyDialogSignout =>
+      'You are signed out on every device and cannot use the account again.';
+
+  @override
+  String get privacyDialogReports =>
+      'Reports you filed stay as safety cases without your identity.';
+
+  @override
+  String get privacyDialogFinal => 'This cannot be undone.';
+
+  @override
+  String get privacyDialogCancel => 'Cancel';
+
+  @override
+  String get privacyDialogConfirm => 'Delete my account';
+
+  @override
+  String get privacyDialogError =>
+      'We couldn\'t delete your account. Nothing changed. Try again.';
+
+  @override
+  String get privacyAnalyticsHeading => 'Analytics on this device';
 
   @override
   String get settingsSignOut => 'Sign out';

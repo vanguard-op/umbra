@@ -99,6 +99,14 @@ class SettingsApi {
     );
   }
 
+  /// Requests deletion of the signed-in owner's account
+  /// (`DELETE /v1/users/me`, FEAT-015, Screen 24).
+  ///
+  /// The contract answers 202 once the request is accepted; passkey removal,
+  /// session revocation, and the 30-day retention window are server-owned
+  /// (NFR-031). The client ends its own session after this returns.
+  Future<void> deleteAccount() => _client.delete('/v1/users/me');
+
   /// Lists the reports the viewer filed newest first (`GET /v1/reports`;
   /// Screen 18 Reports section, FEAT-010).
   Future<ReportPage> listReports({String? cursor, int limit = 100}) async {

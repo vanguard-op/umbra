@@ -4048,18 +4048,6 @@ abstract class AppLocalizations {
   /// **'Review your data controls'**
   String get settingsPrivacyAction;
 
-  /// Privacy sheet heading.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy and data'**
-  String get settingsPrivacyHeading;
-
-  /// Privacy sheet explanation.
-  ///
-  /// In en, this message translates to:
-  /// **'Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory.'**
-  String get settingsPrivacyIntro;
-
   /// Privacy sheet analytics switch label.
   ///
   /// In en, this message translates to:
@@ -4078,11 +4066,215 @@ abstract class AppLocalizations {
   /// **'Analytics preference saved on this device.'**
   String get settingsPrivacyAnalyticsSaved;
 
-  /// Privacy sheet close action.
+  /// Close tooltip shared by the settings pickers.
   ///
   /// In en, this message translates to:
   /// **'Close'**
   String get settingsPrivacyClose;
+
+  /// Screen 24 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy and data'**
+  String get privacyTitle;
+
+  /// Screen 24 loading semantics label.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading privacy and data'**
+  String get privacyLoading;
+
+  /// Screen 24 introduction beneath the deletion window.
+  ///
+  /// In en, this message translates to:
+  /// **'You decide what Umbra keeps. Ask for a copy of your data, or delete your account for good.'**
+  String get privacyIntro;
+
+  /// Screen 24 label above the deletion window statement.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion window'**
+  String get privacyDeletionWindowLabel;
+
+  /// Screen 24 statement of the 30-day deletion window.
+  ///
+  /// In en, this message translates to:
+  /// **'When you delete your account, everything it holds is removed within 30 days.'**
+  String get privacyDeletionWindow;
+
+  /// Screen 24 data-copy section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a copy'**
+  String get privacyCopyHeading;
+
+  /// Screen 24 data-copy section explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the privacy contact for a copy of the data Umbra holds about you.'**
+  String get privacyCopyBody;
+
+  /// Screen 24 data-copy action.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a copy'**
+  String get privacyCopyAction;
+
+  /// Screen 24 copy-request help naming the contact address and the 30-day response window.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the request from the email on your account. If your email app does not open, write to {email}. The privacy team responds within 30 days.'**
+  String privacyCopyHelp(String email);
+
+  /// Screen 24 delete-account section heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get privacyDeleteHeading;
+
+  /// Screen 24 delete-account section explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting your account removes your profile, shadow and memories, messages, action history, connections, and passkeys.'**
+  String get privacyDeleteBody;
+
+  /// Screen 24 action that opens the deletion confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get privacyDeleteAction;
+
+  /// Screen 24 Offline notice beside the disabled delete action.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting your account needs a connection. You can still request a copy.'**
+  String get privacyDeleteOffline;
+
+  /// Screen 24 inline error when the account read fails.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load your account state. Try again before deleting your account.'**
+  String get privacyLoadError;
+
+  /// Screen 24 pending-deletion notice heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion requested'**
+  String get privacyPendingTitle;
+
+  /// Screen 24 pending-deletion notice body before the session ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is out of use. Everything it holds is removed within 30 days. We\'re signing you out and taking you to Welcome.'**
+  String get privacyPendingBody;
+
+  /// Screen 24 session-expired notice after the confirmation closes.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended before the request could be sent. Sign in to try again.'**
+  String get privacySessionExpired;
+
+  /// Screen 24 action that returns to Welcome after an expired session.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get privacySignInAction;
+
+  /// Screen 24 delete-account confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get privacyDialogTitle;
+
+  /// Screen 24 confirmation lead into the consequence list.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting your account removes:'**
+  String get privacyDialogLead;
+
+  /// Screen 24 consequence list item.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account and profile'**
+  String get privacyRemoveAccount;
+
+  /// Screen 24 consequence list item.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow and its memories'**
+  String get privacyRemoveShadow;
+
+  /// Screen 24 consequence list item.
+  ///
+  /// In en, this message translates to:
+  /// **'Your messages'**
+  String get privacyRemoveMessages;
+
+  /// Screen 24 consequence list item.
+  ///
+  /// In en, this message translates to:
+  /// **'Your action history'**
+  String get privacyRemoveHistory;
+
+  /// Screen 24 consequence list item.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connections'**
+  String get privacyRemoveConnections;
+
+  /// Screen 24 consequence list item.
+  ///
+  /// In en, this message translates to:
+  /// **'Your passkeys'**
+  String get privacyRemovePasskeys;
+
+  /// Screen 24 confirmation statement of the deletion window.
+  ///
+  /// In en, this message translates to:
+  /// **'All of this is removed within 30 days.'**
+  String get privacyWithinThirtyDays;
+
+  /// Screen 24 confirmation statement about the session and account.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed out on every device and cannot use the account again.'**
+  String get privacyDialogSignout;
+
+  /// Screen 24 confirmation statement about filed reports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports you filed stay as safety cases without your identity.'**
+  String get privacyDialogReports;
+
+  /// Screen 24 confirmation statement of finality.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone.'**
+  String get privacyDialogFinal;
+
+  /// Screen 24 confirmation cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get privacyDialogCancel;
+
+  /// Screen 24 destructive confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get privacyDialogConfirm;
+
+  /// Screen 24 inline error inside the confirmation when deletion fails.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t delete your account. Nothing changed. Try again.'**
+  String get privacyDialogError;
+
+  /// Screen 24 heading for the device-local analytics choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Analytics on this device'**
+  String get privacyAnalyticsHeading;
 
   /// Screen 18 sign-out action.
   ///
