@@ -376,8 +376,7 @@ async def test_a_non_participant_cannot_read_a_thread(
 async def test_pause_resume_and_acknowledge(
     database, client: httpx.AsyncClient, auth
 ) -> None:
-    dana = await create_user(database, display_name="Dana Whitfield")
-    jonas = await create_user(database, display_name="Jonas Weber")
+    dana, jonas, _friendship = await _two_friends(database)
     thread = await create_thread(
         database,
         kind=ThreadKind.SHADOW_SHADOW,
