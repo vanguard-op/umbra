@@ -32,6 +32,7 @@ import {
   type HomeDecisionView,
   type HomeDigestView,
 } from "../../app/(owner)/home/home-view";
+import type { ShadowCardView } from "../../app/(owner)/home/shadow-card";
 import { ConversationsView } from "../../app/(owner)/home/conversations-view";
 import type {
   ThreadRowData,
@@ -51,6 +52,14 @@ function digest(overrides: Partial<HomeDigestView> = {}): HomeDigestView {
     ...overrides,
   };
 }
+
+const shadowCard: ShadowCardView = {
+  shadowName: "Umbra",
+  threadHref: "/threads/thread-shadow",
+  proposal: null,
+};
+
+const startShadow = async () => ({ status: "idle" as const, message: "" });
 
 const decision: HomeDecisionView = {
   threadId: "thread-1",
@@ -93,6 +102,9 @@ describe("HomeView (Screen 6)", () => {
         threadsError={false}
         digest={digest()}
         digestError={false}
+        shadow={shadowCard}
+        shadowError={false}
+        onStartShadow={startShadow}
         empty={false}
       />,
     );
@@ -118,6 +130,9 @@ describe("HomeView (Screen 6)", () => {
         threadsError={false}
         digest={digest({ timeLabel: null })}
         digestError={false}
+        shadow={{ ...shadowCard, threadHref: null }}
+        shadowError={false}
+        onStartShadow={startShadow}
         empty
       />,
     );
@@ -158,6 +173,9 @@ describe("HomeView (Screen 6)", () => {
           hasActivity: true,
         })}
         digestError={false}
+        shadow={shadowCard}
+        shadowError={false}
+        onStartShadow={startShadow}
         empty={false}
       />,
     );
@@ -193,6 +211,9 @@ describe("HomeView (Screen 6)", () => {
         threadsError={false}
         digest={digest()}
         digestError={false}
+        shadow={shadowCard}
+        shadowError={false}
+        onStartShadow={startShadow}
         empty={false}
       />,
     );

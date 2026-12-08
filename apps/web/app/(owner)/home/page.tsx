@@ -6,17 +6,21 @@ import type { components } from "../../../lib/api/schema";
 
 import { homeCopy } from "./copy";
 import {
+  activeThreads,
   approvalCategoryLabel,
   approvalRiskLabel,
   executedToday,
   formatCost,
   formatDigestHour,
   formatRelative,
+  ownerShadowThread,
   pendingApprovals,
-  recentThreads,
+  proposedMemories,
   resolvedToday,
+  shadowCardFor,
   threadRowFor,
 } from "./format";
+import { openOwnerShadowThread } from "./shadow-thread-actions";
 import {
   HomeView,
   type HomeDecisionView,
@@ -68,22 +72,27 @@ export default async function HomePage() {
   if (api === null) redirect("/welcome");
 
   const now = new Date();
-  const [user, threads, approvals, preference, actions] = await Promise.all([
-    api.client.call("getCurrentUser"),
-    api.client.call("listThreads", { query: { limit: 100 } }),
-    api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
-    api.client.call("getNotificationPreference"),
-    api.client.call("listActions", {
-      query: { status: EXECUTED, limit: 100 },
-    }),
-  ]);
+  const [user, threads, approvals, preference, actions, shadow, memories] =
+    await Promise.all([
+      api.client.call("getCurrentUser"),
+      api.client.call("listThreads", { query: { limit: 100 } }),
+      api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
+      api.client.call("getNotificationPreference"),
+      api.client.call("listActions", {
+        query: { status: EXECUTED, limit: 100 },
+      }),
+      api.client.call("getCurrentShadow"),
+      api.client.call("listShadowMemories", {
+        query: { status: "proposed", limit: 100 },
+      }),
+    ]);
 
   const locale = user.ok ? user.data.locale : "en-US";
   const timeZone = user.ok ? user.data.timeZone : "Etc/UTC";
   const displayName = user.ok ? user.data.displayName : undefined;
 
   const rows = threads.ok
-    ? recentThreads(threads.data.items, now)
+    ? activeThreads(threads.data.items, now)
         .slice(0, 5)
         .map((item) => threadRowFor(item, now, locale))
     : [];
@@ -135,6 +144,13 @@ export default async function HomePage() {
   const digestError =
     !preference.ok && preference.failure.code !== "not_found";
 
+  const proposals = memories.ok ? proposedMemories(memories.data.items) : [];
+  const shadowCard = shadowCardFor({
+    shadowName: shadow.ok ? shadow.data.name : homeCopy.shadow.fallbackName,
+    thread: threads.ok ? ownerShadowThread(threads.data.items) : undefined,
+    proposals,
+  });
+
   return (
     <HomeView
       displayName={displayName}
@@ -144,7 +160,16 @@ export default async function HomePage() {
       threadsError={!threads.ok}
       digest={digest}
       digestError={digestError}
-      empty={approvals.ok && threads.ok && waiting.length === 0 && rows.length === 0}
+      shadow={shadowCard}
+      shadowError={!shadow.ok || !threads.ok}
+      onStartShadow={openOwnerShadowThread}
+      empty={
+        approvals.ok &&
+        threads.ok &&
+        waiting.length === 0 &&
+        rows.length === 0 &&
+        proposals.length === 0
+      }
     />
   );
 }

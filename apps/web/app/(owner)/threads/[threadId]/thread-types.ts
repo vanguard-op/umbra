@@ -8,6 +8,8 @@
  */
 import type { components, ApiFailureCode } from "../../../../lib/api";
 
+import type { MemoryProposalItem, MemoryThreadNotice } from "./thread-memory-model";
+
 /** Message delivery states declared by the schema, including the states the generated types omit. */
 export type DeliveryStatus = "sent" | "delivered" | "failed" | "held" | "blocked";
 
@@ -31,6 +33,8 @@ export type Friendship = components["schemas"]["Friendship"];
 export type Report = components["schemas"]["Report"];
 export type ReportStatus = Report["status"];
 export type Block = components["schemas"]["Block"];
+export type ShadowMemory = components["schemas"]["ShadowMemory"];
+export type MemoryKind = ShadowMemory["kind"];
 /**
  * `schema.md` and C-001 declare `Report.category` `safety` for a case the safety check opens
  * (FEAT-011), but the committed generated client predates that revision. Re-state the union so a
@@ -110,6 +114,10 @@ export interface ThreadScreenProps {
   block?: Block | null;
   /** The other person blocked the viewer: the thread is read-only with no block label. */
   contactUnavailable?: boolean;
+  /** Proposed memories sourced from this thread, rendered after the reply (Screen 8). */
+  proposals?: readonly MemoryProposalItem[];
+  /** The declared "not saved" and "limited" fallbacks for an owner-shadow reply. */
+  memoryNotice?: MemoryThreadNotice;
 }
 
 /** Narrows a select value to the report classes a person may file. */

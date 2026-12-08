@@ -14,6 +14,8 @@ import { cx } from "../../../lib/cn";
 import { homeCopy } from "./copy";
 import { DigestTelemetry } from "./digest-telemetry";
 import { OfflineNotice, RetryButton } from "./notices";
+import { ShadowCard, type ShadowCardView } from "./shadow-card";
+import type { ShadowStartState } from "./shadow-thread-actions";
 import { ThreadRow, type ThreadRowData } from "./thread-row";
 
 export interface HomeDecisionView {
@@ -56,6 +58,9 @@ export interface HomeViewProps {
   readonly threadsError: boolean;
   readonly digest: HomeDigestView;
   readonly digestError: boolean;
+  readonly shadow: ShadowCardView;
+  readonly shadowError: boolean;
+  readonly onStartShadow: (state: ShadowStartState) => Promise<ShadowStartState>;
   readonly empty: boolean;
 }
 
@@ -107,10 +112,25 @@ export function HomeView({
   threadsError,
   digest,
   digestError,
+  shadow,
+  shadowError,
+  onStartShadow,
   empty,
 }: HomeViewProps) {
   const completedPreview = digest.actions.slice(0, DIGEST_PREVIEW);
   const resolvedPreview = digest.threads.slice(0, DIGEST_PREVIEW);
+
+  const shadowSection = shadowError ? (
+    <Alert
+      tone="error"
+      title={homeCopy.errors.shadowTitle}
+      action={<RetryButton label={homeCopy.errors.retry} />}
+    >
+      {homeCopy.errors.body}
+    </Alert>
+  ) : (
+    <ShadowCard card={shadow} onStart={onStartShadow} />
+  );
 
   return (
     <div className="flex flex-col gap-8">
@@ -122,14 +142,17 @@ export function HomeView({
       <OfflineNotice title={homeCopy.offline.title} body={homeCopy.offline.body} />
 
       {empty ? (
-        <EmptyState
-          title={homeCopy.empty.title}
-          body={homeCopy.empty.body}
-          headingLevel={2}
-          action={
+        <>
+          <EmptyState
+            title={homeCopy.empty.title}
+            body={homeCopy.empty.body}
+            headingLevel={2}
+          />
+          {shadowSection}
+          <div className="flex justify-center">
             <ButtonLink href="/friends/invite">{homeCopy.empty.action}</ButtonLink>
-          }
-        />
+          </div>
+        </>
       ) : (
         <>
           <section aria-labelledby="home-decision-heading" className="flex flex-col gap-3">
@@ -188,6 +211,8 @@ export function HomeView({
               </Card>
             )}
           </section>
+
+          {shadowSection}
 
           <section aria-labelledby="home-threads-heading" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

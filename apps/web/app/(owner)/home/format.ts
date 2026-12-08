@@ -6,10 +6,14 @@
  */
 import type { components } from "../../../lib/api/schema";
 
+import { memoryKindLabel } from "../settings/format";
+
 import { conversationsCopy, homeCopy } from "./copy";
+import type { ShadowCardView } from "./shadow-card";
 import type { ThreadRowData, ThreadRowDecision } from "./thread-row";
 
 type ThreadListItem = components["schemas"]["ThreadListItem"];
+type ShadowMemory = components["schemas"]["ShadowMemory"];
 type PendingDecision = components["schemas"]["PendingDecision"];
 type ActionRecord = components["schemas"]["Action"];
 
@@ -148,6 +152,83 @@ export function recentThreads<
       (first, second) =>
         Date.parse(second.thread.lastMessageAt) - Date.parse(first.thread.lastMessageAt),
     );
+}
+
+/**
+ * Home's Active threads list holds threads with other people; the owner-shadow conversation is the
+ * Your shadow card's own entry and never repeats there (Screen 6 → Active threads).
+ */
+export function activeThreads<T extends { thread: { kind: string; lastMessageAt: string } }>(
+  items: readonly T[],
+  now: Date,
+): T[] {
+  return recentThreads(
+    items.filter((item) => item.thread.kind !== "owner_shadow"),
+    now,
+  );
+}
+
+/**
+ * The open conversation with the owner's own shadow, most recently touched first (Screen 6). A
+ * closed conversation no longer accepts messages, so the card offers a fresh start instead.
+ */
+export function ownerShadowThread<
+  T extends { thread: { kind: string; status: string; lastMessageAt: string } },
+>(items: readonly T[]): T | undefined {
+  return [...items]
+    .filter(
+      (item) =>
+        item.thread.kind === "owner_shadow" && item.thread.status !== "closed",
+    )
+    .sort(
+      (first, second) =>
+        Date.parse(second.thread.lastMessageAt) -
+        Date.parse(first.thread.lastMessageAt),
+    )[0];
+}
+
+/** Proposed memories that still wait on the owner, newest first (Screen 6 → Your shadow card). */
+export function proposedMemories(items: readonly ShadowMemory[]): ShadowMemory[] {
+  return items
+    .filter((memory) => memory.status === "proposed")
+    .sort(
+      (first, second) =>
+        Date.parse(second.createdAt) - Date.parse(first.createdAt),
+    );
+}
+
+/**
+ * The card's three declared states in one projection (Screen 6 → Your shadow card). A proposal is
+ * only actionable through the owner-shadow conversation, so a proposal without one leaves the card
+ * on Start until the conversation exists.
+ */
+export function shadowCardFor(input: {
+  readonly shadowName: string;
+  readonly thread: { readonly thread: { readonly id: string } } | undefined;
+  readonly proposals: readonly ShadowMemory[];
+}): ShadowCardView {
+  const threadId = input.thread?.thread.id;
+  const threadHref = threadId === undefined ? null : `/threads/${threadId}`;
+  // The card opens the conversation at the proposal, so only a proposal sourced from that
+  // conversation can be the one it names.
+  const proposal =
+    threadId === undefined
+      ? undefined
+      : input.proposals.find((memory) => memory.sourceThreadId === threadId);
+
+  return {
+    shadowName: input.shadowName,
+    threadHref,
+    proposal:
+      proposal === undefined || threadHref === null
+        ? null
+        : {
+            id: proposal.id,
+            kindLabel: memoryKindLabel(proposal.kind),
+            statement: proposal.content,
+            href: `${threadHref}#memory-proposal-${proposal.id}`,
+          },
+  };
 }
 
 /**

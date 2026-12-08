@@ -31,6 +31,15 @@ export default function HomeLoading() {
         </Card>
       </div>
 
+      <div aria-hidden="true">
+        <Card tone="secondary" className="flex flex-col gap-3">
+          <Skeleton shape="text" className="w-24" />
+          <Skeleton shape="text" className="w-48" />
+          <Skeleton shape="text" className="w-full max-w-md" />
+          <Skeleton shape="block" className="h-button-height w-44" />
+        </Card>
+      </div>
+
       <div className="flex flex-col gap-3" aria-hidden="true">
         <Skeleton shape="text" className="w-40" />
         {[0, 1, 2].map((row) => (

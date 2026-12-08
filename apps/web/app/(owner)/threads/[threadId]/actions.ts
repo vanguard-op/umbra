@@ -30,6 +30,7 @@ import type {
   Friendship,
   Message,
   Report,
+  ShadowMemory,
   Thread,
   ThreadDetail,
   ThreadStatus,
@@ -68,6 +69,12 @@ function revalidateThread(threadId: string): void {
   revalidatePath(`/threads/${threadId}`);
   revalidatePath("/threads");
   revalidatePath("/home");
+}
+
+/** A memory write changes Shadow Memory and the Home card as well as this thread (FEAT-002). */
+function revalidateMemory(threadId: string): void {
+  revalidateThread(threadId);
+  revalidatePath("/settings/memory");
 }
 
 /**
@@ -323,4 +330,75 @@ export async function unblockThreadPerson(input: {
   revalidateThread(input.threadId);
   revalidatePath("/friends");
   return { ok: true, data: null };
+}
+
+const MEMORY_MAX_LENGTH = 500;
+
+function memoryBody(content: string): string | null {
+  const trimmed = content.trim();
+  if (trimmed.length === 0 || trimmed.length > MEMORY_MAX_LENGTH) return null;
+  return trimmed;
+}
+
+/**
+ * Confirms a proposed memory from the thread (C-001 `updateShadowMemory`, Screen 8 → Confirm
+ * memory). The statement becomes active and the shadow may cite it in later replies.
+ */
+export async function confirmThreadMemory(input: {
+  threadId: string;
+  memoryId: string;
+}): Promise<ActionResult<ShadowMemory>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.memoryId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("updateShadowMemory", {
+      path: { memoryId: input.memoryId },
+      body: { status: "active" },
+    }),
+  );
+  if (result.ok) revalidateMemory(input.threadId);
+  return result;
+}
+
+/**
+ * Saves an edited statement and activates it (C-001 `updateShadowMemory`, Screen 8 → Memory
+ * proposal editor; Flow 7 alternate path B). The server records the prior text as corrected.
+ */
+export async function saveThreadMemory(input: {
+  threadId: string;
+  memoryId: string;
+  content: string;
+}): Promise<ActionResult<ShadowMemory>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.memoryId)) return invalid();
+  const content = memoryBody(input.content);
+  if (content === null) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("updateShadowMemory", {
+      path: { memoryId: input.memoryId },
+      body: { content, status: "active" },
+    }),
+  );
+  if (result.ok) revalidateMemory(input.threadId);
+  return result;
+}
+
+/**
+ * Dismisses a proposal (C-001 `updateShadowMemory`, Screen 8 → Dismiss memory). The memory is
+ * marked deleted, so it is never cited and leaves retrieval immediately.
+ */
+export async function dismissThreadMemory(input: {
+  threadId: string;
+  memoryId: string;
+}): Promise<ActionResult<ShadowMemory>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.memoryId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("updateShadowMemory", {
+      path: { memoryId: input.memoryId },
+      body: { status: "deleted" },
+    }),
+  );
+  if (result.ok) revalidateMemory(input.threadId);
+  return result;
 }

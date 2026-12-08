@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  activeThreads,
   conversationThreads,
   formatRelative,
   pendingApprovals,
+  proposedMemories,
   recentThreads,
+  shadowCardFor,
   threadRowFor,
 } from "../../app/(owner)/home/format";
 import { approvalItem, pendingDecision, threadItem } from "./fixtures";
+import { shadowMemory } from "./settings-fixtures";
 
 const NOW = new Date("2026-12-05T12:00:00.000Z");
 
@@ -34,6 +38,17 @@ describe("screen selectors", () => {
     expect(recentThreads([older, outside, recent], NOW).map((item) => item.thread.id)).toEqual([
       "recent",
       "older",
+    ]);
+  });
+
+  it("keeps the owner-shadow conversation out of Home's active threads", () => {
+    const friend = threadItem("friend", "2026-12-05T10:00:00.000Z");
+    const ownShadow = threadItem("shadow", "2026-12-05T11:00:00.000Z", {
+      kind: "owner_shadow",
+    });
+
+    expect(activeThreads([friend, ownShadow], NOW).map((item) => item.thread.id)).toEqual([
+      "friend",
     ]);
   });
 
@@ -126,5 +141,67 @@ describe("threadRowFor (Screen 7 → Thread row)", () => {
     expect(row.statusLabel).toBe("In progress");
     expect(row.preview).toBe("Saturday at ten works for both of us.");
     expect(row.timeLabel).toBe("2 hours ago");
+  });
+});
+
+describe("the owner-shadow conversation row (Screen 7 → Thread row, Owner shadow)", () => {
+  it("names the shadow and keeps the latest message and time", () => {
+    const item = {
+      ...threadItem("shadow", "2026-12-05T10:00:00.000Z", { kind: "owner_shadow" }),
+      counterpart: undefined,
+    };
+
+    const row = threadRowFor(item, NOW, "en-US");
+
+    expect(row.name).toBe("Your shadow");
+    expect(row.preview).toBe("Saturday at ten works for both of us.");
+    expect(row.timeLabel).toBe("2 hours ago");
+    expect(row.decision).toBeNull();
+    expect(row.href).toBe("/threads/shadow");
+  });
+});
+
+describe("the Your shadow card (Screen 6 → Your shadow card)", () => {
+  it("recommends a start when there is no owner-shadow conversation", () => {
+    const card = shadowCardFor({
+      shadowName: "Umbra",
+      thread: undefined,
+      proposals: [],
+    });
+
+    expect(card).toEqual({ shadowName: "Umbra", threadHref: null, proposal: null });
+  });
+
+  it("opens the conversation when nothing waits", () => {
+    const card = shadowCardFor({
+      shadowName: "Umbra",
+      thread: { thread: { id: "thread-shadow" } },
+      proposals: [],
+    });
+
+    expect(card.threadHref).toBe("/threads/thread-shadow");
+    expect(card.proposal).toBeNull();
+  });
+
+  it("names the waiting proposal and anchors it in the conversation", () => {
+    const proposal = shadowMemory("memory-1", "Does not take meetings before ten.", {
+      status: "proposed",
+      kind: "preference",
+      sourceThreadId: "thread-shadow",
+      sourceMessageId: "message-1",
+    });
+
+    const card = shadowCardFor({
+      shadowName: "Umbra",
+      thread: { thread: { id: "thread-shadow" } },
+      proposals: proposedMemories([proposal]),
+    });
+
+    expect(card.proposal).toEqual({
+      id: "memory-1",
+      kindLabel: "Preference",
+      statement: "Does not take meetings before ten.",
+      href: "/threads/thread-shadow#memory-proposal-memory-1",
+    });
   });
 });
