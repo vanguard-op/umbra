@@ -24,7 +24,35 @@
         "paused",
         "closed"
       ],
-      "description": "Whether messages may be delivered."
+      "description": "Delivery state: active when every pause cause is cleared, paused while at least one cause holds, and closed when the thread ended."
+    },
+    "pauseCauses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "safety",
+          "provider"
+        ]
+      },
+      "uniqueItems": true,
+      "description": "Every cause holding the thread: an owner's pause, a safety review, or an unavailable model provider. Delivery resumes only when the list is empty. A thread recorded as paused before this property existed is read as carrying the safety cause."
+    },
+    "pausedByUserId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the owner who set the pause; null unless an owner pause is in effect."
+    },
+    "pausedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time the current owner pause began; null unless an owner pause is in effect."
     },
     "disclosureState": {
       "type": "string",
@@ -49,6 +77,7 @@
     "id",
     "kind",
     "status",
+    "pauseCauses",
     "disclosureState",
     "createdAt",
     "lastMessageAt"
