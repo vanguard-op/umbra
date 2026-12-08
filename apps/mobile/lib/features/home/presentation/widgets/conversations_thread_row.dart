@@ -43,15 +43,33 @@ class ConversationsThreadRow extends StatelessWidget {
     final nextAction = conversationRowNextAction(l10n, item);
     final timestamp = relativePast(l10n, item.thread.lastMessageAt, now);
     final waiting = item.waitingForOwner;
+    final decision = conversationRowDecision(item);
     final paused = item.thread.status == 'paused';
     final closed = item.thread.status == 'closed';
 
     final (leadingIcon, leadingColor) = switch (item.thread.status) {
-      _ when waiting => (Icons.mark_chat_unread_outlined, colors.dusk700),
+      _ when waiting => (Icons.gavel_outlined, colors.dusk700),
       'paused' => (Icons.pause_circle_outline, colors.clay700),
       'closed' => (Icons.lock_outline, colors.textSecondary),
       _ => (Icons.chat_bubble_outline, colors.textSecondary),
     };
+
+    // The row reads the same order it shows: who, why it waits, what waits,
+    // and then the latest exchange (Screen 7 Waiting and Long text).
+    final semanticsLabel = [
+      name,
+      nextAction,
+      if (decision != null) ...[
+        decision.actionDescription,
+        actionCategoryLabel(l10n, decision.actionCategory),
+        decisionCostLabel(l10n, decision),
+        l10n.conversationsDecisionExpires(
+          relativeFuture(l10n, decision.expiresAt, now),
+        ),
+      ],
+      preview,
+      timestamp,
+    ].join('. ');
 
     final row = Material(
       type: MaterialType.transparency,
@@ -89,71 +107,126 @@ class ConversationsThreadRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) => Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    if (decision != null) ...[
+                      FlexibleBadge(
+                        label: nextAction,
+                        tone: UmbraBadgeTone.info,
+                        icon: Icons.schedule_outlined,
+                      ),
+                      SizedBox(height: spacing.space1),
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.label.copyWith(color: colors.textSecondary),
+                      ),
+                      SizedBox(height: spacing.space2),
+                      // The pending action is the row's primary line, so it
+                      // takes the largest type and ellipsizes after two lines.
+                      Text(
+                        decision.actionDescription,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodyLg.copyWith(color: colors.textPrimary),
+                      ),
+                      SizedBox(height: spacing.space1),
+                      Wrap(
+                        spacing: spacing.space2,
+                        runSpacing: spacing.space1,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.bodyLg.copyWith(
-                                color: colors.textPrimary,
-                              ),
+                          FlexibleBadge(
+                            label: actionCategoryLabel(
+                              l10n,
+                              decision.actionCategory,
                             ),
                           ),
-                          SizedBox(width: spacing.space2),
-                          // The timestamp keeps a bounded share so the largest
-                          // text scale ellipsizes it instead of overflowing.
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: constraints.maxWidth * 0.4,
+                          Text(
+                            decisionCostLabel(l10n, decision),
+                            style: type.label.copyWith(
+                              color: colors.textSecondary,
                             ),
-                            child: Text(
-                              timestamp,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.end,
-                              style: type.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
+                          ),
+                          Text(
+                            l10n.conversationsDecisionExpires(
+                              relativeFuture(l10n, decision.expiresAt, now),
+                            ),
+                            style: type.caption.copyWith(
+                              color: colors.textSecondary,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    if (waiting) ...[
-                      SizedBox(height: spacing.space1),
-                      _NextAction(
-                        label: nextAction,
-                        icon: Icons.schedule_outlined,
-                        color: colors.dusk700,
-                        emphasise: true,
-                      ),
-                    ],
-                    SizedBox(height: spacing.space1),
-                    Text(
-                      preview,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.body.copyWith(
-                        color: waiting
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ),
-                    ),
-                    if (!waiting && (paused || closed)) ...[
                       SizedBox(height: spacing.space2),
-                      FlexibleBadge(
-                        label: nextAction,
-                        tone: paused
-                            ? UmbraBadgeTone.warning
-                            : UmbraBadgeTone.neutral,
-                        icon: paused
-                            ? Icons.pause_circle_outline
-                            : Icons.lock_outline,
+                      _PreviewLine(preview: preview, timestamp: timestamp),
+                    ] else ...[
+                      LayoutBuilder(
+                        builder: (context, constraints) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.bodyLg.copyWith(
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: spacing.space2),
+                            // The timestamp keeps a bounded share so the
+                            // largest text scale ellipsizes it instead of
+                            // overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth * 0.4,
+                              ),
+                              child: Text(
+                                timestamp,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: type.caption.copyWith(
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      if (waiting) ...[
+                        SizedBox(height: spacing.space1),
+                        _NextAction(
+                          label: nextAction,
+                          icon: Icons.schedule_outlined,
+                          color: colors.dusk700,
+                          emphasise: true,
+                        ),
+                      ],
+                      SizedBox(height: spacing.space1),
+                      Text(
+                        preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.body.copyWith(
+                          color: waiting
+                              ? colors.textPrimary
+                              : colors.textSecondary,
+                        ),
+                      ),
+                      if (!waiting && (paused || closed)) ...[
+                        SizedBox(height: spacing.space2),
+                        FlexibleBadge(
+                          label: nextAction,
+                          tone: paused
+                              ? UmbraBadgeTone.warning
+                              : UmbraBadgeTone.neutral,
+                          icon: paused
+                              ? Icons.pause_circle_outline
+                              : Icons.lock_outline,
+                        ),
+                      ],
                     ],
                   ],
                 ),
@@ -176,7 +249,7 @@ class ConversationsThreadRow extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: '$name. $nextAction. $preview. $timestamp',
+      label: semanticsLabel,
       child: ExcludeSemantics(
         child: showDivider
             ? Column(
@@ -187,6 +260,47 @@ class ConversationsThreadRow extends StatelessWidget {
                 ],
               )
             : row,
+      ),
+    );
+  }
+}
+
+/// The latest message and its time beneath a decision summary.
+class _PreviewLine extends StatelessWidget {
+  const _PreviewLine({required this.preview, required this.timestamp});
+
+  final String preview;
+  final String timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              preview,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type.body.copyWith(color: colors.textSecondary),
+            ),
+          ),
+          SizedBox(width: spacing.space2),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.4),
+            child: Text(
+              timestamp,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
+        ],
       ),
     );
   }

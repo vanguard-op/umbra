@@ -191,6 +191,25 @@ ThreadMessage threadMessage(
   );
 }
 
+/// The pending decision a waiting row names (C-001 PendingDecision).
+PendingDecision pendingDecision({
+  String approvalId = 'approval-1',
+  String description = 'Move the planning call to ten',
+  String category = 'scheduling',
+  int costCents = 0,
+  String? currency,
+  DateTime? expiresAt,
+}) {
+  return PendingDecision(
+    approvalId: approvalId,
+    actionDescription: description,
+    actionCategory: category,
+    costCents: costCents,
+    currency: currency,
+    expiresAt: expiresAt ?? DateTime.utc(2026, 12, 5, 18),
+  );
+}
+
 ThreadListItem threadItem(
   String id, {
   String name = 'Ravi Menon',
@@ -199,6 +218,7 @@ ThreadListItem threadItem(
   String status = 'active',
   String kind = 'shadow_shadow',
   bool waitingForOwner = false,
+  PendingDecision? decision,
   bool withCounterpart = true,
 }) {
   final at = lastMessageAt ?? DateTime.utc(2026, 12, 5, 10);
@@ -213,6 +233,7 @@ ThreadListItem threadItem(
             message: threadMessage(id, body: body, createdAt: at),
           ),
     waitingForOwner: waitingForOwner,
+    pendingDecision: decision,
   );
 }
 

@@ -85,6 +85,12 @@ void main() {
               'waiting-thread',
               name: 'Ravi Menon',
               waitingForOwner: true,
+              decision: pendingDecision(
+                description: 'Book the deposit for the venue',
+                category: 'purchase',
+                costCents: 2500,
+                currency: 'USD',
+              ),
               lastMessageAt: DateTime.utc(2026, 12, 4, 9),
             ),
           ],
@@ -209,7 +215,12 @@ void main() {
         providers: overrides(
           api: FakeHomeApi(
             threads: [
-              threadItem('thread-1', name: 'Ravi Menon', waitingForOwner: true),
+              threadItem(
+                'thread-1',
+                name: 'Ravi Menon',
+                waitingForOwner: true,
+                decision: pendingDecision(),
+              ),
             ],
           ),
         ),
@@ -224,7 +235,15 @@ void main() {
       tester,
       providers: overrides(
         api: FakeHomeApi(
-          threads: [threadItem('thread-1', waitingForOwner: true)],
+          threads: [
+            threadItem(
+              'thread-1',
+              waitingForOwner: true,
+              decision: pendingDecision(
+                description: 'Move the planning call to ten ' * 20,
+              ),
+            ),
+          ],
         ),
       ),
       textScale: 2,

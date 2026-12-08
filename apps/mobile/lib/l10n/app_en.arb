@@ -772,6 +772,15 @@
   "@conversationsLoading": {
     "description": "Screen 7 loading semantics label."
   },
+  "conversationsDecisionExpires": "Expires {when}",
+  "@conversationsDecisionExpires": {
+    "description": "Screen 7 waiting row line that names when the pending decision expires.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "threadFallbackName": "A friend",
   "@threadFallbackName": {
     "description": "Row name when the counterpart is absent from the thread list page."

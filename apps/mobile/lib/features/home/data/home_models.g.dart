@@ -68,19 +68,46 @@ _ThreadLastMessage _$ThreadLastMessageFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$ThreadLastMessageToJson(_ThreadLastMessage instance) =>
     <String, dynamic>{'message': instance.message};
 
-_ThreadListItem _$ThreadListItemFromJson(Map<String, dynamic> json) =>
-    _ThreadListItem(
-      thread: ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
-      counterpart: json['counterpart'] == null
-          ? null
-          : UserSummary.fromJson(json['counterpart'] as Map<String, dynamic>),
-      lastMessage: json['lastMessage'] == null
-          ? null
-          : ThreadLastMessage.fromJson(
-              json['lastMessage'] as Map<String, dynamic>,
-            ),
-      waitingForOwner: json['waitingForOwner'] as bool,
+_PendingDecision _$PendingDecisionFromJson(Map<String, dynamic> json) =>
+    _PendingDecision(
+      approvalId: json['approvalId'] as String,
+      actionDescription: json['actionDescription'] as String,
+      actionCategory: json['actionCategory'] as String,
+      costCents: (json['costCents'] as num).toInt(),
+      currency: json['currency'] as String?,
+      expiresAt: DateTime.parse(json['expiresAt'] as String),
     );
+
+Map<String, dynamic> _$PendingDecisionToJson(_PendingDecision instance) =>
+    <String, dynamic>{
+      'approvalId': instance.approvalId,
+      'actionDescription': instance.actionDescription,
+      'actionCategory': instance.actionCategory,
+      'costCents': instance.costCents,
+      'currency': instance.currency,
+      'expiresAt': instance.expiresAt.toIso8601String(),
+    };
+
+_ThreadListItem _$ThreadListItemFromJson(Map<String, dynamic> json) {
+  $checkKeys(json, requiredKeys: const ['pendingDecision']);
+  return _ThreadListItem(
+    thread: ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
+    counterpart: json['counterpart'] == null
+        ? null
+        : UserSummary.fromJson(json['counterpart'] as Map<String, dynamic>),
+    lastMessage: json['lastMessage'] == null
+        ? null
+        : ThreadLastMessage.fromJson(
+            json['lastMessage'] as Map<String, dynamic>,
+          ),
+    waitingForOwner: json['waitingForOwner'] as bool,
+    pendingDecision: json['pendingDecision'] == null
+        ? null
+        : PendingDecision.fromJson(
+            json['pendingDecision'] as Map<String, dynamic>,
+          ),
+  );
+}
 
 Map<String, dynamic> _$ThreadListItemToJson(_ThreadListItem instance) =>
     <String, dynamic>{
@@ -88,6 +115,7 @@ Map<String, dynamic> _$ThreadListItemToJson(_ThreadListItem instance) =>
       'counterpart': instance.counterpart,
       'lastMessage': instance.lastMessage,
       'waitingForOwner': instance.waitingForOwner,
+      'pendingDecision': instance.pendingDecision,
     };
 
 _ThreadPage _$ThreadPageFromJson(Map<String, dynamic> json) => _ThreadPage(

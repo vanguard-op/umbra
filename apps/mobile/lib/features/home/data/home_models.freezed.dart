@@ -1154,9 +1154,294 @@ $ThreadMessageCopyWith<$Res> get message {
 
 
 /// @nodoc
+mixin _$PendingDecision {
+
+ String get approvalId; String get actionDescription; String get actionCategory; int get costCents; String? get currency; DateTime get expiresAt;
+/// Create a copy of PendingDecision
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PendingDecisionCopyWith<PendingDecision> get copyWith => _$PendingDecisionCopyWithImpl<PendingDecision>(this as PendingDecision, _$identity);
+
+  /// Serializes this PendingDecision to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PendingDecision;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PendingDecision&&(identical(other.approvalId, _this.approvalId) || other.approvalId == _this.approvalId)&&(identical(other.actionDescription, _this.actionDescription) || other.actionDescription == _this.actionDescription)&&(identical(other.actionCategory, _this.actionCategory) || other.actionCategory == _this.actionCategory)&&(identical(other.costCents, _this.costCents) || other.costCents == _this.costCents)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&(identical(other.expiresAt, _this.expiresAt) || other.expiresAt == _this.expiresAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PendingDecision;
+  return Object.hash(runtimeType,_this.approvalId,_this.actionDescription,_this.actionCategory,_this.costCents,_this.currency,_this.expiresAt);
+}
+
+@override
+String toString() {
+  final _this = this as PendingDecision;
+  return 'PendingDecision(approvalId: ${_this.approvalId}, actionDescription: ${_this.actionDescription}, actionCategory: ${_this.actionCategory}, costCents: ${_this.costCents}, currency: ${_this.currency}, expiresAt: ${_this.expiresAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PendingDecisionCopyWith<$Res>  {
+  factory $PendingDecisionCopyWith(PendingDecision value, $Res Function(PendingDecision) _then) = _$PendingDecisionCopyWithImpl;
+@useResult
+$Res call({
+ String approvalId, String actionDescription, String actionCategory, int costCents, String? currency, DateTime expiresAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$PendingDecisionCopyWithImpl<$Res>
+    implements $PendingDecisionCopyWith<$Res> {
+  _$PendingDecisionCopyWithImpl(this._self, this._then);
+
+  final PendingDecision _self;
+  final $Res Function(PendingDecision) _then;
+
+/// Create a copy of PendingDecision
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? approvalId = null,Object? actionDescription = null,Object? actionCategory = null,Object? costCents = null,Object? currency = freezed,Object? expiresAt = null,}) {
+  return _then(PendingDecision(
+approvalId: null == approvalId ? _self.approvalId : approvalId // ignore: cast_nullable_to_non_nullable
+as String,actionDescription: null == actionDescription ? _self.actionDescription : actionDescription // ignore: cast_nullable_to_non_nullable
+as String,actionCategory: null == actionCategory ? _self.actionCategory : actionCategory // ignore: cast_nullable_to_non_nullable
+as String,costCents: null == costCents ? _self.costCents : costCents // ignore: cast_nullable_to_non_nullable
+as int,currency: freezed == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String?,expiresAt: null == expiresAt ? _self.expiresAt : expiresAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PendingDecision].
+extension PendingDecisionPatterns on PendingDecision {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PendingDecision value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PendingDecision() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PendingDecision value)  $default,){
+final _that = this;
+switch (_that) {
+case _PendingDecision():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PendingDecision value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PendingDecision() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String approvalId,  String actionDescription,  String actionCategory,  int costCents,  String? currency,  DateTime expiresAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PendingDecision() when $default != null:
+return $default(_that.approvalId,_that.actionDescription,_that.actionCategory,_that.costCents,_that.currency,_that.expiresAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String approvalId,  String actionDescription,  String actionCategory,  int costCents,  String? currency,  DateTime expiresAt)  $default,) {final _that = this;
+switch (_that) {
+case _PendingDecision():
+return $default(_that.approvalId,_that.actionDescription,_that.actionCategory,_that.costCents,_that.currency,_that.expiresAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String approvalId,  String actionDescription,  String actionCategory,  int costCents,  String? currency,  DateTime expiresAt)?  $default,) {final _that = this;
+switch (_that) {
+case _PendingDecision() when $default != null:
+return $default(_that.approvalId,_that.actionDescription,_that.actionCategory,_that.costCents,_that.currency,_that.expiresAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PendingDecision implements PendingDecision {
+  const _PendingDecision({required this.approvalId, required this.actionDescription, required this.actionCategory, required this.costCents, this.currency, required this.expiresAt});
+  factory _PendingDecision.fromJson(Map<String, dynamic> json) => _$PendingDecisionFromJson(json);
+
+@override final  String approvalId;
+@override final  String actionDescription;
+@override final  String actionCategory;
+@override final  int costCents;
+@override final  String? currency;
+@override final  DateTime expiresAt;
+
+/// Create a copy of PendingDecision
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PendingDecisionCopyWith<_PendingDecision> get copyWith => __$PendingDecisionCopyWithImpl<_PendingDecision>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PendingDecisionToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PendingDecision&&(identical(other.approvalId, approvalId) || other.approvalId == approvalId)&&(identical(other.actionDescription, actionDescription) || other.actionDescription == actionDescription)&&(identical(other.actionCategory, actionCategory) || other.actionCategory == actionCategory)&&(identical(other.costCents, costCents) || other.costCents == costCents)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.expiresAt, expiresAt) || other.expiresAt == expiresAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,approvalId,actionDescription,actionCategory,costCents,currency,expiresAt);
+}
+
+@override
+String toString() {
+    return 'PendingDecision(approvalId: $approvalId, actionDescription: $actionDescription, actionCategory: $actionCategory, costCents: $costCents, currency: $currency, expiresAt: $expiresAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PendingDecisionCopyWith<$Res> implements $PendingDecisionCopyWith<$Res> {
+  factory _$PendingDecisionCopyWith(_PendingDecision value, $Res Function(_PendingDecision) _then) = __$PendingDecisionCopyWithImpl;
+@override @useResult
+$Res call({
+ String approvalId, String actionDescription, String actionCategory, int costCents, String? currency, DateTime expiresAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$PendingDecisionCopyWithImpl<$Res>
+    implements _$PendingDecisionCopyWith<$Res> {
+  __$PendingDecisionCopyWithImpl(this._self, this._then);
+
+  final _PendingDecision _self;
+  final $Res Function(_PendingDecision) _then;
+
+/// Create a copy of PendingDecision
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? approvalId = null,Object? actionDescription = null,Object? actionCategory = null,Object? costCents = null,Object? currency = freezed,Object? expiresAt = null,}) {
+  return _then(_PendingDecision(
+approvalId: null == approvalId ? _self.approvalId : approvalId // ignore: cast_nullable_to_non_nullable
+as String,actionDescription: null == actionDescription ? _self.actionDescription : actionDescription // ignore: cast_nullable_to_non_nullable
+as String,actionCategory: null == actionCategory ? _self.actionCategory : actionCategory // ignore: cast_nullable_to_non_nullable
+as String,costCents: null == costCents ? _self.costCents : costCents // ignore: cast_nullable_to_non_nullable
+as int,currency: freezed == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String?,expiresAt: null == expiresAt ? _self.expiresAt : expiresAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$ThreadListItem {
 
- ThreadEntity get thread; UserSummary? get counterpart; ThreadLastMessage? get lastMessage; bool get waitingForOwner;
+ ThreadEntity get thread; UserSummary? get counterpart; ThreadLastMessage? get lastMessage; bool get waitingForOwner;@JsonKey(required: true) PendingDecision? get pendingDecision;
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1170,20 +1455,20 @@ $ThreadListItemCopyWith<ThreadListItem> get copyWith => _$ThreadListItemCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as ThreadListItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadListItem&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&(identical(other.counterpart, _this.counterpart) || other.counterpart == _this.counterpart)&&(identical(other.lastMessage, _this.lastMessage) || other.lastMessage == _this.lastMessage)&&(identical(other.waitingForOwner, _this.waitingForOwner) || other.waitingForOwner == _this.waitingForOwner));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadListItem&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&(identical(other.counterpart, _this.counterpart) || other.counterpart == _this.counterpart)&&(identical(other.lastMessage, _this.lastMessage) || other.lastMessage == _this.lastMessage)&&(identical(other.waitingForOwner, _this.waitingForOwner) || other.waitingForOwner == _this.waitingForOwner)&&(identical(other.pendingDecision, _this.pendingDecision) || other.pendingDecision == _this.pendingDecision));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThreadListItem;
-  return Object.hash(runtimeType,_this.thread,_this.counterpart,_this.lastMessage,_this.waitingForOwner);
+  return Object.hash(runtimeType,_this.thread,_this.counterpart,_this.lastMessage,_this.waitingForOwner,_this.pendingDecision);
 }
 
 @override
 String toString() {
   final _this = this as ThreadListItem;
-  return 'ThreadListItem(thread: ${_this.thread}, counterpart: ${_this.counterpart}, lastMessage: ${_this.lastMessage}, waitingForOwner: ${_this.waitingForOwner})';
+  return 'ThreadListItem(thread: ${_this.thread}, counterpart: ${_this.counterpart}, lastMessage: ${_this.lastMessage}, waitingForOwner: ${_this.waitingForOwner}, pendingDecision: ${_this.pendingDecision})';
 }
 
 
@@ -1194,11 +1479,11 @@ abstract mixin class $ThreadListItemCopyWith<$Res>  {
   factory $ThreadListItemCopyWith(ThreadListItem value, $Res Function(ThreadListItem) _then) = _$ThreadListItemCopyWithImpl;
 @useResult
 $Res call({
- ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner
+ ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner,@JsonKey(required: true) PendingDecision? pendingDecision
 });
 
 
-$ThreadEntityCopyWith<$Res> get thread;$UserSummaryCopyWith<$Res>? get counterpart;$ThreadLastMessageCopyWith<$Res>? get lastMessage;
+$ThreadEntityCopyWith<$Res> get thread;$UserSummaryCopyWith<$Res>? get counterpart;$ThreadLastMessageCopyWith<$Res>? get lastMessage;$PendingDecisionCopyWith<$Res>? get pendingDecision;
 
 }
 /// @nodoc
@@ -1211,13 +1496,14 @@ class _$ThreadListItemCopyWithImpl<$Res>
 
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,Object? pendingDecision = freezed,}) {
   return _then(ThreadListItem(
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,counterpart: freezed == counterpart ? _self.counterpart : counterpart // ignore: cast_nullable_to_non_nullable
 as UserSummary?,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
 as ThreadLastMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,pendingDecision: freezed == pendingDecision ? _self.pendingDecision : pendingDecision // ignore: cast_nullable_to_non_nullable
+as PendingDecision?,
   ));
 }
 /// Create a copy of ThreadListItem
@@ -1252,6 +1538,18 @@ $ThreadLastMessageCopyWith<$Res>? get lastMessage {
 
   return $ThreadLastMessageCopyWith<$Res>(_self.lastMessage!, (value) {
     return _then(_self.copyWith(lastMessage: value));
+  });
+}/// Create a copy of ThreadListItem
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PendingDecisionCopyWith<$Res>? get pendingDecision {
+    if (_self.pendingDecision == null) {
+    return null;
+  }
+
+  return $PendingDecisionCopyWith<$Res>(_self.pendingDecision!, (value) {
+    return _then(_self.copyWith(pendingDecision: value));
   });
 }
 }
@@ -1335,10 +1633,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadListItem() when $default != null:
-return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner);case _:
+return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision);case _:
   return orElse();
 
 }
@@ -1356,10 +1654,10 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadListItem():
-return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner);case _:
+return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1376,10 +1674,10 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadListItem() when $default != null:
-return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner);case _:
+return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision);case _:
   return null;
 
 }
@@ -1391,13 +1689,14 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 @JsonSerializable()
 
 class _ThreadListItem implements ThreadListItem {
-  const _ThreadListItem({required this.thread, this.counterpart, this.lastMessage, required this.waitingForOwner});
+  const _ThreadListItem({required this.thread, this.counterpart, this.lastMessage, required this.waitingForOwner, @JsonKey(required: true) required this.pendingDecision});
   factory _ThreadListItem.fromJson(Map<String, dynamic> json) => _$ThreadListItemFromJson(json);
 
 @override final  ThreadEntity thread;
 @override final  UserSummary? counterpart;
 @override final  ThreadLastMessage? lastMessage;
 @override final  bool waitingForOwner;
+@override@JsonKey(required: true) final  PendingDecision? pendingDecision;
 
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
@@ -1412,18 +1711,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadListItem&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.counterpart, counterpart) || other.counterpart == counterpart)&&(identical(other.lastMessage, lastMessage) || other.lastMessage == lastMessage)&&(identical(other.waitingForOwner, waitingForOwner) || other.waitingForOwner == waitingForOwner));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadListItem&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.counterpart, counterpart) || other.counterpart == counterpart)&&(identical(other.lastMessage, lastMessage) || other.lastMessage == lastMessage)&&(identical(other.waitingForOwner, waitingForOwner) || other.waitingForOwner == waitingForOwner)&&(identical(other.pendingDecision, pendingDecision) || other.pendingDecision == pendingDecision));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,thread,counterpart,lastMessage,waitingForOwner);
+    return Object.hash(runtimeType,thread,counterpart,lastMessage,waitingForOwner,pendingDecision);
 }
 
 @override
 String toString() {
-    return 'ThreadListItem(thread: $thread, counterpart: $counterpart, lastMessage: $lastMessage, waitingForOwner: $waitingForOwner)';
+    return 'ThreadListItem(thread: $thread, counterpart: $counterpart, lastMessage: $lastMessage, waitingForOwner: $waitingForOwner, pendingDecision: $pendingDecision)';
 }
 
 
@@ -1434,11 +1733,11 @@ abstract mixin class _$ThreadListItemCopyWith<$Res> implements $ThreadListItemCo
   factory _$ThreadListItemCopyWith(_ThreadListItem value, $Res Function(_ThreadListItem) _then) = __$ThreadListItemCopyWithImpl;
 @override @useResult
 $Res call({
- ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner
+ ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner,@JsonKey(required: true) PendingDecision? pendingDecision
 });
 
 
-@override $ThreadEntityCopyWith<$Res> get thread;@override $UserSummaryCopyWith<$Res>? get counterpart;@override $ThreadLastMessageCopyWith<$Res>? get lastMessage;
+@override $ThreadEntityCopyWith<$Res> get thread;@override $UserSummaryCopyWith<$Res>? get counterpart;@override $ThreadLastMessageCopyWith<$Res>? get lastMessage;@override $PendingDecisionCopyWith<$Res>? get pendingDecision;
 
 }
 /// @nodoc
@@ -1451,13 +1750,14 @@ class __$ThreadListItemCopyWithImpl<$Res>
 
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,Object? pendingDecision = freezed,}) {
   return _then(_ThreadListItem(
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,counterpart: freezed == counterpart ? _self.counterpart : counterpart // ignore: cast_nullable_to_non_nullable
 as UserSummary?,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
 as ThreadLastMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,pendingDecision: freezed == pendingDecision ? _self.pendingDecision : pendingDecision // ignore: cast_nullable_to_non_nullable
+as PendingDecision?,
   ));
 }
 
@@ -1493,6 +1793,18 @@ $ThreadLastMessageCopyWith<$Res>? get lastMessage {
 
   return $ThreadLastMessageCopyWith<$Res>(_self.lastMessage!, (value) {
     return _then(_self.copyWith(lastMessage: value));
+  });
+}/// Create a copy of ThreadListItem
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PendingDecisionCopyWith<$Res>? get pendingDecision {
+    if (_self.pendingDecision == null) {
+    return null;
+  }
+
+  return $PendingDecisionCopyWith<$Res>(_self.pendingDecision!, (value) {
+    return _then(_self.copyWith(pendingDecision: value));
   });
 }
 }

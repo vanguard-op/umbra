@@ -629,6 +629,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conversationsLoading => 'Loading conversations';
 
   @override
+  String conversationsDecisionExpires(String when) {
+    return 'Expires $when';
+  }
+
+  @override
   String get threadFallbackName => 'A friend';
 
   @override

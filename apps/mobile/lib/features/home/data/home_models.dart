@@ -64,6 +64,27 @@ abstract class ThreadLastMessage with _$ThreadLastMessage {
       _$ThreadLastMessageFromJson(json);
 }
 
+/// The decision a waiting thread row names (C-001 PendingDecision,
+/// revision 13, FEAT-007, Screen 7).
+///
+/// It is the transport-only summary of the pending Approval that makes the
+/// row wait: an action description, its category, cost, and expiry. The row
+/// never receives the message body, recipient, subject, or shared data.
+@freezed
+abstract class PendingDecision with _$PendingDecision {
+  const factory PendingDecision({
+    required String approvalId,
+    required String actionDescription,
+    required String actionCategory,
+    required int costCents,
+    String? currency,
+    required DateTime expiresAt,
+  }) = _PendingDecision;
+
+  factory PendingDecision.fromJson(Map<String, Object?> json) =>
+      _$PendingDecisionFromJson(json);
+}
+
 /// One thread row with its counterpart, last message, and the waiting flag
 /// (C-001 ThreadListItem, Screens 6 and 7).
 @freezed
@@ -73,6 +94,9 @@ abstract class ThreadListItem with _$ThreadListItem {
     UserSummary? counterpart,
     ThreadLastMessage? lastMessage,
     required bool waitingForOwner,
+    // C-001 revision 13 makes this required and nullable: an absent key is a
+    // malformed row, while an explicit null is a thread that does not wait.
+    @JsonKey(required: true) required PendingDecision? pendingDecision,
   }) = _ThreadListItem;
 
   factory ThreadListItem.fromJson(Map<String, Object?> json) =>

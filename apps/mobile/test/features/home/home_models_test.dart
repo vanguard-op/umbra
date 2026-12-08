@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:json_annotation/json_annotation.dart';
 import 'package:umbra/features/home/data/home_models.dart';
 
 /// C-001 ThreadListItem projects a ThreadMessage wrapper. A thread row with a
@@ -39,6 +40,7 @@ void main() {
             },
           },
           'waitingForOwner': false,
+          'pendingDecision': null,
         },
       ],
       'nextCursor': null,
@@ -48,4 +50,65 @@ void main() {
     expect(item.lastMessage?.message.body, 'Saturday at ten works.');
     expect(item.lastMessage?.message.status, 'held');
   });
+
+  Map<String, Object?> rowJson({Object? pendingDecision = _absent}) => {
+    'thread': {
+      'id': 'thread-1',
+      'kind': 'shadow_shadow',
+      'status': 'active',
+      'disclosureState': 'labeled',
+      'createdAt': '2026-12-05T10:00:00Z',
+      'lastMessageAt': '2026-12-05T10:00:00Z',
+    },
+    'waitingForOwner': pendingDecision != null,
+    if (!identical(pendingDecision, _absent))
+      'pendingDecision': pendingDecision,
+  };
+
+  test('parses the pending decision a waiting row names', () {
+    final page = ThreadPage.fromJson({
+      'items': [
+        rowJson(
+          pendingDecision: {
+            'approvalId': 'approval-1',
+            'actionDescription': 'Book the deposit for the venue',
+            'actionCategory': 'purchase',
+            'costCents': 2500,
+            'currency': 'USD',
+            'expiresAt': '2026-12-05T18:00:00Z',
+          },
+        ),
+      ],
+      'nextCursor': null,
+    });
+
+    final decision = page.items.single.pendingDecision;
+    expect(decision, isNotNull);
+    expect(decision!.actionDescription, 'Book the deposit for the venue');
+    expect(decision.actionCategory, 'purchase');
+    expect(decision.costCents, 2500);
+    expect(decision.currency, 'USD');
+    expect(decision.expiresAt, DateTime.utc(2026, 12, 5, 18));
+  });
+
+  test('an explicit null pending decision is a quiet row', () {
+    final page = ThreadPage.fromJson({
+      'items': [rowJson(pendingDecision: null)],
+      'nextCursor': null,
+    });
+
+    expect(page.items.single.pendingDecision, isNull);
+  });
+
+  test('a missing pending decision is a parse error', () {
+    expect(
+      () => ThreadPage.fromJson({
+        'items': [rowJson()],
+        'nextCursor': null,
+      }),
+      throwsA(isA<MissingRequiredKeysException>()),
+    );
+  });
 }
+
+const Object _absent = Object();
