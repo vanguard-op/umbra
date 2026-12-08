@@ -43,6 +43,10 @@ function renderInvite(invites = [inviteItem("invite-1")]) {
 }
 
 beforeEach(() => {
+  // The view refreshes its clock to Date.now() on mount, so freeze the browser
+  // clock at the fixture time; without it the fixed expiry turns "Expired" the
+  // moment the real date passes 2026-12-08 (Screen 11).
+  vi.useFakeTimers({ now: new Date(NOW), shouldAdvanceTime: true });
   createInvite.mockReset();
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
@@ -55,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+  vi.useRealTimers();
 });
 
 describe("InviteFriendView (Screen 11)", () => {
