@@ -6,12 +6,43 @@ export type UserView = components["schemas"]["UserView"];
 
 const CREATED_AT = "2026-11-01T09:00:00.000Z";
 
+export type PendingDecision = NonNullable<ThreadListItem["pendingDecision"]>;
+
 export interface ThreadFixtureOptions {
   name?: string;
   status?: "active" | "paused" | "closed";
   kind?: "shadow_shadow" | "owner_shadow";
   waitingForOwner?: boolean;
+  pendingDecision?: ThreadListItem["pendingDecision"];
   body?: string;
+}
+
+export interface PendingDecisionOptions {
+  category?: PendingDecision["actionCategory"];
+  costCents?: number;
+  currency?: string;
+}
+
+/**
+ * A ThreadListItem pending decision (C-001 revision 13). A purchase keeps its currency and a
+ * zero-cost action omits it, as the contract states.
+ */
+export function pendingDecision(
+  approvalId: string,
+  expiresAt: string,
+  description: string,
+  options: PendingDecisionOptions = {},
+): PendingDecision {
+  const costCents = options.costCents ?? 1_200;
+  const currency = options.currency ?? (costCents > 0 ? "USD" : undefined);
+  return {
+    approvalId,
+    actionDescription: description,
+    actionCategory: options.category ?? "purchase",
+    costCents,
+    ...(currency === undefined ? {} : { currency }),
+    expiresAt,
+  };
 }
 
 /** A complete ThreadListItem so a view test never invents a partial contract shape. */
@@ -21,6 +52,7 @@ export function threadItem(
   options: ThreadFixtureOptions = {},
 ): ThreadListItem {
   const name = options.name ?? "Ravi Menon";
+  const decision = options.pendingDecision ?? null;
   return {
     thread: {
       id,
@@ -43,7 +75,8 @@ export function threadItem(
         createdAt: lastMessageAt,
       },
     },
-    waitingForOwner: options.waitingForOwner ?? false,
+    waitingForOwner: options.waitingForOwner ?? decision !== null,
+    pendingDecision: decision,
   };
 }
 

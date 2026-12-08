@@ -7,9 +7,10 @@
 import type { components } from "../../../lib/api/schema";
 
 import { conversationsCopy, homeCopy } from "./copy";
-import type { ThreadRowData } from "./thread-row";
+import type { ThreadRowData, ThreadRowDecision } from "./thread-row";
 
 type ThreadListItem = components["schemas"]["ThreadListItem"];
+type PendingDecision = components["schemas"]["PendingDecision"];
 type ActionRecord = components["schemas"]["Action"];
 
 /** A stable calendar-day key in the owner's zone, so "today" means the owner's today. */
@@ -187,17 +188,24 @@ const CURRENCY_BY_LOCALE: Readonly<Record<string, string>> = {
   "en-GB": "GBP",
 };
 
-/** A cost in the launch locale's currency; zero reads as "No cost" beside the approval. */
-export function formatCost(costCents: number, locale: string | undefined): string {
+/**
+ * A cost in the action's own currency when the contract names one, otherwise the launch locale's
+ * currency; zero reads as "No cost" beside the approval.
+ */
+export function formatCost(
+  costCents: number,
+  locale: string | undefined,
+  currency?: string,
+): string {
   if (!Number.isFinite(costCents) || costCents <= 0) return homeCopy.noCost;
   const resolved = safeLocale(locale);
-  const currency = CURRENCY_BY_LOCALE[resolved] ?? "USD";
+  const code = currency ?? CURRENCY_BY_LOCALE[resolved] ?? "USD";
   try {
-    return new Intl.NumberFormat(resolved, { style: "currency", currency }).format(
+    return new Intl.NumberFormat(resolved, { style: "currency", currency: code }).format(
       costCents / 100,
     );
   } catch {
-    return `${currency} ${(costCents / 100).toFixed(2)}`;
+    return `${code} ${(costCents / 100).toFixed(2)}`;
   }
 }
 
@@ -229,20 +237,65 @@ export function approvalCategoryLabel(
   return homeCopy.categories[category];
 }
 
-function threadStatus(item: ThreadListItem): {
+function threadStatus(
+  status: ThreadListItem["thread"]["status"],
+  waiting: boolean,
+): {
   label: string;
   tone: "accent" | "warning" | "neutral" | null;
 } {
-  if (item.waitingForOwner) {
+  if (waiting) {
     return { label: conversationsCopy.rows.status.waiting, tone: "accent" };
   }
-  if (item.thread.status === "paused") {
+  if (status === "paused") {
     return { label: conversationsCopy.rows.status.paused, tone: "warning" };
   }
-  if (item.thread.status === "closed") {
+  if (status === "closed") {
     return { label: conversationsCopy.rows.status.closed, tone: "neutral" };
   }
   return { label: conversationsCopy.rows.status.active, tone: null };
+}
+
+/**
+ * The decision a waiting row leads with (Screen 7 → Thread row, Waiting). A decision that has
+ * reached its expiry is already absent from a fresh read; the clock check keeps a row rendered
+ * just before the expiry from still leading with a request that can no longer be decided
+ * (Screen 7 → Thread row, Lapsed).
+ */
+function pendingDecisionFor(
+  decision: PendingDecision | null,
+  now: Date,
+  locale: string,
+): ThreadRowDecision | null {
+  if (decision === null) return null;
+  const expires = Date.parse(decision.expiresAt);
+  if (!Number.isFinite(expires) || expires <= now.getTime()) return null;
+
+  const expiry = formatRelative(decision.expiresAt, now, locale);
+  return {
+    description: decision.actionDescription,
+    categoryLabel: approvalCategoryLabel(decision.actionCategory),
+    costLabel:
+      decision.costCents > 0
+        ? formatCost(decision.costCents, locale, decision.currency)
+        : null,
+    expiresLabel:
+      expiry.length === 0 ? null : conversationsCopy.rows.expires(expiry),
+  };
+}
+
+function asSentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+/** The visible decision summary in one spoken sentence, for the row's accessible name. */
+function spokenDecision(decision: ThreadRowDecision): string {
+  const detail = [decision.categoryLabel, decision.costLabel, decision.expiresLabel]
+    .filter((part): part is string => part !== null)
+    .join(", ");
+  return detail.length === 0
+    ? asSentence(decision.description)
+    : `${asSentence(decision.description)} ${detail}.`;
 }
 
 /** One contract row projected into the presentation props both lists share. */
@@ -255,7 +308,8 @@ export function threadRowFor(
   const name =
     item.counterpart?.displayName ??
     (ownerShadow ? conversationsCopy.rows.ownShadow : conversationsCopy.rows.fallbackName);
-  const status = threadStatus(item);
+  const decision = pendingDecisionFor(item.pendingDecision, now, locale);
+  const status = threadStatus(item.thread.status, decision !== null);
   const preview = item.lastMessage?.message.body ?? conversationsCopy.rows.noMessage;
   const timeLabel = formatRelative(
     item.thread.lastMessageAt,
@@ -273,7 +327,15 @@ export function threadRowFor(
     status: item.thread.status,
     statusLabel: status.label,
     statusTone: status.tone,
-    waiting: item.waitingForOwner,
-    ariaLabel: conversationsCopy.rows.open(name, status.label),
+    waiting: decision !== null,
+    decision,
+    ariaLabel:
+      decision === null
+        ? conversationsCopy.rows.open(name, status.label)
+        : conversationsCopy.rows.openDecision(
+            name,
+            status.label,
+            spokenDecision(decision),
+          ),
   };
 }

@@ -5,8 +5,9 @@ import {
   formatRelative,
   pendingApprovals,
   recentThreads,
+  threadRowFor,
 } from "../../app/(owner)/home/format";
-import { approvalItem, threadItem } from "./fixtures";
+import { approvalItem, pendingDecision, threadItem } from "./fixtures";
 
 const NOW = new Date("2026-12-05T12:00:00.000Z");
 
@@ -57,5 +58,73 @@ describe("screen selectors", () => {
       "soon",
       "late",
     ]);
+  });
+});
+
+describe("threadRowFor (Screen 7 → Thread row)", () => {
+  it("leads a waiting row with the purchase decision and its category, cost, and expiry", () => {
+    const item = threadItem("waiting", "2026-12-05T10:00:00.000Z", {
+      pendingDecision: pendingDecision(
+        "approval-1",
+        "2026-12-05T18:00:00.000Z",
+        "Book the corner table for four on Saturday.",
+      ),
+    });
+
+    const row = threadRowFor(item, NOW, "en-US");
+
+    expect(row.waiting).toBe(true);
+    expect(row.statusLabel).toBe("Waiting on you");
+    expect(row.decision).toEqual({
+      description: "Book the corner table for four on Saturday.",
+      categoryLabel: "Purchase",
+      costLabel: "$12.00",
+      expiresLabel: "Expires in 6 hours",
+    });
+    expect(row.ariaLabel).toBe(
+      "Open conversation with Ravi Menon. Waiting on you. " +
+        "Book the corner table for four on Saturday. " +
+        "Purchase, $12.00, Expires in 6 hours.",
+    );
+  });
+
+  it("names a scheduling decision without inventing a cost", () => {
+    const item = threadItem("scheduling", "2026-12-05T10:00:00.000Z", {
+      pendingDecision: pendingDecision(
+        "approval-2",
+        "2026-12-05T18:00:00.000Z",
+        "Move the dentist appointment to Thursday.",
+        { category: "scheduling", costCents: 0 },
+      ),
+    });
+
+    const row = threadRowFor(item, NOW, "en-US");
+
+    expect(row.waiting).toBe(true);
+    expect(row.decision).toEqual({
+      description: "Move the dentist appointment to Thursday.",
+      categoryLabel: "Scheduling",
+      costLabel: null,
+      expiresLabel: "Expires in 6 hours",
+    });
+  });
+
+  it("falls back to the latest message and time once the approval has lapsed", () => {
+    const item = threadItem("lapsed", "2026-12-05T10:00:00.000Z", {
+      waitingForOwner: true,
+      pendingDecision: pendingDecision(
+        "approval-3",
+        "2026-12-05T09:00:00.000Z",
+        "Book the corner table for four on Saturday.",
+      ),
+    });
+
+    const row = threadRowFor(item, NOW, "en-US");
+
+    expect(row.waiting).toBe(false);
+    expect(row.decision).toBeNull();
+    expect(row.statusLabel).toBe("In progress");
+    expect(row.preview).toBe("Saturday at ten works for both of us.");
+    expect(row.timeLabel).toBe("2 hours ago");
   });
 });
