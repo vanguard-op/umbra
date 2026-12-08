@@ -34,6 +34,10 @@ class ConversationsScreen extends ConsumerStatefulWidget {
 class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   final TextEditingController _search = TextEditingController();
 
+  /// Whether the owner has chosen a tab on this visit; until they do, a screen
+  /// with waiting conversations opens on Waiting.
+  bool _choseTab = false;
+
   @override
   void dispose() {
     _search.dispose();
@@ -86,12 +90,18 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     final spacing = context.umbraSpace;
     final gutter = homeGutter(context);
     final maxWidth = homeContentWidth(context);
+    final counts = conversationCounts(data.threads);
+    // Screen 7's Visual Focus is the waiting row, so a screen that opens with
+    // something waiting opens on Waiting instead of an empty Active tab. Once
+    // the owner picks a tab, their choice holds.
+    final tab = _choseTab || counts.waiting == 0
+        ? filter.tab
+        : ConversationsTab.waiting;
     final visible = filterConversationsBySection(
       data.threads,
-      tab: filter.tab,
+      tab: tab,
       query: filter.query,
     );
-    final counts = conversationCounts(data.threads);
     final hasThreads = data.threads.isNotEmpty;
 
     return Column(
@@ -137,11 +147,14 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                     ),
                     SizedBox(height: spacing.space3),
                     ConversationFilterBar(
-                      selected: filter.tab,
+                      selected: tab,
                       counts: counts,
-                      onSelected: (tab) => ref
-                          .read(conversationsFilterProvider.notifier)
-                          .setTab(tab),
+                      onSelected: (selected) {
+                        _choseTab = true;
+                        ref
+                            .read(conversationsFilterProvider.notifier)
+                            .setTab(selected);
+                      },
                     ),
                   ],
                   if (data.error) ...[
