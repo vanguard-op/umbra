@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-13
+x-contract-status: frozen-revision-14
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -41,6 +41,9 @@ x-contract-revisions:
   - revision: 13
     settledBy: '#396'
     summary: Add the required, nullable ThreadListItem.pendingDecision so a waiting conversation row names the decision blocking it; the summary carries the approval, description, category, cost, currency, and expiry of the earliest-expiring pending approval and nothing else (FEAT-007, Screen 7).
+  - revision: 14
+    settledBy: '#424'
+    summary: Project Thread.pauseCauses, pausedByUserId, and pausedAt so an owner pause, a safety review, and a provider outage are independent causes and delivery resumes only when all clear; status derives from the causes (FEAT-004, Screens 7 and 8, EVT-035, EVT-036).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

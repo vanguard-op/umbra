@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     DateTime,
     Float,
@@ -47,6 +48,16 @@ class Thread(Base):
     kind: Mapped[ThreadKind] = mapped_column(enum_type(ThreadKind, "thread_kind"), nullable=False)
     status: Mapped[ThreadStatus] = mapped_column(
         enum_type(ThreadStatus, "thread_status"), nullable=False
+    )
+    # Every cause holding delivery: an owner's pause, a safety review, or an
+    # unavailable model provider. status is paused while the list is non-empty
+    # (FEAT-004, C-001 revision 14).
+    pause_causes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    paused_by_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    paused_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     disclosure_state: Mapped[DisclosureState] = mapped_column(
         enum_type(DisclosureState, "disclosure_state"), nullable=False

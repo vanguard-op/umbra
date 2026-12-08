@@ -46,6 +46,7 @@ from app.conversations.schemas import (
     ShadowModel,
     ThreadModel,
     ThreadParticipantModel,
+    thread_pause_causes,
 )
 from app.errors import ProblemException
 from app.friends.schemas import FriendshipModel
@@ -111,6 +112,9 @@ def _thread_model(row: Thread) -> ThreadModel:
         id=row.id,
         kind=row.kind,
         status=row.status,
+        pauseCauses=thread_pause_causes(row.status, row.pause_causes or []),
+        pausedByUserId=row.paused_by_user_id,
+        pausedAt=None if row.paused_at is None else _as_utc(row.paused_at),
         disclosureState=row.disclosure_state,
         createdAt=_as_utc(row.created_at),
         lastMessageAt=_as_utc(row.last_message_at),
