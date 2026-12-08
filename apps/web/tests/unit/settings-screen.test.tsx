@@ -8,7 +8,6 @@ import { stubDialogs } from "./dialog-polyfill";
 const saveProfile = vi.fn();
 const saveNotification = vi.fn();
 const signOut = vi.fn();
-const deleteAccount = vi.fn();
 
 function renderSettings(options: { notification?: null } = {}) {
   return render(
@@ -18,7 +17,6 @@ function renderSettings(options: { notification?: null } = {}) {
       onSaveProfile={saveProfile}
       onSaveNotification={saveNotification}
       onSignOut={signOut}
-      onDeleteAccount={deleteAccount}
     />,
   );
 }
@@ -28,7 +26,6 @@ beforeEach(() => {
   saveProfile.mockReset().mockResolvedValue({ ok: true });
   saveNotification.mockReset().mockResolvedValue({ ok: true });
   signOut.mockReset().mockResolvedValue(undefined);
-  deleteAccount.mockReset().mockResolvedValue({ ok: true });
   Object.defineProperty(window.navigator, "onLine", {
     configurable: true,
     value: true,
@@ -176,18 +173,18 @@ describe("settings (Screen 18)", () => {
     expect(screen.getByLabelText("Display name")).toBeDisabled();
   });
 
-  it("opens the privacy controls and confirms account deletion", async () => {
+  it("opens the privacy and data screen from Controls (Screen 24)", () => {
     renderSettings();
 
-    fireEvent.click(screen.getByRole("button", { name: /Privacy and data/ }));
-    expect(screen.getByRole("button", { name: "Delete my account" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    const controls = screen.getByRole("region", { name: "Controls" });
+    expect(within(controls).getByRole("link", { name: /Privacy and data/ })).toHaveAttribute(
+      "href",
+      "/settings/privacy",
+    );
     expect(
-      screen.getByRole("heading", { name: "Delete your account?" }),
+      within(controls).getByText(
+        "Request a copy of what Umbra keeps, or delete your account.",
+      ),
     ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
-    await waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(1));
   });
 });

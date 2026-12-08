@@ -80,7 +80,7 @@ export const settingsCopy = {
     },
     privacy: {
       title: "Privacy and data",
-      action: "Review your data controls",
+      body: "Request a copy of what Umbra keeps, or delete your account.",
     },
   },
   devices: {
@@ -148,26 +148,6 @@ export const settingsCopy = {
       resolved: "We reviewed your report and took action.",
       dismissed: "We reviewed your report and found no violation.",
     },
-  },
-  privacy: {
-    heading: "Privacy and data",
-    intro:
-      "Your shadow remembers only what you confirm, and you can review or remove any of it in Shadow memory. Your account and profile stay private to you.",
-    analyticsLabel: "Share anonymous product analytics",
-    analyticsBody:
-      "Usage counts show us which screens fail. They never include your name, email, messages, or memories.",
-    analyticsSaved: "Analytics preference saved for this browser.",
-    deleteLabel: "Delete my account",
-    deleteBody:
-      "Deletion removes your account, profile, and registered passkeys. Messages and audit records follow the retention schedule.",
-    deleteDialogTitle: "Delete your account?",
-    deleteDialogBody:
-      "Your account stops working right away. Data that must be kept for safety or law is retained under the published schedule, and the rest is deleted within 30 days.",
-    deleteCancel: "Keep my account",
-    deleteConfirm: "Delete account",
-    deleting: "Deleting account",
-    deleteError: "Your account could not be deleted.",
-    close: "Close",
   },
   signOut: {
     label: "Sign out",
@@ -457,4 +437,75 @@ export const connectionsCopy = {
     body: "Showing the connections from your last visit. Connecting and disconnecting wait until you reconnect.",
   },
   loading: "Loading connections",
+} as const;
+
+
+export const privacyDataCopy = {
+  title: "Privacy and data",
+  back: "Back to settings",
+  intro: "What Umbra keeps, how to get a copy, and how to remove your account.",
+  deletionWindow: {
+    eyebrow: "Deletion window",
+    heading: "Your account data is removed within 30 days.",
+    body: "Deletion stops the account working right away. Everything we hold is removed within 30 days, and you are signed out on every device.",
+  },
+  copy: {
+    heading: "Request a copy",
+    body: "Ask for everything we hold about you: your profile, your shadow and its memories, your messages and action history, and your connections.",
+    action: "Request a copy",
+    helpHeading: "What to include",
+    helpBody:
+      "Write from the address on your account and ask for a copy of your data. Say whether you want everything or one part, such as your messages or your action history.",
+    contactLabel: "Send it to",
+    contactAddress: "support@umbra.app",
+    contactHref: "mailto:support@umbra.app?subject=Data%20copy%20request",
+    response: "We answer within 30 days.",
+    requested:
+      "Your mail app should open with the request ready to send. If it does not open, write to the address below.",
+  },
+  delete: {
+    heading: "Delete account",
+    body: "Deletion is final. Read the consequences before you confirm.",
+    action: "Delete account",
+    dialogTitle: "Delete your account?",
+    dialogBody: "This cannot be undone.",
+    consequencesHeading: "What is removed",
+    consequences: [
+      "Your account and profile, including your photo.",
+      "Your shadow and everything it remembers about you.",
+      "Your messages and the action history from your connections.",
+      "Your connected mail, calendar, and payment accounts.",
+      "Your registered passkeys.",
+    ],
+    signedOut: "You are signed out on every device and cannot use the account again.",
+    reports: "Reports you filed stay as safety cases without your name, email, or photo.",
+    irreversible: "There is no grace period and no way to restore the account.",
+    cancel: "Cancel",
+    close: "Close",
+    confirm: "Delete my account",
+    submitting: "Deleting account",
+    failedTitle: "Your account could not be deleted.",
+    failedBody:
+      "Nothing changed and you are still signed in. Check your connection, then choose Delete my account again.",
+  },
+  pending: {
+    heading: "Your account is being deleted",
+    body: "We accepted your request. Your account data is removed within 30 days. You are signed out on every device and cannot sign in again.",
+    action: "Go to Welcome",
+  },
+  sessionExpired: {
+    title: "Your session ended.",
+    body: "Sign in again to come back to this screen.",
+    action: "Sign in again",
+  },
+  offline: {
+    title: "You're offline",
+    body: "Requesting a copy still opens your mail app. Deleting your account needs a connection.",
+  },
+  loadError: {
+    title: "Your account could not load.",
+    body: "Check your connection and try again. Deleting your account stays unavailable until your account loads.",
+    retry: "Try again",
+  },
+  loading: "Loading privacy and data",
 } as const;

@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 
 import { Alert } from "@/components/primitives/alert";
 import { Button } from "@/components/primitives/button";
-import { Dialog } from "@/components/primitives/dialog";
 import { Icon, type IconName } from "@/components/primitives/icon";
 import { focusRing } from "@/components/primitives/focus";
 import { Card } from "@/components/primitives/surface";
@@ -32,7 +31,6 @@ export interface SettingsViewProps {
   readonly onSaveProfile: (input: ProfileInput) => Promise<ActionResult>;
   readonly onSaveNotification: (input: NotificationInput) => Promise<ActionResult>;
   readonly onSignOut: () => Promise<void>;
-  readonly onDeleteAccount: () => Promise<ActionResult>;
   /** Server-rendered Device section, streamed behind its own skeleton. */
   readonly devices?: ReactNode;
   /** Server-rendered Reports section, streamed behind its own skeleton. */
@@ -70,40 +68,6 @@ function PathRow({ href, title, body, icon }: PathRowProps) {
   );
 }
 
-function PathButton({
-  title,
-  body,
-  icon,
-  onClick,
-}: {
-  readonly title: string;
-  readonly body: string;
-  readonly icon: IconName;
-  readonly onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cx(
-        "flex min-h-button-height items-start gap-4 rounded-md px-3 py-4 text-left transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-secondary",
-        focusRing,
-      )}
-    >
-      <Icon name={icon} size="lg" className="mt-1 text-dusk-500" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-label text-text-primary">{title}</span>
-        <span className="text-body text-text-secondary">{body}</span>
-      </span>
-      <Icon
-        name="chevron-left"
-        size="sm"
-        className="mt-1 rotate-180 text-text-secondary"
-      />
-    </button>
-  );
-}
-
 function SignOutButton() {
   const { pending } = useFormStatus();
   return (
@@ -126,26 +90,11 @@ export function SettingsView({
   onSaveProfile,
   onSaveNotification,
   onSignOut,
-  onDeleteAccount,
   devices,
   reports,
 }: SettingsViewProps) {
   const online = useOnline();
   const controlsHeadingId = useId();
-  const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteFailed, setDeleteFailed] = useState(false);
-
-  async function confirmDelete(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (deleting) return;
-    setDeleting(true);
-    setDeleteFailed(false);
-    const result = await onDeleteAccount();
-    setDeleting(false);
-    if (!result.ok) setDeleteFailed(true);
-  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -208,11 +157,11 @@ export function SettingsView({
             body={settingsCopy.controls.memory.body}
             icon="conversations"
           />
-          <PathButton
+          <PathRow
+            href="/settings/privacy"
             title={settingsCopy.controls.privacy.title}
-            body={settingsCopy.controls.privacy.action}
+            body={settingsCopy.controls.privacy.body}
             icon="info"
-            onClick={() => setPrivacyOpen(true)}
           />
         </div>
       </section>
@@ -228,72 +177,6 @@ export function SettingsView({
         </form>
       </section>
 
-      <Dialog
-        open={privacyOpen}
-        onClose={() => setPrivacyOpen(false)}
-        title={settingsCopy.privacy.heading}
-        description={settingsCopy.privacy.intro}
-        dismissLabel={settingsCopy.privacy.close}
-        footer={
-          <div className="flex flex-col gap-2 phablet:flex-row phablet:justify-between">
-            <Button variant="ghost" type="button" onClick={() => setPrivacyOpen(false)}>
-              {settingsCopy.privacy.close}
-            </Button>
-            <Button
-              variant="destructive"
-              type="button"
-              onClick={() => {
-                setPrivacyOpen(false);
-                setDeleteFailed(false);
-                setDeleteOpen(true);
-              }}
-            >
-              {settingsCopy.privacy.deleteLabel}
-            </Button>
-          </div>
-        }
-      >
-        <p className="text-body text-text-secondary">{settingsCopy.privacy.deleteBody}</p>
-      </Dialog>
-
-      <Dialog
-        open={deleteOpen}
-        onClose={() => {
-          if (!deleting) setDeleteOpen(false);
-        }}
-        title={settingsCopy.privacy.deleteDialogTitle}
-        description={settingsCopy.privacy.deleteDialogBody}
-        dismissLabel={settingsCopy.privacy.deleteCancel}
-        footer={
-          <div className="flex flex-col gap-2 phablet:flex-row phablet:justify-end">
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={deleting}
-              onClick={() => setDeleteOpen(false)}
-            >
-              {settingsCopy.privacy.deleteCancel}
-            </Button>
-            <form onSubmit={confirmDelete}>
-              <Button
-                type="submit"
-                variant="destructive"
-                isPending={deleting}
-                disabled={!online || deleting}
-              >
-                {deleting ? settingsCopy.privacy.deleting : settingsCopy.privacy.deleteConfirm}
-              </Button>
-            </form>
-          </div>
-        }
-      >
-        {deleteFailed ? (
-          <Alert tone="error">{settingsCopy.privacy.deleteError}</Alert>
-        ) : null}
-        {online ? null : (
-          <p className="text-caption text-text-secondary">{settingsCopy.offline.body}</p>
-        )}
-      </Dialog>
     </div>
   );
 }
