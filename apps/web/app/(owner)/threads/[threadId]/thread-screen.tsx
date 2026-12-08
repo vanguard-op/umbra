@@ -12,6 +12,7 @@ import { ThreadMessages } from "./thread-messages";
 import { ThreadOptions } from "./thread-options";
 import { ThreadReportNotice } from "./thread-report-notice";
 import { ThreadTelemetry } from "./thread-telemetry";
+import { MemoryProposals } from "./thread-memory";
 import { threadCopy } from "./thread-copy";
 import { conversationHeader } from "./thread-format";
 import type { ThreadScreenProps } from "./thread-types";
@@ -40,6 +41,8 @@ export function ThreadScreen({
   reportsError = false,
   block = null,
   contactUnavailable = false,
+  proposals = [],
+  memoryNotice = null,
   messagesError,
   approvalsError,
   friendshipError,
@@ -75,9 +78,30 @@ export function ThreadScreen({
         ? threadCopy.composer.paused
         : null;
 
+  // The two declared reply fallbacks sit with the reply they describe; the limited notice is the
+  // stronger read, so an unavailable memory read never also claims the statement was not saved.
+  const memoryNoticeRegion =
+    memoryNotice === "limited" ? (
+      <Alert tone="info" title={threadCopy.memory.limited} className="mt-4">
+        {threadCopy.memory.limitedBody}
+      </Alert>
+    ) : memoryNotice === "not_saved" ? (
+      <p role="status" className="mt-4 pl-4 text-caption text-text-secondary">
+        {threadCopy.memory.notSaved}
+      </p>
+    ) : null;
+
+  // A proposed memory belongs to the statement it came from, so its card sits inside the timeline
+  // after the reply (Screen 8 → Memory proposal).
+  const proposalRegion =
+    proposals.length === 0 ? null : (
+      <MemoryProposals threadId={thread.thread.id} items={proposals} />
+    );
+
   // The decision belongs to the exchange it came from, so it renders inside the
-  // timeline rather than as a detached block below it.
-  const approvalRegion = locked ? null : approvalsError ? (
+  // timeline rather than as a detached block below it. An owner-shadow conversation never asks for
+  // an action approval.
+  const approvalRegion = isOwnerShadow ? null : locked ? null : approvalsError ? (
     <Alert
       tone="error"
       title={threadCopy.approval.errorTitle}
@@ -93,6 +117,14 @@ export function ThreadScreen({
       timeZone={timeZone}
       initialNow={initialNow}
     />
+  );
+
+  const timelineFooter = (
+    <>
+      {memoryNoticeRegion}
+      {proposalRegion}
+      {approvalRegion}
+    </>
   );
 
   return (
@@ -168,7 +200,7 @@ export function ThreadScreen({
           >
             {threadCopy.error.body}
           </Alert>
-          {approvalRegion}
+          {timelineFooter}
         </>
       ) : (
         <ThreadMessages
@@ -179,7 +211,7 @@ export function ThreadScreen({
           currentUserId={currentUserId}
           locale={locale}
           timeZone={timeZone}
-          footer={approvalRegion}
+          footer={timelineFooter}
         />
       )}
 

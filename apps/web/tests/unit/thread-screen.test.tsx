@@ -41,9 +41,18 @@ vi.mock("../../app/(owner)/threads/[threadId]/actions", () => ({
   decideThreadApproval: decide,
   submitThreadReport: vi.fn(),
   withdrawThreadConsent: vi.fn(),
+  blockThreadPerson: vi.fn(),
+  unblockThreadPerson: vi.fn(),
+  confirmThreadMemory: vi.fn(),
+  saveThreadMemory: vi.fn(),
+  dismissThreadMemory: vi.fn(),
 }));
 
 import { ThreadScreen } from "../../app/(owner)/threads/[threadId]/thread-screen";
+import type {
+  MemoryProposalItem,
+  MemoryThreadNotice,
+} from "../../app/(owner)/threads/[threadId]/thread-memory-model";
 import type { Message } from "../../app/(owner)/threads/[threadId]/thread-types";
 
 type ThreadDetail = components["schemas"]["ThreadDetail"];
@@ -76,6 +85,40 @@ function threadDetail(
       { id: "me", displayName: "Dana Whitfield" },
       { id: "them", displayName: "Mira Chen" },
     ],
+    shadows: [
+      {
+        id: "shadow-1",
+        userId: "me",
+        name: "Umbra",
+        tone: "plain",
+        status: "active",
+        modelVersion: "test-model",
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+    ],
+  };
+}
+
+function ownerShadowDetail(): ThreadDetail {
+  return {
+    thread: {
+      id: "thread-shadow",
+      kind: "owner_shadow",
+      status: "active",
+      disclosureState: "acknowledged",
+      createdAt: "2026-12-01T10:00:00.000Z",
+      lastMessageAt: AT,
+    },
+    participants: [
+      {
+        id: "p1",
+        threadId: "thread-shadow",
+        userId: "me",
+        role: "owner",
+        joinedAt: "2026-12-01T10:00:00.000Z",
+      },
+    ],
+    users: [{ id: "me", displayName: "Dana Whitfield" }],
     shadows: [
       {
         id: "shadow-1",
@@ -156,18 +199,27 @@ function renderScreen(options: {
   approval?: ApprovalListItem | null;
   status?: "active" | "paused" | "closed";
   initialNow?: string;
+  ownerShadow?: boolean;
+  proposals?: readonly MemoryProposalItem[];
+  memoryNotice?: MemoryThreadNotice;
 }) {
   return render(
     <ThreadScreen
-      thread={threadDetail(options.status)}
+      thread={options.ownerShadow === true ? ownerShadowDetail() : threadDetail(options.status)}
       messages={options.messages ?? [message()]}
       heldMessages={options.heldMessages ?? []}
       approval={options.approval ?? null}
-      friendship={{ id: "friendship-1", shadowConsent: "persistent" }}
+      friendship={
+        options.ownerShadow === true
+          ? null
+          : { id: "friendship-1", shadowConsent: "persistent" }
+      }
       currentUserId="me"
       locale="en-US"
       timeZone="Etc/UTC"
       initialNow={options.initialNow ?? AT}
+      proposals={options.proposals ?? []}
+      memoryNotice={options.memoryNotice ?? null}
       messagesError={false}
       approvalsError={false}
       friendshipError={false}
@@ -292,5 +344,97 @@ describe("ThreadScreen (Screen 8)", () => {
 
     expect(screen.getByRole("heading", { name: "This request expired" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ask for a new plan" })).toBeInTheDocument();
+  });
+});
+
+describe("ThreadScreen owner-shadow state (Screen 8 → Owner shadow; Flow 7)", () => {
+  const reply = message({
+    id: "m2",
+    threadId: "thread-shadow",
+    senderType: "shadow",
+    senderShadowId: "shadow-1",
+    body: "I will keep your mornings free.",
+    disclosureLabel: "Umbra",
+    createdAt: "2026-12-05T10:01:00.000Z",
+  });
+  const statement = message({
+    id: "m1",
+    threadId: "thread-shadow",
+    senderType: "human",
+    senderUserId: "me",
+    body: "I don't take meetings before ten.",
+    disclosureLabel: "You",
+  });
+
+  it("names the shadow, keeps the disclosure, and sends as the owner", () => {
+    renderScreen({
+      ownerShadow: true,
+      messages: [statement, reply],
+    });
+
+    expect(screen.getByRole("heading", { name: "Umbra" })).toBeInTheDocument();
+    expect(screen.getByText("Your shadow is speaking")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Umbra speaks for you in this conversation/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Write as yourself" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("hides report, block, consent, takeover, pause, and resume controls", () => {
+    renderScreen({ ownerShadow: true, messages: [statement, reply] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+
+    expect(screen.queryByRole("menuitem", { name: "Report" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Block/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Withdraw consent" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Take over" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Pause thread" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Resume thread" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Action log" })).toBeInTheDocument();
+  });
+
+  it("renders the proposal card inside the timeline after the reply", () => {
+    renderScreen({
+      ownerShadow: true,
+      messages: [statement, reply],
+      proposals: [
+        {
+          id: "memory-1",
+          kindLabel: "Preference",
+          content: "Does not take meetings before ten.",
+          sourceLabel: "10:00 AM",
+        },
+      ],
+    });
+
+    const timeline = screen.getByRole("region", { name: "Messages" });
+    expect(within(timeline).getByText("A memory to keep")).toBeInTheDocument();
+    expect(within(timeline).getByText("Preference")).toBeInTheDocument();
+    expect(within(timeline).getByRole("button", { name: "Confirm" })).toBeInTheDocument();
+  });
+
+  it("renders the not-saved note and the limited notice", () => {
+    renderScreen({
+      ownerShadow: true,
+      messages: [statement, reply],
+      memoryNotice: "not_saved",
+    });
+    expect(
+      screen.getByText(
+        "That statement was not saved. Your shadow will keep learning from what you tell it.",
+      ),
+    ).toBeInTheDocument();
+
+    renderScreen({
+      ownerShadow: true,
+      messages: [statement, reply],
+      memoryNotice: "limited",
+    });
+    expect(screen.getByText("This reply used your profile only")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Memory was unavailable when your shadow replied/),
+    ).toBeInTheDocument();
   });
 });

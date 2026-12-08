@@ -40,11 +40,27 @@ export interface MemoryViewProps {
     memoryId: string;
     content: string;
   }) => Promise<ActionResult>;
+  /** Activates a proposed memory with the statement as it stands (Screen 17 → Proposed). */
+  readonly onConfirm: (input: {
+    memoryId: string;
+    content: string;
+  }) => Promise<ActionResult>;
   readonly onDelete: (memoryId: string) => Promise<ActionResult>;
 }
 
 const KINDS: readonly MemoryKind[] = ["preference", "boundary", "relationship", "fact"];
 const MAX_CONTENT = 500;
+
+/**
+ * Confirm is the one action a proposed memory adds (Screen 17 → Memory row, Proposed). It keeps
+ * its strings here because the shared settings catalog belongs to another task's paths.
+ */
+const confirmCopy = {
+  action: "Confirm memory",
+  pending: "Confirming memory",
+  confirmed: "Memory confirmed.",
+  error: "The memory could not be confirmed.",
+} as const;
 
 function isKind(value: string): value is MemoryKind {
   return KINDS.some((kind) => kind === value);
@@ -144,6 +160,7 @@ function MemoryEditor({
   online,
   onClose,
   onSave,
+  onConfirm,
   onRequestDelete,
 }: {
   readonly memory: ShadowMemory | null;
@@ -152,6 +169,10 @@ function MemoryEditor({
   readonly onSave: (input: {
     memoryId: string | null;
     kind: MemoryKind;
+    content: string;
+  }) => Promise<ActionResult>;
+  readonly onConfirm: (input: {
+    memoryId: string;
     content: string;
   }) => Promise<ActionResult>;
   readonly onRequestDelete: () => void;
@@ -187,6 +208,19 @@ function MemoryEditor({
     setFailure(memoryCopy.errors.save);
   }
 
+  async function confirm(): Promise<void> {
+    if (memory === null || !canSave) return;
+    setPending(true);
+    setFailure(null);
+    const result = await onConfirm({ memoryId: memory.id, content: trimmed });
+    setPending(false);
+    if (result.ok) {
+      onClose();
+      return;
+    }
+    setFailure(confirmCopy.error);
+  }
+
   return (
     <Dialog
       open
@@ -213,14 +247,37 @@ function MemoryEditor({
             <Button variant="ghost" type="button" disabled={pending} onClick={onClose}>
               {memoryCopy.cancel}
             </Button>
-            <Button
-              type="submit"
-              form={formId}
-              isPending={pending}
-              disabled={!canSave}
-            >
-              {pending ? memoryCopy.saving : memoryCopy.save}
-            </Button>
+            {memory?.status === "proposed" ? (
+              <>
+                <Button
+                  type="submit"
+                  form={formId}
+                  variant="outline"
+                  disabled={!canSave}
+                >
+                  {memoryCopy.save}
+                </Button>
+                <Button
+                  type="button"
+                  isPending={pending}
+                  disabled={!canSave}
+                  onClick={() => {
+                    void confirm();
+                  }}
+                >
+                  {pending ? confirmCopy.pending : confirmCopy.action}
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="submit"
+                form={formId}
+                isPending={pending}
+                disabled={!canSave}
+              >
+                {pending ? memoryCopy.saving : memoryCopy.save}
+              </Button>
+            )}
           </div>
         </div>
       }
@@ -311,6 +368,7 @@ export function MemoryView({
   timeZone,
   onCreate,
   onUpdate,
+  onConfirm,
   onDelete,
 }: MemoryViewProps) {
   const router = useRouter();
@@ -338,6 +396,18 @@ export function MemoryView({
         : await onUpdate({ memoryId: input.memoryId, content: input.content });
     if (result.ok) {
       setNotice(memoryCopy.saved);
+      router.refresh();
+    }
+    return result;
+  }
+
+  async function confirmMemory(input: {
+    memoryId: string;
+    content: string;
+  }): Promise<ActionResult> {
+    const result = await onConfirm(input);
+    if (result.ok) {
+      setNotice(confirmCopy.confirmed);
       router.refresh();
     }
     return result;
@@ -454,6 +524,7 @@ export function MemoryView({
           online={online}
           onClose={() => setEditor(null)}
           onSave={save}
+          onConfirm={confirmMemory}
           onRequestDelete={() => {
             if (editor.memory !== null) {
               setDeleteTarget(editor.memory);

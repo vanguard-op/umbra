@@ -9,6 +9,7 @@ import { getMessages } from "@/lib/messages";
 import { memoryCopy } from "../copy";
 import { ScreenHeader } from "../screen-header";
 import {
+  confirmMemoryAction,
   createMemoryAction,
   deleteMemoryAction,
   updateMemoryAction,
@@ -72,6 +73,7 @@ export default async function ShadowMemoryPage() {
       timeZone={userResult.ok ? userResult.data.timeZone : "Etc/UTC"}
       onCreate={createMemoryAction}
       onUpdate={updateMemoryAction}
+      onConfirm={confirmMemoryAction}
       onDelete={deleteMemoryAction}
     />
   );

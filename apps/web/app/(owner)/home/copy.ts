@@ -23,6 +23,20 @@ export const homeCopy = {
     none: "Nothing needs your decision right now.",
     noneBody: "Your shadow will bring anything above your policy to you here.",
   },
+  shadow: {
+    label: "Your shadow",
+    startBody:
+      "Tell it something worth remembering, and it keeps it in one conversation that is just yours.",
+    startAction: "Start a conversation",
+    startError: "The conversation could not open. Check your connection and try again.",
+    defaultBody: "Open the conversation to keep teaching it what matters to you.",
+    defaultAction: "Open your conversation",
+    proposalBody: "A memory is waiting for your confirmation.",
+    proposalState: "Waiting for you",
+    proposalNote: (name: string) => `${name} proposed this to keep.`,
+    proposalAction: "Review the memory",
+    fallbackName: "Your shadow",
+  },
   threads: {
     heading: "Active threads",
     all: "All conversations",
@@ -60,6 +74,7 @@ export const homeCopy = {
   },
   errors: {
     approvalsTitle: "Approvals could not load.",
+    shadowTitle: "Your shadow could not load.",
     threadsTitle: "Active threads could not load.",
     digestTitle: "The digest schedule could not load.",
     body: "Check your connection and try again.",

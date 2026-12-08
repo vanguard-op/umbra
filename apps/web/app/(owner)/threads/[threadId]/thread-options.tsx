@@ -255,7 +255,7 @@ export function ThreadOptions({
           aria-label={threadCopy.header.options}
           className="absolute top-full right-0 z-10 mt-2 flex w-64 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-2"
         >
-          {locked || status === "closed" ? null : (
+          {isOwnerShadow || locked || status === "closed" ? null : (
             <Button
               role="menuitem"
               variant="ghost"
@@ -312,21 +312,23 @@ export function ThreadOptions({
             </Button>
           )}
 
-          <Button
-            role="menuitem"
-            variant="ghost"
-            className="w-full justify-start"
-            disabled={!online || busy}
-            onClick={() => {
-              setReportError(null);
-              setDialog("report");
-              closeMenu();
-            }}
-          >
-            {threadCopy.header.report}
-          </Button>
+          {isOwnerShadow ? null : (
+            <Button
+              role="menuitem"
+              variant="ghost"
+              className="w-full justify-start"
+              disabled={!online || busy}
+              onClick={() => {
+                setReportError(null);
+                setDialog("report");
+                closeMenu();
+              }}
+            >
+              {threadCopy.header.report}
+            </Button>
+          )}
 
-          {locked ? null : friendshipId === null ? (
+          {isOwnerShadow || locked ? null : friendshipId === null ? (
             <Link
               role="menuitem"
               href="/friends"

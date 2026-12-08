@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
 
 const create = vi.fn();
 const update = vi.fn();
+const confirm = vi.fn();
 const remove = vi.fn();
 
 function renderMemory(memories: readonly ShadowMemory[] = []) {
@@ -23,6 +24,7 @@ function renderMemory(memories: readonly ShadowMemory[] = []) {
       timeZone="Europe/Berlin"
       onCreate={create}
       onUpdate={update}
+      onConfirm={confirm}
       onDelete={remove}
     />,
   );
@@ -34,6 +36,7 @@ beforeEach(() => {
   navigation.refresh.mockReset();
   create.mockReset().mockResolvedValue({ ok: true });
   update.mockReset().mockResolvedValue({ ok: true });
+  confirm.mockReset().mockResolvedValue({ ok: true });
   remove.mockReset().mockResolvedValue({ ok: true });
   Object.defineProperty(window.navigator, "onLine", {
     configurable: true,
@@ -112,6 +115,32 @@ describe("shadow memory (Screen 17; FEAT-002)", () => {
       }),
     );
     expect(await screen.findByText("Memory saved.")).toBeInTheDocument();
+    expect(navigation.refresh).toHaveBeenCalled();
+  });
+
+  it("marks a proposed memory and confirms it from the editor", async () => {
+    renderMemory([
+      shadowMemory("memory-1", "Prefers morning calls before nine.", {
+        status: "proposed",
+        sourceThreadId: "thread-1",
+        sourceMessageId: "message-1",
+      }),
+    ]);
+
+    expect(screen.getByText("Proposed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Prefers morning calls/ }));
+
+    const dialog = screen.getByRole("dialog", { name: "Edit memory" });
+    expect(within(dialog).getByRole("button", { name: "Save memory" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm memory" }));
+
+    await waitFor(() =>
+      expect(confirm).toHaveBeenCalledWith({
+        memoryId: "memory-1",
+        content: "Prefers morning calls before nine.",
+      }),
+    );
+    expect(await screen.findByText("Memory confirmed.")).toBeInTheDocument();
     expect(navigation.refresh).toHaveBeenCalled();
   });
 
