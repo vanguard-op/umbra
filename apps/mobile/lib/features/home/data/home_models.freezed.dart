@@ -866,9 +866,297 @@ as DateTime,
 
 
 /// @nodoc
+mixin _$ThreadLastMessage {
+
+ ThreadMessage get message;
+/// Create a copy of ThreadLastMessage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ThreadLastMessageCopyWith<ThreadLastMessage> get copyWith => _$ThreadLastMessageCopyWithImpl<ThreadLastMessage>(this as ThreadLastMessage, _$identity);
+
+  /// Serializes this ThreadLastMessage to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ThreadLastMessage;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadLastMessage&&(identical(other.message, _this.message) || other.message == _this.message));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ThreadLastMessage;
+  return Object.hash(runtimeType,_this.message);
+}
+
+@override
+String toString() {
+  final _this = this as ThreadLastMessage;
+  return 'ThreadLastMessage(message: ${_this.message})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ThreadLastMessageCopyWith<$Res>  {
+  factory $ThreadLastMessageCopyWith(ThreadLastMessage value, $Res Function(ThreadLastMessage) _then) = _$ThreadLastMessageCopyWithImpl;
+@useResult
+$Res call({
+ ThreadMessage message
+});
+
+
+$ThreadMessageCopyWith<$Res> get message;
+
+}
+/// @nodoc
+class _$ThreadLastMessageCopyWithImpl<$Res>
+    implements $ThreadLastMessageCopyWith<$Res> {
+  _$ThreadLastMessageCopyWithImpl(this._self, this._then);
+
+  final ThreadLastMessage _self;
+  final $Res Function(ThreadLastMessage) _then;
+
+/// Create a copy of ThreadLastMessage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? message = null,}) {
+  return _then(ThreadLastMessage(
+message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as ThreadMessage,
+  ));
+}
+/// Create a copy of ThreadLastMessage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadMessageCopyWith<$Res> get message {
+  
+  return $ThreadMessageCopyWith<$Res>(_self.message, (value) {
+    return _then(_self.copyWith(message: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [ThreadLastMessage].
+extension ThreadLastMessagePatterns on ThreadLastMessage {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ThreadLastMessage value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ThreadLastMessage() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ThreadLastMessage value)  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadLastMessage():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ThreadLastMessage value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadLastMessage() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadMessage message)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ThreadLastMessage() when $default != null:
+return $default(_that.message);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadMessage message)  $default,) {final _that = this;
+switch (_that) {
+case _ThreadLastMessage():
+return $default(_that.message);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadMessage message)?  $default,) {final _that = this;
+switch (_that) {
+case _ThreadLastMessage() when $default != null:
+return $default(_that.message);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ThreadLastMessage implements ThreadLastMessage {
+  const _ThreadLastMessage({required this.message});
+  factory _ThreadLastMessage.fromJson(Map<String, dynamic> json) => _$ThreadLastMessageFromJson(json);
+
+@override final  ThreadMessage message;
+
+/// Create a copy of ThreadLastMessage
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ThreadLastMessageCopyWith<_ThreadLastMessage> get copyWith => __$ThreadLastMessageCopyWithImpl<_ThreadLastMessage>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ThreadLastMessageToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadLastMessage&&(identical(other.message, message) || other.message == message));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,message);
+}
+
+@override
+String toString() {
+    return 'ThreadLastMessage(message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ThreadLastMessageCopyWith<$Res> implements $ThreadLastMessageCopyWith<$Res> {
+  factory _$ThreadLastMessageCopyWith(_ThreadLastMessage value, $Res Function(_ThreadLastMessage) _then) = __$ThreadLastMessageCopyWithImpl;
+@override @useResult
+$Res call({
+ ThreadMessage message
+});
+
+
+@override $ThreadMessageCopyWith<$Res> get message;
+
+}
+/// @nodoc
+class __$ThreadLastMessageCopyWithImpl<$Res>
+    implements _$ThreadLastMessageCopyWith<$Res> {
+  __$ThreadLastMessageCopyWithImpl(this._self, this._then);
+
+  final _ThreadLastMessage _self;
+  final $Res Function(_ThreadLastMessage) _then;
+
+/// Create a copy of ThreadLastMessage
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? message = null,}) {
+  return _then(_ThreadLastMessage(
+message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as ThreadMessage,
+  ));
+}
+
+/// Create a copy of ThreadLastMessage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadMessageCopyWith<$Res> get message {
+  
+  return $ThreadMessageCopyWith<$Res>(_self.message, (value) {
+    return _then(_self.copyWith(message: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$ThreadListItem {
 
- ThreadEntity get thread; UserSummary? get counterpart; ThreadMessage? get lastMessage; bool get waitingForOwner;
+ ThreadEntity get thread; UserSummary? get counterpart; ThreadLastMessage? get lastMessage; bool get waitingForOwner;
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -906,11 +1194,11 @@ abstract mixin class $ThreadListItemCopyWith<$Res>  {
   factory $ThreadListItemCopyWith(ThreadListItem value, $Res Function(ThreadListItem) _then) = _$ThreadListItemCopyWithImpl;
 @useResult
 $Res call({
- ThreadEntity thread, UserSummary? counterpart, ThreadMessage? lastMessage, bool waitingForOwner
+ ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner
 });
 
 
-$ThreadEntityCopyWith<$Res> get thread;$UserSummaryCopyWith<$Res>? get counterpart;$ThreadMessageCopyWith<$Res>? get lastMessage;
+$ThreadEntityCopyWith<$Res> get thread;$UserSummaryCopyWith<$Res>? get counterpart;$ThreadLastMessageCopyWith<$Res>? get lastMessage;
 
 }
 /// @nodoc
@@ -928,7 +1216,7 @@ class _$ThreadListItemCopyWithImpl<$Res>
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,counterpart: freezed == counterpart ? _self.counterpart : counterpart // ignore: cast_nullable_to_non_nullable
 as UserSummary?,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
-as ThreadMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
+as ThreadLastMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -957,12 +1245,12 @@ $UserSummaryCopyWith<$Res>? get counterpart {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$ThreadMessageCopyWith<$Res>? get lastMessage {
+$ThreadLastMessageCopyWith<$Res>? get lastMessage {
     if (_self.lastMessage == null) {
     return null;
   }
 
-  return $ThreadMessageCopyWith<$Res>(_self.lastMessage!, (value) {
+  return $ThreadLastMessageCopyWith<$Res>(_self.lastMessage!, (value) {
     return _then(_self.copyWith(lastMessage: value));
   });
 }
@@ -1047,7 +1335,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadMessage? lastMessage,  bool waitingForOwner)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadListItem() when $default != null:
 return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner);case _:
@@ -1068,7 +1356,7 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadMessage? lastMessage,  bool waitingForOwner)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadListItem():
 return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner);case _:
@@ -1088,7 +1376,7 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadMessage? lastMessage,  bool waitingForOwner)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadListItem() when $default != null:
 return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner);case _:
@@ -1108,7 +1396,7 @@ class _ThreadListItem implements ThreadListItem {
 
 @override final  ThreadEntity thread;
 @override final  UserSummary? counterpart;
-@override final  ThreadMessage? lastMessage;
+@override final  ThreadLastMessage? lastMessage;
 @override final  bool waitingForOwner;
 
 /// Create a copy of ThreadListItem
@@ -1146,11 +1434,11 @@ abstract mixin class _$ThreadListItemCopyWith<$Res> implements $ThreadListItemCo
   factory _$ThreadListItemCopyWith(_ThreadListItem value, $Res Function(_ThreadListItem) _then) = __$ThreadListItemCopyWithImpl;
 @override @useResult
 $Res call({
- ThreadEntity thread, UserSummary? counterpart, ThreadMessage? lastMessage, bool waitingForOwner
+ ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner
 });
 
 
-@override $ThreadEntityCopyWith<$Res> get thread;@override $UserSummaryCopyWith<$Res>? get counterpart;@override $ThreadMessageCopyWith<$Res>? get lastMessage;
+@override $ThreadEntityCopyWith<$Res> get thread;@override $UserSummaryCopyWith<$Res>? get counterpart;@override $ThreadLastMessageCopyWith<$Res>? get lastMessage;
 
 }
 /// @nodoc
@@ -1168,7 +1456,7 @@ class __$ThreadListItemCopyWithImpl<$Res>
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,counterpart: freezed == counterpart ? _self.counterpart : counterpart // ignore: cast_nullable_to_non_nullable
 as UserSummary?,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
-as ThreadMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
+as ThreadLastMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1198,12 +1486,12 @@ $UserSummaryCopyWith<$Res>? get counterpart {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$ThreadMessageCopyWith<$Res>? get lastMessage {
+$ThreadLastMessageCopyWith<$Res>? get lastMessage {
     if (_self.lastMessage == null) {
     return null;
   }
 
-  return $ThreadMessageCopyWith<$Res>(_self.lastMessage!, (value) {
+  return $ThreadLastMessageCopyWith<$Res>(_self.lastMessage!, (value) {
     return _then(_self.copyWith(lastMessage: value));
   });
 }
