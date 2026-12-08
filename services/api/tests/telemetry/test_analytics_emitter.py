@@ -1,4 +1,4 @@
-"""The API analytics emitter (EVT-001 to EVT-032; analytics.md taxonomy).
+"""The API analytics emitter (EVT-001 to EVT-038; analytics.md taxonomy).
 
 The emitter carries the common envelope and the event payload the worker
 validates, publishes one analytics job per event, and never fails the product
