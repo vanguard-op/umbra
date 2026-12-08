@@ -8,9 +8,10 @@ row is never fetched and ownership-checked in Python.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.actions.models import Action, Approval
@@ -225,6 +226,85 @@ async def pending_thread_ids(
         .distinct()
     )
     return set((await session.scalars(statement)).all())
+
+
+@dataclass(frozen=True, slots=True)
+class PendingDecisionSummary:
+    """One thread's pending decision, projected from summary columns only.
+
+    C-001 revision 13 gives the conversation row the approval identifier and
+    expiry plus the action's thread, description, category, cost, and — for a
+    purchase — currency. The parameters payload, the versions, and the rest of
+    the Action never load for this projection (FEAT-007, Screen 7).
+    """
+
+    approval_id: str
+    thread_id: str
+    description: str
+    category: ActionClass
+    cost_cents: int
+    currency: str | None
+    expires_at: datetime
+
+
+async def pending_decisions(
+    session: AsyncSession,
+    thread_ids: Sequence[str],
+    *,
+    owner_user_id: str,
+    now: datetime,
+) -> list[PendingDecisionSummary]:
+    """Return the live pending approvals on these threads, earliest first.
+
+    The read is scoped in SQL to the owner, to approvals still pending, and to
+    windows still open at ``now``; it selects the summary columns only. The
+    ordering puts a thread's earliest-expiring approval first with the approval
+    id breaking a tie, so the first row per thread is the decision its row shows
+    (C-001 revision 13, FEAT-007, Screen 7).
+    """
+    if not thread_ids:
+        return []
+    statement = (
+        select(
+            Approval.id.label("approval_id"),
+            Action.thread_id.label("thread_id"),
+            Action.description.label("description"),
+            Action.category.label("category"),
+            Action.cost_cents.label("cost_cents"),
+            # Read the purchase currency out of the payload without loading the
+            # payload itself; no other category projects a currency (C-001
+            # revision 13).
+            case(
+                (
+                    Action.category == ActionClass.PURCHASE,
+                    Action.parameters["currency"].as_string(),
+                ),
+                else_=None,
+            ).label("currency"),
+            Approval.expires_at.label("expires_at"),
+        )
+        .join(Action, Action.id == Approval.action_id)
+        .where(
+            Approval.owner_user_id == owner_user_id,
+            Approval.status == ApprovalStatus.PENDING,
+            Approval.expires_at > now,
+            Action.thread_id.in_(list(thread_ids)),
+        )
+        .order_by(Action.thread_id, Approval.expires_at, Approval.id)
+    )
+    rows = (await session.execute(statement)).all()
+    return [
+        PendingDecisionSummary(
+            approval_id=row.approval_id,
+            thread_id=row.thread_id,
+            description=row.description,
+            category=row.category,
+            cost_cents=row.cost_cents,
+            currency=row.currency,
+            expires_at=row.expires_at,
+        )
+        for row in rows
+    ]
 
 
 async def add_action(session: AsyncSession, **values: object) -> Action:

@@ -185,6 +185,27 @@ async def test_a_lapsed_approval_leaves_the_row_quiet(
     assert [row["thread"]["id"] for row in quiet.json()["items"]] == [thread.id]
 
 
+async def test_another_owners_approval_never_decides_the_row(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, thread, _shadow = await _thread(database)
+    jonas = await create_user(database, display_name="Jonas Weber")
+    _action, _approval = await create_pending_approval(
+        database,
+        thread=thread,
+        owner=jonas,
+        shadow=await get_shadow(database, jonas.id),
+        expires_at=NOW + timedelta(hours=1),
+    )
+    headers = await auth(dana.id)
+
+    response = await client.get("/v1/threads", headers=headers)
+
+    item = response.json()["items"][0]
+    assert _decision(item) is None
+    assert item["waitingForOwner"] is False
+
+
 async def test_only_the_threads_with_a_live_decision_filter_as_waiting(
     database, client: httpx.AsyncClient, auth
 ) -> None:
