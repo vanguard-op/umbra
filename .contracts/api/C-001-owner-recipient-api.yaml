@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-12
+x-contract-status: frozen-revision-13
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
 x-contract-revisions:
   - revision: 1
@@ -38,6 +38,9 @@ x-contract-revisions:
   - revision: 12
     settledBy: '#353'
     summary: Project Action.failureReason on every action projection; a failed action carries the plain-language reason the owner reads on Action Detail, and it is absent on every other status (FEAT-006, FEAT-008, Screen 16, NFR-039).
+  - revision: 13
+    settledBy: '#396'
+    summary: Add the required, nullable ThreadListItem.pendingDecision so a waiting conversation row names the decision blocking it; the summary carries the approval, description, category, cost, currency, and expiry of the earliest-expiring pending approval and nothing else (FEAT-007, Screen 7).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
