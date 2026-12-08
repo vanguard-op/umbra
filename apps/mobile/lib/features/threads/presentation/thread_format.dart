@@ -114,6 +114,25 @@ String? threadShadowOwner(
   return l10n.threadForOwner(owner.displayName);
 }
 
+/// The clock time beside a sender group, in the owner's locale. A thread
+/// reads as a chat, so each group carries the time it was sent rather than a
+/// relative age.
+String formatMessageTime(AppLocalizations l10n, DateTime time) {
+  return DateFormat.jm(l10n.localeName).format(time.toLocal());
+}
+
+/// The day separator label between message days (Screen 8 Message list).
+String formatMessageDay(AppLocalizations l10n, DateTime time) {
+  return DateFormat.MMMEd(l10n.localeName).format(time.toLocal());
+}
+
+/// A stable local calendar-day key so two messages on the same day share a
+/// separator without comparing instants.
+String messageDayKey(DateTime time) {
+  final local = time.toLocal();
+  return '${local.year}-${local.month}-${local.day}';
+}
+
 String relativePast(AppLocalizations l10n, DateTime time, DateTime now) {
   final delta = now.difference(time);
   if (delta.inMinutes < 1) {

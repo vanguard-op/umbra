@@ -180,6 +180,8 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             data.approval!.approval.status == 'pending'
         ? data.approval
         : null;
+    // The approval and safety notices arrive after the latest message, inside
+    // the scrolling timeline; the composer keeps its own pinned bar below it.
     final footer = <Widget>[
       ..._notices(context, data, currentUserId, l10n),
       if (selfHarm != null)
@@ -194,7 +196,6 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
           onOpen: () => _openApproval(pendingApproval, now),
           onRequestFresh: _requestFresh,
         ),
-      ThreadComposer(state: composer, offline: data.offline, onSend: _send),
     ];
 
     return Column(
@@ -205,7 +206,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             threadGutter(context),
             spacing.space2,
             threadGutter(context),
-            spacing.space2,
+            spacing.space1,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -228,13 +229,13 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
               child: ThreadMessageList(
                 data: data,
                 currentUserId: currentUserId,
-                now: now,
                 onContactSupport: _contactSupport,
                 footer: footer,
               ),
             ),
           ),
         ),
+        ThreadComposer(state: composer, offline: data.offline, onSend: _send),
       ],
     );
   }

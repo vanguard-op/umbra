@@ -1,5 +1,7 @@
 
-import { Alert, Badge, type BadgeTone } from "../../../../components/primitives";
+import type { ReactNode } from "react";
+
+import { Alert, Badge, Icon, type BadgeTone } from "../../../../components/primitives";
 
 import { threadCopy } from "./thread-copy";
 import {
@@ -30,6 +32,8 @@ export interface ThreadMessagesProps {
   readonly currentUserId: string;
   readonly locale: string;
   readonly timeZone: string;
+  /** The decision card that follows the exchange, inside the same timeline. */
+  readonly footer?: ReactNode;
 }
 
 function senderKey(message: Message): string {
@@ -127,6 +131,7 @@ export function ThreadMessages({
   currentUserId,
   locale,
   timeZone,
+  footer,
 }: ThreadMessagesProps) {
   const ordered = chronological(messages);
   const lastMessage = ordered[ordered.length - 1];
@@ -136,11 +141,20 @@ export function ThreadMessages({
 
   if (ordered.length === 0) {
     return (
-      <section aria-labelledby="thread-empty-heading" className="flex flex-col gap-2 py-4">
+      <section
+        aria-labelledby="thread-empty-heading"
+        className="flex flex-col items-center gap-2 py-8 text-center"
+      >
+        <Icon name="conversations" size="lg" className="text-text-secondary" />
         <h2 id="thread-empty-heading" className="text-heading-2 text-text-primary">
           {threadCopy.messages.emptyTitle}
         </h2>
-        <p className="text-body text-text-secondary">{threadCopy.messages.emptyBody}</p>
+        <p className="max-w-prose text-body text-text-secondary">
+          {threadCopy.messages.emptyBody}
+        </p>
+        {footer === undefined ? null : (
+          <div className="w-full text-left">{footer}</div>
+        )}
       </section>
     );
   }
@@ -232,6 +246,7 @@ export function ThreadMessages({
       </div>
 
       {hasSelfHarmHold ? <CrisisResources /> : null}
+      {footer === undefined ? null : footer}
     </section>
   );
 }

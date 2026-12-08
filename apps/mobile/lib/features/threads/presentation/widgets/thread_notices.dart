@@ -267,7 +267,9 @@ class ThreadApprovalPrompt extends StatelessWidget {
         SizedBox(height: spacing.space3),
         Text(
           expired ? l10n.threadApprovalExpiredTitle : action.description,
-          style: type.heading2.copyWith(color: colors.textPrimary),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: type.bodyLg.copyWith(color: colors.textPrimary),
         ),
         SizedBox(height: spacing.space2),
         Text(
@@ -306,25 +308,38 @@ class ThreadApprovalPrompt extends StatelessWidget {
       ],
     );
 
-    if (expired) {
-      return UmbraSurface(
-        tone: UmbraSurfaceTone.secondary,
-        border: true,
-        padding: EdgeInsets.all(spacing.space4),
-        child: content,
-      );
-    }
+    final card = expired
+        ? UmbraSurface(
+            tone: UmbraSurfaceTone.secondary,
+            border: true,
+            padding: EdgeInsets.all(spacing.space4),
+            child: content,
+          )
+        : Semantics(
+            button: true,
+            label: l10n.threadApprovalTitle,
+            child: UmbraSurface(
+              tone: UmbraSurfaceTone.secondary,
+              border: true,
+              padding: EdgeInsets.all(spacing.space4),
+              onTap: onOpen,
+              child: content,
+            ),
+          );
 
-    return Semantics(
-      button: true,
-      label: l10n.threadApprovalTitle,
-      child: UmbraSurface(
-        tone: UmbraSurfaceTone.secondary,
-        border: true,
-        padding: EdgeInsets.all(spacing.space4),
-        onTap: onOpen,
-        child: content,
+    // The accent ties the decision to the message that produced it, so it
+    // reads as the next step in the timeline rather than a detached card.
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(
+            color: expired ? colors.clay500 : colors.dusk700,
+            width: context.umbra.focus.width,
+          ),
+        ),
       ),
+      padding: EdgeInsets.only(left: spacing.space3),
+      child: card,
     );
   }
 }

@@ -20,7 +20,6 @@ class ThreadMessageTile extends StatelessWidget {
     required this.item,
     required this.data,
     required this.currentUserId,
-    required this.now,
     required this.showHeader,
     required this.focused,
     required this.onContactSupport,
@@ -29,7 +28,6 @@ class ThreadMessageTile extends StatelessWidget {
   final ThreadMessageItem item;
   final ThreadData data;
   final String currentUserId;
-  final DateTime now;
   final bool showHeader;
   final bool focused;
   final VoidCallback onContactSupport;
@@ -93,7 +91,7 @@ class ThreadMessageTile extends StatelessWidget {
                   style: type.label.copyWith(color: colors.textPrimary),
                 ),
                 Text(
-                  relativePast(l10n, message.createdAt, now),
+                  formatMessageTime(l10n, message.createdAt),
                   style: type.caption.copyWith(color: colors.textSecondary),
                 ),
               ],
