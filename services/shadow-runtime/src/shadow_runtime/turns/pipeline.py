@@ -5,6 +5,10 @@ Pydantic validation -> capability result -> output gates -> typed result ->
 session and idempotency record. A repeated turn key returns the recorded result
 before any client call. A failed gate ends the turn; it never falls through to
 the next stage.
+
+An owner statement on an owner-shadow thread also runs memory extraction in the
+same turn, so the reply carries the outcome and any candidates the extraction
+produced (FEAT-002, C-003 revision 4).
 """
 
 from __future__ import annotations
@@ -75,6 +79,7 @@ from shadow_runtime.turns.context import (
 from shadow_runtime.turns.gates import apply_output_gates
 from shadow_runtime.turns.generation import Generation, generate
 from shadow_runtime.turns.intake import check_intake
+from shadow_runtime.turns.memory_outcome import extract_for_reply
 from shadow_runtime.turns.validation import response_model_for, validate_generation
 
 logger = logging.getLogger("shadow_runtime.turns")
@@ -189,6 +194,7 @@ class TurnPipeline:
         )
 
         outcome = await self._build_outcome(
+            request=request,
             context=context,
             generation=generation,
             capability=capability,
@@ -236,6 +242,7 @@ class TurnPipeline:
     async def _build_outcome(
         self,
         *,
+        request: TurnRequest,
         context: AssembledContext,
         generation: Generation,
         capability: RuntimeCapability,
@@ -255,6 +262,7 @@ class TurnPipeline:
             if not isinstance(draft, ToneDraft):
                 raise ConfigurationError("The tone prompt resolved another response model.")
             return await self._reply_outcome(
+                request,
                 context,
                 ConversationDraft(
                     body=draft.body,
@@ -264,12 +272,12 @@ class TurnPipeline:
             )
         if not isinstance(draft, ConversationDraft):
             raise ConfigurationError("The conversation prompt resolved another response model.")
-        return await self._reply_outcome(context, draft)
+        return await self._reply_outcome(request, context, draft)
 
     async def _reply_outcome(
-        self, context: AssembledContext, draft: ConversationDraft
+        self, request: TurnRequest, context: AssembledContext, draft: ConversationDraft
     ) -> _Outcome:
-        """Apply the confidence, disclosure, length, and safety gates."""
+        """Apply the gates, then report what the turn did with the owner statement."""
         handoff = conversation_handoff(
             confidence=draft.confidence,
             threshold=self.settings.confidence_threshold,
@@ -284,6 +292,17 @@ class TurnPipeline:
             safety=self.safety,
             settings=self.settings,
         )
+        # FEAT-002, C-003 revision 4: an owner statement is extracted in the same
+        # turn, so the reply, its candidates, and the outcome commit together.
+        memory = await extract_for_reply(
+            request,
+            context,
+            settings=self.settings,
+            prompts=self.prompts,
+            model_gateway=self.model_gateway,
+            telemetry=self.telemetry,
+            agent_sessions=self.agent_sessions,
+        )
         return _Outcome(
             result_type="reply",
             confidence=draft.confidence,
@@ -291,7 +310,9 @@ class TurnPipeline:
                 body=gated.body,
                 intent=draft.intent,
                 disclosureLabel=gated.disclosureLabel,
+                memoryOutcome=memory.outcome,
             ),
+            memory_candidates=memory.candidates if memory.outcome is not None else None,
         )
 
     def _memory_outcome(

@@ -30,6 +30,9 @@ class TurnContext(_ContractModel):
 
 Capability = Literal["conversation", "memory_extraction", "action_planning", "tone_preview"]
 
+# What one reply did with the owner statement it answers (C-003 revision 4).
+MemoryOutcome = Literal["proposed", "nothing_extracted", "limited"]
+
 
 class TurnRequest(_ContractModel):
     """One turn to run through the Shadow Runtime pipeline."""
@@ -43,11 +46,19 @@ class TurnRequest(_ContractModel):
 
 
 class Reply(_ContractModel):
-    """A draft shadow reply the Conversation Service persists after the gates pass."""
+    """A draft shadow reply the Conversation Service persists after the gates pass.
+
+    memoryOutcome reports what the turn did with the owner statement the reply
+    answers, and is null when the turn ran no extraction (C-003 revision 4,
+    FEAT-002). It defaults to null because a recorded turn drops null members:
+    a reply that ran no extraction replays without the member, and null is what
+    that reply means.
+    """
 
     body: str = Field(min_length=1, max_length=4000)
     intent: Literal["question", "proposal", "confirmation", "handoff"]
     disclosureLabel: str = Field(min_length=1, max_length=120)
+    memoryOutcome: MemoryOutcome | None = None
 
 
 class MemoryCandidate(_ContractModel):
@@ -113,7 +124,12 @@ class TurnResult(_ContractModel):
 
     @model_validator(mode="after")
     def _selected_field_is_populated(self) -> TurnResult:
-        """Require the field named by ``resultType`` and no competing field."""
+        """Require the field named by ``resultType`` and no competing field.
+
+        A conversation reply also carries the candidate memories its own
+        same-turn extraction produced (FEAT-002), so ``memoryCandidates`` may
+        accompany a reply and nothing else may accompany anything.
+        """
         selected = {
             "reply": self.reply,
             "memory_candidates": self.memoryCandidates,
@@ -122,12 +138,11 @@ class TurnResult(_ContractModel):
         }
         if selected[self.resultType] is None:
             raise ValueError(f"resultType {self.resultType!r} requires its populated field")
-        populated = [
-            name for name in ("reply", "action_proposal", "handoff") if selected[name] is not None
-        ]
-        if self.memoryCandidates is not None:
-            populated.append("memory_candidates")
-        if len(populated) != 1:
+        allowed = {self.resultType}
+        if self.resultType == "reply":
+            allowed.add("memory_candidates")
+        populated = {name for name, value in selected.items() if value is not None}
+        if not populated <= allowed:
             raise ValueError("exactly one result field may be populated")
         return self
 
