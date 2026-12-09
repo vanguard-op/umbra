@@ -57,6 +57,8 @@ tags:
     description: Recipient abuse reports and their status.
   - name: Preferences
     description: The owner's digest and quiet-hours preference.
+  - name: Digests
+    description: The owner's activity digest, its items, and a failed build's retry.
   - name: Admin Auth
     description: Staff sign-in with a required second factor.
   - name: Admin Cases
@@ -174,6 +176,12 @@ paths:
     $ref: './paths/reports.yaml'
   /v1/notification-preference:
     $ref: './paths/notification-preference.yaml'
+  /v1/digests:
+    $ref: './paths/digests.yaml'
+  /v1/digests/{digestId}:
+    $ref: './paths/digests-digestId.yaml'
+  /v1/digests/retry:
+    $ref: './paths/digests-retry.yaml'
   /v1/admin/auth/challenges:
     $ref: './paths/admin-auth-challenges.yaml'
   /v1/admin/auth/sessions:

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/digest.schema.json",
+  "title": "Digest",
+  "description": "One activity summary an owner receives for the period since the previous digest.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User the digest summarises. Personal data."
+    },
+    "periodStart": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Start of the period the digest covers, set to the previous digest hour in the owner's time zone."
+    },
+    "periodEnd": {
+      "type": "string",
+      "format": "date-time",
+      "description": "End of the period the digest covers, set to this digest's hour in the owner's time zone."
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the digest was built, in UTC."
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "held",
+        "delivered",
+        "failed"
+      ],
+      "description": "Delivery state: held while the digest hour falls inside the owner's quiet window and delivery waits; delivered once the digest is readable in the app and every allowed channel has accepted it or exhausted its retries; failed when the digest could not be built."
+    },
+    "deliveredAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time the last allowed channel accepted the digest; null while held, failed, when no channel accepted it, or when the owner's channels allow none."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "periodStart",
+    "periodEnd",
+    "generatedAt",
+    "state",
+    "deliveredAt"
+  ]
+}

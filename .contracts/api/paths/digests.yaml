@@ -1,0 +1,30 @@
+get:
+  operationId: listDigests
+  summary: List the owner's digests. Derived from Digest and Screen 27.
+  description: |
+    Returns the owner's digests newest first as a cursor page. Each digest carries
+    its items and the count of each category. An item names only its category, its
+    target thread or action, and when the activity happened; the text, participant,
+    and result are read live from that target so the digest never duplicates stale
+    copy (FEAT-012, Screen 27).
+  tags: [Digests]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/Cursor'
+    - $ref: '../components/common.yaml#/parameters/Limit'
+  responses:
+    '200':
+      description: A page of digests with their items and category counts.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/DigestPage'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
