@@ -6,6 +6,7 @@ import logging
 from datetime import timedelta
 
 import httpx
+import pytest
 from conversation_helpers import (
     NOW,
     action_result,
@@ -150,13 +151,19 @@ async def test_reusing_a_key_with_a_new_payload_conflicts(
     assert second.status_code == 409
 
 
-async def test_a_paused_thread_refuses_a_send(
-    database, client: httpx.AsyncClient, auth
+@pytest.mark.parametrize("cause", ["owner", "safety", "provider"])
+async def test_a_paused_thread_still_accepts_an_owner_message(
+    database, client: httpx.AsyncClient, auth, turn_client, cause: str
 ) -> None:
+    """FEAT-004: a pause holds shadow replies, not the owners' composer."""
     dana, _jonas, thread = await _thread(database)
     async with database.session() as session:
         row = await session.get(Thread, thread.id)
         row.status = ThreadStatus.PAUSED
+        row.pause_causes = [cause]
+        if cause == "owner":
+            row.paused_by_user_id = dana.id
+            row.paused_at = NOW
         await session.commit()
     headers = await auth(dana.id)
 
@@ -166,7 +173,9 @@ async def test_a_paused_thread_refuses_a_send(
         headers={**headers, "Idempotency-Key": "paused"},
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 201
+    assert response.json()["message"]["senderType"] == "human"
+    assert turn_client.requests == []
 
 
 async def test_a_closed_thread_refuses_a_send(

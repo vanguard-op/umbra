@@ -85,6 +85,8 @@ from app.persistence.models.enums import (
     ThreadStatus,
 )
 
+_OWNER_PAUSE_CAUSE = "owner"
+
 _LOW_CONFIDENCE = 0.5
 _LOW_CONFIDENCE_FALLBACK = (
     "The shadow was not sure enough to answer, so the thread is paused and nothing "
@@ -352,6 +354,8 @@ class ConversationService:
     async def update_thread(
         self, *, user_id: str, thread_id: str, payload: UpdateThreadRequest
     ) -> ThreadModel:
+        paused = False
+        resumed = False
         async with self._database.unit_of_work() as uow:
             thread = await repository.get_thread_for_update(
                 uow.session, thread_id=thread_id, user_id=user_id
@@ -373,9 +377,94 @@ class ConversationService:
                     )
                 thread.disclosure_state = payload.disclosureState
             if payload.status is not None:
-                thread.status = payload.status
+                if payload.status != ThreadStatus.CLOSED:
+                    await self._require_owner_pause_allowed(
+                        uow.session, thread, user_id
+                    )
+                if payload.status == ThreadStatus.PAUSED:
+                    # FEAT-004: either participant may add the owner cause, and
+                    # it never replaces an existing safety or provider cause.
+                    paused = self._add_owner_pause(thread, user_id)
+                elif payload.status == ThreadStatus.ACTIVE:
+                    self._remove_owner_pause(thread, user_id)
+                    resumed = True
+                else:
+                    thread.status = payload.status
             result = _thread_model(thread)
+        if paused:
+            self._analytics.thread_paused(user_id=user_id, cause=_OWNER_PAUSE_CAUSE)
+        if resumed:
+            self._analytics.thread_resumed(user_id=user_id, cause=_OWNER_PAUSE_CAUSE)
         return result
+
+    async def _require_owner_pause_allowed(
+        self, session: AsyncSession, thread: Thread, user_id: str
+    ) -> None:
+        """Refuse an owner pause or resume the thread state cannot carry (FEAT-004).
+
+        Screen 8 offers no pause control on an owner-shadow, blocked, ended, or
+        consent-ended thread, and a closed thread is already refused above.
+        """
+        if thread.kind is ThreadKind.OWNER_SHADOW:
+            raise ProblemException(
+                status=409, detail="An owner-shadow thread cannot be paused."
+            )
+        participants = await repository.list_participants(session, thread.id)
+        other = next(
+            (
+                participant.user_id
+                for participant in participants
+                if participant.user_id != user_id
+            ),
+            None,
+        )
+        if other is None:
+            raise ProblemException(status=409, detail="This thread cannot be paused.")
+        if await self._friends.blocks_between(user_id, other):
+            raise ProblemException(
+                status=409, detail="A blocked thread cannot be paused."
+            )
+        friendship = await self._friends.find_friendship(user_id, other)
+        if not permits_contact(friendship):
+            raise ProblemException(
+                status=409, detail="Shadow contact for this thread has ended."
+            )
+
+    def _add_owner_pause(self, thread: Thread, user_id: str) -> bool:
+        """Add the owner cause, preserving any safety or provider cause (C-001 rev 14)."""
+        causes = thread_pause_causes(thread.status, list(thread.pause_causes or []))
+        added = _OWNER_PAUSE_CAUSE not in causes
+        if added:
+            causes.append(_OWNER_PAUSE_CAUSE)
+            thread.paused_by_user_id = user_id
+            thread.paused_at = self._clock()
+        elif thread.paused_by_user_id is None:
+            thread.paused_by_user_id = user_id
+        if added or thread.paused_at is None:
+            thread.paused_at = self._clock()
+        thread.pause_causes = causes
+        thread.status = ThreadStatus.PAUSED
+        return added
+
+    def _remove_owner_pause(self, thread: Thread, user_id: str) -> None:
+        """Clear only the caller's owner cause; other causes keep the thread paused."""
+        if thread.status is not ThreadStatus.PAUSED:
+            raise ProblemException(status=409, detail="This thread is not paused.")
+        causes = thread_pause_causes(thread.status, list(thread.pause_causes or []))
+        if (
+            _OWNER_PAUSE_CAUSE not in causes
+            or thread.paused_by_user_id != user_id
+        ):
+            # A safety or provider pause has no owner to resume it (FEAT-004).
+            raise ProblemException(
+                status=403,
+                detail="Only the owner who paused this thread can resume it.",
+            )
+        remaining = [cause for cause in causes if cause != _OWNER_PAUSE_CAUSE]
+        thread.pause_causes = remaining
+        thread.paused_by_user_id = None
+        thread.paused_at = None
+        thread.status = ThreadStatus.PAUSED if remaining else ThreadStatus.ACTIVE
 
     async def take_over_thread(self, *, user_id: str, thread_id: str) -> ThreadDetail:
         now = self._clock()
@@ -422,10 +511,10 @@ class ConversationService:
                 raise ProblemException(
                     status=403, detail="This thread is closed and cannot take new messages."
                 )
-            if thread.status == ThreadStatus.PAUSED:
-                raise ProblemException(
-                    status=409, detail="This thread is paused. Resume it to send a message."
-                )
+            # FEAT-004: a pause holds shadow replies, never the owners. Both
+            # participants keep writing while the thread is paused; the turn is
+            # not dispatched so no shadow reply can land in the paused thread.
+            paused = thread.status == ThreadStatus.PAUSED
             await self._require_current_contact(uow.session, thread, user_id)
             message = await repository.add_message(
                 uow.session,
@@ -459,7 +548,7 @@ class ConversationService:
             taken_over = await repository.has_takeover(uow.session, thread_id)
             result = _thread_message(message)
 
-        if not taken_over:
+        if not taken_over and not paused:
             await self._dispatch_turn(
                 thread_id,
                 triggering_message_id=result.message.id,
