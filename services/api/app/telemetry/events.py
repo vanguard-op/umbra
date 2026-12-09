@@ -96,6 +96,12 @@ ANALYTICS_EVENTS: Mapping[str, AnalyticsEventDefinition] = {
     "EVT-036": _event("thread_resumed", "FEAT-004", "cause"),
     "EVT-037": _event("friendship_revoked", "FEAT-003"),
     "EVT-038": _event("voice_updated", "FEAT-013", "scope", "tone"),
+    "EVT-039": _event("intent_received", "FEAT-004"),
+    "EVT-040": _event("thread_proposal_shown", "FEAT-004", "status"),
+    "EVT-041": _event("thread_proposal_confirmed", "FEAT-004", "status"),
+    "EVT-042": _event("thread_proposal_cancelled", "FEAT-004", "status"),
+    "EVT-043": _event("thread_spawned", "FEAT-004", "kind"),
+    "EVT-044": _event("thread_outcome_returned", "FEAT-004", "status"),
 }
 
 # The two lookup directions over the same rows; clients resolve either the id or the name.

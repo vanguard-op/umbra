@@ -1,5 +1,5 @@
 /**
- * Event taxonomy for product analytics (EVT-001 through EVT-038).
+ * Event taxonomy for product analytics (EVT-001 through EVT-044).
  *
  * `EVENT_IDS` is the single registry of event names. `EventPayloads` declares the event-specific
  * fields each name carries; the dispatcher adds the common envelope from `TelemetryContext`.
@@ -96,6 +96,12 @@ export interface EventPayloads {
   thread_resumed: { cause: PauseCause };
   friendship_revoked: Record<string, never>;
   voice_updated: { scope: VoiceScope; tone: Tone };
+  intent_received: Record<string, never>;
+  thread_proposal_shown: { status: string };
+  thread_proposal_confirmed: { status: string };
+  thread_proposal_cancelled: { status: string };
+  thread_spawned: { kind: ThreadKind };
+  thread_outcome_returned: { status: string };
 }
 
 export type EventName = keyof EventPayloads;
@@ -144,6 +150,12 @@ export const EVENT_IDS = Object.freeze({
   thread_resumed: "EVT-036",
   friendship_revoked: "EVT-037",
   voice_updated: "EVT-038",
+  intent_received: "EVT-039",
+  thread_proposal_shown: "EVT-040",
+  thread_proposal_confirmed: "EVT-041",
+  thread_proposal_cancelled: "EVT-042",
+  thread_spawned: "EVT-043",
+  thread_outcome_returned: "EVT-044",
 } as const satisfies Record<EventName, `EVT-${string}`>);
 
 export type EventId = (typeof EVENT_IDS)[EventName];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-// Taxonomy coverage for EVT-001 through EVT-038 in the analytics specification.
+// Taxonomy coverage for EVT-001 through EVT-044 in the analytics specification.
 import { createTelemetryDispatcher } from "../../src/telemetry/index.js";
 import {
   EVENT_IDS,
@@ -63,12 +63,18 @@ const samplePayloads: { [K in EventName]: EventPayloads[K] } = {
   thread_resumed: { cause: "safety" },
   friendship_revoked: {},
   voice_updated: { scope: "friendship", tone: "warm" },
+  intent_received: {},
+  thread_proposal_shown: { status: "proposed" },
+  thread_proposal_confirmed: { status: "confirmed" },
+  thread_proposal_cancelled: { status: "cancelled" },
+  thread_spawned: { kind: "shadow_shadow" },
+  thread_outcome_returned: { status: "active" },
 };
 
 describe("telemetry taxonomy", () => {
-  it("registers EVT-001 through EVT-038 exactly once and in order", () => {
+  it("registers EVT-001 through EVT-044 exactly once and in order", () => {
     expect(Object.values(EVENT_IDS)).toEqual(
-      Array.from({ length: 38 }, (_, index) => `EVT-${String(index + 1).padStart(3, "0")}`),
+      Array.from({ length: 44 }, (_, index) => `EVT-${String(index + 1).padStart(3, "0")}`),
     );
   });
 
@@ -122,6 +128,35 @@ describe("telemetry taxonomy", () => {
       ["thread_resumed", { cause: "owner", tone: "warm" }],
       ["friendship_revoked", { cause: "owner" }],
       ["voice_updated", { scope: "friendship" }],
+    ];
+
+    for (const [name, payload] of drifted) {
+      const result = dispatcher.dispatch(
+        name,
+        payload as EventPayloads[EventName],
+        context,
+      );
+      expect(result, `${name} accepted a drifted payload`).toMatchObject({
+        status: "rejected",
+        reason: "invalid_payload",
+      });
+    }
+  });
+
+  it("rejects a 039-044 payload whose keys drift from the schema", () => {
+    const dispatcher = createTelemetryDispatcher({
+      transport: { send: () => {} },
+      clock: () => new Date("2026-01-02T03:04:05.678Z"),
+      idFactory: () => "evt_1",
+      consent: true,
+    });
+    const drifted: Array<[EventName, unknown]> = [
+      ["intent_received", { status: "proposed" }],
+      ["thread_proposal_shown", {}],
+      ["thread_proposal_confirmed", { status: "confirmed", kind: "shadow_shadow" }],
+      ["thread_proposal_cancelled", { kind: "shadow_shadow" }],
+      ["thread_spawned", { status: "active" }],
+      ["thread_outcome_returned", { kind: "owner_shadow" }],
     ];
 
     for (const [name, payload] of drifted) {

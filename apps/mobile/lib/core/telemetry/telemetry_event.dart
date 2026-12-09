@@ -42,6 +42,12 @@ abstract final class TelemetryEvents {
   static const threadResumed = 'thread_resumed';
   static const friendshipRevoked = 'friendship_revoked';
   static const voiceUpdated = 'voice_updated';
+  static const intentReceived = 'intent_received';
+  static const threadProposalShown = 'thread_proposal_shown';
+  static const threadProposalConfirmed = 'thread_proposal_confirmed';
+  static const threadProposalCancelled = 'thread_proposal_cancelled';
+  static const threadSpawned = 'thread_spawned';
+  static const threadOutcomeReturned = 'thread_outcome_returned';
 
   /// The event-specific keys each event's payload carries, mirroring
   /// `packages/core/src/telemetry/schema.json` so both clients validate alike.
@@ -84,6 +90,12 @@ abstract final class TelemetryEvents {
     threadResumed: {'cause'},
     friendshipRevoked: {},
     voiceUpdated: {'scope', 'tone'},
+    intentReceived: {},
+    threadProposalShown: {'status'},
+    threadProposalConfirmed: {'status'},
+    threadProposalCancelled: {'status'},
+    threadSpawned: {'kind'},
+    threadOutcomeReturned: {'status'},
   };
 
   /// Whether the taxonomy declares [name].

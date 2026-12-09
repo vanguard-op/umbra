@@ -60,6 +60,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
   final Set<String> _seenShadowMessageIds = {};
   final Set<String> _seenHoldIds = {};
   final Set<String> _seenProposalIds = {};
+  final Map<String, String> _reportedSpawnedThreads = {};
   bool _shadowScanDone = false;
   bool _disclosureSent = false;
   bool _crisisSent = false;
@@ -488,7 +489,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     for (final card in data.proposedThreadProposals) {
       if (_seenProposalIds.add(card.proposal.id)) {
         telemetry.track(
-          _OrchestrationEvents.proposalShown,
+          TelemetryEvents.threadProposalShown,
           properties: {'status': card.proposal.status},
         );
       }
@@ -499,7 +500,38 @@ class ThreadController extends AsyncNotifier<ThreadData> {
   void _trackIntentReceived() {
     ref
         .read(telemetryClientProvider)
-        .track(_OrchestrationEvents.intentReceived);
+        .track(TelemetryEvents.intentReceived);
+  }
+
+  /// EVT-044: a spawned thread reports a reply, outcome, or approval in the
+  /// owner's conversation. A moved thread is reported once per observed state,
+  /// keyed by its status and last-message time, so re-reading the same card
+  /// emits nothing (Screen 8 Spawned thread card; Flow 12).
+  void _emitSpawnedOutcome(ThreadData data) {
+    final telemetry = ref.read(telemetryClientProvider);
+    for (final card in data.proposals) {
+      final thread = card.thread;
+      if (!card.spawned || thread == null) {
+        continue;
+      }
+      final decidedAt = card.proposal.decidedAt;
+      final moved =
+          thread.status != 'active' ||
+          (decidedAt != null && thread.lastMessageAt.isAfter(decidedAt));
+      if (!moved) {
+        continue;
+      }
+      final marker =
+          '${thread.status}|${thread.lastMessageAt.toUtc().toIso8601String()}';
+      if (_reportedSpawnedThreads[thread.id] == marker) {
+        continue;
+      }
+      _reportedSpawnedThreads[thread.id] = marker;
+      telemetry.track(
+        TelemetryEvents.threadOutcomeReturned,
+        properties: {'status': thread.status},
+      );
+    }
   }
 
   /// Re-reads the reply and the memories after the owner's statement so the
@@ -621,13 +653,13 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       ref
           .read(telemetryClientProvider)
           .track(
-            _OrchestrationEvents.proposalConfirmed,
+            TelemetryEvents.threadProposalConfirmed,
             properties: {'status': result.proposal.status},
           );
       ref
           .read(telemetryClientProvider)
           .track(
-            _OrchestrationEvents.threadSpawned,
+            TelemetryEvents.threadSpawned,
             properties: {'kind': result.thread.kind},
           );
       _notifyOrchestrationChanged();
@@ -734,7 +766,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       ref
           .read(telemetryClientProvider)
           .track(
-            _OrchestrationEvents.proposalCancelled,
+            TelemetryEvents.threadProposalCancelled,
             properties: {'status': updated.status},
           );
       _notifyOrchestrationChanged();
@@ -1306,7 +1338,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
   }
 
   /// Emits the Screen 8 events once per observed change
-  /// (`docs/Umbra/analytics.md` EVT-010–012, EVT-024, EVT-025, EVT-028).
+  /// (`docs/Umbra/analytics.md` EVT-010–012, EVT-024, EVT-025, EVT-028, EVT-044).
   void _emitFirstView(ThreadData data) {
     final telemetry = ref.read(telemetryClientProvider);
     final kind = data.thread.kind;
@@ -1349,6 +1381,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
 
     _emitHolds(data.messages);
     _emitProposalShown(data);
+    _emitSpawnedOutcome(data);
 
     if (data.thread.status == 'closed' &&
         !data.consentEnded &&
@@ -1408,19 +1441,6 @@ List<ThreadApprovalListItem> spawnedApprovalsFor(
         first.approval.expiresAt.compareTo(second.approval.expiresAt),
   );
   return matched;
-}
-
-/// The orchestration events Flow 12 declares (EVT-040..EVT-043).
-///
-/// The shared taxonomy in `lib/core/telemetry/` predates orchestration and
-/// carries no entry for these yet; naming them here keeps the screen's intent
-/// explicit for the taxonomy task that registers them.
-abstract final class _OrchestrationEvents {
-  static const intentReceived = 'intent_received';
-  static const proposalShown = 'thread_proposal_shown';
-  static const proposalConfirmed = 'thread_proposal_confirmed';
-  static const proposalCancelled = 'thread_proposal_cancelled';
-  static const threadSpawned = 'thread_spawned';
 }
 
 class _Read<T> {

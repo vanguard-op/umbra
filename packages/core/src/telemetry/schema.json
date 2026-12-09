@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://umbra.app/schemas/telemetry-event.json",
   "title": "Umbra telemetry event",
-  "description": "One product analytics event (EVT-001 through EVT-038), envelope and event-specific payload.",
+  "description": "One product analytics event (EVT-001 through EVT-044), envelope and event-specific payload.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -59,7 +59,13 @@
         "thread_paused",
         "thread_resumed",
         "friendship_revoked",
-        "voice_updated"
+        "voice_updated",
+        "intent_received",
+        "thread_proposal_shown",
+        "thread_proposal_confirmed",
+        "thread_proposal_cancelled",
+        "thread_spawned",
+        "thread_outcome_returned"
       ]
     },
     "occurred_at": { "$ref": "#/$defs/timestamp" },
@@ -299,6 +305,42 @@
       "if": { "properties": { "name": { "const": "voice_updated" } }, "required": ["name"] },
       "then": {
         "properties": { "payload": { "$ref": "#/$defs/voice_updated" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "intent_received" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/intent_received" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_proposal_shown" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_proposal_shown" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_proposal_confirmed" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_proposal_confirmed" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_proposal_cancelled" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_proposal_cancelled" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_spawned" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_spawned" } }
+      }
+    },
+    {
+      "if": { "properties": { "name": { "const": "thread_outcome_returned" } }, "required": ["name"] },
+      "then": {
+        "properties": { "payload": { "$ref": "#/$defs/thread_outcome_returned" } }
       }
     },
     {
@@ -673,6 +715,42 @@
         "scope": { "$ref": "#/$defs/voice_scope" },
         "tone": { "$ref": "#/$defs/tone" }
       }
+    },
+    "intent_received": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "thread_proposal_shown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "$ref": "#/$defs/value" } }
+    },
+    "thread_proposal_confirmed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "$ref": "#/$defs/value" } }
+    },
+    "thread_proposal_cancelled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "$ref": "#/$defs/value" } }
+    },
+    "thread_spawned": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": { "kind": { "$ref": "#/$defs/thread_kind" } }
+    },
+    "thread_outcome_returned": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": { "status": { "$ref": "#/$defs/value" } }
     }
   }
 }
