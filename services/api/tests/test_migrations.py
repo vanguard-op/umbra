@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0021_message_memory_outcome"
+HEAD_REVISION = "0022_digests"
 
 EXPECTED_TABLES = {
     "actions",
@@ -35,6 +35,8 @@ EXPECTED_TABLES = {
     "audit_events",
     "blocks",
     "connections",
+    "digest_items",
+    "digests",
     "friend_group_members",
     "friend_groups",
     "friendships",
@@ -73,6 +75,8 @@ SCHEMA_TABLES = {
     "Block": "blocks",
     "AuditEvent": "audit_events",
     "NotificationPreference": "notification_preferences",
+    "Digest": "digests",
+    "DigestItem": "digest_items",
 }
 
 

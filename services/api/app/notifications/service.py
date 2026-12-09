@@ -1,4 +1,6 @@
-"""Notification preference and invite-email rules (C-001; FEAT-003, Screen 11, Screen 18).
+"""Notification preference, digest read, and invite-email rules (C-001).
+
+Covers FEAT-003, FEAT-012, and Screens 11, 18, and 27.
 
 The service owns one transaction per preference write and delegates every
 delivery to the dispatcher. An invite is the one notification this process
@@ -8,14 +10,18 @@ notification job queue is configured, the invite is published for the
 notification worker and delivered by it; the direct dispatcher remains the
 fallback when the queue is unavailable.
 
-Digest building is FEAT-012 and is absent by design; ``digestHour`` is read and
-saved here only so the digest worker can consume it.
+The digest read is owner-scoped and assembled from the persisted Digest and
+DigestItem rows: every item names its target by identifier, so the text,
+participant, and result are read live from that thread or action. A retry accepts
+only when the caller's latest digest failed and publishes one rebuild job; it
+never builds the digest in this process (FEAT-012, Screen 27).
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from urllib.parse import quote
 from uuid import uuid4
@@ -31,17 +37,38 @@ from app.notifications.dispatch import (
     NotificationDispatcher,
     NotificationKind,
 )
-from app.notifications.jobs import NotificationJob, NotificationJobQueue
+from app.notifications.jobs import (
+    DigestRebuildJob,
+    DigestRebuildQueue,
+    NotificationJob,
+    NotificationJobQueue,
+)
+from app.notifications.models import Digest, DigestItem
+from app.notifications.pagination import decode_cursor, encode_cursor
 from app.notifications.schemas import (
+    DigestCountsModel,
+    DigestItemModel,
+    DigestModel,
+    DigestPage,
     NotificationPreferenceModel,
     PutNotificationPreferenceRequest,
 )
 from app.persistence.database import Database
+from app.persistence.models.enums import DigestItemCategory, DigestState
 from app.telemetry.jobs import JobQueueUnavailable
 
 logger = logging.getLogger("app.notifications")
 
 _INVITE_SUBJECT = "You're invited to Umbra"
+
+# FEAT-012 orders pending approvals first, oldest first, then resolved threads,
+# executed actions, and unfinished work, newest first within each category.
+_DIGEST_CATEGORY_ORDER: tuple[DigestItemCategory, ...] = (
+    DigestItemCategory.PENDING_APPROVAL,
+    DigestItemCategory.RESOLVED_THREAD,
+    DigestItemCategory.EXECUTED_ACTION,
+    DigestItemCategory.UNFINISHED,
+)
 
 
 def _invite_body(*, inviter_display_name: str, link: str) -> str:
@@ -68,8 +95,86 @@ def _invite_notification_id(invite_token: str) -> str:
     return f"invite:{digest}"
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Return a declared UTC instant even when the driver drops its offset."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _cursor_or_bad_request(cursor: str | None) -> None:
+    """Reject a cursor this module did not issue with the contract's 400."""
+    if cursor is None:
+        return
+    try:
+        decode_cursor(cursor)
+    except ValueError as exc:
+        raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+
+
+def _ordered_digest_items(items: Sequence[DigestItem]) -> list[DigestItem]:
+    """Return the items in the digest's declared display order."""
+    grouped: dict[DigestItemCategory, list[DigestItem]] = {
+        category: [] for category in _DIGEST_CATEGORY_ORDER
+    }
+    for item in items:
+        grouped[item.category].append(item)
+    ordered: list[DigestItem] = []
+    for category in _DIGEST_CATEGORY_ORDER:
+        rows = grouped[category]
+        rows.sort(
+            key=lambda item: (item.occurred_at, item.id),
+            reverse=category is not DigestItemCategory.PENDING_APPROVAL,
+        )
+        ordered.extend(rows)
+    return ordered
+
+
+def _digest_model(digest: Digest, items: Sequence[DigestItem]) -> DigestModel:
+    """Project one digest and its items into the transport view."""
+    ordered = _ordered_digest_items(items)
+    counts = {category: 0 for category in _DIGEST_CATEGORY_ORDER}
+    for item in ordered:
+        counts[item.category] += 1
+    return DigestModel(
+        id=digest.id,
+        user_id=digest.user_id,
+        period_start=_as_utc(digest.period_start),
+        period_end=_as_utc(digest.period_end),
+        generated_at=_as_utc(digest.generated_at),
+        state=digest.state,
+        delivered_at=(
+            _as_utc(digest.delivered_at) if digest.delivered_at is not None else None
+        ),
+        items=[
+            DigestItemModel(
+                id=item.id,
+                digest_id=item.digest_id,
+                category=item.category,
+                target_type=item.target_type,
+                target_id=item.target_id,
+                occurred_at=_as_utc(item.occurred_at),
+            )
+            for item in ordered
+        ],
+        counts=DigestCountsModel(
+            resolved_thread=counts[DigestItemCategory.RESOLVED_THREAD],
+            executed_action=counts[DigestItemCategory.EXECUTED_ACTION],
+            pending_approval=counts[DigestItemCategory.PENDING_APPROVAL],
+            unfinished=counts[DigestItemCategory.UNFINISHED],
+        ),
+    )
+
+
+def _next_cursor(rows: Sequence[Digest], limit: int, all_rows: Sequence[Digest]) -> str | None:
+    """Return the cursor for the next page, or None on the last page."""
+    if len(all_rows) <= limit or not rows:
+        return None
+    return encode_cursor(rows[-1].period_end, rows[-1].id)
+
+
 class NotificationService:
-    """Read and replace preferences, and send the invitation email."""
+    """Read and replace preferences, read digests, and send the invitation email."""
 
     def __init__(
         self,
@@ -78,11 +183,13 @@ class NotificationService:
         dispatcher: NotificationDispatcher,
         settings: NotificationSettings,
         jobs: NotificationJobQueue | None = None,
+        digest_jobs: DigestRebuildQueue | None = None,
     ) -> None:
         self._database = database
         self._dispatcher = dispatcher
         self._settings = settings
         self._jobs = jobs
+        self._digest_jobs = digest_jobs
 
     async def get_preference(self, *, user_id: str) -> NotificationPreferenceModel:
         """Return the owner's preference, or report that none is saved yet."""
@@ -117,6 +224,80 @@ class NotificationService:
                 preference.quiet_end = payload.quiet_end
             result = NotificationPreferenceModel.model_validate(preference)
         return result
+
+    async def list_digests(
+        self,
+        *,
+        owner_user_id: str,
+        cursor: str | None,
+        limit: int,
+    ) -> DigestPage:
+        """Return the owner's digest history, newest period first."""
+        _cursor_or_bad_request(cursor)
+        async with self._database.unit_of_work() as uow:
+            rows = await repository.list_digests(
+                uow.session,
+                owner_user_id=owner_user_id,
+                cursor=cursor,
+                limit=limit,
+            )
+            page_rows = rows[:limit]
+            next_cursor = _next_cursor(page_rows, limit, rows)
+            items = await repository.list_items(
+                uow.session, digest_ids=[digest.id for digest in page_rows]
+            )
+        items_by_digest: dict[str, list[DigestItem]] = {
+            digest.id: [] for digest in page_rows
+        }
+        for item in items:
+            items_by_digest[item.digest_id].append(item)
+        return DigestPage(
+            items=[
+                _digest_model(digest, items_by_digest[digest.id])
+                for digest in page_rows
+            ],
+            next_cursor=next_cursor,
+        )
+
+    async def get_digest(
+        self, *, owner_user_id: str, digest_id: str
+    ) -> DigestModel:
+        """Read one owned digest with its items, or answer 404."""
+        async with self._database.unit_of_work() as uow:
+            digest = await repository.get_digest(
+                uow.session, owner_user_id=owner_user_id, digest_id=digest_id
+            )
+            if digest is None:
+                raise ProblemException(status=404, detail="The digest was not found.")
+            items = await repository.list_items(uow.session, digest_ids=[digest.id])
+        return _digest_model(digest, items)
+
+    async def retry_digest(self, *, owner_user_id: str) -> None:
+        """Accept a rebuild of the owner's latest digest when it failed."""
+        async with self._database.unit_of_work() as uow:
+            latest = await repository.latest_digest(
+                uow.session, owner_user_id=owner_user_id
+            )
+            if latest is None or latest.state is not DigestState.FAILED:
+                raise ProblemException(
+                    status=409,
+                    detail="The latest digest has not failed.",
+                )
+            job = DigestRebuildJob(
+                digest_id=latest.id,
+                user_id=latest.user_id,
+                period_start=_as_utc(latest.period_start),
+                period_end=_as_utc(latest.period_end),
+            )
+            try:
+                if self._digest_jobs is None:
+                    raise JobQueueUnavailable("the digest rebuild queue is unavailable")
+                await self._digest_jobs.enqueue(job)
+            except JobQueueUnavailable as exc:
+                raise ProblemException(
+                    status=503,
+                    detail="The digest rebuild could not be queued.",
+                ) from exc
 
     async def send_invite_email(
         self,
@@ -165,7 +346,7 @@ class NotificationService:
         invite_token: str,
         link: str,
     ) -> DeliveryRecord | None:
-        """Publish the invite, or return ``None`` so the caller can send directly."""
+        """Publish the invite, or return None so the caller can send directly."""
         jobs = self._jobs
         if jobs is None:
             return None

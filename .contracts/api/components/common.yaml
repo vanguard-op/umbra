@@ -111,6 +111,13 @@ parameters:
     description: Opaque Connection identifier.
     schema:
       type: string
+  DigestId:
+    name: digestId
+    in: path
+    required: true
+    description: Opaque Digest identifier.
+    schema:
+      type: string
   ReportId:
     name: reportId
     in: path

@@ -1,0 +1,28 @@
+get:
+  operationId: getDigest
+  summary: Read one digest. Derived from Digest, DigestItem, and Screen 27.
+  description: |
+    Returns one digest the caller owns with its items and category counts. Pending
+    approvals lead the items, oldest first; resolved threads, executed actions, and
+    unfinished work follow, newest first within each category. An item names only
+    its target so the client reads the thread or action live (FEAT-012, Screen 27).
+  tags: [Digests]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/DigestId'
+  responses:
+    '200':
+      description: The digest with its items and category counts.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/DigestView'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

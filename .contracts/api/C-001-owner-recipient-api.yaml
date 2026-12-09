@@ -1,6 +1,6 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-15
-x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference]
+x-contract-status: frozen-revision-17
+x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
     settledBy: P1-02
@@ -47,6 +47,12 @@ x-contract-revisions:
   - revision: 15
     settledBy: '#440'
     summary: Project Message.memoryOutcome so a shadow reply reports what extraction did with the owner statement (proposed, nothing_extracted, or limited) and the client stops inferring it (FEAT-002, Screens 8 and 17, Flow 7).
+  - revision: 16
+    settledBy: '#427'
+    summary: Carry the Shadow voice fields and the FriendshipVoice entity so an owner can set a tone per friendship (FEAT-013, Screens 18, 9, and 8, EVT-038, NFR-041).
+  - revision: 17
+    settledBy: '#428'
+    summary: Add Digest and DigestItem with an owner-scoped read and a retry for a failed build; a digest lists its items by category and count, each item names only its target so text is read live, and history stays readable for 90 days (FEAT-012, Screen 27, EVT-031, NFR-042).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -177,6 +183,11 @@ guarantees:
   - A repeated execution idempotency key returns the first result and never charges a second time, including when the first attempt ended authenticating or failed (FEAT-006, NFR-040)
   - Undoing a purchase refunds the full bound amount to the original payment method through Stripe; when Stripe cannot refund the payment, the Action stays executed with Action.reversible false and Undo is absent (FEAT-006, Screen 16)
   - A failed Action carries one Action.failureReason, the plain-language reason the owner reads on Action Detail; it is present only while the Action is failed, the product writes it from the outcome it observed, and it never copies a provider response body, token, card datum, or payment-method detail (FEAT-006, FEAT-008, Screen 16, NFR-039)
+  - A digest lists its period's resolved threads, executed actions, waiting approvals, and unfinished work; pending approvals lead, oldest first, and resolved threads, executed actions, and unfinished work follow, newest first within each category (FEAT-012, Screen 27)
+  - A digest item carries only its category, target type and identifier, and when the reported activity happened; the text, participant, and result are read live from the thread or action, so the digest never duplicates stale copy (FEAT-012, Screen 27)
+  - Every digest read is owner-scoped; a caller never sees another owner's digest, items, or counts (FEAT-012, Screen 27)
+  - A digest that failed to build is rebuilt only on an explicit retry and sends no partial digest; a retry is refused with 409 while the caller's latest digest is not failed, and a repeated retry of the same failed digest reuses one effect key so the digest is rebuilt at most once (FEAT-012, Screen 27)
+  - A digest and its items stay readable for 90 days (NFR-042)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:
@@ -251,3 +262,6 @@ operations:
   - {method: POST, path: '/v1/reports', operationId: createReport}
   - {method: GET, path: '/v1/notification-preference', operationId: getNotificationPreference}
   - {method: PUT, path: '/v1/notification-preference', operationId: putNotificationPreference}
+  - {method: GET, path: '/v1/digests', operationId: listDigests}
+  - {method: GET, path: '/v1/digests/{digestId}', operationId: getDigest}
+  - {method: POST, path: '/v1/digests/retry', operationId: retryDigest}

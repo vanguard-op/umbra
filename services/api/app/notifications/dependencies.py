@@ -19,7 +19,10 @@ from app.gateway.redis import get_redis
 from app.notifications.clients import SmtpTransactionalEmailClient
 from app.notifications.config import NotificationSettings, get_notification_settings
 from app.notifications.dispatch import NotificationDispatcher
-from app.notifications.jobs import RedisNotificationJobQueue
+from app.notifications.jobs import (
+    RedisDigestRebuildQueue,
+    RedisNotificationJobQueue,
+)
 from app.notifications.service import NotificationService
 from app.persistence.database import Database
 from app.telemetry.jobs import RedisJobQueue
@@ -51,18 +54,32 @@ NotificationJobQueueDep = Annotated[
 ]
 
 
+def get_digest_rebuild_queue(
+    redis: Annotated[Redis, Depends(get_redis)],
+) -> RedisDigestRebuildQueue:
+    """Return the publisher for the notification worker's digest rebuild topic."""
+    return RedisDigestRebuildQueue(RedisJobQueue(redis))
+
+
+DigestRebuildQueueDep = Annotated[
+    RedisDigestRebuildQueue, Depends(get_digest_rebuild_queue)
+]
+
+
 def get_notification_service(
     database: Annotated[Database, Depends(get_database)],
     dispatcher: Annotated[NotificationDispatcher, Depends(get_notification_dispatcher)],
     settings: Annotated[NotificationSettings, Depends(get_notification_settings)],
     jobs: Annotated[RedisNotificationJobQueue, Depends(get_notification_job_queue)],
+    digest_jobs: Annotated[RedisDigestRebuildQueue, Depends(get_digest_rebuild_queue)],
 ) -> NotificationService:
-    """Build the notification service around the process database and job queue."""
+    """Build the notification service around the process database and job queues."""
     return NotificationService(
         database=database,
         dispatcher=dispatcher,
         settings=settings,
         jobs=jobs,
+        digest_jobs=digest_jobs,
     )
 
 
@@ -70,6 +87,7 @@ NotificationServiceDep = Annotated[NotificationService, Depends(get_notification
 
 
 __all__ = [
+    "DigestRebuildQueueDep",
     "NotificationJobQueueDep",
     "NotificationServiceDep",
     "get_notification_dispatcher",

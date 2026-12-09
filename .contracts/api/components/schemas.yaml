@@ -726,6 +726,70 @@ PutNotificationPreferenceRequest:
     quietEnd:
       $ref: '../../schemas/NotificationPreference.json#/properties/quietEnd'
 
+DigestView:
+  type: object
+  additionalProperties: false
+  description: One digest with the items it lists and their category counts. The digest and item properties are projected from Digest and DigestItem; items, counts, and the category count keys are transport-only envelopes.
+  required: [id, userId, periodStart, periodEnd, generatedAt, state, deliveredAt, items, counts]
+  properties:
+    id:
+      $ref: '../../schemas/Digest.json#/properties/id'
+    userId:
+      $ref: '../../schemas/Digest.json#/properties/userId'
+    periodStart:
+      $ref: '../../schemas/Digest.json#/properties/periodStart'
+    periodEnd:
+      $ref: '../../schemas/Digest.json#/properties/periodEnd'
+    generatedAt:
+      $ref: '../../schemas/Digest.json#/properties/generatedAt'
+    state:
+      $ref: '../../schemas/Digest.json#/properties/state'
+    deliveredAt:
+      $ref: '../../schemas/Digest.json#/properties/deliveredAt'
+    items:
+      type: array
+      description: Transport-only list of the digest's items in display order.
+      items:
+        $ref: '../../schemas/DigestItem.json'
+    counts:
+      $ref: '#/DigestCounts'
+
+DigestCounts:
+  type: object
+  additionalProperties: false
+  description: Transport-only count of the digest's items by category, so a client can show a category's size without counting the rows it received.
+  required: [resolvedThread, executedAction, pendingApproval, unfinished]
+  properties:
+    resolvedThread:
+      type: integer
+      minimum: 0
+      description: Items in the resolved_thread category.
+    executedAction:
+      type: integer
+      minimum: 0
+      description: Items in the executed_action category.
+    pendingApproval:
+      type: integer
+      minimum: 0
+      description: Items in the pending_approval category.
+    unfinished:
+      type: integer
+      minimum: 0
+      description: Items in the unfinished category.
+
+DigestPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/DigestView'
+    nextCursor:
+      type: [string, 'null']
+      description: Transport-only cursor for the next page, or null on the last page.
+
 AdminChallengeRequest:
   type: object
   additionalProperties: false

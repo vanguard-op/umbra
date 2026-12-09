@@ -1,0 +1,24 @@
+post:
+  operationId: retryDigest
+  summary: Rebuild the latest failed digest. Derived from Digest and Screen 27.
+  description: |
+    Accepts a rebuild of the caller's latest digest when that digest failed. The
+    digest is rebuilt asynchronously and no partial digest is sent. A caller whose
+    latest digest is not failed receives 409; a caller with no digest has no failed
+    digest and receives the same conflict.
+  tags: [Digests]
+  responses:
+    '202':
+      description: The rebuild was accepted for the caller's latest failed digest.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '409':
+      $ref: '../components/common.yaml#/responses/Conflict'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'
