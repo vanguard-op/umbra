@@ -21,7 +21,7 @@ import logging
 import math
 import re
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -32,6 +32,7 @@ from uuid import uuid4
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import (
+    JSON,
     Column,
     DateTime,
     Float,
@@ -98,6 +99,23 @@ class ThreadStatus(StrEnum):
     ACTIVE = "active"
     PAUSED = "paused"
     CLOSED = "closed"
+
+
+# The cause this worker adds while it holds a message and removes when the hold
+# is released. The owner and provider causes belong to other writers and are
+# never touched here.
+_SAFETY_CAUSE = "safety"
+
+
+def thread_pause_causes(status: str, causes: Sequence[str] | None) -> list[str]:
+    """Return the causes holding a thread (C-001 revision 14).
+
+    A thread recorded as paused before the cause list existed carries the safety
+    cause, so an old row never reads as paused with nothing holding it.
+    """
+    if causes:
+        return list(causes)
+    return [_SAFETY_CAUSE] if status == ThreadStatus.PAUSED.value else []
 
 
 class HoldCategory(StrEnum):
@@ -182,6 +200,11 @@ _THREADS = Table(
     SAFETY_METADATA,
     Column("id", String(36), primary_key=True),
     Column("status", String(16), nullable=False),
+    # Every cause holding delivery (owner, safety, provider); status derives
+    # from the list (C-001 revision 14, docs/Umbra/schema.md Thread).
+    Column("pause_causes", JSON, nullable=False, default=list),
+    Column("paused_by_user_id", String(36), ForeignKey("users.id"), nullable=True),
+    Column("paused_at", DateTime(timezone=True), nullable=True),
 )
 
 _THREAD_PARTICIPANTS = Table(
@@ -642,6 +665,11 @@ class SafetyRepository:
             update(_THREADS).where(_THREADS.c.id == thread_id).values(status=status.value)
         )
 
+    async def set_thread_pause_causes(self, thread_id: str, causes: list[str]) -> None:
+        await self._session.execute(
+            update(_THREADS).where(_THREADS.c.id == thread_id).values(pause_causes=causes)
+        )
+
     async def create_case(
         self,
         *,
@@ -905,8 +933,23 @@ class SafetyJobs:
                     reason=reason,
                 )
             await repository.set_message_status(str(message["id"]), MessageStatus.HELD)
-            if thread["status"] == ThreadStatus.ACTIVE.value:
-                await repository.set_thread_status(str(thread["id"]), ThreadStatus.PAUSED)
+            # Re-read the thread inside this transaction: an owner pause may
+            # have landed while the classifier ran, and its cause must survive.
+            current_thread = await repository.get_thread(str(thread["id"]))
+            if current_thread is None:
+                raise TerminalJobError("the queued message has no thread")
+            if current_thread["status"] != ThreadStatus.CLOSED.value:
+                causes = thread_pause_causes(
+                    str(current_thread["status"]), current_thread["pause_causes"]
+                )
+                if _SAFETY_CAUSE not in causes:
+                    causes.append(_SAFETY_CAUSE)
+                await repository.set_thread_pause_causes(
+                    str(current_thread["id"]), causes
+                )
+                await repository.set_thread_status(
+                    str(current_thread["id"]), ThreadStatus.PAUSED
+                )
             case = await repository.get_case_for_hold(hold_id)
             if case is None:
                 await repository.create_case(
@@ -938,13 +981,47 @@ class SafetyJobs:
             repository = SafetyRepository(session)
             await repository.set_hold_status(hold_id, HoldStatus.CLEARED)
             await repository.set_message_status(str(message["id"]), MessageStatus.SENT)
-            if await repository.other_held_holds(
-                str(thread["id"]), exclude_hold_id=hold_id
-            ) == 0:
-                await repository.set_thread_status(str(thread["id"]), ThreadStatus.ACTIVE)
+            await self._release_thread_safety_cause(
+                repository, str(thread["id"]), hold_id=hold_id
+            )
             await repository.close_case(
                 hold_id, status=ReportStatus.DISMISSED, closed_at=now
             )
+
+    async def _release_thread_safety_cause(
+        self,
+        repository: SafetyRepository,
+        thread_id: str,
+        *,
+        hold_id: str,
+    ) -> None:
+        """Drop the safety cause while every other pause cause survives.
+
+        The causes holding a thread are independent (C-001 revision 14): a
+        reviewer releasing a hold must not resume a thread its owner paused or a
+        provider outage paused. The owner's ``pausedByUserId`` and ``pausedAt``
+        are left untouched, and the thread resumes only when no cause and no
+        other held hold remains.
+        """
+        thread = await repository.get_thread(thread_id)
+        if thread is None:
+            raise TerminalJobError("the held message has no thread")
+        causes = [
+            cause
+            for cause in thread_pause_causes(
+                str(thread["status"]), thread["pause_causes"]
+            )
+            if cause != _SAFETY_CAUSE
+        ]
+        if await repository.other_held_holds(thread_id, exclude_hold_id=hold_id):
+            # Another safety hold still holds the thread, so its cause stays.
+            causes.append(_SAFETY_CAUSE)
+        await repository.set_thread_pause_causes(thread_id, causes)
+        if thread["status"] == ThreadStatus.CLOSED.value:
+            return
+        await repository.set_thread_status(
+            thread_id, ThreadStatus.PAUSED if causes else ThreadStatus.ACTIVE
+        )
 
     # -- safety.release ----------------------------------------------------
 
@@ -1002,10 +1079,9 @@ class SafetyJobs:
             if thread is None:
                 raise TerminalJobError("the held message has no thread")
             await repository.set_message_status(str(message["id"]), message_status)
-            if await repository.other_held_holds(
-                str(thread["id"]), exclude_hold_id=str(hold["id"])
-            ) == 0:
-                await repository.set_thread_status(str(thread["id"]), ThreadStatus.ACTIVE)
+            await self._release_thread_safety_cause(
+                repository, str(thread["id"]), hold_id=str(hold["id"])
+            )
             await repository.close_case(
                 str(hold["id"]), status=case_status, closed_at=now
             )
