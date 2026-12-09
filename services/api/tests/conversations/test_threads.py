@@ -246,6 +246,10 @@ async def test_create_owner_shadow_thread(
     assert len(detail["participants"]) == 1
     assert detail["participants"][0]["role"] == "owner"
     assert len(detail["shadows"]) == 1
+    shadow = detail["shadows"][0]
+    assert shadow["formality"] == "neutral"
+    assert shadow["replyLength"] == "balanced"
+    assert shadow["emojiUse"] == "sparing"
 
 
 async def test_shadow_thread_requires_a_friendship(

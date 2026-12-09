@@ -21,7 +21,14 @@ from app.persistence.models.memory import ShadowMemory
 from app.persistence.models.notifications import Digest, DigestItem, NotificationPreference
 from app.persistence.models.policy import PolicyRule
 from app.persistence.models.safety import Report
-from app.persistence.models.social import Block, FriendGroup, FriendGroupMember, Friendship, Invite
+from app.persistence.models.social import (
+    Block,
+    FriendGroup,
+    FriendGroupMember,
+    Friendship,
+    FriendshipVoice,
+    Invite,
+)
 
 __all__ = [
     "Action",
@@ -34,6 +41,7 @@ __all__ = [
     "FriendGroup",
     "FriendGroupMember",
     "Friendship",
+    "FriendshipVoice",
     "Invite",
     "Message",
     "MessageHold",

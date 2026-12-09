@@ -35,6 +35,24 @@ class ShadowTone(StrEnum):
     FORMAL = "formal"
 
 
+class ShadowFormality(StrEnum):
+    CASUAL = "casual"
+    NEUTRAL = "neutral"
+    FORMAL = "formal"
+
+
+class ReplyLength(StrEnum):
+    BRIEF = "brief"
+    BALANCED = "balanced"
+    DETAILED = "detailed"
+
+
+class EmojiUse(StrEnum):
+    NEVER = "never"
+    SPARING = "sparing"
+    FREQUENT = "frequent"
+
+
 class ShadowStatus(StrEnum):
     ACTIVE = "active"
     PAUSED = "paused"

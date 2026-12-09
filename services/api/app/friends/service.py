@@ -12,6 +12,8 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.actions.service import lapse_pending_approvals_for_threads
 from app.conversations.service import close_shadow_threads_for_pair
 from app.errors import ProblemException
@@ -38,11 +40,13 @@ from app.friends.schemas import (
     FriendshipListItem,
     FriendshipModel,
     FriendshipPage,
+    FriendshipVoiceModel,
     InviteContext,
     InviteLink,
     InvitePage,
     InviteSummary,
     InviteView,
+    PutFriendshipVoiceRequest,
     ResolveInviteRequest,
     UpdateFriendGroupRequest,
     UpdateFriendshipRequest,
@@ -54,6 +58,7 @@ from app.persistence.models.social import (
     FriendGroup,
     FriendGroupMember,
     Friendship,
+    FriendshipVoice,
     Invite,
 )
 
@@ -122,6 +127,20 @@ def _block_model(block: Block) -> BlockModel:
     )
 
 
+def _friendship_voice_model(voice: FriendshipVoice) -> FriendshipVoiceModel:
+    return FriendshipVoiceModel(
+        id=voice.id,
+        userId=voice.user_id,
+        friendshipId=voice.friendship_id,
+        tone=voice.tone,
+        formality=voice.formality,
+        replyLength=voice.reply_length,
+        emojiUse=voice.emoji_use,
+        createdAt=_as_utc(voice.created_at),
+        updatedAt=_as_utc(voice.updated_at),
+    )
+
+
 def _other_party(friendship: Friendship, user_id: str) -> str:
     return (
         friendship.addressee_id
@@ -141,6 +160,38 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
             decode_cursor(cursor)
         except ValueError as exc:
             raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+
+
+async def _voice_friendship(
+    session: AsyncSession, *, friendship_id: str, user_id: str
+) -> Friendship:
+    """Load the friendship a voice request targets and apply its access rules.
+
+    C-001 revision 16 distinguishes a stranger from a closed friendship: a caller
+    who is not a participant gets 403, while a blocked or revoked friendship is a
+    409 state conflict. An absent friendship stays a 404.
+    """
+    friendship = await repository.get_friendship_for_participant(
+        session, friendship_id=friendship_id, user_id=user_id
+    )
+    if friendship is None:
+        # The owner-scoped read above is the authorization boundary. A second
+        # identifier-only read only separates a stranger (403) from an absent
+        # friendship (404), as C-001 revision 16 requires.
+        if not await repository.friendship_exists(
+            session, friendship_id=friendship_id
+        ):
+            raise _not_found()
+        raise ProblemException(
+            status=403,
+            detail="Only a participant can manage the voice for this friendship.",
+        )
+    if friendship.status in (FriendshipStatus.BLOCKED, FriendshipStatus.REVOKED):
+        raise ProblemException(
+            status=409,
+            detail="The voice cannot change while this friendship is blocked or revoked.",
+        )
+    return friendship
 
 
 class FriendGraphService:
@@ -374,6 +425,74 @@ class FriendGraphService:
                 user_id=user_id, shadow_consent=payload.shadowConsent.value
             )
         return result
+
+    async def get_friendship_voice(
+        self, *, user_id: str, friendship_id: str
+    ) -> FriendshipVoiceModel:
+        """Return the caller's own override, or 404 when this friend inherits."""
+        async with self._database.unit_of_work() as uow:
+            await _voice_friendship(
+                uow.session, friendship_id=friendship_id, user_id=user_id
+            )
+            voice = await repository.get_friendship_voice(
+                uow.session, user_id=user_id, friendship_id=friendship_id
+            )
+            if voice is None:
+                raise _not_found("No voice override is set for this friendship.")
+            result = _friendship_voice_model(voice)
+        return result
+
+    async def put_friendship_voice(
+        self,
+        *,
+        user_id: str,
+        friendship_id: str,
+        payload: PutFriendshipVoiceRequest,
+    ) -> FriendshipVoiceModel:
+        """Create or replace the caller's voice override for one friend."""
+        now = datetime.now(UTC)
+        async with self._database.unit_of_work() as uow:
+            await _voice_friendship(
+                uow.session, friendship_id=friendship_id, user_id=user_id
+            )
+            voice = await repository.get_friendship_voice(
+                uow.session, user_id=user_id, friendship_id=friendship_id
+            )
+            if voice is None:
+                voice = await repository.add_friendship_voice(
+                    uow.session,
+                    user_id=user_id,
+                    friendship_id=friendship_id,
+                    tone=payload.tone,
+                    formality=payload.formality,
+                    reply_length=payload.replyLength,
+                    emoji_use=payload.emojiUse,
+                    created_at=now,
+                )
+            else:
+                voice.tone = payload.tone
+                voice.formality = payload.formality
+                voice.reply_length = payload.replyLength
+                voice.emoji_use = payload.emojiUse
+                voice.updated_at = now
+                await uow.session.flush()
+            result = _friendship_voice_model(voice)
+        self._analytics.voice_updated(user_id=user_id, tone=result.tone.value)
+        return result
+
+    async def delete_friendship_voice(
+        self, *, user_id: str, friendship_id: str
+    ) -> None:
+        """Remove the caller's override so later replies use the shadow voice."""
+        async with self._database.unit_of_work() as uow:
+            await _voice_friendship(
+                uow.session, friendship_id=friendship_id, user_id=user_id
+            )
+            voice = await repository.get_friendship_voice(
+                uow.session, user_id=user_id, friendship_id=friendship_id
+            )
+            if voice is not None:
+                await repository.delete_friendship_voice(uow.session, voice)
 
     async def revoke_friendship(self, *, user_id: str, friendship_id: str) -> None:
         async with self._database.unit_of_work() as uow:

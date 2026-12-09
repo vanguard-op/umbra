@@ -25,13 +25,16 @@ from pydantic import (
 from app.persistence.models.enums import (
     ActionClass,
     DisclosureState,
+    EmojiUse,
     MessageHoldCategory,
     MessageHoldStatus,
     MessageStatus,
     ParticipantRole,
+    ReplyLength,
     RiskLevel,
     SenderType,
     ShadowConsent,
+    ShadowFormality,
     ShadowStatus,
     ShadowTone,
     TargetService,
@@ -78,12 +81,20 @@ class UserSummary(_ResponseModel):
 
 
 class ShadowModel(_ResponseModel):
-    """The full ``Shadow`` projection ``ThreadDetail`` carries (C-001)."""
+    """The full ``Shadow`` projection ``ThreadDetail`` carries (C-001).
+
+    The voice fields let Screen 8 name the voice in use and tell a friend's
+    override from the shadow voice, so the projection matches ``Shadow`` rather
+    than a partial summary (FEAT-013, C-001 revision 16).
+    """
 
     id: str
     userId: str
     name: str
     tone: ShadowTone
+    formality: ShadowFormality
+    replyLength: ReplyLength
+    emojiUse: EmojiUse
     status: ShadowStatus
     modelVersion: str
     createdAt: datetime

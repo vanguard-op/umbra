@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0022_digests"
+HEAD_REVISION = "0023_friendship_voice"
 
 EXPECTED_TABLES = {
     "actions",
@@ -37,6 +37,7 @@ EXPECTED_TABLES = {
     "connections",
     "digest_items",
     "digests",
+    "friendship_voices",
     "friend_group_members",
     "friend_groups",
     "friendships",
@@ -61,6 +62,7 @@ SCHEMA_TABLES = {
     "Shadow": "shadows",
     "ShadowMemory": "shadow_memories",
     "Friendship": "friendships",
+    "FriendshipVoice": "friendship_voices",
     "Invite": "invites",
     "FriendGroup": "friend_groups",
     "FriendGroupMember": "friend_group_members",
@@ -549,6 +551,69 @@ def test_user_time_zone_migration_defaults_existing_accounts(tmp_path: Path) -> 
 
     assert columns["time_zone"]["nullable"] is False
     assert stored == "Etc/UTC"
+
+
+def test_shadow_voice_migration_defaults_existing_rows(tmp_path: Path) -> None:
+    """A shadow that predates C-001 revision 16 starts at the specified defaults."""
+    url = f"sqlite:///{tmp_path / 'umbra.sqlite3'}"
+    config = _alembic_config()
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "0021_message_memory_outcome")
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users ("
+                    "id, display_name, email, photo_url, locale, role,"
+                    " age_attested_at, status, created_at, time_zone"
+                    ") VALUES ("
+                    "'user-1', 'Dana Whitfield', 'dana@example.com', NULL,"
+                    " 'en-US', 'user', '2026-01-01 00:00:00', 'active',"
+                    " '2026-01-01 00:00:00', 'Etc/UTC'"
+                    ")"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO shadows ("
+                    "id, user_id, name, tone, status, model_version, created_at"
+                    ") VALUES ("
+                    "'shadow-1', 'user-1', 'Dana', 'plain', 'active',"
+                    " 'test-model', '2026-01-01 00:00:00'"
+                    ")"
+                )
+            )
+
+        command.upgrade(config, "head")
+
+        inspector = inspect(engine)
+        voice_columns = {
+            column["name"] for column in inspector.get_columns("friendship_voices")
+        }
+        with engine.connect() as connection:
+            defaults = connection.execute(
+                text(
+                    "SELECT formality, reply_length, emoji_use"
+                    " FROM shadows WHERE id = 'shadow-1'"
+                )
+            ).one()
+    finally:
+        engine.dispose()
+
+    assert voice_columns == {
+        "id",
+        "user_id",
+        "friendship_id",
+        "tone",
+        "formality",
+        "reply_length",
+        "emoji_use",
+        "created_at",
+        "updated_at",
+    }
+    assert defaults == ("neutral", "balanced", "sparing")
 
 
 def test_alembic_logging_configuration_keeps_existing_loggers(

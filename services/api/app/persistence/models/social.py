@@ -21,7 +21,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.persistence.base import Base
 from app.persistence.models._common import enum_type, new_identifier, utcnow
-from app.persistence.models.enums import FriendshipStatus, InviteStatus, ShadowConsent
+from app.persistence.models.enums import (
+    EmojiUse,
+    FriendshipStatus,
+    InviteStatus,
+    ReplyLength,
+    ShadowConsent,
+    ShadowFormality,
+    ShadowTone,
+)
 
 
 class Friendship(Base):
@@ -54,6 +62,47 @@ class Friendship(Base):
         DateTime(timezone=True), nullable=False, default=utcnow
     )
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FriendshipVoice(Base):
+    """One owner's voice override for one friendship (FEAT-013; Screen 9).
+
+    The override belongs to the owner whose shadow speaks, not to the friendship
+    as a shared setting: the other participant can never read or change this row,
+    and the unique pair keeps at most one override per owner and friendship.
+    """
+
+    __tablename__ = "friendship_voices"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "friendship_id", name="uq_friendship_voices_user_friendship"
+        ),
+        Index("ix_friendship_voices_friendship_id", "friendship_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    friendship_id: Mapped[str] = mapped_column(
+        ForeignKey("friendships.id", ondelete="CASCADE"), nullable=False
+    )
+    tone: Mapped[ShadowTone] = mapped_column(enum_type(ShadowTone, "shadow_tone"), nullable=False)
+    formality: Mapped[ShadowFormality] = mapped_column(
+        enum_type(ShadowFormality, "shadow_formality"), nullable=False
+    )
+    reply_length: Mapped[ReplyLength] = mapped_column(
+        enum_type(ReplyLength, "reply_length"), nullable=False
+    )
+    emoji_use: Mapped[EmojiUse] = mapped_column(
+        enum_type(EmojiUse, "emoji_use"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
 
 
 class Invite(Base):

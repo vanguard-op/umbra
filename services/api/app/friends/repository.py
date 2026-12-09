@@ -9,15 +9,26 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.friends.models import Block, FriendGroup, FriendGroupMember, Friendship, Invite
+from app.friends.models import (
+    Block,
+    FriendGroup,
+    FriendGroupMember,
+    Friendship,
+    FriendshipVoice,
+    Invite,
+)
 from app.friends.pagination import decode_cursor
 from app.persistence.models.enums import (
+    EmojiUse,
     FriendshipStatus,
     InviteStatus,
+    ReplyLength,
     ShadowConsent,
+    ShadowFormality,
+    ShadowTone,
 )
 
 
@@ -37,6 +48,69 @@ def _apply_cursor(
             and_(timestamp_column == timestamp, identifier_column < identifier),
         )
     )
+
+
+async def friendship_exists(
+    session: AsyncSession, *, friendship_id: str
+) -> bool:
+    """Report whether any friendship carries this identifier.
+
+    A voice request that fails the owner-scoped read distinguishes a stranger (403)
+    from an absent friendship (404) without loading another owner's row
+    (C-001 revision 16).
+    """
+    return bool(
+        await session.scalar(
+            select(exists().where(Friendship.id == friendship_id))
+        )
+    )
+
+
+async def get_friendship_voice(
+    session: AsyncSession, *, user_id: str, friendship_id: str
+) -> FriendshipVoice | None:
+    """Read the caller's own voice override for one friendship.
+
+    The owner filter is in SQL: the other participant's override is never visible.
+    """
+    return await session.scalar(
+        select(FriendshipVoice).where(
+            FriendshipVoice.user_id == user_id,
+            FriendshipVoice.friendship_id == friendship_id,
+        )
+    )
+
+
+async def add_friendship_voice(
+    session: AsyncSession,
+    *,
+    user_id: str,
+    friendship_id: str,
+    tone: ShadowTone,
+    formality: ShadowFormality,
+    reply_length: ReplyLength,
+    emoji_use: EmojiUse,
+    created_at: datetime,
+) -> FriendshipVoice:
+    voice = FriendshipVoice(
+        user_id=user_id,
+        friendship_id=friendship_id,
+        tone=tone,
+        formality=formality,
+        reply_length=reply_length,
+        emoji_use=emoji_use,
+        created_at=created_at,
+        updated_at=created_at,
+    )
+    session.add(voice)
+    await session.flush()
+    return voice
+
+
+async def delete_friendship_voice(
+    session: AsyncSession, voice: FriendshipVoice
+) -> None:
+    await session.execute(delete(FriendshipVoice).where(FriendshipVoice.id == voice.id))
 
 
 async def get_friendship_for_participant(

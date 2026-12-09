@@ -120,6 +120,8 @@ paths:
     $ref: './paths/friendships-friendshipId.yaml'
   /v1/friendships/{friendshipId}/decision:
     $ref: './paths/friendships-friendshipId-decision.yaml'
+  /v1/friendships/{friendshipId}/voice:
+    $ref: './paths/friendships-friendshipId-voice.yaml'
   /v1/invites:
     $ref: './paths/invites.yaml'
   /v1/invites/{inviteToken}:

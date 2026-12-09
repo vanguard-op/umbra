@@ -25,6 +25,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.persistence.base import Base
 from app.persistence.models._common import enum_type, new_identifier, utcnow
 from app.persistence.models.enums import (
+    EmojiUse,
+    ReplyLength,
+    ShadowFormality,
     ShadowStatus,
     ShadowTone,
     UserLocale,
@@ -120,6 +123,21 @@ class Shadow(Base):
     )
     name: Mapped[str] = mapped_column(String(40), nullable=False)
     tone: Mapped[ShadowTone] = mapped_column(enum_type(ShadowTone, "shadow_tone"), nullable=False)
+    formality: Mapped[ShadowFormality] = mapped_column(
+        enum_type(ShadowFormality, "shadow_formality"),
+        nullable=False,
+        default=ShadowFormality.NEUTRAL,
+    )
+    reply_length: Mapped[ReplyLength] = mapped_column(
+        enum_type(ReplyLength, "reply_length"),
+        nullable=False,
+        default=ReplyLength.BALANCED,
+    )
+    emoji_use: Mapped[EmojiUse] = mapped_column(
+        enum_type(EmojiUse, "emoji_use"),
+        nullable=False,
+        default=EmojiUse.SPARING,
+    )
     status: Mapped[ShadowStatus] = mapped_column(
         enum_type(ShadowStatus, "shadow_status"), nullable=False
     )

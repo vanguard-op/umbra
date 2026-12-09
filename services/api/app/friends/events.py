@@ -20,6 +20,7 @@ EVT_FRIEND_REQUEST_ACCEPTED = "EVT-007"
 EVT_SHADOW_CONSENT_GRANTED = "EVT-008"
 EVT_CONSENT_WITHDRAWN = "EVT-022"
 EVT_FRIENDSHIP_REVOKED = "EVT-037"
+EVT_VOICE_UPDATED = "EVT-038"
 
 
 class FriendAnalytics:
@@ -80,3 +81,13 @@ class FriendAnalytics:
     def friendship_revoked(self, *, user_id: str) -> None:
         """EVT-037: a friendship becomes revoked (FEAT-003, Flow 9)."""
         self._emit("friendship_revoked", EVT_FRIENDSHIP_REVOKED, user_id)
+
+    def voice_updated(self, *, user_id: str, tone: str) -> None:
+        """EVT-038: the owner saves the voice their shadow uses for a friend."""
+        self._emit(
+            "voice_updated",
+            EVT_VOICE_UPDATED,
+            user_id,
+            scope="friendship",
+            tone=tone,
+        )

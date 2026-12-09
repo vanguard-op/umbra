@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
-from app.persistence.models.enums import ShadowTone, UserRole
+from app.persistence.models.enums import (
+    EmojiUse,
+    ReplyLength,
+    ShadowFormality,
+    ShadowTone,
+    UserRole,
+)
 
 
 def _auth(harness, user) -> dict[str, str]:
@@ -22,6 +29,9 @@ def test_get_returns_the_owners_shadow(client, harness):
         "userId": user.id,
         "name": "Echo",
         "tone": "warm",
+        "formality": "neutral",
+        "replyLength": "balanced",
+        "emojiUse": "sparing",
         "status": "active",
         "modelVersion": "test-model",
         "createdAt": response.json()["createdAt"],
@@ -51,6 +61,77 @@ def test_update_sets_name_and_tone(client, harness):
     assert harness.transaction.commits == 1
 
 
+def test_creation_sets_the_specified_voice_defaults(harness):
+    user = harness.add_owner(with_shadow=False)
+
+    shadow = asyncio.run(harness.service.create_default(user.id))
+
+    assert shadow.formality is ShadowFormality.NEUTRAL
+    assert shadow.reply_length is ReplyLength.BALANCED
+    assert shadow.emoji_use is EmojiUse.SPARING
+
+
+def test_update_sets_every_voice_field(client, harness):
+    user = harness.add_owner()
+
+    response = client.patch(
+        "/v1/shadows/me",
+        headers=_auth(harness, user),
+        json={
+            "tone": "warm",
+            "formality": "casual",
+            "replyLength": "brief",
+            "emojiUse": "frequent",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["tone"] == "warm"
+    assert payload["formality"] == "casual"
+    assert payload["replyLength"] == "brief"
+    assert payload["emojiUse"] == "frequent"
+    stored = harness.shadows.rows[user.id]
+    assert stored.formality is ShadowFormality.CASUAL
+    assert stored.reply_length is ReplyLength.BRIEF
+    assert stored.emoji_use is EmojiUse.FREQUENT
+    assert harness.transaction.commits == 1
+
+
+def test_a_saved_voice_change_emits_evt_038(client, harness, caplog):
+    user = harness.add_owner()
+
+    with caplog.at_level(logging.INFO, logger="app.shadows.analytics"):
+        response = client.patch(
+            "/v1/shadows/me",
+            headers=_auth(harness, user),
+            json={"formality": "formal"},
+        )
+
+    assert response.status_code == 200
+    record = next(
+        record for record in caplog.records if getattr(record, "event", None) == "voice_updated"
+    )
+    assert record.eventId == "EVT-038"
+    assert record.scope == "shadow"
+    assert record.tone == "plain"
+    assert record.userId == user.id
+
+
+def test_a_name_change_emits_no_voice_event(client, harness, caplog):
+    user = harness.add_owner()
+
+    with caplog.at_level(logging.INFO, logger="app.shadows.analytics"):
+        response = client.patch(
+            "/v1/shadows/me", headers=_auth(harness, user), json={"name": "Echo"}
+        )
+
+    assert response.status_code == 200
+    assert not [
+        record for record in caplog.records if getattr(record, "event", None) == "voice_updated"
+    ]
+
+
 def test_update_accepts_one_field(client, harness):
     user = harness.add_owner()
 
@@ -76,6 +157,18 @@ def test_shadow_name_is_limited_to_forty_characters(client, harness, problem):
 
     response = client.patch(
         "/v1/shadows/me", headers=_auth(harness, user), json={"name": "x" * 41}
+    )
+
+    problem(response, 422)
+
+
+def test_unknown_voice_value_is_rejected(client, harness, problem):
+    user = harness.add_owner()
+
+    response = client.patch(
+        "/v1/shadows/me",
+        headers=_auth(harness, user),
+        json={"replyLength": "forever"},
     )
 
     problem(response, 422)

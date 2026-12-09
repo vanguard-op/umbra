@@ -25,7 +25,34 @@
         "warm",
         "formal"
       ],
-      "description": "Voice preset applied to replies."
+      "description": "Voice preset applied to replies; the base the three voice adjustments modify."
+    },
+    "formality": {
+      "type": "string",
+      "enum": [
+        "casual",
+        "neutral",
+        "formal"
+      ],
+      "description": "How formal a reply reads: casual uses contractions and everyday phrasing, neutral is plain professional, formal avoids contractions and slang. Defaults to neutral."
+    },
+    "replyLength": {
+      "type": "string",
+      "enum": [
+        "brief",
+        "balanced",
+        "detailed"
+      ],
+      "description": "Reply length: brief keeps a reply to one or two sentences, balanced to a short paragraph, detailed allows up to three short paragraphs. Defaults to balanced."
+    },
+    "emojiUse": {
+      "type": "string",
+      "enum": [
+        "never",
+        "sparing",
+        "frequent"
+      ],
+      "description": "Emoji use in a reply: never, sparing (at most one per reply), or frequent (up to three). Defaults to sparing."
     },
     "status": {
       "type": "string",
@@ -51,6 +78,9 @@
     "userId",
     "name",
     "tone",
+    "formality",
+    "replyLength",
+    "emojiUse",
     "status",
     "modelVersion",
     "createdAt"

@@ -1,0 +1,108 @@
+get:
+  operationId: getFriendshipVoice
+  summary: Read the caller's voice override for a friendship. Derived from FriendshipVoice, FEAT-013, and Screens 8 and 9.
+  description: Returns the override the bearer session's own shadow uses for this friend. Another participant's override is never visible; 404 when the caller has none, so the friend inherits the shadow voice.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/FriendshipId'
+  responses:
+    '200':
+      description: The caller's FriendshipVoice.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/FriendshipVoice.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller is not a participant in this friendship.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The friendship is blocked or revoked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+put:
+  operationId: putFriendshipVoice
+  summary: Create or replace the caller's voice override for a friendship. Derived from FriendshipVoice, FEAT-013, and Screen 9.
+  description: Upserts the four voice fields for the bearer session's own shadow on this friendship. The override applies to replies to this friend and never changes the shadow voice or the other participant's override.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/FriendshipId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/PutFriendshipVoiceRequest'
+  responses:
+    '200':
+      description: The saved FriendshipVoice.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/FriendshipVoice.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller is not a participant in this friendship.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The friendship is blocked or revoked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+delete:
+  operationId: deleteFriendshipVoice
+  summary: Remove the caller's voice override for a friendship. Derived from FriendshipVoice, FEAT-013, and Screen 9.
+  description: Deletes the bearer session's own override so later replies to this friend use the shadow voice. Removing an override that is not set still succeeds, so the action is idempotent.
+  tags: [Friendships]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/FriendshipId'
+  responses:
+    '204':
+      description: The override is absent.
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      description: The caller is not a participant in this friendship.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The friendship is blocked or revoked.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

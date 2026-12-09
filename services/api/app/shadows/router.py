@@ -45,9 +45,14 @@ async def update_current_shadow(
     principal: Annotated[Principal, Depends(_owner)],
     service: ShadowServiceDep,
 ) -> ShadowRead:
-    """Name the shadow or change its tone; status and model version stay server-owned."""
+    """Name the shadow or change its voice; status and model version stay server-owned."""
     shadow = await service.update_for_owner(
-        principal.userId, name=payload.name, tone=payload.tone
+        principal.userId,
+        name=payload.name,
+        tone=payload.tone,
+        formality=payload.formality,
+        reply_length=payload.reply_length,
+        emoji_use=payload.emoji_use,
     )
     return ShadowRead.model_validate(shadow)
 

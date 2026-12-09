@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/friendship-voice.schema.json",
+  "title": "FriendshipVoice",
+  "description": "One owner's voice override for one friendship, with at most one row per owner and friendship.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "userId": {
+      "type": "string",
+      "description": "References the User whose shadow the override applies to."
+    },
+    "friendshipId": {
+      "type": "string",
+      "description": "References the Friendship the override applies to."
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "plain",
+        "warm",
+        "formal"
+      ],
+      "description": "Voice preset applied to replies to this friend."
+    },
+    "formality": {
+      "type": "string",
+      "enum": [
+        "casual",
+        "neutral",
+        "formal"
+      ],
+      "description": "Formality of replies to this friend; values and meaning as Shadow.formality."
+    },
+    "replyLength": {
+      "type": "string",
+      "enum": [
+        "brief",
+        "balanced",
+        "detailed"
+      ],
+      "description": "Length of replies to this friend; values and meaning as Shadow.replyLength."
+    },
+    "emojiUse": {
+      "type": "string",
+      "enum": [
+        "never",
+        "sparing",
+        "frequent"
+      ],
+      "description": "Emoji use in replies to this friend; values and meaning as Shadow.emojiUse."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last change time in UTC."
+    }
+  },
+  "required": [
+    "id",
+    "userId",
+    "friendshipId",
+    "tone",
+    "formality",
+    "replyLength",
+    "emojiUse",
+    "createdAt",
+    "updatedAt"
+  ]
+}
