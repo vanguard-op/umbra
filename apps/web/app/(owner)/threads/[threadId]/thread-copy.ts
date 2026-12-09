@@ -29,6 +29,28 @@ export const threadCopy = {
     resumeStarted: "Thread resumed.",
     connectToChange: "Connect to change this thread.",
   },
+  profile: {
+    open: "Open shadow profile",
+    automated: "{shadow} is an automated agent. It speaks only for {owner}.",
+    automatedOwnerShadow: "{shadow} acts for {owner}. It is an automated agent.",
+    ownerLabel: "Speaks for",
+    ownerSelfLabel: "Acts for",
+    voiceSettings: "Voice settings",
+    voiceSettingsBody: "Choose the tone, formality, reply length, and emoji use of your shadow.",
+    endedNote:
+      "This friendship ended, so there is no contact to manage here. You can still report this thread.",
+    unavailableNote:
+      "This person is unavailable right now. You can still report this thread.",
+    errorNote: "The contact state for this profile did not load.",
+    errorBody: "The shadow and the person it speaks for are still shown above.",
+    shadowFallback: "{name}'s shadow",
+    close: "Close profile",
+    actionsLabel: "Profile actions",
+    report: "Report",
+    block: "Block {name}",
+    unblock: "Unblock {name}",
+    withdraw: "Withdraw consent",
+  },
   disclosure: {
     title: "Two shadows are speaking",
     body: "This conversation is between {owner}'s shadow and {friend}'s shadow. Each one speaks only for the person it represents.",
