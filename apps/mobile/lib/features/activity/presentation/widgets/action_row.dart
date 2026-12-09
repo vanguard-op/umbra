@@ -253,10 +253,12 @@ class _Meta extends StatelessWidget {
       children: [
         Icon(icon, size: sizing.iconSm, color: colors.textSecondary),
         SizedBox(width: spacing.space1),
-        Text(
-          label,
-          style: context.umbraType.caption.copyWith(
-            color: colors.textSecondary,
+        Flexible(
+          child: Text(
+            label,
+            style: context.umbraType.caption.copyWith(
+              color: colors.textSecondary,
+            ),
           ),
         ),
       ],
