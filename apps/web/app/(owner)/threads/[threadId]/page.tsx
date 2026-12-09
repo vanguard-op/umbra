@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { Alert, ButtonLink } from "../../../../components/primitives";
 import { getSessionApi } from "../../../../lib/api/server";
+import { voiceFrom } from "../../../../lib/voice/model";
 
 import { RetryButton } from "../../home/notices";
 import { pendingApprovals } from "../../home/format";
@@ -13,7 +14,7 @@ import { formatMessageTime } from "./thread-format";
 import type { MemoryProposalItem } from "./thread-memory-model";
 import { memoryRegionFor } from "./thread-memory-model";
 import { readThreadHistory } from "./thread-projection";
-import type { ThreadFriendship } from "./thread-types";
+import type { ThreadFriendship, ThreadVoice } from "./thread-types";
 
 export const metadata: Metadata = {
   title: threadCopy.header.screenTitle,
@@ -48,9 +49,10 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   if (api === null) redirect("/welcome");
 
   const now = new Date();
-  const [user, thread, messages, approvals, friendships, reports, blocks] =
+  const [user, shadow, thread, messages, approvals, friendships, reports, blocks] =
     await Promise.all([
       api.client.call("getCurrentUser"),
+      api.client.call("getCurrentShadow"),
       api.client.call("getThread", { path: { threadId } }),
       api.client.call("listMessages", { path: { threadId }, query: { limit: 100 } }),
       api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
@@ -127,6 +129,24 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       null)
     : null;
 
+  // The voice in use: the shadow voice, plus the friendship override when the owner set one.
+  // A failed voice read leaves the indicator out rather than naming a voice the record does not
+  // support (Screen 8 -> Voice indicator, FEAT-013).
+  let voice: ThreadVoice | undefined;
+  if (shadow.ok) {
+    const shadowVoice = voiceFrom(shadow.data);
+    const override =
+      friendship === null
+        ? null
+        : await api.client.call("getFriendshipVoice", {
+            path: { friendshipId: friendship.id },
+          });
+    voice = {
+      tone: shadowVoice.tone,
+      overrideTone: override !== null && override.ok ? voiceFrom(override.data).tone : null,
+    };
+  }
+
   const waiting = approvals.ok ? pendingApprovals(approvals.data.items, now) : [];
   const approval =
     waiting.find((item) => item.action.threadId === threadId) ?? null;
@@ -187,6 +207,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       approvalsError={!approvals.ok}
       friendshipError={!friendships.ok && counterpart !== undefined}
       profileError={!friendships.ok || !blocks.ok}
+      {...(voice === undefined ? {} : { voice })}
     />
   );
 }

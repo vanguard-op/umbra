@@ -302,8 +302,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Name the shadow or change its tone. Derived from Shadow and Screens 5 and 18.
-         * @description Accepts the two owner-controlled Shadow fields. Status and modelVersion are server-owned.
+         * Name the shadow or change its voice. Derived from Shadow and Screens 5 and 18.
+         * @description Accepts the owner-controlled Shadow fields: name, tone, formality, replyLength, and emojiUse. Status and modelVersion are server-owned.
          */
         patch: operations["updateCurrentShadow"];
         trace?: never;
@@ -444,6 +444,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/friendships/{friendshipId}/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's voice override for a friendship. Derived from FriendshipVoice, FEAT-013, and Screens 8 and 9.
+         * @description Returns the override the bearer session's own shadow uses for this friend. Another participant's override is never visible; 404 when the caller has none, so the friend inherits the shadow voice.
+         */
+        get: operations["getFriendshipVoice"];
+        /**
+         * Create or replace the caller's voice override for a friendship. Derived from FriendshipVoice, FEAT-013, and Screen 9.
+         * @description Upserts the four voice fields for the bearer session's own shadow on this friendship. The override applies to replies to this friend and never changes the shadow voice or the other participant's override.
+         */
+        put: operations["putFriendshipVoice"];
+        post?: never;
+        /**
+         * Remove the caller's voice override for a friendship. Derived from FriendshipVoice, FEAT-013, and Screen 9.
+         * @description Deletes the bearer session's own override so later replies to this friend use the shadow voice. Removing an override that is not set still succeeds, so the action is idempotent.
+         */
+        delete: operations["deleteFriendshipVoice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/invites": {
         parameters: {
             query?: never;
@@ -569,7 +597,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a friend group. Derived from FriendGroup and FEAT-005.
-         * @description Deletes the group and its memberships. Rules scoped to the group must be re-scoped first.
+         * @description Deletes the group, its memberships, and every group-scoped rule in one transaction. Actions those rules covered fall back to the next matching scope.
          */
         delete: operations["deleteFriendGroup"];
         options?: never;
@@ -1620,10 +1648,25 @@ export interface components {
             /** @description Display name of the shadow. */
             name: string;
             /**
-             * @description Voice preset applied to replies.
+             * @description Voice preset applied to replies; the base the three voice adjustments modify.
              * @enum {string}
              */
             tone: "plain" | "warm" | "formal";
+            /**
+             * @description How formal a reply reads: casual uses contractions and everyday phrasing, neutral is plain professional, formal avoids contractions and slang. Defaults to neutral.
+             * @enum {string}
+             */
+            formality: "casual" | "neutral" | "formal";
+            /**
+             * @description Reply length: brief keeps a reply to one or two sentences, balanced to a short paragraph, detailed allows up to three short paragraphs. Defaults to balanced.
+             * @enum {string}
+             */
+            replyLength: "brief" | "balanced" | "detailed";
+            /**
+             * @description Emoji use in a reply: never, sparing (at most one per reply), or frequent (up to three). Defaults to sparing.
+             * @enum {string}
+             */
+            emojiUse: "never" | "sparing" | "frequent";
             /**
              * @description Whether the shadow may send and act.
              * @enum {string}
@@ -1640,13 +1683,31 @@ export interface components {
         /** @description Display name of the shadow. */
         name: string;
         /**
-         * @description Voice preset applied to replies.
+         * @description Voice preset applied to replies; the base the three voice adjustments modify.
          * @enum {string}
          */
         tone: "plain" | "warm" | "formal";
+        /**
+         * @description How formal a reply reads: casual uses contractions and everyday phrasing, neutral is plain professional, formal avoids contractions and slang. Defaults to neutral.
+         * @enum {string}
+         */
+        formality: "casual" | "neutral" | "formal";
+        /**
+         * @description Reply length: brief keeps a reply to one or two sentences, balanced to a short paragraph, detailed allows up to three short paragraphs. Defaults to balanced.
+         * @enum {string}
+         */
+        replyLength: "brief" | "balanced" | "detailed";
+        /**
+         * @description Emoji use in a reply: never, sparing (at most one per reply), or frequent (up to three). Defaults to sparing.
+         * @enum {string}
+         */
+        emojiUse: "never" | "sparing" | "frequent";
         UpdateCurrentShadowRequest: {
             name?: components["schemas"]["name"];
             tone?: components["schemas"]["tone"];
+            formality?: components["schemas"]["formality"];
+            replyLength?: components["schemas"]["replyLength"];
+            emojiUse?: components["schemas"]["emojiUse"];
         };
         PreviewShadowRequest: {
             tone: components["schemas"]["tone"];
@@ -1792,6 +1853,75 @@ export interface components {
             status: components["schemas"]["Friendship_properties-status"];
             /** @description Consent scope granted on acceptance. Required when status is accepted. */
             shadowConsent?: components["schemas"]["shadowConsent"];
+        };
+        /**
+         * FriendshipVoice
+         * @description One owner's voice override for one friendship, with at most one row per owner and friendship.
+         */
+        FriendshipVoice: {
+            /** @description Stable identifier. */
+            id: string;
+            /** @description References the User whose shadow the override applies to. */
+            userId: string;
+            /** @description References the Friendship the override applies to. */
+            friendshipId: string;
+            /**
+             * @description Voice preset applied to replies to this friend.
+             * @enum {string}
+             */
+            tone: "plain" | "warm" | "formal";
+            /**
+             * @description Formality of replies to this friend; values and meaning as Shadow.formality.
+             * @enum {string}
+             */
+            formality: "casual" | "neutral" | "formal";
+            /**
+             * @description Length of replies to this friend; values and meaning as Shadow.replyLength.
+             * @enum {string}
+             */
+            replyLength: "brief" | "balanced" | "detailed";
+            /**
+             * @description Emoji use in replies to this friend; values and meaning as Shadow.emojiUse.
+             * @enum {string}
+             */
+            emojiUse: "never" | "sparing" | "frequent";
+            /**
+             * Format: date-time
+             * @description Creation time in UTC.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Last change time in UTC.
+             */
+            updatedAt: string;
+        };
+        /**
+         * @description Voice preset applied to replies to this friend.
+         * @enum {string}
+         */
+        "properties-tone": "plain" | "warm" | "formal";
+        /**
+         * @description Formality of replies to this friend; values and meaning as Shadow.formality.
+         * @enum {string}
+         */
+        "properties-formality": "casual" | "neutral" | "formal";
+        /**
+         * @description Length of replies to this friend; values and meaning as Shadow.replyLength.
+         * @enum {string}
+         */
+        "properties-replyLength": "brief" | "balanced" | "detailed";
+        /**
+         * @description Emoji use in replies to this friend; values and meaning as Shadow.emojiUse.
+         * @enum {string}
+         */
+        "properties-emojiUse": "never" | "sparing" | "frequent";
+        /** @description The four voice fields one owner's override for one friend carries; every field is required because PUT replaces the override. */
+        PutFriendshipVoiceRequest: {
+            tone: components["schemas"]["properties-tone"];
+            formality: components["schemas"]["properties-formality"];
+            replyLength: components["schemas"]["properties-replyLength"];
+            emojiUse: components["schemas"]["properties-emojiUse"];
         };
         /**
          * @description Invite lifecycle: pending until a recipient resolves it, expired at expiresAt, or revoked by the owner; a resolved invite can never resolve again.
@@ -2051,7 +2181,7 @@ export interface components {
             approvalWindowMinutes?: components["schemas"]["approvalWindowMinutes"];
         };
         /**
-         * @description Whether messages may be delivered.
+         * @description Delivery state: active when every pause cause is cleared, paused while at least one cause holds, and closed when the thread ended.
          * @enum {string}
          */
         "Thread_properties-status": "active" | "paused" | "closed";
@@ -2073,10 +2203,19 @@ export interface components {
              */
             kind: "shadow_shadow" | "owner_shadow";
             /**
-             * @description Whether messages may be delivered.
+             * @description Delivery state: active when every pause cause is cleared, paused while at least one cause holds, and closed when the thread ended.
              * @enum {string}
              */
             status: "active" | "paused" | "closed";
+            /** @description Every cause holding the thread: an owner's pause, a safety review, or an unavailable model provider. Delivery resumes only when the list is empty. A thread recorded as paused before this property existed is read as carrying the safety cause. */
+            pauseCauses: ("owner" | "safety" | "provider")[];
+            /** @description References the owner who set the pause; null unless an owner pause is in effect. */
+            pausedByUserId?: string | null;
+            /**
+             * Format: date-time
+             * @description Time the current owner pause began; null unless an owner pause is in effect.
+             */
+            pausedAt?: string | null;
             /**
              * @description Whether the agent disclosure has been shown and read.
              * @enum {string}
@@ -2120,6 +2259,11 @@ export interface components {
              * @enum {string}
              */
             status: "sent" | "delivered" | "failed" | "held" | "blocked";
+            /**
+             * @description What the shadow did with the owner statement this reply answers: proposed when at least one candidate memory is readable for confirmation, nothing_extracted when extraction ran and keeps nothing, and limited when the memory store was unavailable and the reply used the owner's profile only. Null on a message that is not a shadow reply in the owner-shadow conversation, on a reply whose turn ran no extraction, and on a reply recorded before the outcome existed.
+             * @enum {string|null}
+             */
+            memoryOutcome?: "proposed" | "nothing_extracted" | "limited" | null;
             /**
              * Format: date-time
              * @description Creation time in UTC.
@@ -4172,6 +4316,145 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getFriendshipVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque Friendship identifier. */
+                friendshipId: components["parameters"]["FriendshipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's FriendshipVoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendshipVoice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller is not a participant in this friendship. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The friendship is blocked or revoked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    putFriendshipVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque Friendship identifier. */
+                friendshipId: components["parameters"]["FriendshipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutFriendshipVoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved FriendshipVoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendshipVoice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller is not a participant in this friendship. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The friendship is blocked or revoked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteFriendshipVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque Friendship identifier. */
+                friendshipId: components["parameters"]["FriendshipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The override is absent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The caller is not a participant in this friendship. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The friendship is blocked or revoked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listInvites: {
         parameters: {
             query?: {
@@ -4470,7 +4753,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

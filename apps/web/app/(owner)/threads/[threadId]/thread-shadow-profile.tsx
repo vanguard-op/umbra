@@ -154,7 +154,7 @@ export function ShadowProfileSheet({
               {threadCopy.profile.voiceSettingsBody}
             </p>
             <Link
-              href="/settings"
+              href="/settings#voice"
               className={cx(buttonClassName("secondary"), "w-full")}
             >
               {threadCopy.profile.voiceSettings}

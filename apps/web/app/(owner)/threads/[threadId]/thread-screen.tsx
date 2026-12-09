@@ -13,6 +13,7 @@ import { ThreadMessages } from "./thread-messages";
 import { ThreadOptions } from "./thread-options";
 import { ThreadReportNotice } from "./thread-report-notice";
 import { ThreadTelemetry } from "./thread-telemetry";
+import { ThreadVoiceIndicator } from "./thread-voice";
 import { MemoryProposals } from "./thread-memory";
 import { fill, threadCopy } from "./thread-copy";
 import {
@@ -55,6 +56,7 @@ export function ThreadScreen({
   approvalsError,
   friendshipError,
   profileError = false,
+  voice,
 }: ThreadScreenCompositionProps) {
   const header = conversationHeader(thread, currentUserId);
   const profileIdentity = shadowProfileIdentity(thread, currentUserId);
@@ -194,6 +196,10 @@ export function ThreadScreen({
           <p className="text-caption text-text-secondary">{disclosureBody}</p>
         </div>
       </section>
+
+      {voice === undefined ? null : (
+        <ThreadVoiceIndicator voice={voice} friendName={friendName} />
+      )}
 
       {ended ? null : (
         <ThreadBlockNotice

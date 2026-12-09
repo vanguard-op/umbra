@@ -61,6 +61,23 @@ export const settingsCopy = {
     invalidSummary: "Check the quiet hours and try again.",
     empty: "Defaults are shown. Saving creates your notification settings.",
   },
+  voice: {
+    heading: "Shadow voice",
+    intro:
+      "How your shadow sounds when it writes for you. The preview follows every choice before you save.",
+    save: "Save voice",
+    saving: "Saving voice",
+    saved: "Voice saved. Later replies follow it, and messages already sent stay as they are.",
+    error: "Your voice could not be saved.",
+    errorBody: "Nothing changed. Your choices are still here.",
+    invalid: "Check the four choices and try again.",
+    offline: "Connect to save your voice.",
+    loadError: {
+      title: "Your shadow's voice could not load.",
+      body: "Check your connection and try again.",
+      retry: "Try again",
+    },
+  },
   controls: {
     heading: "Controls",
     policy: {

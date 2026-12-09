@@ -1,6 +1,7 @@
 import type { components } from "../../lib/api/schema";
 
 export type PolicyRule = components["schemas"]["PolicyRule"];
+export type Shadow = components["schemas"]["Shadow"];
 export type ShadowMemory = components["schemas"]["ShadowMemory"];
 export type UserView = components["schemas"]["UserView"];
 
@@ -75,6 +76,23 @@ export function userView(overrides: Partial<UserView> = {}): UserView {
     timeZone: "Europe/Berlin",
     role: "user",
     status: "active",
+    createdAt: CREATED_AT,
+    ...overrides,
+  };
+}
+
+/** A complete Shadow, including the four voice fields schema.md declares (FEAT-013). */
+export function shadowView(overrides: Partial<Shadow> = {}): Shadow {
+  return {
+    id: "shadow-1",
+    userId: "user-owner",
+    name: "Umbra",
+    tone: "plain",
+    formality: "neutral",
+    replyLength: "balanced",
+    emojiUse: "sparing",
+    status: "active",
+    modelVersion: "test-model",
     createdAt: CREATED_AT,
     ...overrides,
   };
