@@ -32,6 +32,15 @@ extension ActionStatusFilterRules on ActionStatusFilter {
 
   bool get isActive => this != ActionStatusFilter.all;
 
+  /// The Screen 15 query value that persists this filter, or null for All.
+  String? get queryValue => switch (this) {
+    ActionStatusFilter.all => null,
+    ActionStatusFilter.pending => 'pending',
+    ActionStatusFilter.executed => 'executed',
+    ActionStatusFilter.failed => 'failed',
+    ActionStatusFilter.undone => 'undone',
+  };
+
   bool matches(ActivityAction action) {
     if (this == ActionStatusFilter.all) {
       return true;
@@ -54,6 +63,28 @@ extension ActionCategoryFilterRules on ActionCategoryFilter {
 
   bool matches(ActivityAction action) =>
       value == null || action.action.category == value;
+}
+
+/// The status a Screen 15 location names; an unknown value reads as All.
+ActionStatusFilter _statusFromQuery(String? value) {
+  return switch (value) {
+    'pending' => ActionStatusFilter.pending,
+    'executed' => ActionStatusFilter.executed,
+    'failed' => ActionStatusFilter.failed,
+    'undone' => ActionStatusFilter.undone,
+    _ => ActionStatusFilter.all,
+  };
+}
+
+/// The category a Screen 15 location names; an unknown value reads as All.
+ActionCategoryFilter _categoryFromQuery(String? value) {
+  return switch (value) {
+    'messaging' => ActionCategoryFilter.messaging,
+    'scheduling' => ActionCategoryFilter.scheduling,
+    'purchase' => ActionCategoryFilter.purchase,
+    'data_share' => ActionCategoryFilter.dataShare,
+    _ => ActionCategoryFilter.all,
+  };
 }
 
 /// The date presets Screen 15 offers beside the custom range (Screen 15 Date
@@ -221,6 +252,86 @@ final class ActionDateRange {
 
   @override
   int get hashCode => Object.hash(preset, start, end);
+}
+
+/// The three Screen 15 filters as one selection (FEAT-008, Screen 15).
+///
+/// The selection is both the family key for the log read and the shape the
+/// location's query carries, so a reload, a filtered link, and a return from
+/// Action Detail restore the same filtered log.
+final class ActionFilterSelection {
+  const ActionFilterSelection({
+    required this.status,
+    required this.category,
+    required this.dateRange,
+  });
+
+  /// The unfiltered log.
+  const ActionFilterSelection.all()
+    : status = ActionStatusFilter.all,
+      category = ActionCategoryFilter.all,
+      dateRange = const ActionDateRange.allTime();
+
+  /// Reads the three filters back from a Screen 15 location's query.
+  ///
+  /// An absent or unrecognized value reads as All, so a stale or hand-edited
+  /// link never hides the log behind a filter the client cannot resolve.
+  factory ActionFilterSelection.fromQuery(
+    Map<String, String?> query, {
+    required DateTime now,
+  }) {
+    return ActionFilterSelection(
+      status: _statusFromQuery(query['status']),
+      category: _categoryFromQuery(query['category']),
+      dateRange: ActionDateRange.fromQuery(query, now: now),
+    );
+  }
+
+  final ActionStatusFilter status;
+  final ActionCategoryFilter category;
+  final ActionDateRange dateRange;
+
+  bool get isActive =>
+      status.isActive ||
+      category != ActionCategoryFilter.all ||
+      dateRange.isActive;
+
+  /// How many of the three filters narrow the log; the Filters pill shows it.
+  int get appliedCount =>
+      (status.isActive ? 1 : 0) +
+      (category != ActionCategoryFilter.all ? 1 : 0) +
+      (dateRange.isActive ? 1 : 0);
+
+  ActionFilterSelection copyWith({
+    ActionStatusFilter? status,
+    ActionCategoryFilter? category,
+    ActionDateRange? dateRange,
+  }) {
+    return ActionFilterSelection(
+      status: status ?? this.status,
+      category: category ?? this.category,
+      dateRange: dateRange ?? this.dateRange,
+    );
+  }
+
+  /// The Screen 15 query parameters that persist this selection in the
+  /// location. An unfiltered selection emits nothing.
+  Map<String, String> toQuery() => {
+    if (status.queryValue != null) 'status': status.queryValue!,
+    if (category.value != null) 'category': category.value!,
+    ...dateRange.toQuery(),
+  };
+
+  @override
+  bool operator ==(Object other) {
+    return other is ActionFilterSelection &&
+        other.status == status &&
+        other.category == category &&
+        other.dateRange == dateRange;
+  }
+
+  @override
+  int get hashCode => Object.hash(status, category, dateRange);
 }
 
 /// Applies the selected status, category, and date range to a page of actions.

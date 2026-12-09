@@ -3,209 +3,122 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/umbra_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../theme/generated/umbra_tokens.dart';
-import '../../../home/presentation/home_format.dart';
 import '../../data/activity_models.dart';
 import '../activity_format.dart';
 
-/// The quiet status, category, and date filters above the Screen 15 log.
+/// The one compact filter toolbar above the Screen 15 log (FEAT-008,
+/// Screen 15).
 ///
-/// They sit below the app bar and never take the first view from the most
-/// recent action. The selected pill uses the single dusk tint; every other pill
-/// stays on the paper. Each row is a labelled group for screen readers. The
-/// date row is last so the most recent action keeps the highest position the
-/// three filter rows allow.
+/// A Filters pill names how many filters apply, followed by a removable chip
+/// for each applied status, category, and date range, and Clear when any filter
+/// is set. The pills scroll sideways inside a single row so a long filter set
+/// never wraps, clips, or pushes the most recent action out of the first view.
 class ActionLogFilters extends StatelessWidget {
   const ActionLogFilters({
     super.key,
-    required this.status,
-    required this.category,
-    required this.dateRange,
+    required this.filters,
     required this.now,
-    required this.onStatus,
-    required this.onCategory,
-    required this.onDateRange,
-    required this.onCustomRange,
+    required this.onOpen,
+    required this.onChanged,
   });
 
-  final ActionStatusFilter status;
-  final ActionCategoryFilter category;
-  final ActionDateRange dateRange;
+  final ActionFilterSelection filters;
   final DateTime now;
-  final ValueChanged<ActionStatusFilter> onStatus;
-  final ValueChanged<ActionCategoryFilter> onCategory;
-  final ValueChanged<ActionDateRange> onDateRange;
-  final VoidCallback onCustomRange;
+  final VoidCallback onOpen;
+  final ValueChanged<ActionFilterSelection> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final spacing = context.umbraSpace;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _FilterGroup(
-          label: l10n.activityFilterStatusLabel,
-          children: [
-            for (final value in ActionStatusFilter.values)
-              _FilterPill(
-                label: _statusLabel(l10n, value),
-                selected: status == value,
-                onTap: () => onStatus(value),
-              ),
-          ],
-        ),
-        SizedBox(height: spacing.space3),
-        _FilterGroup(
-          label: l10n.activityFilterCategoryLabel,
-          children: [
-            for (final value in ActionCategoryFilter.values)
-              _FilterPill(
-                label: _categoryLabel(l10n, value),
-                selected: category == value,
-                onTap: () => onCategory(value),
-              ),
-          ],
-        ),
-        SizedBox(height: spacing.space3),
-        _FilterGroup(
-          label: l10n.activityFilterDateLabel,
-          // The five date ranges stay on screen instead of scrolling out of
-          // reach: the custom range is the only path to a start and end date,
-          // so it must not hide at the row's edge.
-          wrap: true,
-          children: [
-            _FilterPill(
-              label: l10n.activityFilterDateAll,
-              selected: dateRange.preset == ActionDatePreset.allTime,
-              onTap: () => onDateRange(const ActionDateRange.allTime()),
-            ),
-            _FilterPill(
-              label: l10n.activityFilterDateToday,
-              selected: dateRange.preset == ActionDatePreset.today,
-              onTap: () => onDateRange(ActionDateRange.today(now)),
-            ),
-            _FilterPill(
-              label: l10n.activityFilterDateLast7,
-              selected: dateRange.preset == ActionDatePreset.last7Days,
-              onTap: () => onDateRange(ActionDateRange.last7Days(now)),
-            ),
-            _FilterPill(
-              label: l10n.activityFilterDateLast30,
-              selected: dateRange.preset == ActionDatePreset.last30Days,
-              onTap: () => onDateRange(ActionDateRange.last30Days(now)),
-            ),
-            _FilterPill(
-              label: dateRange.preset == ActionDatePreset.custom
-                  ? actionDateRangeLabel(l10n, dateRange)
-                  : l10n.activityFilterDateCustom,
-              selected: dateRange.preset == ActionDatePreset.custom,
-              onTap: onCustomRange,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  String _statusLabel(AppLocalizations l10n, ActionStatusFilter value) {
-    return switch (value) {
-      ActionStatusFilter.all => l10n.activityFilterAll,
-      ActionStatusFilter.pending => l10n.activityStatusPending,
-      ActionStatusFilter.executed => l10n.activityStatusExecuted,
-      ActionStatusFilter.failed => l10n.activityStatusFailed,
-      ActionStatusFilter.undone => l10n.activityStatusUndone,
-    };
-  }
-
-  String _categoryLabel(AppLocalizations l10n, ActionCategoryFilter value) {
-    final contractValue = value.value;
-    return contractValue == null
-        ? l10n.activityFilterAll
-        : actionCategoryLabel(l10n, contractValue);
-  }
-}
-
-class _FilterGroup extends StatelessWidget {
-  const _FilterGroup({
-    required this.label,
-    required this.children,
-    this.wrap = false,
-  });
-
-  final String label;
-  final List<Widget> children;
-
-  /// Whether the values flow onto as many lines as they need instead of
-  /// scrolling sideways. The status and category rows scroll because a long
-  /// vocabulary would otherwise push the list too far down; the date row wraps
-  /// because every range has to stay reachable.
-  final bool wrap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.umbraColors;
-    final spacing = context.umbraSpace;
-    final type = context.umbraType;
-
-    return Semantics(
-      container: true,
-      label: label,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: type.caption.copyWith(color: colors.textSecondary),
+    final chips = <Widget>[
+      if (filters.status.isActive)
+        _AppliedFilterChip(
+          key: const ValueKey('activity-filter-chip-status'),
+          label: actionStatusFilterLabel(l10n, filters.status),
+          removeLabel: l10n.activityFilterRemove(
+            actionStatusFilterLabel(l10n, filters.status),
           ),
-          SizedBox(height: spacing.space1),
-          if (wrap)
-            Wrap(
-              spacing: spacing.space2,
-              runSpacing: spacing.space2,
-              children: children,
-            )
-          else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var index = 0; index < children.length; index++) ...[
-                    if (index > 0) SizedBox(width: spacing.space2),
-                    children[index],
-                  ],
-                ],
-              ),
+          onRemove: () =>
+              onChanged(filters.copyWith(status: ActionStatusFilter.all)),
+        ),
+      if (filters.category != ActionCategoryFilter.all)
+        _AppliedFilterChip(
+          key: const ValueKey('activity-filter-chip-category'),
+          label: actionCategoryFilterLabel(l10n, filters.category),
+          removeLabel: l10n.activityFilterRemove(
+            actionCategoryFilterLabel(l10n, filters.category),
+          ),
+          onRemove: () =>
+              onChanged(filters.copyWith(category: ActionCategoryFilter.all)),
+        ),
+      if (filters.dateRange.isActive)
+        _AppliedFilterChip(
+          key: const ValueKey('activity-filter-chip-date'),
+          label: actionDateRangeLabel(l10n, filters.dateRange),
+          removeLabel: l10n.activityFilterRemove(
+            actionDateRangeLabel(l10n, filters.dateRange),
+          ),
+          onRemove: () => onChanged(
+            filters.copyWith(dateRange: const ActionDateRange.allTime()),
+          ),
+        ),
+    ];
+
+    // One row that scrolls sideways: at the largest text scale the Filters
+    // pill itself is wider than the device, so the pill and the chips share
+    // the same scrollable track instead of clipping or wrapping.
+    return SingleChildScrollView(
+      key: const ValueKey('activity-filter-toolbar'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _FiltersPill(
+            key: const ValueKey('activity-filter-open'),
+            count: filters.appliedCount,
+            onTap: onOpen,
+          ),
+          if (chips.isNotEmpty || filters.isActive)
+            SizedBox(width: spacing.space2),
+          for (var index = 0; index < chips.length; index++) ...[
+            if (index > 0) SizedBox(width: spacing.space2),
+            chips[index],
+          ],
+          if (filters.isActive) ...[
+            if (chips.isNotEmpty) SizedBox(width: spacing.space2),
+            _ClearAction(
+              key: const ValueKey('activity-filter-clear'),
+              onTap: () => onChanged(const ActionFilterSelection.all()),
             ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+class _FiltersPill extends StatelessWidget {
+  const _FiltersPill({super.key, required this.count, required this.onTap});
 
-  final String label;
-  final bool selected;
+  final int count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
     final sizing = context.umbraSize;
     final type = context.umbraType;
     final radius = BorderRadius.circular(UmbraRadii.full);
+    final active = count > 0;
 
     return Semantics(
       button: true,
-      selected: selected,
-      label: label,
+      label: active
+          ? l10n.activityFiltersPillCount(count)
+          : l10n.activityFiltersPill,
       child: ExcludeSemantics(
         child: Material(
           type: MaterialType.transparency,
@@ -217,25 +130,143 @@ class _FilterPill extends StatelessWidget {
               constraints: BoxConstraints(minHeight: sizing.buttonHeight),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: selected ? colors.dusk100 : colors.surface,
+                  color: active ? colors.dusk100 : colors.surface,
                   borderRadius: radius,
                   border: Border.all(
-                    color: selected ? colors.dusk300 : colors.border,
+                    color: active ? colors.dusk300 : colors.border,
                   ),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: spacing.space3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.tune,
+                        size: sizing.iconSm,
+                        color: active ? colors.dusk700 : colors.textSecondary,
+                      ),
+                      SizedBox(width: spacing.space2),
+                      Text(
+                        active
+                            ? l10n.activityFiltersPillCount(count)
+                            : l10n.activityFiltersPill,
+                        style: type.label.copyWith(
+                          color: active ? colors.dusk700 : colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppliedFilterChip extends StatelessWidget {
+  const _AppliedFilterChip({
+    super.key,
+    required this.label,
+    required this.removeLabel,
+    required this.onRemove,
+  });
+
+  final String label;
+  final String removeLabel;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+    final radius = BorderRadius.circular(UmbraRadii.full);
+
+    return Semantics(
+      button: true,
+      label: removeLabel,
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onRemove,
+            borderRadius: radius,
+            focusColor: colors.dusk100,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: radius,
+                  border: Border.all(color: colors.border),
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: spacing.space3,
-                    vertical: spacing.space2,
+                    vertical: spacing.space1,
                   ),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      label,
-                      style: type.label.copyWith(
-                        color: selected ? colors.dusk700 : colors.textSecondary,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: type.label.copyWith(color: colors.textSecondary),
                       ),
-                    ),
+                      SizedBox(width: spacing.space2),
+                      Icon(
+                        Icons.close,
+                        size: sizing.iconSm,
+                        color: colors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClearAction extends StatelessWidget {
+  const _ClearAction({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    return Semantics(
+      button: true,
+      label: l10n.activityFiltersClear,
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(UmbraRadii.full),
+            focusColor: colors.dusk100,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: sizing.buttonHeight),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: spacing.space3),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    l10n.activityFiltersClear,
+                    style: type.label.copyWith(color: colors.dusk700),
                   ),
                 ),
               ),

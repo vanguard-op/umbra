@@ -91,9 +91,13 @@ void main() {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
     await pumpActionLog(tester, api: api);
 
-    await tester.ensureVisible(find.text(l10n.activityStatusFailed));
+    await tester.tap(find.byKey(const ValueKey('activity-filter-open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.activityStatusFailed));
+    await tester.tap(
+      find.byKey(const ValueKey('activity-filter-status-failed')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('activity-filter-apply')));
     await tester.pumpAndSettle();
 
     expect(api.lastStatuses, containsAll(['failed', 'cancelled']));
