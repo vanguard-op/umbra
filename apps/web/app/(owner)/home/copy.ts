@@ -119,7 +119,10 @@ export const homeCopy = {
 
 export const conversationsCopy = {
   title: "Conversations",
-  subtitle: "Every conversation your shadow is part of, in one place.",
+  subtitle: "One conversation with your shadow, and every thread it opens with a friend.",
+  talkTo: (name: string) => `Talk to ${name}`,
+  withFriends: "With friends",
+  withFriendsEmpty: "No friend thread yet. Ask {shadow} to arrange one.",
   searchLabel: "Search conversations",
   searchPlaceholder: "Search by friend or message",
   searchClear: "Clear search",
@@ -130,16 +133,32 @@ export const conversationsCopy = {
     closed: "Closed",
   },
   count: (count: number) =>
-    count === 1 ? "One conversation" : `${count} conversations`,
+    count === 1 ? "One conversation with a friend" : `${count} conversations with friends`,
+  shadowRow: {
+    label: "Your shadow",
+    quiet: "All quiet",
+    quietDetail: "Nothing is waiting on you.",
+    waiting: "Waiting on you",
+    waitingReply: (name: string) => `A reply from ${name} is waiting on you.`,
+    waitingApproval: (name: string) => `An approval for ${name} is waiting on you.`,
+    proposal: "Proposal",
+    proposalDetail: (name: string) =>
+      `A conversation with ${name} is waiting for your decision.`,
+    error: "Your shadow could not load.",
+    retry: "Try again",
+    open: (name: string, state: string, detail: string) =>
+      `Open your conversation with ${name}. ${state}. ${detail}`,
+    start: (name: string) => `Start your conversation with ${name}`,
+  },
   empty: {
-    title: "No conversations yet.",
-    body: "Your shadow will open one when a friend connects.",
-    action: "Find friends",
+    title: "Nothing here yet.",
+    body: "Talk to {shadow} and say what you want to arrange. It can answer here or open a conversation with a friend.",
+    action: (name: string) => `Talk to ${name}`,
     illustrationAlt: "Two blank message cards with an empty gap between them",
   },
   noMatch: {
     title: "No conversation matches.",
-    body: "Try a different search or filter.",
+    body: "Try a different search or filter. Your shadow can still arrange a plan with a friend.",
     action: "Clear filters",
   },
   errors: {
@@ -156,6 +175,7 @@ export const conversationsCopy = {
   rows: {
     fallbackName: "A friend",
     ownShadow: "Your shadow",
+    spawned: (name: string) => `Opened by ${name}`,
     noMessage: "No messages yet.",
     unknownTime: "No activity yet",
     open: (name: string, action: string) =>

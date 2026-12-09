@@ -9,8 +9,11 @@ vi.mock("next/cache", () => cache);
 vi.mock("../../lib/auth/session", () => authSession);
 
 import {
+  cancelThreadProposal,
   decideThreadApproval,
+  saveThreadProposalDraft,
   sendThreadMessage,
+  sendThreadProposal,
   setThreadPaused,
   submitThreadReport,
   takeOverThread,
@@ -284,6 +287,93 @@ describe("thread actions", () => {
 
     expect(result).toEqual({ ok: true, data: thread });
     expect(call).toHaveBeenCalledWith("takeOverThread", { path: { threadId: "t1" } });
+  });
+
+  it("sends a proposal and revalidates the hub, the list, and the opened thread", async () => {
+    const sent = {
+      proposal: { id: "p1", status: "confirmed", threadId: "t9" },
+      thread: { id: "t9", kind: "shadow_shadow", status: "active" },
+      message: MESSAGE,
+    };
+    const call = vi.fn().mockResolvedValue({ ok: true, data: sent });
+    signedIn(call);
+
+    const result = await sendThreadProposal({ threadId: "t1", proposalId: "p1" });
+
+    expect(result).toEqual({ ok: true, data: sent });
+    expect(call).toHaveBeenCalledWith("sendThreadProposal", {
+      path: { threadProposalId: "p1" },
+    });
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/threads/t1");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/threads");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/threads/t9");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/home");
+  });
+
+  it("keeps a refused proposal proposed and returns its typed conflict", async () => {
+    const call = vi.fn().mockResolvedValue({
+      ok: false,
+      failure: { code: "conflict", status: 409 },
+    });
+    signedIn(call);
+
+    const result = await sendThreadProposal({ threadId: "t1", proposalId: "p1" });
+
+    expect(result).toEqual({ ok: false, failure: { code: "conflict", status: 409 } });
+    expect(cache.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("saves an edited draft with the trimmed body and the 4,000 character ceiling", async () => {
+    const updated = { id: "p1", status: "proposed", draftBody: "Dinner on Friday?" };
+    const call = vi.fn().mockResolvedValue({ ok: true, data: updated });
+    signedIn(call);
+
+    const result = await saveThreadProposalDraft({
+      threadId: "t1",
+      proposalId: "p1",
+      draftBody: "  Dinner on Friday?  ",
+    });
+
+    expect(result).toEqual({ ok: true, data: updated });
+    expect(call).toHaveBeenCalledWith("updateThreadProposal", {
+      path: { threadProposalId: "p1" },
+      body: { draftBody: "Dinner on Friday?" },
+    });
+
+    const tooLong = await saveThreadProposalDraft({
+      threadId: "t1",
+      proposalId: "p1",
+      draftBody: "a".repeat(4001),
+    });
+    expect(tooLong).toEqual({ ok: false, failure: { code: "validation", status: 422 } });
+  });
+
+  it("cancels a proposal without opening a thread", async () => {
+    const cancelled = { id: "p1", status: "cancelled" };
+    const call = vi.fn().mockResolvedValue({ ok: true, data: cancelled });
+    signedIn(call);
+
+    const result = await cancelThreadProposal({ threadId: "t1", proposalId: "p1" });
+
+    expect(result).toEqual({ ok: true, data: cancelled });
+    expect(call).toHaveBeenCalledWith("cancelThreadProposal", {
+      path: { threadProposalId: "p1" },
+    });
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/threads");
+  });
+
+  it("refuses a proposal action without a proposal identifier", async () => {
+    const call = vi.fn();
+    signedIn(call);
+
+    expect(await sendThreadProposal({ threadId: "t1", proposalId: "" })).toEqual({
+      ok: false,
+      failure: { code: "validation", status: 422 },
+    });
+    expect(
+      await cancelThreadProposal({ threadId: "t1", proposalId: "" }),
+    ).toEqual({ ok: false, failure: { code: "validation", status: 422 } });
+    expect(call).not.toHaveBeenCalled();
   });
 
   it("refuses a write without a usable session", async () => {

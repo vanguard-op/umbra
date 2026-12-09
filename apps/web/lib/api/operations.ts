@@ -70,6 +70,18 @@ export const OPERATIONS = {
   takeOverThread: { method: "POST", path: "/v1/threads/{threadId}/takeover" },
   listMessages: { method: "GET", path: "/v1/threads/{threadId}/messages" },
   createMessage: { method: "POST", path: "/v1/threads/{threadId}/messages" },
+  updateThreadProposal: {
+    method: "PATCH",
+    path: "/v1/thread-proposals/{threadProposalId}",
+  },
+  sendThreadProposal: {
+    method: "POST",
+    path: "/v1/thread-proposals/{threadProposalId}/send",
+  },
+  cancelThreadProposal: {
+    method: "POST",
+    path: "/v1/thread-proposals/{threadProposalId}/cancel",
+  },
   listActions: { method: "GET", path: "/v1/actions" },
   getAction: { method: "GET", path: "/v1/actions/{actionId}" },
   executeAction: { method: "POST", path: "/v1/actions/{actionId}/execution" },

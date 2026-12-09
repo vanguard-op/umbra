@@ -58,6 +58,7 @@ import type {
   MemoryThreadNotice,
 } from "../../app/(owner)/threads/[threadId]/thread-memory-model";
 import type { Message } from "../../app/(owner)/threads/[threadId]/thread-types";
+import type { ProposalView } from "../../app/(owner)/threads/[threadId]/thread-proposals-model";
 
 type ApprovalListItem = components["schemas"]["ApprovalListItem"];
 
@@ -229,6 +230,8 @@ function renderScreen(options: {
   friendshipStatus?: "accepted" | "revoked";
   proposals?: readonly MemoryProposalItem[];
   memoryNotice?: MemoryThreadNotice;
+  threadProposals?: readonly ProposalView[];
+  focusIntent?: boolean;
 }) {
   return render(
     <ThreadScreen
@@ -255,6 +258,8 @@ function renderScreen(options: {
       initialNow={options.initialNow ?? AT}
       proposals={options.proposals ?? []}
       memoryNotice={options.memoryNotice ?? null}
+      threadProposals={options.threadProposals ?? []}
+      focusIntent={options.focusIntent ?? false}
       messagesError={false}
       approvalsError={false}
       friendshipError={false}
@@ -535,8 +540,46 @@ describe("ThreadScreen owner-shadow state (Screen 8 → Owner shadow; Flow 7)", 
     expect(
       screen.getByText(/Umbra speaks for you in this conversation/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Write as yourself" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "What do you want to arrange?" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Send intent" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the proposal card Aster waits on inside the conversation", () => {
+    renderScreen({
+      ownerShadow: true,
+      messages: [statement, reply],
+      threadProposals: [
+        {
+          id: "proposal-1",
+          recipientName: "Jonas Meyer",
+          consent: "persistent",
+          draftBody: "Dana would like dinner this week.",
+          policyBlocked: false,
+          policyReason: null,
+          createdAt: "2026-12-05T10:00:00.000Z",
+          confirmed: false,
+          cancelled: false,
+          spawned: null,
+        },
+      ],
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "A conversation with Jonas Meyer" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("focuses the intent composer when the route opened from the shadow row", () => {
+    renderScreen({ ownerShadow: true, focusIntent: true });
+
+    expect(
+      screen.getByRole("textbox", { name: "What do you want to arrange?" }),
+    ).toHaveFocus();
   });
 
   it("hides report, block, consent, takeover, pause, and resume controls", () => {

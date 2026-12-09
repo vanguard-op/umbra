@@ -19,11 +19,27 @@ export interface ThreadComposerProps {
   readonly threadId: string;
   /** Present when the thread accepts no new messages; the reason is shown beside the control. */
   readonly readOnlyReason: string | null;
+  /**
+   * The owner-shadow conversation collects an intent and names it that way (Screen 8 → Intent
+   * composer); a friend thread keeps the direct-message composer.
+   */
+  readonly mode?: "message" | "intent";
+  /** The shadow's name, used by the intent prompt. */
+  readonly shadowName?: string;
+  /** Moves focus into the field when the route opened from the shadow row or the + action. */
+  readonly focusOnMount?: boolean;
 }
 
-export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps) {
+export function ThreadComposer({
+  threadId,
+  readOnlyReason,
+  mode = "message",
+  shadowName = threadCopy.header.yourShadow,
+  focusOnMount = false,
+}: ThreadComposerProps) {
   const router = useRouter();
   const online = useOnline();
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState("");
   const [queued, setQueued] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,8 +49,16 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
   const sendingRef = useRef(false);
   const [, startTransition] = useTransition();
 
+  const copy = mode === "intent" ? threadCopy.intent : threadCopy.composer;
+  const placeholder =
+    mode === "intent" ? copy.placeholder.replace("{shadow}", shadowName) : copy.placeholder;
   const readOnly = readOnlyReason !== null;
   const disabled = readOnly || busy;
+
+  useEffect(() => {
+    if (!focusOnMount || readOnly) return;
+    fieldRef.current?.focus();
+  }, [focusOnMount, readOnly]);
 
   function refresh() {
     startTransition(() => {
@@ -60,19 +84,19 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
         setError(failureMessage(result.failure));
         return;
       }
-      setStatus(threadCopy.composer.sent);
+      setStatus(copy.sent);
       refresh();
     })();
-  }, [online, queued, readOnly, threadId]);
+  }, [online, queued, readOnly, threadId, copy.sent]);
 
   async function submit() {
     const text = body.trim();
     if (text.length === 0) {
-      setFieldError(threadCopy.composer.empty);
+      setFieldError(copy.empty);
       return;
     }
     if (text.length > 4000) {
-      setFieldError(threadCopy.composer.tooLong);
+      setFieldError(copy.tooLong);
       return;
     }
     setFieldError(null);
@@ -81,7 +105,7 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
     if (!online) {
       setQueued(text);
       setBody("");
-      setStatus(threadCopy.composer.queued);
+      setStatus(copy.queued);
       return;
     }
 
@@ -97,14 +121,14 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
       return;
     }
     setBody("");
-    setStatus(threadCopy.composer.sent);
+    setStatus(copy.sent);
     refresh();
   }
 
   return (
     <section aria-labelledby="thread-composer-heading" className="flex flex-col gap-3">
       <h2 id="thread-composer-heading" className="sr-only">
-        {threadCopy.composer.label}
+        {copy.label}
       </h2>
 
       {readOnly ? (
@@ -113,7 +137,7 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
 
       {!online && !readOnly ? (
         <Alert tone="warning" title={threadCopy.offline.title}>
-          {threadCopy.composer.offlineNote}
+          {copy.offlineNote}
         </Alert>
       ) : null}
 
@@ -126,18 +150,19 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
       >
         <Field
           id="thread-message"
-          label={threadCopy.composer.label}
+          label={copy.label}
           {...(fieldError === null ? {} : { error: fieldError })}
         >
           {(control) => (
             <TextArea
               {...control}
+              ref={fieldRef}
               value={body}
               onChange={(event) => {
                 setBody(event.target.value);
                 setFieldError(null);
               }}
-              placeholder={threadCopy.composer.placeholder}
+              placeholder={placeholder}
               disabled={disabled}
               maxLength={4000}
               rows={3}
@@ -151,7 +176,7 @@ export function ThreadComposer({ threadId, readOnlyReason }: ThreadComposerProps
             isPending={busy}
             disabled={disabled}
           >
-            {online ? threadCopy.composer.send : threadCopy.composer.queue}
+            {online ? copy.send : copy.queue}
           </Button>
           {queued === null ? null : (
             <Button

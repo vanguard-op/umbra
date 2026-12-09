@@ -48,13 +48,13 @@ export async function openOwnerShadowThread(): Promise<ShadowStartState> {
   });
   if (listed.ok) {
     const existing = newestOwnerShadow(listed.data.items);
-    if (existing !== undefined) redirect(`/threads/${existing.thread.id}`);
+    if (existing !== undefined) redirect(`/threads/${existing.thread.id}?focus=intent`);
   }
 
   const created = await api.client.call("createThread", {
     body: { kind: "owner_shadow" },
   });
-  if (created.ok) redirect(`/threads/${created.data.thread.id}`);
+  if (created.ok) redirect(`/threads/${created.data.thread.id}?focus=intent`);
 
   if (created.failure.code === "unauthenticated") redirect("/welcome");
 
@@ -65,7 +65,7 @@ export async function openOwnerShadowThread(): Promise<ShadowStartState> {
     });
     if (retry.ok) {
       const existing = newestOwnerShadow(retry.data.items);
-      if (existing !== undefined) redirect(`/threads/${existing.thread.id}`);
+      if (existing !== undefined) redirect(`/threads/${existing.thread.id}?focus=intent`);
     }
   }
 

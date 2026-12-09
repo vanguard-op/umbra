@@ -34,6 +34,7 @@ import {
 } from "../../app/(owner)/home/home-view";
 import type { ShadowCardView } from "../../app/(owner)/home/shadow-card";
 import { ConversationsView } from "../../app/(owner)/home/conversations-view";
+import type { ShadowRowView } from "../../app/(owner)/home/shadow-row";
 import { threadRowFor } from "../../app/(owner)/home/format";
 import { threadItem } from "./fixtures";
 import type {
@@ -70,6 +71,35 @@ const shadowCard: ShadowCardView = {
 
 const startShadow = async () => ({ status: "idle" as const, message: "" });
 
+const shadowRow: ShadowRowView = {
+  shadowName: "Umbra",
+  href: "/threads/thread-shadow?focus=intent",
+  state: "quiet",
+  stateLabel: "All quiet",
+  detail: "Nothing is waiting on you.",
+  timeLabel: "2 hours ago",
+  timeIso: "2026-12-05T10:00:00.000Z",
+  error: false,
+};
+
+const talkToShadow = async () => ({ status: "idle" as const, message: "" });
+
+/** The pinned shadow row travels with every Conversations render (Screen 7). */
+function Conversations(props: {
+  readonly rows: readonly ThreadRowData[];
+  readonly loadError?: boolean;
+  readonly shadow?: ShadowRowView;
+}) {
+  return (
+    <ConversationsView
+      rows={props.rows}
+      shadow={props.shadow ?? shadowRow}
+      onTalkToShadow={talkToShadow}
+      loadError={props.loadError ?? false}
+    />
+  );
+}
+
 const decision: HomeDecisionView = {
   threadId: "thread-1",
   description: "Book the corner table for four on Saturday.",
@@ -96,6 +126,7 @@ function row(id: string, options: Partial<ThreadRowData> = {}): ThreadRowData {
     statusTone: options.statusTone ?? (waiting ? "accent" : null),
     waiting,
     decision: options.decision ?? null,
+    spawnedLabel: options.spawnedLabel ?? null,
     ariaLabel: options.ariaLabel ?? `Open conversation with ${name}. ${statusLabel}.`,
   };
 }
@@ -319,7 +350,7 @@ describe("ConversationsView (Screen 7)", () => {
   ];
 
   it("lists open threads by default and filters to the waiting row", () => {
-    render(<ConversationsView rows={rows} loadError={false} />);
+    render(<Conversations rows={rows} loadError={false} />);
 
     expect(screen.getByText("Ravi Menon")).toBeInTheDocument();
     expect(screen.getByText("Mira Chen")).toBeInTheDocument();
@@ -331,7 +362,7 @@ describe("ConversationsView (Screen 7)", () => {
   });
 
   it("searches by friend or message and offers a clear action when nothing matches", () => {
-    render(<ConversationsView rows={rows} loadError={false} />);
+    render(<Conversations rows={rows} loadError={false} />);
 
     const search = screen.getByLabelText("Search conversations");
     fireEvent.change(search, { target: { value: "Saturday" } });
@@ -353,7 +384,7 @@ describe("ConversationsView (Screen 7)", () => {
       "me",
       { ended: true },
     );
-    render(<ConversationsView rows={[ended]} loadError={false} />);
+    render(<Conversations rows={[ended]} loadError={false} />);
 
     // A former thread is not an active one.
     expect(screen.queryByText("Sam Ortiz")).not.toBeInTheDocument();
@@ -364,25 +395,62 @@ describe("ConversationsView (Screen 7)", () => {
     expect(link).toHaveTextContent(/Closed/);
   });
 
-  it("shows the declared empty thread illustration and friends action", () => {
-    render(<ConversationsView rows={[]} loadError={false} />);
+  it("shows the declared empty thread illustration and the talk-to-shadow action", () => {
+    render(
+      <Conversations
+        rows={[]}
+        shadow={{ ...shadowRow, href: null }}
+      />,
+    );
 
     expect(
       screen.getByRole("img", {
         name: "Two blank message cards with an empty gap between them",
       }),
     ).toHaveAttribute("src", "/empty-thread.svg");
-    expect(screen.getByRole("link", { name: "Find friends" })).toHaveAttribute(
-      "href",
-      "/friends",
-    );
+    expect(
+      screen.getByRole("button", { name: "Talk to Umbra" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Find friends" })).toBeNull();
+  });
+
+  it("pins the shadow row above a With friends section and opens it at the intent composer", () => {
+    render(<Conversations rows={rows} />);
+
+    expect(
+      screen.getByRole("heading", { name: "With friends" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Open your conversation with Umbra/ }),
+    ).toHaveAttribute("href", "/threads/thread-shadow?focus=intent");
+    expect(screen.getByText("All quiet")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is waiting on you.")).toBeInTheDocument();
+  });
+
+  it("offers the + action as the second way into the shadow conversation", () => {
+    render(<Conversations rows={rows} />);
+
+    expect(
+      screen.getByRole("link", { name: "Talk to Umbra" }),
+    ).toHaveAttribute("href", "/threads/thread-shadow?focus=intent");
+  });
+
+  it("offers Talk to Umbra under With friends when no friend thread exists", () => {
+    render(<Conversations rows={[]} />);
+
+    expect(
+      screen.getByText(/Ask Umbra to arrange one/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: "Talk to Umbra" }).length,
+    ).toBeGreaterThan(0);
   });
 });
 
 describe("Thread row pending decision (Screen 7)", () => {
   it("leads a waiting row with the purchase decision, then the latest message", () => {
     render(
-      <ConversationsView
+      <Conversations
         rows={[
           row("waiting", {
             name: "Ravi Menon",
@@ -400,12 +468,12 @@ describe("Thread row pending decision (Screen 7)", () => {
       /Book the corner table for four on Saturday\..*Purchase.*\$12\.00.*Expires in 22 hours.*Saturday at ten works for both of us\./,
     );
     expect(screen.getByText("Waiting on you")).toBeInTheDocument();
-    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+    expect(screen.getAllByText("2 hours ago").length).toBeGreaterThan(0);
   });
 
   it("shows a scheduling decision with its expiry and no cost when the action has none", () => {
     render(
-      <ConversationsView
+      <Conversations
         rows={[
           row("scheduling", {
             name: "Mira Chen",
@@ -431,13 +499,13 @@ describe("Thread row pending decision (Screen 7)", () => {
   });
 
   it("falls back to the latest message and time when no approval is pending", () => {
-    render(<ConversationsView rows={[row("lapsed")]} loadError={false} />);
+    render(<Conversations rows={[row("lapsed")]} loadError={false} />);
 
     expect(screen.queryByText("Waiting on you")).not.toBeInTheDocument();
     expect(
       screen.getByText("Saturday at ten works for both of us."),
     ).toBeInTheDocument();
-    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+    expect(screen.getAllByText("2 hours ago").length).toBeGreaterThan(0);
   });
 
   it("truncates a long decision without breaking the row link or its timestamp", () => {
@@ -445,7 +513,7 @@ describe("Thread row pending decision (Screen 7)", () => {
       "Book the corner table for four on Saturday and ask them to hold the quiet table by the window until everyone arrives.";
 
     render(
-      <ConversationsView
+      <Conversations
         rows={[
           row("waiting", {
             name: "Ravi Menon",
@@ -462,7 +530,7 @@ describe("Thread row pending decision (Screen 7)", () => {
       "href",
       "/threads/waiting",
     );
-    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+    expect(screen.getAllByText("2 hours ago").length).toBeGreaterThan(0);
     expect(screen.getByText("Expires in 22 hours")).toBeInTheDocument();
   });
 });

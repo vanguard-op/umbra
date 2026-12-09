@@ -15,6 +15,11 @@ import { ThreadReportNotice } from "./thread-report-notice";
 import { ThreadTelemetry } from "./thread-telemetry";
 import { ThreadVoiceIndicator } from "./thread-voice";
 import { MemoryProposals } from "./thread-memory";
+import { ThreadProposals } from "./thread-proposals";
+import type {
+  ProposalView,
+  SpawnedApprovalView,
+} from "./thread-proposals-model";
 import { fill, threadCopy } from "./thread-copy";
 import {
   conversationHeader,
@@ -30,6 +35,14 @@ export interface ThreadScreenCompositionProps extends ThreadScreenProps {
   readonly friendshipError: boolean;
   /** The friendship or block read failed, so the shadow profile cannot offer a contact action. */
   readonly profileError?: boolean;
+  /** The owner's thread proposals and spawned threads (Screen 8 → Owner shadow, FEAT-004). */
+  readonly threadProposals?: readonly ProposalView[];
+  /** The approvals raised by spawned threads, surfaced in the owner's conversation. */
+  readonly spawnedApprovals?: readonly SpawnedApprovalView[];
+  /** The approvals read failed, so the spawned approval card retries in place. */
+  readonly proposalsError?: boolean;
+  /** The route named the intent composer, so it takes focus on mount. */
+  readonly focusIntent?: boolean;
 }
 
 /**
@@ -57,6 +70,10 @@ export function ThreadScreen({
   friendshipError,
   profileError = false,
   voice,
+  threadProposals = [],
+  spawnedApprovals = [],
+  proposalsError = false,
+  focusIntent = false,
 }: ThreadScreenCompositionProps) {
   const header = conversationHeader(thread, currentUserId);
   const profileIdentity = shadowProfileIdentity(thread, currentUserId);
@@ -136,8 +153,35 @@ export function ThreadScreen({
     />
   );
 
+  // The proposal and the spawned thread it opens belong to the owner's shadow conversation; a
+  // friend thread renders neither (Screen 8 → Owner shadow).
+  const threadProposalRegion =
+    isOwnerShadow && threadProposals.length > 0
+      ? (
+          <ThreadProposals
+            threadId={thread.thread.id}
+            items={threadProposals}
+            approvals={spawnedApprovals}
+            approvalsError={proposalsError}
+            shadowName={shadowName}
+            locale={locale}
+            timeZone={timeZone}
+            initialNow={initialNow}
+          />
+        )
+      : null;
+
+  const firstProposed = threadProposals.find(
+    (item) => !item.confirmed && !item.cancelled,
+  );
+  const proposedCardId =
+    isOwnerShadow && firstProposed !== undefined
+      ? `thread-proposal-${firstProposed.id}`
+      : null;
+
   const timelineFooter = (
     <>
+      {threadProposalRegion}
       {memoryNoticeRegion}
       {proposalRegion}
       {approvalRegion}
@@ -147,7 +191,10 @@ export function ThreadScreen({
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <ThreadTelemetry kind={thread.thread.kind} />
-      <ThreadLatest enabled={!messagesError && messages.length > 0} />
+      <ThreadLatest
+        enabled={(!messagesError && messages.length > 0) || threadProposals.length > 0}
+        {...(proposedCardId === null ? {} : { anchorId: proposedCardId })}
+      />
 
       <ThreadHeader
         threadId={thread.thread.id}
@@ -277,6 +324,8 @@ export function ThreadScreen({
           locale={locale}
           timeZone={timeZone}
           footer={timelineFooter}
+          isOwnerShadow={isOwnerShadow}
+          shadowName={shadowName}
         />
       )}
 
@@ -289,7 +338,13 @@ export function ThreadScreen({
       ) : null}
 
       {locked ? null : (
-        <ThreadComposer threadId={thread.thread.id} readOnlyReason={readOnlyReason} />
+        <ThreadComposer
+          threadId={thread.thread.id}
+          readOnlyReason={readOnlyReason}
+          mode={isOwnerShadow ? "intent" : "message"}
+          shadowName={shadowName}
+          focusOnMount={isOwnerShadow && focusIntent}
+        />
       )}
     </article>
   );

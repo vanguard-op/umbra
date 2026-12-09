@@ -34,6 +34,10 @@ export interface ThreadMessagesProps {
   readonly timeZone: string;
   /** The decision card that follows the exchange, inside the same timeline. */
   readonly footer?: ReactNode;
+  /** The owner-shadow conversation prompts for an intent instead of a first message. */
+  readonly isOwnerShadow?: boolean;
+  /** The shadow's name, used by the owner-shadow empty prompt. */
+  readonly shadowName?: string;
 }
 
 function senderKey(message: Message): string {
@@ -132,6 +136,8 @@ export function ThreadMessages({
   locale,
   timeZone,
   footer,
+  isOwnerShadow = false,
+  shadowName = threadCopy.header.yourShadow,
 }: ThreadMessagesProps) {
   const ordered = chronological(messages);
   const lastMessage = ordered[ordered.length - 1];
@@ -147,10 +153,14 @@ export function ThreadMessages({
       >
         <Icon name="conversations" size="lg" className="text-text-secondary" />
         <h2 id="thread-empty-heading" className="text-heading-2 text-text-primary">
-          {threadCopy.messages.emptyTitle}
+          {isOwnerShadow
+            ? threadCopy.messages.ownerShadowEmptyTitle
+            : threadCopy.messages.emptyTitle}
         </h2>
         <p className="max-w-prose text-body text-text-secondary">
-          {threadCopy.messages.emptyBody}
+          {isOwnerShadow
+            ? threadCopy.messages.ownerShadowEmptyBody.replace("{shadow}", shadowName)
+            : threadCopy.messages.emptyBody}
         </p>
         {footer === undefined ? null : (
           <div className="w-full text-left">{footer}</div>

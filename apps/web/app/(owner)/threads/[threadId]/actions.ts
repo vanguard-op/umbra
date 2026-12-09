@@ -33,6 +33,8 @@ import type {
   ShadowMemory,
   Thread,
   ThreadDetail,
+  ThreadProposal,
+  ThreadProposalSendResult,
   ThreadStatus,
   UserReportCategory,
 } from "./thread-types";
@@ -143,6 +145,80 @@ export async function sendThreadMessage(
     }),
   );
   if (result.ok) revalidateThread(input.threadId);
+  return result;
+}
+
+const PROPOSAL_MAX_LENGTH = 4000;
+
+/** The proposal actions change the hub, Conversations, and Home as well as this thread (FEAT-004). */
+function revalidateProposal(threadId: string): void {
+  revalidateThread(threadId);
+  revalidatePath("/threads");
+  revalidatePath("/home");
+}
+
+/**
+ * Sends a thread proposal (C-001 `sendThreadProposal`, Screen 8 → Thread proposal card, Send;
+ * Flow 12 step 6). The gateway re-checks consent, blocks, and policy; a refused send leaves the
+ * proposal proposed and returns its typed conflict.
+ */
+export async function sendThreadProposal(input: {
+  threadId: string;
+  proposalId: string;
+}): Promise<ActionResult<ThreadProposalSendResult>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.proposalId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("sendThreadProposal", {
+      path: { threadProposalId: input.proposalId },
+    }),
+  );
+  if (!result.ok) return result;
+
+  revalidateProposal(input.threadId);
+  revalidatePath(`/threads/${result.data.thread.id}`);
+  return result;
+}
+
+/**
+ * Edits a proposal's draft before it is sent (C-001 `updateThreadProposal`, Screen 8 → Proposal
+ * draft editor). A decided proposal is refused with 409 and the card reports it.
+ */
+export async function saveThreadProposalDraft(input: {
+  threadId: string;
+  proposalId: string;
+  draftBody: string;
+}): Promise<ActionResult<ThreadProposal>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.proposalId)) return invalid();
+  const draftBody = typeof input.draftBody === "string" ? input.draftBody.trim() : "";
+  if (draftBody.length === 0 || draftBody.length > PROPOSAL_MAX_LENGTH) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("updateThreadProposal", {
+      path: { threadProposalId: input.proposalId },
+      body: { draftBody },
+    }),
+  );
+  if (result.ok) revalidateProposal(input.threadId);
+  return result;
+}
+
+/**
+ * Cancels a proposal without opening a thread (C-001 `cancelThreadProposal`, Screen 8 → Cancel
+ * proposal, Flow 12 alternate path C).
+ */
+export async function cancelThreadProposal(input: {
+  threadId: string;
+  proposalId: string;
+}): Promise<ActionResult<ThreadProposal>> {
+  if (!validThreadId(input.threadId) || !validThreadId(input.proposalId)) return invalid();
+
+  const result = await callWithSession((client) =>
+    client.call("cancelThreadProposal", {
+      path: { threadProposalId: input.proposalId },
+    }),
+  );
+  if (result.ok) revalidateProposal(input.threadId);
   return result;
 }
 
