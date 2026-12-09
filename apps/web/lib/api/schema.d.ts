@@ -1061,6 +1061,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/digests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the owner's digests. Derived from Digest and Screen 27.
+         * @description Returns the owner's digests newest first as a cursor page. Each digest carries
+         *     its items and the count of each category. An item names only its category, its
+         *     target thread or action, and when the activity happened; the text, participant,
+         *     and result are read live from that target so the digest never duplicates stale
+         *     copy (FEAT-012, Screen 27).
+         */
+        get: operations["listDigests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/digests/{digestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one digest. Derived from Digest, DigestItem, and Screen 27.
+         * @description Returns one digest the caller owns with its items and category counts. Pending
+         *     approvals lead the items, oldest first; resolved threads, executed actions, and
+         *     unfinished work follow, newest first within each category. An item names only
+         *     its target so the client reads the thread or action live (FEAT-012, Screen 27).
+         */
+        get: operations["getDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/digests/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild the latest failed digest. Derived from Digest and Screen 27.
+         * @description Accepts a rebuild of the caller's latest digest when that digest failed. The
+         *     digest is rebuilt asynchronously and no partial digest is sent. A caller whose
+         *     latest digest is not failed receives 409; a caller with no digest has no failed
+         *     digest and receives the same conflict.
+         */
+        post: operations["retryDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/auth/challenges": {
         parameters: {
             query?: never;
@@ -2688,6 +2758,89 @@ export interface components {
             quietStart?: components["schemas"]["properties-quietStart"];
             quietEnd?: components["schemas"]["properties-quietEnd"];
         };
+        /** @description References the User the digest summarises. Personal data. */
+        "Digest_properties-userId": string;
+        /**
+         * Format: date-time
+         * @description Start of the period the digest covers, set to the previous digest hour in the owner's time zone.
+         */
+        periodStart: string;
+        /**
+         * Format: date-time
+         * @description End of the period the digest covers, set to this digest's hour in the owner's time zone.
+         */
+        periodEnd: string;
+        /**
+         * Format: date-time
+         * @description Time the digest was built, in UTC.
+         */
+        generatedAt: string;
+        /**
+         * @description Delivery state: held while the digest hour falls inside the owner's quiet window and delivery waits; delivered once the digest is readable in the app and every allowed channel has accepted it or exhausted its retries; failed when the digest could not be built.
+         * @enum {string}
+         */
+        state: "held" | "delivered" | "failed";
+        /**
+         * Format: date-time
+         * @description Time the last allowed channel accepted the digest; null while held, failed, when no channel accepted it, or when the owner's channels allow none.
+         */
+        deliveredAt: string | null;
+        /**
+         * DigestItem
+         * @description One thread, action, or waiting approval a digest lists.
+         */
+        DigestItem: {
+            /** @description Stable identifier. */
+            id: string;
+            /** @description References the Digest that lists the item. */
+            digestId: string;
+            /**
+             * @description What the item reports: a thread resolved in the period, an action executed in it, an approval still waiting, or work the shadow did not finish. Unfinished covers a failed action and a thread a pause still holds.
+             * @enum {string}
+             */
+            category: "resolved_thread" | "executed_action" | "pending_approval" | "unfinished";
+            /**
+             * @description Entity class the item opens.
+             * @enum {string}
+             */
+            targetType: "thread" | "action";
+            /** @description Identifier of the thread or action the item opens. Personal data. */
+            targetId: string;
+            /**
+             * Format: date-time
+             * @description Time the reported activity happened; for a pending approval, the time the approval was requested.
+             */
+            occurredAt: string;
+        };
+        /** @description Transport-only count of the digest's items by category, so a client can show a category's size without counting the rows it received. */
+        DigestCounts: {
+            /** @description Items in the resolved_thread category. */
+            resolvedThread: number;
+            /** @description Items in the executed_action category. */
+            executedAction: number;
+            /** @description Items in the pending_approval category. */
+            pendingApproval: number;
+            /** @description Items in the unfinished category. */
+            unfinished: number;
+        };
+        /** @description One digest with the items it lists and their category counts. The digest and item properties are projected from Digest and DigestItem; items, counts, and the category count keys are transport-only envelopes. */
+        DigestView: {
+            id: components["schemas"]["id"];
+            userId: components["schemas"]["Digest_properties-userId"];
+            periodStart: components["schemas"]["periodStart"];
+            periodEnd: components["schemas"]["periodEnd"];
+            generatedAt: components["schemas"]["generatedAt"];
+            state: components["schemas"]["state"];
+            deliveredAt: components["schemas"]["deliveredAt"];
+            /** @description Transport-only list of the digest's items in display order. */
+            items: components["schemas"]["DigestItem"][];
+            counts: components["schemas"]["DigestCounts"];
+        };
+        DigestPage: {
+            items: components["schemas"]["DigestView"][];
+            /** @description Transport-only cursor for the next page, or null on the last page. */
+            nextCursor: string | null;
+        };
         AdminChallengeRequest: {
             email: components["schemas"]["email"];
         };
@@ -3017,6 +3170,8 @@ export interface components {
         ApprovalId: string;
         /** @description Opaque Connection identifier. */
         ConnectionId: string;
+        /** @description Opaque Digest identifier. */
+        DigestId: string;
         /** @description Opaque Report identifier; the admin console calls it a case identifier. */
         ReportId: string;
         /** @description Opaque MessageHold identifier. */
@@ -5511,6 +5666,88 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    listDigests: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor returned as nextCursor by the previous page. Transport-only paging control. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Maximum number of items to return. Transport-only paging control; a page never exceeds 100 items. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of digests with their items and category counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque Digest identifier. */
+                digestId: components["parameters"]["DigestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest with its items and category counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retryDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rebuild was accepted for the caller's latest failed digest. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     createAdminAuthChallenge: {
