@@ -1,6 +1,14 @@
 import type { components } from "../../lib/api/schema";
+import type { PauseCause } from "../../lib/threads/pause";
 
-export type ThreadListItem = components["schemas"]["ThreadListItem"];
+/** The list item with the C-001 revision 14 pause fields the generated client is missing. */
+export type ThreadListItem = Omit<components["schemas"]["ThreadListItem"], "thread"> & {
+  thread: components["schemas"]["Thread"] & {
+    pauseCauses?: readonly PauseCause[];
+    pausedByUserId?: string | null;
+    pausedAt?: string | null;
+  };
+};
 export type ApprovalListItem = components["schemas"]["ApprovalListItem"];
 export type UserView = components["schemas"]["UserView"];
 
@@ -15,6 +23,9 @@ export interface ThreadFixtureOptions {
   waitingForOwner?: boolean;
   pendingDecision?: ThreadListItem["pendingDecision"];
   body?: string;
+  pauseCauses?: readonly PauseCause[];
+  pausedByUserId?: string | null;
+  pausedAt?: string | null;
 }
 
 export interface PendingDecisionOptions {
@@ -58,6 +69,11 @@ export function threadItem(
       id,
       kind: options.kind ?? "shadow_shadow",
       status: options.status ?? "active",
+      pauseCauses:
+        options.pauseCauses ??
+        (options.status === "paused" ? ["safety"] : []),
+      pausedByUserId: options.pausedByUserId ?? null,
+      pausedAt: options.pausedAt ?? null,
       disclosureState: "labeled",
       createdAt: CREATED_AT,
       lastMessageAt,

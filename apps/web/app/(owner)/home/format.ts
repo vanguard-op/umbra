@@ -5,6 +5,7 @@
  * session has no time-zone field yet, and `Intl.RelativeTimeFormat` reads the same in every zone.
  */
 import type { components } from "../../../lib/api/schema";
+import { pauseCausesFor, type PauseCause } from "../../../lib/threads/pause";
 
 import { memoryKindLabel } from "../settings/format";
 
@@ -12,7 +13,17 @@ import { conversationsCopy, homeCopy } from "./copy";
 import type { ShadowCardView } from "./shadow-card";
 import type { ThreadRowData, ThreadRowDecision } from "./thread-row";
 
-type ThreadListItem = components["schemas"]["ThreadListItem"];
+/**
+ * The generated client predates C-001 revision 14, so the list item's thread carries the three
+ * pause properties locally (see thread-types.ts). They are the only shape change the row reads.
+ */
+type ThreadListItem = Omit<components["schemas"]["ThreadListItem"], "thread"> & {
+  thread: components["schemas"]["Thread"] & {
+    pauseCauses?: readonly PauseCause[];
+    pausedByUserId?: string | null;
+    pausedAt?: string | null;
+  };
+};
 type ShadowMemory = components["schemas"]["ShadowMemory"];
 type PendingDecision = components["schemas"]["PendingDecision"];
 type ActionRecord = components["schemas"]["Action"];
@@ -318,8 +329,37 @@ export function approvalCategoryLabel(
   return homeCopy.categories[category];
 }
 
+/**
+ * A paused row names every cause holding it (Screen 7 → Thread row, Paused). An owner pause names
+ * the pausing owner, so the viewer reads "Paused by you" for their own pause and the friend's name
+ * for the other owner's; a safety or provider cause reads as itself.
+ */
+function pausedLabel(
+  thread: ThreadListItem["thread"],
+  counterpartName: string,
+  viewerId: string | undefined,
+): string {
+  const labels = pauseCausesFor(thread).map((cause) => {
+    if (cause === "owner") {
+      const pausedByViewer =
+        viewerId !== undefined && thread.pausedByUserId === viewerId;
+      return pausedByViewer
+        ? conversationsCopy.rows.status.pausedByYou
+        : conversationsCopy.rows.status.pausedBy(counterpartName);
+    }
+    return cause === "safety"
+      ? conversationsCopy.rows.status.pausedForSafety
+      : conversationsCopy.rows.status.pausedByProvider;
+  });
+  return labels.length === 0
+    ? conversationsCopy.rows.status.paused
+    : labels.join(conversationsCopy.rows.status.pauseCauseSeparator);
+}
+
 function threadStatus(
-  status: ThreadListItem["thread"]["status"],
+  thread: ThreadListItem["thread"],
+  counterpartName: string,
+  viewerId: string | undefined,
   waiting: boolean,
 ): {
   label: string;
@@ -328,10 +368,13 @@ function threadStatus(
   if (waiting) {
     return { label: conversationsCopy.rows.status.waiting, tone: "accent" };
   }
-  if (status === "paused") {
-    return { label: conversationsCopy.rows.status.paused, tone: "warning" };
+  if (thread.status === "paused") {
+    return {
+      label: pausedLabel(thread, counterpartName, viewerId),
+      tone: "warning",
+    };
   }
-  if (status === "closed") {
+  if (thread.status === "closed") {
     return { label: conversationsCopy.rows.status.closed, tone: "neutral" };
   }
   return { label: conversationsCopy.rows.status.active, tone: null };
@@ -384,13 +427,14 @@ export function threadRowFor(
   item: ThreadListItem,
   now: Date,
   locale: string,
+  viewerId?: string,
 ): ThreadRowData {
   const ownerShadow = item.thread.kind === "owner_shadow";
   const name =
     item.counterpart?.displayName ??
     (ownerShadow ? conversationsCopy.rows.ownShadow : conversationsCopy.rows.fallbackName);
   const decision = pendingDecisionFor(item.pendingDecision, now, locale);
-  const status = threadStatus(item.thread.status, decision !== null);
+  const status = threadStatus(item.thread, name, viewerId, decision !== null);
   const preview = item.lastMessage?.message.body ?? conversationsCopy.rows.noMessage;
   const timeLabel = formatRelative(
     item.thread.lastMessageAt,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Alert, Icon } from "../../../../components/primitives";
+import { pauseCausesFor } from "../../../../lib/threads/pause";
 
 import { OfflineNotice, RetryButton } from "../../home/notices";
 import { ThreadApproval } from "./thread-approval";
@@ -13,8 +14,12 @@ import { ThreadOptions } from "./thread-options";
 import { ThreadReportNotice } from "./thread-report-notice";
 import { ThreadTelemetry } from "./thread-telemetry";
 import { MemoryProposals } from "./thread-memory";
-import { threadCopy } from "./thread-copy";
-import { conversationHeader } from "./thread-format";
+import { fill, threadCopy } from "./thread-copy";
+import {
+  conversationHeader,
+  displayNameForUser,
+  formatDateTime,
+} from "./thread-format";
 import type { ThreadScreenProps } from "./thread-types";
 
 export interface ThreadScreenCompositionProps extends ThreadScreenProps {
@@ -57,9 +62,16 @@ export function ThreadScreen({
   // A block on either side is the stronger read-only state; the consent-ended notice would repeat it.
   const locked = contactUnavailable || block !== null;
   const consentEnded = friendship?.shadowConsent === "none" && !locked;
-  const paused = thread.thread.status === "paused";
+  const pauseCauses = pauseCausesFor(thread.thread);
+  const paused = pauseCauses.length > 0;
   const closed = thread.thread.status === "closed";
-  const hasHold = heldMessages.length > 0;
+  const pauserName =
+    displayNameForUser(thread.thread.pausedByUserId ?? undefined, thread.users) ??
+    threadCopy.paused.ownerUnknown;
+  const pausedAtLabel =
+    thread.thread.pausedAt === undefined || thread.thread.pausedAt === null
+      ? null
+      : formatDateTime(thread.thread.pausedAt, locale, timeZone);
 
   const disclosureTitle = isOwnerShadow
     ? threadCopy.disclosure.ownerShadowTitle
@@ -70,13 +82,9 @@ export function ThreadScreen({
         .replace("{owner}", ownerName)
         .replace("{friend}", friendName);
 
-  const readOnlyReason = closed
-    ? threadCopy.composer.readOnly
-    : consentEnded
-      ? threadCopy.composer.readOnly
-      : paused
-        ? threadCopy.composer.paused
-        : null;
+  // An owner pause holds shadow replies only; both owners can still write (FEAT-004).
+  const readOnlyReason =
+    closed || consentEnded ? threadCopy.composer.readOnly : null;
 
   // The two declared reply fallbacks sit with the reply they describe; the limited notice is the
   // stronger read, so an unavailable memory read never also claims the statement was not saved.
@@ -139,6 +147,10 @@ export function ThreadScreen({
           <ThreadOptions
             threadId={thread.thread.id}
             status={thread.thread.status}
+            pauseCauses={pauseCauses}
+            pausedByUserId={thread.thread.pausedByUserId ?? null}
+            currentUserId={currentUserId}
+            consentEnded={consentEnded}
             friendshipId={friendship?.id ?? null}
             isOwnerShadow={isOwnerShadow}
             counterpartUserId={header.counterpart?.id ?? null}
@@ -169,14 +181,32 @@ export function ThreadScreen({
         unavailable={contactUnavailable}
       />
 
-      {paused && !locked ? (
-        <Alert tone="warning" title={threadCopy.paused.title}>
-          <div className="flex flex-col gap-1">
-            <p>{threadCopy.paused.body}</p>
-            {hasHold ? <p>{threadCopy.paused.safety}</p> : null}
-          </div>
-        </Alert>
-      ) : null}
+      {paused && !locked
+        ? pauseCauses.map((cause) =>
+            cause === "owner" ? (
+              <Alert
+                key={cause}
+                tone="warning"
+                title={fill(threadCopy.paused.ownerTitle, { name: pauserName })}
+              >
+                {pausedAtLabel === null
+                  ? fill(threadCopy.paused.ownerBodyNoTime, { name: pauserName })
+                  : fill(threadCopy.paused.ownerBody, {
+                      name: pauserName,
+                      when: pausedAtLabel,
+                    })}
+              </Alert>
+            ) : cause === "safety" ? (
+              <Alert key={cause} tone="warning" title={threadCopy.paused.safetyTitle}>
+                {threadCopy.paused.safety}
+              </Alert>
+            ) : (
+              <Alert key={cause} tone="warning" title={threadCopy.paused.providerTitle}>
+                {threadCopy.paused.provider}
+              </Alert>
+            ),
+          )
+        : null}
 
       {consentEnded ? (
         <Alert tone="info" title={threadCopy.consentEnded.title}>

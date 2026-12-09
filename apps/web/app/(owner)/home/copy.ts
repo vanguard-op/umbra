@@ -166,6 +166,11 @@ export const conversationsCopy = {
     status: {
       waiting: "Waiting on you",
       paused: "Paused",
+      pausedBy: (name: string) => `Paused by ${name}`,
+      pausedByYou: "Paused by you",
+      pausedForSafety: "Safety review",
+      pausedByProvider: "Replies on hold",
+      pauseCauseSeparator: " · ",
       closed: "Closed",
       active: "In progress",
     },

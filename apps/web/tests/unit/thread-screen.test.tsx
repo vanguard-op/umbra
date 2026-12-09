@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { components } from "../../lib/api/schema";
-import type { HeldMessage } from "../../app/(owner)/threads/[threadId]/thread-types";
+import type {
+  HeldMessage,
+  PauseCause,
+  ThreadDetail,
+} from "../../app/(owner)/threads/[threadId]/thread-types";
 
 const decide = vi.hoisted(() => vi.fn());
 const send = vi.hoisted(() => vi.fn());
@@ -55,19 +59,28 @@ import type {
 } from "../../app/(owner)/threads/[threadId]/thread-memory-model";
 import type { Message } from "../../app/(owner)/threads/[threadId]/thread-types";
 
-type ThreadDetail = components["schemas"]["ThreadDetail"];
 type ApprovalListItem = components["schemas"]["ApprovalListItem"];
 
 const AT = "2026-12-05T10:00:00.000Z";
 
+interface PauseOptions {
+  pauseCauses?: readonly PauseCause[];
+  pausedByUserId?: string | null;
+  pausedAt?: string | null;
+}
+
 function threadDetail(
   status: "active" | "paused" | "closed" = "active",
+  pause: PauseOptions = {},
 ): ThreadDetail {
   return {
     thread: {
       id: "thread-1",
       kind: "shadow_shadow",
       status,
+      pauseCauses: pause.pauseCauses ?? (status === "paused" ? ["safety"] : []),
+      pausedByUserId: pause.pausedByUserId ?? null,
+      pausedAt: pause.pausedAt ?? null,
       disclosureState: "acknowledged",
       createdAt: "2026-12-01T10:00:00.000Z",
       lastMessageAt: AT,
@@ -105,6 +118,9 @@ function ownerShadowDetail(): ThreadDetail {
       id: "thread-shadow",
       kind: "owner_shadow",
       status: "active",
+      pauseCauses: [],
+      pausedByUserId: null,
+      pausedAt: null,
       disclosureState: "acknowledged",
       createdAt: "2026-12-01T10:00:00.000Z",
       lastMessageAt: AT,
@@ -198,6 +214,8 @@ function renderScreen(options: {
   heldMessages?: HeldMessage[];
   approval?: ApprovalListItem | null;
   status?: "active" | "paused" | "closed";
+  pause?: PauseOptions;
+  consent?: "none" | "one_time" | "persistent";
   initialNow?: string;
   ownerShadow?: boolean;
   proposals?: readonly MemoryProposalItem[];
@@ -205,14 +223,21 @@ function renderScreen(options: {
 }) {
   return render(
     <ThreadScreen
-      thread={options.ownerShadow === true ? ownerShadowDetail() : threadDetail(options.status)}
+      thread={
+        options.ownerShadow === true
+          ? ownerShadowDetail()
+          : threadDetail(options.status, options.pause)
+      }
       messages={options.messages ?? [message()]}
       heldMessages={options.heldMessages ?? []}
       approval={options.approval ?? null}
       friendship={
         options.ownerShadow === true
           ? null
-          : { id: "friendship-1", shadowConsent: "persistent" }
+          : {
+              id: "friendship-1",
+              shadowConsent: options.consent ?? "persistent",
+            }
       }
       currentUserId="me"
       locale="en-US"
@@ -261,12 +286,103 @@ describe("ThreadScreen (Screen 8)", () => {
     );
   });
 
-  it("shows the empty prompt and the paused notice", () => {
-    renderScreen({ messages: [], status: "paused" });
+  it("shows the empty prompt and a safety pause without offering Resume", () => {
+    renderScreen({
+      messages: [],
+      status: "paused",
+      pause: { pauseCauses: ["safety"] },
+    });
 
     expect(screen.getByRole("heading", { name: "No messages yet" })).toBeInTheDocument();
-    expect(screen.getByText("This thread is paused")).toBeInTheDocument();
-    expect(screen.getByText("Messages are on hold while this thread is paused.")).toBeInTheDocument();
+    expect(screen.getByText("Paused for safety review")).toBeInTheDocument();
+    expect(
+      screen.getByText("A safety review is checking a message before this thread can continue."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    expect(screen.queryByRole("menuitem", { name: "Pause thread" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Resume thread" })).toBeNull();
+  });
+
+  it("names the pausing owner and when they paused, and leaves the composer usable", () => {
+    renderScreen({
+      status: "paused",
+      pause: {
+        pauseCauses: ["owner"],
+        pausedByUserId: "them",
+        pausedAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+
+    expect(screen.getByText("Paused by Mira Chen")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Mira Chen paused this thread on Dec 5, 2026/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Write as yourself" }),
+    ).toBeEnabled();
+  });
+
+  it("offers Resume only to the owner who paused the thread", () => {
+    renderScreen({
+      status: "paused",
+      pause: { pauseCauses: ["owner"], pausedByUserId: "me" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Resume thread" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the other owner no Resume control", () => {
+    renderScreen({
+      status: "paused",
+      pause: { pauseCauses: ["owner"], pausedByUserId: "them" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    expect(screen.queryByRole("menuitem", { name: "Resume thread" })).toBeNull();
+  });
+
+  it("separates an owner pause from a safety review and offers no Resume until it clears", () => {
+    renderScreen({
+      status: "paused",
+      pause: {
+        pauseCauses: ["owner", "safety"],
+        pausedByUserId: "me",
+        pausedAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+
+    expect(screen.getByText("Paused by Dana Whitfield")).toBeInTheDocument();
+    expect(screen.getByText("Paused for safety review")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    expect(screen.queryByRole("menuitem", { name: "Resume thread" })).toBeNull();
+  });
+
+  it("explains a provider pause as its own cause", () => {
+    renderScreen({ status: "paused", pause: { pauseCauses: ["provider"] } });
+
+    expect(screen.getByText("Replies are on hold")).toBeInTheDocument();
+    expect(
+      screen.getByText(/The model provider was unavailable/),
+    ).toBeInTheDocument();
+  });
+
+  it("offers no pause control once consent ended", () => {
+    renderScreen({ consent: "none" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    expect(screen.queryByRole("menuitem", { name: "Pause thread" })).toBeNull();
+  });
+
+  it("offers no pause control on a closed thread", () => {
+    renderScreen({ status: "closed" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    expect(screen.queryByRole("menuitem", { name: "Pause thread" })).toBeNull();
   });
 
   it("renders a held self-harm message with its notice and crisis resources", () => {
