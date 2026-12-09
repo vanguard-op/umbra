@@ -203,7 +203,11 @@ function renderThread(options: RenderOptions = {}) {
       messages={[MESSAGE]}
       heldMessages={[]}
       approval={options.approval ?? null}
-      friendship={{ id: "friendship-1", shadowConsent: options.consent ?? "persistent" }}
+      friendship={{
+        id: "friendship-1",
+        status: "accepted",
+        shadowConsent: options.consent ?? "persistent",
+      }}
       report={options.report ?? null}
       reportsError={options.reportsError ?? false}
       block={options.block ?? null}

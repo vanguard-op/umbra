@@ -13,6 +13,7 @@ import { formatMessageTime } from "./thread-format";
 import type { MemoryProposalItem } from "./thread-memory-model";
 import { memoryRegionFor } from "./thread-memory-model";
 import { readThreadHistory } from "./thread-projection";
+import type { ThreadFriendship } from "./thread-types";
 
 export const metadata: Metadata = {
   title: threadCopy.header.screenTitle,
@@ -95,8 +96,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       ? undefined
       : detail.users.find((candidate) => candidate.id !== currentUserId);
 
-  let friendship: { id: string; shadowConsent: "none" | "one_time" | "persistent" } | null =
-    null;
+  let friendship: ThreadFriendship | null = null;
   const counterpartFriendship =
     friendships.ok && counterpart !== undefined
       ? friendships.data.items.find((item) => item.counterpart.id === counterpart.id)
@@ -104,6 +104,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   if (counterpartFriendship !== undefined) {
     friendship = {
       id: counterpartFriendship.friendship.id,
+      status: counterpartFriendship.friendship.status,
       shadowConsent: counterpartFriendship.friendship.shadowConsent,
     };
   }

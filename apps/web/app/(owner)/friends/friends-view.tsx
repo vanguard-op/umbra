@@ -22,10 +22,16 @@ import {
   type BadgeTone,
 } from "../../../components/primitives";
 import { cx } from "../../../lib/cn";
+import { useTelemetry } from "../../../lib/telemetry";
 
-import { blockFriendAction, unblockFriendAction } from "./actions";
+import {
+  blockFriendAction,
+  revokeFriendshipAction,
+  unblockFriendAction,
+} from "./actions";
 import type { ActionFailureCode } from "./action-types";
-import { friendsCopy, requestsCopy } from "./copy";
+import { ChangeConsentSheet } from "./change-consent-sheet";
+import { friendsCopy, requestsCopy, type ConsentChoice } from "./copy";
 import { OfflineNotice, RetryButton } from "../home/notices";
 import { useOnline } from "./use-online";
 
@@ -35,10 +41,12 @@ export interface FriendRowView {
   readonly userId?: string;
   readonly name: string;
   readonly initials: string;
-  readonly consent: "none" | "one_time" | "persistent";
+  readonly consent: ConsentChoice;
   readonly consentLabel: string;
   readonly consentDetail: string;
   readonly connectedLabel: string | null;
+  /** The viewer accepted this request, so they granted the consent and may change it (FEAT-003). */
+  readonly canChangeConsent: boolean;
   /** The viewer's block of this friend, when one exists (FEAT-010). */
   readonly block?: { readonly id: string; readonly createdAt: string } | null;
   /** The block's calendar date, already formatted for this locale. */
@@ -77,11 +85,15 @@ export function FriendsView({
 }: FriendsViewProps) {
   const router = useRouter();
   const online = useOnline();
+  const telemetry = useTelemetry();
   const [, startTransition] = useTransition();
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [dialogFor, setDialogFor] = useState<FriendRowView | null>(null);
+  const [blockFor, setBlockFor] = useState<FriendRowView | null>(null);
+  const [consentFor, setConsentFor] = useState<FriendRowView | null>(null);
+  const [removeFor, setRemoveFor] = useState<FriendRowView | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const listRef = useRef<HTMLUListElement>(null);
@@ -111,17 +123,44 @@ export function FriendsView({
   }
 
   async function confirmBlock(): Promise<void> {
-    if (dialogFor === null || dialogFor.userId === undefined || busy) return;
+    if (blockFor === null || blockFor.userId === undefined || busy) return;
     setBusy(true);
     setDialogError(null);
-    const result = await blockFriendAction({ blockedUserId: dialogFor.userId });
+    const result = await blockFriendAction({ blockedUserId: blockFor.userId });
     setBusy(false);
     if (!result.ok) {
       setDialogError(failureCopy(result.code, friendsCopy.block.blockError));
       return;
     }
-    setAnnouncement(friendsCopy.block.blocked(dialogFor.name));
-    setDialogFor(null);
+    setAnnouncement(friendsCopy.block.blocked(blockFor.name));
+    setBlockFor(null);
+    refresh();
+  }
+
+  async function confirmRemove(): Promise<void> {
+    if (removeFor === null || busy) return;
+    setBusy(true);
+    setRemoveError(null);
+    const result = await revokeFriendshipAction({ friendshipId: removeFor.id });
+    setBusy(false);
+    if (!result.ok) {
+      setRemoveError(failureCopy(result.code, friendsCopy.remove.error));
+      return;
+    }
+    // EVT-037: a friendship becomes revoked. Nothing about the other person leaves this client.
+    telemetry.dispatch("friendship_revoked", {});
+    setAnnouncement(friendsCopy.remove.done(removeFor.name));
+    setRemoveFor(null);
+    refresh();
+  }
+
+  function consentSaved(choice: ConsentChoice): void {
+    setConsentFor(null);
+    setAnnouncement(
+      choice === "none"
+        ? friendsCopy.consentSheet.savedNone
+        : friendsCopy.consentSheet.saved,
+    );
     refresh();
   }
 
@@ -278,8 +317,23 @@ export function FriendsView({
                             <div
                               role="menu"
                               aria-label={friendsCopy.block.menuLabel(friend.name)}
-                              className="absolute top-full right-0 z-10 mt-2 flex w-48 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-2"
+                              className="absolute top-full right-0 z-10 mt-2 flex w-56 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-2"
                             >
+                              {friend.canChangeConsent && !blocked ? (
+                                <Button
+                                  role="menuitem"
+                                  variant="ghost"
+                                  className="w-full justify-start"
+                                  disabled={!online}
+                                  onClick={() => {
+                                    setMenuFor(null);
+                                    setConsentFor(friend);
+                                  }}
+                                >
+                                  {friendsCopy.consentSheet.menu}
+                                </Button>
+                              ) : null}
+
                               <Button
                                 role="menuitem"
                                 variant="ghost"
@@ -291,12 +345,29 @@ export function FriendsView({
                                     void unblock(friend);
                                   } else {
                                     setDialogError(null);
-                                    setDialogFor(friend);
+                                    setBlockFor(friend);
                                   }
                                 }}
                               >
                                 {blocked ? friendsCopy.block.unblock : friendsCopy.block.block}
                               </Button>
+
+                              {/* A blocked friend offers Unblock only; removal appears once unblocked. */}
+                              {blocked ? null : (
+                                <Button
+                                  role="menuitem"
+                                  variant="ghost"
+                                  className="w-full justify-start"
+                                  disabled={!online}
+                                  onClick={() => {
+                                    setMenuFor(null);
+                                    setRemoveError(null);
+                                    setRemoveFor(friend);
+                                  }}
+                                >
+                                  {friendsCopy.remove.menu}
+                                </Button>
+                              )}
                             </div>
                           ) : null}
                         </div>
@@ -348,16 +419,16 @@ export function FriendsView({
       )}
 
       <Dialog
-        open={dialogFor !== null}
+        open={blockFor !== null}
         onClose={() => {
-          if (!busy) setDialogFor(null);
+          if (!busy) setBlockFor(null);
         }}
-        title={friendsCopy.block.dialogTitle(dialogFor?.name ?? "")}
+        title={friendsCopy.block.dialogTitle(blockFor?.name ?? "")}
         description={friendsCopy.block.dialogBody}
         dismissLabel={friendsCopy.block.cancel}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDialogFor(null)} disabled={busy}>
+            <Button variant="ghost" onClick={() => setBlockFor(null)} disabled={busy}>
               {friendsCopy.block.cancel}
             </Button>
             <Button variant="destructive" onClick={() => void confirmBlock()} isPending={busy}>
@@ -368,6 +439,40 @@ export function FriendsView({
       >
         {dialogError === null ? null : <Alert tone="error">{dialogError}</Alert>}
       </Dialog>
+
+      <Dialog
+        open={removeFor !== null}
+        onClose={() => {
+          if (!busy) setRemoveFor(null);
+        }}
+        title={friendsCopy.remove.title(removeFor?.name ?? "")}
+        description={friendsCopy.remove.body}
+        dismissLabel={friendsCopy.remove.cancel}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setRemoveFor(null)} disabled={busy}>
+              {friendsCopy.remove.cancel}
+            </Button>
+            <Button variant="destructive" onClick={() => void confirmRemove()} isPending={busy}>
+              {friendsCopy.remove.confirm}
+            </Button>
+          </>
+        }
+      >
+        {removeError === null ? null : <Alert tone="error">{removeError}</Alert>}
+      </Dialog>
+
+      {consentFor === null ? null : (
+        <ChangeConsentSheet
+          key={consentFor.id}
+          friendshipId={consentFor.id}
+          name={consentFor.name}
+          current={consentFor.consent}
+          open
+          onClose={() => setConsentFor(null)}
+          onSaved={consentSaved}
+        />
+      )}
     </div>
   );
 }

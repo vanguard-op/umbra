@@ -16,7 +16,9 @@ import type {
   BlockFriendResult,
   CreateInviteResult,
   DecideFriendshipResult,
+  RemoveFriendResult,
   UnblockFriendResult,
+  UpdateConsentResult,
 } from "./action-types";
 import { isValidEmail } from "./format";
 
@@ -112,6 +114,66 @@ export async function unblockFriendAction(input: {
   if (!result.ok) return { ok: false, code: actionFailureCode(result.failure) };
 
   revalidatePath("/friends");
+  revalidatePath("/threads");
+  revalidatePath("/home");
+  return { ok: true };
+}
+
+/**
+ * Changes the shadow-consent scope on an accepted friendship (Screen 9 → Consent scope sheet;
+ * FEAT-003). Only the addressee who granted it may change it; the gateway enforces that and the
+ * sheet maps its failure. Setting the scope to none is the withdrawal path: the gateway closes the
+ * pair's open threads in the same write, so both owners read the thread as read-only afterwards.
+ */
+export async function updateFriendshipConsentAction(input: {
+  friendshipId: string;
+  shadowConsent: string;
+}): Promise<UpdateConsentResult> {
+  const friendshipId =
+    typeof input.friendshipId === "string" ? input.friendshipId.trim() : "";
+  if (friendshipId.length === 0 || !isShadowConsent(input.shadowConsent)) {
+    return { ok: false, code: "invalid" };
+  }
+
+  const auth = await sessionClient();
+  if (!auth.ok) return { ok: false, code: auth.code };
+
+  const result = await auth.client.call("updateFriendship", {
+    path: { friendshipId },
+    body: { shadowConsent: input.shadowConsent },
+  });
+  if (!result.ok) return { ok: false, code: actionFailureCode(result.failure) };
+
+  // Both owners read the same friendship record, so the new scope is the row badge on each side.
+  revalidatePath("/friends");
+  revalidatePath("/threads");
+  revalidatePath("/home");
+  return { ok: true, friendship: result.data };
+}
+
+/**
+ * Removes a friend (Screen 9 → Remove friend confirmation; FEAT-003). Either owner may revoke the
+ * friendship; its threads become read-only, any waiting approval can no longer act, and new shadow
+ * contact is blocked (C-001 DELETE /v1/friendships/{friendshipId}). No notification is sent to the
+ * other person, so the confirmation says so.
+ */
+export async function revokeFriendshipAction(input: {
+  friendshipId: string;
+}): Promise<RemoveFriendResult> {
+  const friendshipId =
+    typeof input.friendshipId === "string" ? input.friendshipId.trim() : "";
+  if (friendshipId.length === 0) return { ok: false, code: "invalid" };
+
+  const auth = await sessionClient();
+  if (!auth.ok) return { ok: false, code: auth.code };
+
+  const result = await auth.client.call("revokeFriendship", {
+    path: { friendshipId },
+  });
+  if (!result.ok) return { ok: false, code: actionFailureCode(result.failure) };
+
+  revalidatePath("/friends");
+  revalidatePath("/friends/requests");
   revalidatePath("/threads");
   revalidatePath("/home");
   return { ok: true };

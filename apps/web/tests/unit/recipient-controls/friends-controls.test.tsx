@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,17 @@ const actions = vi.hoisted(() => ({
   unblockFriendAction: vi.fn(),
   decideFriendshipAction: vi.fn(),
   createInviteAction: vi.fn(),
+  updateFriendshipConsentAction: vi.fn(),
+  revokeFriendshipAction: vi.fn(),
+}));
+
+vi.mock("../../../lib/telemetry", () => ({
+  useTelemetry: () => ({
+    dispatch: vi.fn(),
+    setConsent: vi.fn(),
+    identify: vi.fn(),
+    reportError: vi.fn(),
+  }),
 }));
 
 vi.mock("next/link", () => ({
@@ -42,6 +53,7 @@ function friend(overrides: Partial<FriendRowView> = {}): FriendRowView {
     consentLabel: "Persistent consent",
     consentDetail: "Shadows keep talking until you withdraw.",
     connectedLabel: "Connected Nov 20",
+    canChangeConsent: false,
     block: null,
     blockedAtLabel: null,
     unavailable: false,
@@ -104,7 +116,8 @@ describe("Friends recipient controls (Screen 9, FEAT-010)", () => {
       }),
     ]);
 
-    expect(screen.getByText("No shadow contact")).toBeInTheDocument();
+    const list = screen.getByRole("region", { name: "Your friends" });
+    expect(within(list).getByText("No shadow contact")).toBeInTheDocument();
     expect(screen.getByText("This contact is unavailable.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unblock" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Options for Mira Chen" })).not.toBeInTheDocument();

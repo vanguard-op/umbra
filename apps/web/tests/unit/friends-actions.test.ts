@@ -22,6 +22,8 @@ vi.mock("../../app/(owner)/friends/action-support", async (importOriginal) => {
 import {
   createInviteAction,
   decideFriendshipAction,
+  revokeFriendshipAction,
+  updateFriendshipConsentAction,
 } from "../../app/(owner)/friends/actions";
 import { inviteItem } from "./friends-fixtures";
 
@@ -126,6 +128,111 @@ describe("decideFriendshipAction", () => {
       }),
     ).resolves.toEqual({ ok: false, code: "session" });
     expect(gateway.call).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateFriendshipConsentAction", () => {
+  const accepted = {
+    id: "friendship-1",
+    requesterId: "them",
+    addresseeId: "me",
+    status: "accepted",
+    shadowConsent: "persistent",
+    createdAt: "2026-10-01T10:00:00.000Z",
+  } as const;
+
+  it("saves the chosen scope through PATCH and revalidates both sides (FEAT-003)", async () => {
+    gateway.call.mockResolvedValue({ ok: true, data: accepted });
+
+    const result = await updateFriendshipConsentAction({
+      friendshipId: "friendship-1",
+      shadowConsent: "persistent",
+    });
+
+    expect(result).toEqual({ ok: true, friendship: accepted });
+    expect(gateway.call).toHaveBeenCalledWith("updateFriendship", {
+      path: { friendshipId: "friendship-1" },
+      body: { shadowConsent: "persistent" },
+    });
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/friends");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/threads");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/home");
+  });
+
+  it("withdraws with none, which closes the open threads at the gateway (FEAT-010)", async () => {
+    gateway.call.mockResolvedValue({
+      ok: true,
+      data: { ...accepted, shadowConsent: "none" },
+    });
+
+    await updateFriendshipConsentAction({
+      friendshipId: "friendship-1",
+      shadowConsent: "none",
+    });
+
+    expect(gateway.call).toHaveBeenCalledWith("updateFriendship", {
+      path: { friendshipId: "friendship-1" },
+      body: { shadowConsent: "none" },
+    });
+  });
+
+  it("rejects an unknown scope before touching the gateway", async () => {
+    const result = await updateFriendshipConsentAction({
+      friendshipId: "friendship-1",
+      shadowConsent: "forever",
+    });
+
+    expect(result).toEqual({ ok: false, code: "invalid" });
+    expect(support.sessionClient).not.toHaveBeenCalled();
+  });
+
+  it("maps a forbidden change to a screen code", async () => {
+    gateway.call.mockResolvedValue({
+      ok: false,
+      failure: { code: "forbidden", status: 403 },
+    });
+
+    await expect(
+      updateFriendshipConsentAction({
+        friendshipId: "friendship-1",
+        shadowConsent: "one_time",
+      }),
+    ).resolves.toEqual({ ok: false, code: "forbidden" });
+  });
+});
+
+describe("revokeFriendshipAction", () => {
+  it("removes the friend with DELETE and revalidates every surface it touches (EVT-037)", async () => {
+    gateway.call.mockResolvedValue({ ok: true, data: undefined });
+
+    const result = await revokeFriendshipAction({ friendshipId: "friendship-1" });
+
+    expect(result).toEqual({ ok: true });
+    expect(gateway.call).toHaveBeenCalledWith("revokeFriendship", {
+      path: { friendshipId: "friendship-1" },
+    });
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/friends");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/friends/requests");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/threads");
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/home");
+  });
+
+  it("rejects a blank friendship id before calling the gateway", async () => {
+    const result = await revokeFriendshipAction({ friendshipId: "  " });
+
+    expect(result).toEqual({ ok: false, code: "invalid" });
+    expect(gateway.call).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed removal so the confirmation can stay open", async () => {
+    gateway.call.mockResolvedValue({
+      ok: false,
+      failure: { code: "network", status: 0 },
+    });
+
+    await expect(
+      revokeFriendshipAction({ friendshipId: "friendship-1" }),
+    ).resolves.toEqual({ ok: false, code: "offline" });
   });
 });
 

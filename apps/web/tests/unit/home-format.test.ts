@@ -7,6 +7,7 @@ import {
   pendingApprovals,
   proposedMemories,
   recentThreads,
+  revokedCounterparts,
   shadowCardFor,
   threadRowFor,
 } from "../../app/(owner)/home/format";
@@ -161,6 +162,46 @@ describe("threadRowFor (Screen 7 → Thread row)", () => {
     expect(threadRowFor(provider, NOW, "en-US", "me").statusLabel).toBe(
       "Replies on hold",
     );
+  });
+
+  it("reads a revoked friendship as a closed row with no pending decision (Screen 7 → Ended)", () => {
+    const item = threadItem("ended", "2026-12-05T10:00:00.000Z", {
+      waitingForOwner: true,
+      pendingDecision: pendingDecision(
+        "approval-4",
+        "2026-12-05T18:00:00.000Z",
+        "Book the corner table for four on Saturday.",
+      ),
+    });
+
+    const row = threadRowFor(item, NOW, "en-US", "me", { ended: true });
+
+    expect(row.status).toBe("closed");
+    expect(row.statusLabel).toBe("Closed");
+    expect(row.waiting).toBe(false);
+    expect(row.decision).toBeNull();
+    expect(row.preview).toBe("Saturday at ten works for both of us.");
+    expect(row.ariaLabel).toBe("Open conversation with Ravi Menon. Closed.");
+  });
+
+  it("marks only the counterparts whose latest friendship was revoked", () => {
+    const revoked = revokedCounterparts([
+      {
+        friendship: { status: "revoked" },
+        counterpart: { id: "mira" },
+      },
+      {
+        friendship: { status: "accepted" },
+        counterpart: { id: "sam" },
+      },
+      // An older revoked row for a re-friended person never wins over the latest relation.
+      {
+        friendship: { status: "revoked" },
+        counterpart: { id: "sam" },
+      },
+    ]);
+
+    expect([...revoked]).toEqual(["mira"]);
   });
 
   it("falls back to the latest message and time once the approval has lapsed", () => {

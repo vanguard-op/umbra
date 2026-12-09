@@ -422,19 +422,49 @@ function spokenDecision(decision: ThreadRowDecision): string {
     : `${asSentence(decision.description)} ${detail}.`;
 }
 
+/**
+ * Counterpart ids whose latest friendship was revoked (Screen 7 → Thread row, Ended). The list is
+ * newest first, so the first friendship seen for a person is the one that governs the contact.
+ */
+export function revokedCounterparts(
+  items: readonly {
+    readonly friendship: { readonly status: string };
+    readonly counterpart: { readonly id: string };
+  }[],
+): Set<string> {
+  const seen = new Set<string>();
+  const revoked = new Set<string>();
+  for (const item of items) {
+    if (seen.has(item.counterpart.id)) continue;
+    seen.add(item.counterpart.id);
+    if (item.friendship.status === "revoked") revoked.add(item.counterpart.id);
+  }
+  return revoked;
+}
+
+export interface ThreadRowOptions {
+  /** The friendship was revoked, so the row reads as closed and opens the ended thread. */
+  readonly ended?: boolean;
+}
+
 /** One contract row projected into the presentation props both lists share. */
 export function threadRowFor(
   item: ThreadListItem,
   now: Date,
   locale: string,
   viewerId?: string,
+  options: ThreadRowOptions = {},
 ): ThreadRowData {
   const ownerShadow = item.thread.kind === "owner_shadow";
   const name =
     item.counterpart?.displayName ??
     (ownerShadow ? conversationsCopy.rows.ownShadow : conversationsCopy.rows.fallbackName);
-  const decision = pendingDecisionFor(item.pendingDecision, now, locale);
-  const status = threadStatus(item.thread, name, viewerId, decision !== null);
+  const ended = options.ended === true;
+  // A former thread shows no pending decision, even if a stale approval was read with it.
+  const decision = ended ? null : pendingDecisionFor(item.pendingDecision, now, locale);
+  const status = ended
+    ? { label: conversationsCopy.rows.status.closed, tone: "neutral" as const }
+    : threadStatus(item.thread, name, viewerId, decision !== null);
   const preview = item.lastMessage?.message.body ?? conversationsCopy.rows.noMessage;
   const timeLabel = formatRelative(
     item.thread.lastMessageAt,
@@ -449,7 +479,7 @@ export function threadRowFor(
     preview,
     timeLabel,
     timeIso: item.thread.lastMessageAt,
-    status: item.thread.status,
+    status: ended ? "closed" : item.thread.status,
     statusLabel: status.label,
     statusTone: status.tone,
     waiting: decision !== null,

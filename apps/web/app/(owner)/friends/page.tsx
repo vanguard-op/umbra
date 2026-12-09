@@ -58,6 +58,10 @@ export default async function FriendsPage() {
         consent: item.friendship.shadowConsent,
         consentLabel: friendsCopy.consent[item.friendship.shadowConsent],
         consentDetail: friendsCopy.consentDetail[item.friendship.shadowConsent],
+        // Only the addressee granted consent, so only they see the change action (FEAT-003).
+        canChangeConsent:
+          item.friendship.addresseeId === currentUserId &&
+          item.friendship.status === "accepted",
         connectedLabel:
           item.friendship.respondedAt === undefined
             ? null
