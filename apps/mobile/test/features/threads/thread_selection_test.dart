@@ -156,7 +156,7 @@ void main() {
     );
   });
 
-  test('the composer is read-only when the thread closes or consent ends', () {
+  test('the composer stays writable while paused and closes on read-only', () {
     final active = ThreadData(
       detail: threadDetail(),
       messages: const [],
@@ -169,9 +169,10 @@ void main() {
     );
     expect(composerStateFor(active), ThreadComposerState.editable);
 
+    // A pause holds shadow replies, not the owners' own messages (FEAT-004).
     expect(
       composerStateFor(active.copyWith(detail: threadDetail(status: 'paused'))),
-      ThreadComposerState.paused,
+      ThreadComposerState.editable,
     );
     expect(
       composerStateFor(active.copyWith(consentEnded: true)),
@@ -180,6 +181,100 @@ void main() {
     expect(
       composerStateFor(active.copyWith(detail: threadDetail(status: 'closed'))),
       ThreadComposerState.readOnly,
+    );
+  });
+  test('the pause action follows the causes and who set the pause', () {
+    ThreadData data({
+      ThreadEntity? thread,
+      bool consentEnded = false,
+      ThreadBlockEntity? block,
+    }) => ThreadData(
+      detail: threadDetail(thread: thread),
+      messages: const [],
+      approval: null,
+      decision: null,
+      friendship: null,
+      offline: false,
+      consentEnded: consentEnded,
+      takenOver: false,
+      block: block,
+    );
+
+    expect(
+      threadPauseActionFor(data(thread: threadEntity()), 'user-1'),
+      ThreadPauseAction.pause,
+    );
+    expect(
+      threadPauseActionFor(
+        data(thread: threadEntity(kind: 'owner_shadow')),
+        'user-1',
+      ),
+      ThreadPauseAction.none,
+    );
+    expect(
+      threadPauseActionFor(
+        data(thread: threadEntity(status: 'closed')),
+        'user-1',
+      ),
+      ThreadPauseAction.none,
+    );
+    expect(
+      threadPauseActionFor(data(consentEnded: true), 'user-1'),
+      ThreadPauseAction.none,
+    );
+    expect(
+      threadPauseActionFor(data(block: threadBlock()), 'user-1'),
+      ThreadPauseAction.none,
+    );
+
+    ThreadEntity pausedOwner({String pausedByUserId = 'user-1'}) =>
+        threadEntity(
+          status: 'paused',
+          pauseCauses: const ['owner'],
+          pausedByUserId: pausedByUserId,
+          pausedAt: threadTestCreatedAt,
+        );
+
+    expect(
+      threadPauseActionFor(data(thread: pausedOwner()), 'user-1'),
+      ThreadPauseAction.resume,
+    );
+    expect(
+      threadPauseActionFor(
+        data(thread: pausedOwner(pausedByUserId: 'user-2')),
+        'user-1',
+      ),
+      ThreadPauseAction.none,
+    );
+    expect(
+      threadPauseActionFor(
+        data(
+          thread: threadEntity(
+            status: 'paused',
+            pauseCauses: const ['owner', 'safety'],
+            pausedByUserId: 'user-1',
+            pausedAt: threadTestCreatedAt,
+          ),
+        ),
+        'user-1',
+      ),
+      ThreadPauseAction.none,
+    );
+    expect(
+      threadPauseActionFor(
+        data(
+          thread: threadEntity(
+            status: 'paused',
+            pauseCauses: const ['provider'],
+          ),
+        ),
+        'user-1',
+      ),
+      ThreadPauseAction.none,
+    );
+    expect(
+      threadPauseActionFor(data(thread: threadEntity()), 'stranger'),
+      ThreadPauseAction.none,
     );
   });
 }

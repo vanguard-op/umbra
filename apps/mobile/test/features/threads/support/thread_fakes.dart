@@ -30,10 +30,16 @@ ThreadEntity threadEntity({
   String id = 'thread-1',
   String kind = 'shadow_shadow',
   String status = 'active',
+  List<String> pauseCauses = const [],
+  String? pausedByUserId,
+  DateTime? pausedAt,
 }) => ThreadEntity(
   id: id,
   kind: kind,
   status: status,
+  pauseCauses: pauseCauses,
+  pausedByUserId: pausedByUserId,
+  pausedAt: pausedAt,
   disclosureState: 'labeled',
   createdAt: threadTestCreatedAt.subtract(const Duration(days: 1)),
   lastMessageAt: threadTestCreatedAt,
@@ -273,6 +279,7 @@ class FakeThreadApi implements ThreadApi {
   int messageCalls = 0;
   int sendCalls = 0;
   int updateCalls = 0;
+  String? lastUpdateStatus;
   int takeoverCalls = 0;
   int reportCalls = 0;
   int decisionCalls = 0;
@@ -357,11 +364,30 @@ class FakeThreadApi implements ThreadApi {
     String? disclosureState,
   }) async {
     updateCalls++;
+    lastUpdateStatus = status;
     if (pauseError != null) {
       throw ApiException(pauseError!);
     }
-    final next = status ?? detail.thread.status;
-    final updated = threadEntity(id: threadId, status: next);
+    // The server owns the cause list: pause adds the owner cause, resume
+    // clears it and leaves a safety or provider cause holding the thread.
+    final current = detail.thread;
+    final causes = {...current.effectivePauseCauses};
+    if (status == 'paused') {
+      causes.add('owner');
+    } else if (status == 'active') {
+      causes.remove('owner');
+    }
+    final ownerPaused = causes.contains('owner');
+    final updated = current.copyWith(
+      status: status == 'closed'
+          ? 'closed'
+          : causes.isEmpty
+          ? 'active'
+          : 'paused',
+      pauseCauses: causes.toList(),
+      pausedByUserId: ownerPaused ? 'user-1' : null,
+      pausedAt: ownerPaused ? threadTestNow : null,
+    );
     detail = detail.copyWith(thread: updated);
     return updated;
   }

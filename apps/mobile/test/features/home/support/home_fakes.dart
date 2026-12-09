@@ -253,6 +253,9 @@ ThreadEntity threadEntity(
   String id, {
   String kind = 'shadow_shadow',
   String status = 'active',
+  List<String> pauseCauses = const [],
+  String? pausedByUserId,
+  DateTime? pausedAt,
   DateTime? lastMessageAt,
 }) {
   final at = lastMessageAt ?? DateTime.utc(2026, 12, 5, 10);
@@ -260,6 +263,9 @@ ThreadEntity threadEntity(
     id: id,
     kind: kind,
     status: status,
+    pauseCauses: pauseCauses,
+    pausedByUserId: pausedByUserId,
+    pausedAt: pausedAt,
     disclosureState: 'labeled',
     createdAt: at.subtract(_fallbackTime),
     lastMessageAt: at,
@@ -308,13 +314,24 @@ ThreadListItem threadItem(
   DateTime? lastMessageAt,
   String status = 'active',
   String kind = 'shadow_shadow',
+  List<String> pauseCauses = const [],
+  String? pausedByUserId,
+  DateTime? pausedAt,
   bool waitingForOwner = false,
   PendingDecision? decision,
   bool withCounterpart = true,
 }) {
   final at = lastMessageAt ?? DateTime.utc(2026, 12, 5, 10);
   return ThreadListItem(
-    thread: threadEntity(id, kind: kind, status: status, lastMessageAt: at),
+    thread: threadEntity(
+      id,
+      kind: kind,
+      status: status,
+      pauseCauses: pauseCauses,
+      pausedByUserId: pausedByUserId,
+      pausedAt: pausedAt,
+      lastMessageAt: at,
+    ),
     counterpart: withCounterpart
         ? UserSummary(id: 'user-$id', displayName: name)
         : null,

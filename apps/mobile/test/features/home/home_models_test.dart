@@ -109,6 +109,56 @@ void main() {
       throwsA(isA<MissingRequiredKeysException>()),
     );
   });
+  test('parses the pause causes, pauser, and pause time on a thread row', () {
+    final page = ThreadPage.fromJson({
+      'items': [
+        {
+          'thread': {
+            'id': 'thread-1',
+            'kind': 'shadow_shadow',
+            'status': 'paused',
+            'pauseCauses': ['owner', 'safety'],
+            'pausedByUserId': 'user-9',
+            'pausedAt': '2026-12-05T10:00:00Z',
+            'disclosureState': 'labeled',
+            'createdAt': '2026-12-04T10:00:00Z',
+            'lastMessageAt': '2026-12-05T09:00:00Z',
+          },
+          'waitingForOwner': false,
+          'pendingDecision': null,
+        },
+      ],
+      'nextCursor': null,
+    });
+
+    final thread = page.items.single.thread;
+    expect(thread.pauseCauses, ['owner', 'safety']);
+    expect(thread.pausedByUserId, 'user-9');
+    expect(thread.pausedAt, DateTime.utc(2026, 12, 5, 10));
+    expect(thread.effectivePauseCauses, {'owner', 'safety'});
+  });
+
+  test('a paused thread recorded without causes reads as a safety review', () {
+    final page = ThreadPage.fromJson({
+      'items': [
+        {
+          'thread': {
+            'id': 'thread-1',
+            'kind': 'shadow_shadow',
+            'status': 'paused',
+            'disclosureState': 'labeled',
+            'createdAt': '2026-12-04T10:00:00Z',
+            'lastMessageAt': '2026-12-05T09:00:00Z',
+          },
+          'waitingForOwner': false,
+          'pendingDecision': null,
+        },
+      ],
+      'nextCursor': null,
+    });
+
+    expect(page.items.single.thread.effectivePauseCauses, {'safety'});
+  });
 }
 
 const Object _absent = Object();

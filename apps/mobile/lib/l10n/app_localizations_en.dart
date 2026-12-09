@@ -627,6 +627,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Paused, consent-ended, blocked, or safety-closed.';
 
   @override
+  String get conversationsPausedByYou => 'Paused by you';
+
+  @override
+  String conversationsPausedByOwner(String name) {
+    return 'Paused by $name';
+  }
+
+  @override
+  String get conversationsPausedSafety => 'Paused for a safety review';
+
+  @override
+  String get conversationsPausedProvider => 'Paused by a provider outage';
+
+  @override
   String conversationsFilterSemantics(String tab, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -867,12 +881,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadPausedTitle => 'This thread is paused';
 
   @override
-  String get threadPausedBody =>
-      'New messages are held until the thread resumes.';
-
-  @override
   String get threadPausedSafety =>
       'A safety review is checking a message before this thread can continue.';
+
+  @override
+  String get threadPausedByYouTitle => 'You paused this thread';
+
+  @override
+  String threadPausedByOwnerTitle(String name) {
+    return '$name paused this thread';
+  }
+
+  @override
+  String get threadPausedByOwnerBody =>
+      'Shadow replies are on hold in both directions. You can still write to each other.';
+
+  @override
+  String threadPausedWhen(String when) {
+    return 'Paused $when.';
+  }
+
+  @override
+  String get threadPausedProvider =>
+      'Your shadow\'s model provider is unavailable right now, so replies are on hold.';
 
   @override
   String get threadConsentEndedTitle => 'Shadow contact has ended';
@@ -1196,9 +1227,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadComposerReadOnly => 'This thread is read-only.';
-
-  @override
-  String get threadComposerPaused => 'Paused until the thread resumes.';
 
   @override
   String get threadComposerOfflineNote =>

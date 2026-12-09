@@ -91,7 +91,6 @@ class _ThreadComposerState extends State<ThreadComposer> {
 
   Widget _composer(BuildContext context, AppLocalizations l10n) {
     final spacing = context.umbraSpace;
-    final paused = widget.state == ThreadComposerState.paused;
     final tooLong = _controller.text.length > _maxLength;
     final error = tooLong ? l10n.threadComposerTooLong : _validation;
 
@@ -100,7 +99,6 @@ class _ThreadComposerState extends State<ThreadComposer> {
       builder: (context, value, child) {
         final canSend =
             !_sending &&
-            !paused &&
             value.text.trim().isNotEmpty &&
             value.text.length <= _maxLength;
         return Padding(
@@ -120,11 +118,9 @@ class _ThreadComposerState extends State<ThreadComposer> {
                   hint: l10n.threadComposerHint,
                   maxLines: 4,
                   minLines: 1,
-                  enabled: !paused && !_sending,
+                  enabled: !_sending,
                   errorText: error,
-                  helper: paused
-                      ? l10n.threadComposerPaused
-                      : widget.offline
+                  helper: widget.offline
                       ? l10n.threadComposerOfflineNote
                       : null,
                 ),

@@ -6,7 +6,11 @@ import 'thread_models.dart';
 /// The screen document states requirements, not a layout; these helpers keep
 /// ordering, ownership, and hold choices out of the widgets so they are tested
 /// once and every surface agrees.
-enum ThreadComposerState { editable, paused, readOnly }
+enum ThreadComposerState { editable, readOnly }
+
+/// What the thread menu offers for delivery state (Screen 8 Thread menu,
+/// C-001 revision 14, FEAT-004).
+enum ThreadPauseAction { none, pause, resume }
 
 /// Oldest first, so the latest message and the control that follows it sit at
 /// the end of the list (Screen 8 Visual Focus).
@@ -80,13 +84,6 @@ ThreadMessageHold? selfHarmHold(Iterable<ThreadMessageItem> messages) {
   }
   return null;
 }
-
-/// Whether any visible hold is still open, so the paused notice can explain a
-/// safety review (Screen 8 Paused state).
-bool hasOpenHold(Iterable<ThreadMessageItem> messages) => messages.any((item) {
-  final hold = item.hold;
-  return hold != null && hold.status == 'held';
-});
 
 /// The pending approval attached to this thread, oldest first so the sheet
 /// shows the one that expires soonest (Screen 8 Approval bottom sheet).
@@ -272,8 +269,36 @@ ThreadComposerState composerStateFor(ThreadData data) {
   if (data.readOnly) {
     return ThreadComposerState.readOnly;
   }
-  if (data.thread.status == 'paused') {
-    return ThreadComposerState.paused;
-  }
+  // A pause holds shadow replies, never the owners' own messages: both owners
+  // can still write while the thread is paused (FEAT-004, Screen 8 Paused by
+  // owner).
   return ThreadComposerState.editable;
+}
+
+/// Whether the viewer may pause or resume this thread.
+///
+/// Pause needs a participant on an active shadow-to-shadow thread. Resume goes
+/// only to the owner who set the owner pause, and never while a safety or
+/// provider cause also holds the thread: those clear on the server's terms
+/// (Screen 8 Paused by owner, Paused for safety review, Paused by owner and
+/// safety review).
+ThreadPauseAction threadPauseActionFor(ThreadData data, String currentUserId) {
+  if (data.thread.kind == 'owner_shadow' || data.readOnly) {
+    return ThreadPauseAction.none;
+  }
+  final participant = data.detail.participants.any(
+    (row) => row.userId == currentUserId,
+  );
+  if (!participant) {
+    return ThreadPauseAction.none;
+  }
+  if (data.thread.status == 'active') {
+    return ThreadPauseAction.pause;
+  }
+  final causes = data.thread.effectivePauseCauses;
+  final ownerPauseOnly = causes.length == 1 && causes.contains('owner');
+  if (ownerPauseOnly && data.thread.pausedByUserId == currentUserId) {
+    return ThreadPauseAction.resume;
+  }
+  return ThreadPauseAction.none;
 }

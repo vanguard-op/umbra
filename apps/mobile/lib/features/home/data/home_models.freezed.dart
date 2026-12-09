@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ThreadEntity {
 
- String get id; String get kind; String get status; String get disclosureState; DateTime get createdAt; DateTime get lastMessageAt;
+ String get id; String get kind; String get status; List<String> get pauseCauses; String? get pausedByUserId; DateTime? get pausedAt; String get disclosureState; DateTime get createdAt; DateTime get lastMessageAt;
 /// Create a copy of ThreadEntity
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $ThreadEntityCopyWith<ThreadEntity> get copyWith => _$ThreadEntityCopyWithImpl<T
 @override
 bool operator ==(Object other) {
   final _this = this as ThreadEntity;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.disclosureState, _this.disclosureState) || other.disclosureState == _this.disclosureState)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.status, _this.status) || other.status == _this.status)&&const DeepCollectionEquality().equals(other.pauseCauses, _this.pauseCauses)&&(identical(other.pausedByUserId, _this.pausedByUserId) || other.pausedByUserId == _this.pausedByUserId)&&(identical(other.pausedAt, _this.pausedAt) || other.pausedAt == _this.pausedAt)&&(identical(other.disclosureState, _this.disclosureState) || other.disclosureState == _this.disclosureState)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.lastMessageAt, _this.lastMessageAt) || other.lastMessageAt == _this.lastMessageAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThreadEntity;
-  return Object.hash(runtimeType,_this.id,_this.kind,_this.status,_this.disclosureState,_this.createdAt,_this.lastMessageAt);
+  return Object.hash(runtimeType,_this.id,_this.kind,_this.status,const DeepCollectionEquality().hash(_this.pauseCauses),_this.pausedByUserId,_this.pausedAt,_this.disclosureState,_this.createdAt,_this.lastMessageAt);
 }
 
 @override
 String toString() {
   final _this = this as ThreadEntity;
-  return 'ThreadEntity(id: ${_this.id}, kind: ${_this.kind}, status: ${_this.status}, disclosureState: ${_this.disclosureState}, createdAt: ${_this.createdAt}, lastMessageAt: ${_this.lastMessageAt})';
+  return 'ThreadEntity(id: ${_this.id}, kind: ${_this.kind}, status: ${_this.status}, pauseCauses: ${_this.pauseCauses}, pausedByUserId: ${_this.pausedByUserId}, pausedAt: ${_this.pausedAt}, disclosureState: ${_this.disclosureState}, createdAt: ${_this.createdAt}, lastMessageAt: ${_this.lastMessageAt})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $ThreadEntityCopyWith<$Res>  {
   factory $ThreadEntityCopyWith(ThreadEntity value, $Res Function(ThreadEntity) _then) = _$ThreadEntityCopyWithImpl;
 @useResult
 $Res call({
- String id, String kind, String status, String disclosureState, DateTime createdAt, DateTime lastMessageAt
+ String id, String kind, String status, List<String> pauseCauses, String? pausedByUserId, DateTime? pausedAt, String disclosureState, DateTime createdAt, DateTime lastMessageAt
 });
 
 
@@ -71,12 +71,15 @@ class _$ThreadEntityCopyWithImpl<$Res>
 
 /// Create a copy of ThreadEntity
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? status = null,Object? disclosureState = null,Object? createdAt = null,Object? lastMessageAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? status = null,Object? pauseCauses = null,Object? pausedByUserId = freezed,Object? pausedAt = freezed,Object? disclosureState = null,Object? createdAt = null,Object? lastMessageAt = null,}) {
   return _then(ThreadEntity(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,disclosureState: null == disclosureState ? _self.disclosureState : disclosureState // ignore: cast_nullable_to_non_nullable
+as String,pauseCauses: null == pauseCauses ? _self.pauseCauses : pauseCauses // ignore: cast_nullable_to_non_nullable
+as List<String>,pausedByUserId: freezed == pausedByUserId ? _self.pausedByUserId : pausedByUserId // ignore: cast_nullable_to_non_nullable
+as String?,pausedAt: freezed == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,disclosureState: null == disclosureState ? _self.disclosureState : disclosureState // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,lastMessageAt: null == lastMessageAt ? _self.lastMessageAt : lastMessageAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
@@ -164,10 +167,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String kind,  String status,  String disclosureState,  DateTime createdAt,  DateTime lastMessageAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String kind,  String status,  List<String> pauseCauses,  String? pausedByUserId,  DateTime? pausedAt,  String disclosureState,  DateTime createdAt,  DateTime lastMessageAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadEntity() when $default != null:
-return $default(_that.id,_that.kind,_that.status,_that.disclosureState,_that.createdAt,_that.lastMessageAt);case _:
+return $default(_that.id,_that.kind,_that.status,_that.pauseCauses,_that.pausedByUserId,_that.pausedAt,_that.disclosureState,_that.createdAt,_that.lastMessageAt);case _:
   return orElse();
 
 }
@@ -185,10 +188,10 @@ return $default(_that.id,_that.kind,_that.status,_that.disclosureState,_that.cre
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String kind,  String status,  String disclosureState,  DateTime createdAt,  DateTime lastMessageAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String kind,  String status,  List<String> pauseCauses,  String? pausedByUserId,  DateTime? pausedAt,  String disclosureState,  DateTime createdAt,  DateTime lastMessageAt)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadEntity():
-return $default(_that.id,_that.kind,_that.status,_that.disclosureState,_that.createdAt,_that.lastMessageAt);case _:
+return $default(_that.id,_that.kind,_that.status,_that.pauseCauses,_that.pausedByUserId,_that.pausedAt,_that.disclosureState,_that.createdAt,_that.lastMessageAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -205,10 +208,10 @@ return $default(_that.id,_that.kind,_that.status,_that.disclosureState,_that.cre
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String kind,  String status,  String disclosureState,  DateTime createdAt,  DateTime lastMessageAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String kind,  String status,  List<String> pauseCauses,  String? pausedByUserId,  DateTime? pausedAt,  String disclosureState,  DateTime createdAt,  DateTime lastMessageAt)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadEntity() when $default != null:
-return $default(_that.id,_that.kind,_that.status,_that.disclosureState,_that.createdAt,_that.lastMessageAt);case _:
+return $default(_that.id,_that.kind,_that.status,_that.pauseCauses,_that.pausedByUserId,_that.pausedAt,_that.disclosureState,_that.createdAt,_that.lastMessageAt);case _:
   return null;
 
 }
@@ -220,12 +223,21 @@ return $default(_that.id,_that.kind,_that.status,_that.disclosureState,_that.cre
 @JsonSerializable()
 
 class _ThreadEntity implements ThreadEntity {
-  const _ThreadEntity({required this.id, required this.kind, required this.status, required this.disclosureState, required this.createdAt, required this.lastMessageAt});
+  const _ThreadEntity({required this.id, required this.kind, required this.status,  List<String> pauseCauses = const <String>[], this.pausedByUserId, this.pausedAt, required this.disclosureState, required this.createdAt, required this.lastMessageAt}): _pauseCauses = pauseCauses;
   factory _ThreadEntity.fromJson(Map<String, dynamic> json) => _$ThreadEntityFromJson(json);
 
 @override final  String id;
 @override final  String kind;
 @override final  String status;
+ final  List<String> _pauseCauses;
+@override@JsonKey() List<String> get pauseCauses {
+  if (_pauseCauses is EqualUnmodifiableListView) return _pauseCauses;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_pauseCauses);
+}
+
+@override final  String? pausedByUserId;
+@override final  DateTime? pausedAt;
 @override final  String disclosureState;
 @override final  DateTime createdAt;
 @override final  DateTime lastMessageAt;
@@ -243,18 +255,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.status, status) || other.status == status)&&(identical(other.disclosureState, disclosureState) || other.disclosureState == disclosureState)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.pauseCauses, _pauseCauses)&&(identical(other.pausedByUserId, pausedByUserId) || other.pausedByUserId == pausedByUserId)&&(identical(other.pausedAt, pausedAt) || other.pausedAt == pausedAt)&&(identical(other.disclosureState, disclosureState) || other.disclosureState == disclosureState)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.lastMessageAt, lastMessageAt) || other.lastMessageAt == lastMessageAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,kind,status,disclosureState,createdAt,lastMessageAt);
+    return Object.hash(runtimeType,id,kind,status,const DeepCollectionEquality().hash(_pauseCauses),pausedByUserId,pausedAt,disclosureState,createdAt,lastMessageAt);
 }
 
 @override
 String toString() {
-    return 'ThreadEntity(id: $id, kind: $kind, status: $status, disclosureState: $disclosureState, createdAt: $createdAt, lastMessageAt: $lastMessageAt)';
+    return 'ThreadEntity(id: $id, kind: $kind, status: $status, pauseCauses: $pauseCauses, pausedByUserId: $pausedByUserId, pausedAt: $pausedAt, disclosureState: $disclosureState, createdAt: $createdAt, lastMessageAt: $lastMessageAt)';
 }
 
 
@@ -265,7 +277,7 @@ abstract mixin class _$ThreadEntityCopyWith<$Res> implements $ThreadEntityCopyWi
   factory _$ThreadEntityCopyWith(_ThreadEntity value, $Res Function(_ThreadEntity) _then) = __$ThreadEntityCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String kind, String status, String disclosureState, DateTime createdAt, DateTime lastMessageAt
+ String id, String kind, String status, List<String> pauseCauses, String? pausedByUserId, DateTime? pausedAt, String disclosureState, DateTime createdAt, DateTime lastMessageAt
 });
 
 
@@ -282,12 +294,15 @@ class __$ThreadEntityCopyWithImpl<$Res>
 
 /// Create a copy of ThreadEntity
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? status = null,Object? disclosureState = null,Object? createdAt = null,Object? lastMessageAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? status = null,Object? pauseCauses = null,Object? pausedByUserId = freezed,Object? pausedAt = freezed,Object? disclosureState = null,Object? createdAt = null,Object? lastMessageAt = null,}) {
   return _then(_ThreadEntity(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,disclosureState: null == disclosureState ? _self.disclosureState : disclosureState // ignore: cast_nullable_to_non_nullable
+as String,pauseCauses: null == pauseCauses ? _self._pauseCauses : pauseCauses // ignore: cast_nullable_to_non_nullable
+as List<String>,pausedByUserId: freezed == pausedByUserId ? _self.pausedByUserId : pausedByUserId // ignore: cast_nullable_to_non_nullable
+as String?,pausedAt: freezed == pausedAt ? _self.pausedAt : pausedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,disclosureState: null == disclosureState ? _self.disclosureState : disclosureState // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,lastMessageAt: null == lastMessageAt ? _self.lastMessageAt : lastMessageAt // ignore: cast_nullable_to_non_nullable
 as DateTime,

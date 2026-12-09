@@ -20,6 +20,7 @@ class ConversationsThreadRow extends StatelessWidget {
     super.key,
     required this.item,
     required this.now,
+    required this.currentUserId,
     required this.onOpen,
     this.focused = false,
     this.showDivider = false,
@@ -27,6 +28,7 @@ class ConversationsThreadRow extends StatelessWidget {
 
   final ThreadListItem item;
   final DateTime now;
+  final String currentUserId;
   final VoidCallback onOpen;
   final bool focused;
   final bool showDivider;
@@ -40,11 +42,15 @@ class ConversationsThreadRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final name = conversationRowName(l10n, item);
     final preview = conversationRowPreview(l10n, item);
-    final nextAction = conversationRowNextAction(l10n, item);
+    final pauseLabels = conversationRowPauseLabels(l10n, item, currentUserId);
+    final statusAction = conversationRowNextAction(l10n, item);
+    final nextAction = pauseLabels.isEmpty
+        ? statusAction
+        : '$statusAction. ${pauseLabels.join('. ')}';
     final timestamp = relativePast(l10n, item.thread.lastMessageAt, now);
     final waiting = item.waitingForOwner;
     final decision = conversationRowDecision(item);
-    final paused = item.thread.status == 'paused';
+    final paused = pauseLabels.isNotEmpty;
     final closed = item.thread.status == 'closed';
 
     final (leadingIcon, leadingColor) = switch (item.thread.status) {
@@ -109,7 +115,7 @@ class ConversationsThreadRow extends StatelessWidget {
                   children: [
                     if (decision != null) ...[
                       FlexibleBadge(
-                        label: nextAction,
+                        label: statusAction,
                         tone: UmbraBadgeTone.info,
                         icon: Icons.schedule_outlined,
                       ),
@@ -157,9 +163,17 @@ class ConversationsThreadRow extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (paused) ...[
+                        SizedBox(height: spacing.space2),
+                        _PauseBadges(labels: pauseLabels),
+                      ],
                       SizedBox(height: spacing.space2),
                       _PreviewLine(preview: preview, timestamp: timestamp),
                     ] else ...[
+                      if (paused) ...[
+                        _PauseBadges(labels: pauseLabels),
+                        SizedBox(height: spacing.space2),
+                      ],
                       LayoutBuilder(
                         builder: (context, constraints) => Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,16 +229,12 @@ class ConversationsThreadRow extends StatelessWidget {
                               : colors.textSecondary,
                         ),
                       ),
-                      if (!waiting && (paused || closed)) ...[
+                      if (!waiting && closed) ...[
                         SizedBox(height: spacing.space2),
                         FlexibleBadge(
-                          label: nextAction,
-                          tone: paused
-                              ? UmbraBadgeTone.warning
-                              : UmbraBadgeTone.neutral,
-                          icon: paused
-                              ? Icons.pause_circle_outline
-                              : Icons.lock_outline,
+                          label: statusAction,
+                          tone: UmbraBadgeTone.neutral,
+                          icon: Icons.lock_outline,
                         ),
                       ],
                     ],
@@ -261,6 +271,31 @@ class ConversationsThreadRow extends StatelessWidget {
               )
             : row,
       ),
+    );
+  }
+}
+
+/// Every cause holding a paused row, so the label names the pause and never
+/// reads as a bare state (Screen 7 Thread row Paused).
+class _PauseBadges extends StatelessWidget {
+  const _PauseBadges({required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    final spacing = context.umbraSpace;
+    return Wrap(
+      spacing: spacing.space1,
+      runSpacing: spacing.space1,
+      children: [
+        for (final label in labels)
+          FlexibleBadge(
+            label: label,
+            tone: UmbraBadgeTone.warning,
+            icon: Icons.pause_circle_outline,
+          ),
+      ],
     );
   }
 }

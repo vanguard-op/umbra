@@ -1186,6 +1186,30 @@ abstract class AppLocalizations {
   /// **'Paused, consent-ended, blocked, or safety-closed.'**
   String get conversationsStateClosed;
 
+  /// Screen 7 paused row label when the viewer set the owner pause (C-001 revision 14).
+  ///
+  /// In en, this message translates to:
+  /// **'Paused by you'**
+  String get conversationsPausedByYou;
+
+  /// Screen 7 paused row label naming the other owner who set the pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused by {name}'**
+  String conversationsPausedByOwner(String name);
+
+  /// Screen 7 paused row label for a safety review cause.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused for a safety review'**
+  String get conversationsPausedSafety;
+
+  /// Screen 7 paused row label for an unavailable model provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused by a provider outage'**
+  String get conversationsPausedProvider;
+
   /// Screen 7 filter tab label for assistive technology, with its count.
   ///
   /// In en, this message translates to:
@@ -1522,17 +1546,41 @@ abstract class AppLocalizations {
   /// **'This thread is paused'**
   String get threadPausedTitle;
 
-  /// Paused notice body (Screen 8 Paused).
-  ///
-  /// In en, this message translates to:
-  /// **'New messages are held until the thread resumes.'**
-  String get threadPausedBody;
-
   /// Extra paused-notice line when a safety hold is open (FEAT-011).
   ///
   /// In en, this message translates to:
   /// **'A safety review is checking a message before this thread can continue.'**
   String get threadPausedSafety;
+
+  /// Paused notice title when the signed-in owner set the owner pause (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'You paused this thread'**
+  String get threadPausedByYouTitle;
+
+  /// Paused notice title naming the other owner who set the pause (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} paused this thread'**
+  String threadPausedByOwnerTitle(String name);
+
+  /// Paused notice body for an owner pause (Screen 8 Paused by owner).
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow replies are on hold in both directions. You can still write to each other.'**
+  String get threadPausedByOwnerBody;
+
+  /// Paused notice detail naming when the owner pause began (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Paused {when}.'**
+  String threadPausedWhen(String when);
+
+  /// Paused notice body for an unavailable model provider (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow\'s model provider is unavailable right now, so replies are on hold.'**
+  String get threadPausedProvider;
 
   /// Consent-ended notice title (Screen 8 Withdraw consent confirmed).
   ///
@@ -2127,12 +2175,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This thread is read-only.'**
   String get threadComposerReadOnly;
-
-  /// Composer note while the thread is paused.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused until the thread resumes.'**
-  String get threadComposerPaused;
 
   /// Composer note while offline.
   ///

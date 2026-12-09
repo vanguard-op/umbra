@@ -75,24 +75,29 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
-  testWidgets('a paused thread keeps the composer pinned and disabled', (
+  testWidgets('a paused thread keeps the composer pinned and writable', (
     tester,
   ) async {
-    await pump(
-      tester,
-      api: FakeThreadApi(
-        detail: threadDetail(status: 'paused'),
-        messages: [threadItem()],
-        approval: threadApproval(),
-      ),
+    final api = FakeThreadApi(
+      detail: threadDetail(status: 'paused'),
+      messages: [threadItem()],
+      approval: threadApproval(),
     );
+    await pump(tester, api: api);
 
     final composer = tester.getRect(find.byType(ThreadComposer));
     expect(composer.top, greaterThan(852 * 0.5));
+    // A pause holds shadow replies; both owners can still write (FEAT-004).
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.enabled, isFalse);
+    expect(field.enabled, isTrue);
     expect(find.text(l10n.threadPausedTitle), findsOneWidget);
     expect(find.text(l10n.threadApprovalTitle), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Still here.');
+    await tester.pump();
+    await tester.tap(find.text(l10n.threadComposerSend));
+    await tester.pumpAndSettle();
+    expect(api.sendCalls, 1);
   });
 
   testWidgets('a read-only thread pins the composer notice at the bottom', (
