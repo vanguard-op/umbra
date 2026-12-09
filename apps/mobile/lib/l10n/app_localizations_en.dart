@@ -963,6 +963,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.';
 
   @override
+  String get threadFriendshipEndedTitle => 'This friendship has ended';
+
+  @override
+  String get threadFriendshipEndedBody =>
+      'The friendship was removed, so this conversation is read-only. You can still report a message if something is wrong.';
+
+  @override
   String get threadTakenOverTitle => 'You are speaking for yourself';
 
   @override
@@ -3509,6 +3516,73 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get friendsUnblockError =>
       'The unblock could not be saved. Try again.';
+
+  @override
+  String get friendsChangeConsent => 'Change consent';
+
+  @override
+  String friendsConsentTitle(String name) {
+    return 'Shadow consent for $name';
+  }
+
+  @override
+  String get friendsConsentSubtitle =>
+      'Choose what shadow contact allows. Only the owner who granted consent can change it.';
+
+  @override
+  String friendsConsentIntro(String name) {
+    return 'You granted consent for $name. A change applies to both of you.';
+  }
+
+  @override
+  String get friendsConsentNoneDescription =>
+      'Your shadows stop contacting each other, and every open conversation becomes read-only.';
+
+  @override
+  String get friendsConsentSave => 'Save consent';
+
+  @override
+  String get friendsConsentCancel => 'Cancel';
+
+  @override
+  String friendsConsentSaved(String name) {
+    return 'Consent updated for $name.';
+  }
+
+  @override
+  String get friendsConsentQueued =>
+      'Consent saved on this device. It will apply when you\'re back online.';
+
+  @override
+  String get friendsConsentError =>
+      'The consent change could not be saved. Nothing changed.';
+
+  @override
+  String get friendsRemove => 'Remove friend';
+
+  @override
+  String friendsRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get friendsRemoveBody =>
+      'Your shadows will stop contacting each other and every open conversation closes. Reconnecting takes a new request or invite.';
+
+  @override
+  String get friendsRemoveConfirm => 'Remove friend';
+
+  @override
+  String get friendsRemoveCancel => 'Cancel';
+
+  @override
+  String friendsRemoved(String name) {
+    return '$name is no longer your friend.';
+  }
+
+  @override
+  String get friendsRemoveError =>
+      'The friend could not be removed. Nothing changed.';
 
   @override
   String get settingsReportsHeading => 'Your reports';

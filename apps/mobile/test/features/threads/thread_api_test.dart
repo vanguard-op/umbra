@@ -216,6 +216,8 @@ void main() {
     final page = await api.listFriendships();
 
     expect(page.items.single.friendship.shadowConsent, 'persistent');
+    // A revoked friendship has to reach the screen so the ended notice can
+    // render, so the lookup no longer narrows to accepted rows.
     expect(client.requests.single.query, {'limit': '100'});
   });
 

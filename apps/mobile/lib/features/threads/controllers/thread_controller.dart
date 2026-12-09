@@ -134,6 +134,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         friendship: snapshot.friendship,
         offline: true,
         consentEnded: snapshot.friendship?.shadowConsent == 'none',
+        friendshipEnded: snapshot.friendship?.status == 'revoked',
         takenOver: false,
         queuedMessageIds: {for (final item in queued) item.message.id},
         report: snapshot.report,
@@ -216,6 +217,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       friendship: friendship,
       offline: false,
       consentEnded: friendship?.shadowConsent == 'none',
+      friendshipEnded: friendship?.status == 'revoked',
       takenOver: false,
       queuedMessageIds: {for (final item in queued) item.message.id},
       report: report,
@@ -1038,6 +1040,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
 
     if (data.thread.status == 'closed' &&
         !data.consentEnded &&
+        !data.friendshipEnded &&
         !_resolvedSent) {
       _resolvedSent = true;
       telemetry.track(

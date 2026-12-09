@@ -1,9 +1,9 @@
 import '../../../core/api/api_client.dart';
 import 'friends_models.dart';
 
-/// The Screen 9-11 slice of C-001: friendship rows, the groups policy scopes
-/// the Friends screen lists, and the single-use invitations Screen 11 issues
-/// (FEAT-003, Flow 2).
+/// The Screen 9-11 slice of C-001: friendship rows, the consent and removal
+/// controls Screen 9 owns, the groups policy scopes the Friends screen lists,
+/// and the single-use invitations Screen 11 issues (FEAT-003, Flow 2, Flow 9).
 ///
 /// Every call goes through [ApiClient], so the bearer, correlation identifier,
 /// refresh, and typed-failure rules stay in one place. EVT-005-EVT-008 are
@@ -155,11 +155,35 @@ class FriendsApi {
     String? shadowConsent,
   }) async {
     final decoded = await _client.postJson(
-      _friendshipPath(friendshipId),
+      _decisionPath(friendshipId),
       body: {'status': status, 'shadowConsent': ?shadowConsent},
     );
     return FriendshipEntity.fromJson(decoded);
   }
+
+  /// Changes the shadow-consent scope on an accepted friendship
+  /// (`PATCH /v1/friendships/{friendshipId}`, Screen 9; FEAT-003).
+  ///
+  /// Only the owner who granted consent may change it; the server rejects the
+  /// other side. Setting `none` withdraws contact and closes the open thread.
+  Future<FriendshipEntity> updateConsent(
+    String friendshipId, {
+    required String shadowConsent,
+  }) async {
+    final decoded = await _client.patchJson(
+      _friendshipPath(friendshipId),
+      body: {'shadowConsent': shadowConsent},
+    );
+    return FriendshipEntity.fromJson(decoded);
+  }
+
+  /// Removes the friendship and closes every open thread
+  /// (`DELETE /v1/friendships/{friendshipId}`, Screen 9; FEAT-003, Flow 9).
+  ///
+  /// Either owner may remove; the server sends no notification and keeps the
+  /// former threads readable. EVT-037 is emitted once the write lands.
+  Future<void> revokeFriendship(String friendshipId) =>
+      _client.delete(_friendshipPath(friendshipId));
 
   /// Lists the owner's invitations newest first (`GET /v1/invites`, Screen 11).
   Future<InvitePage> listInvites({
@@ -221,5 +245,8 @@ class FriendsApi {
       _client.delete('/v1/blocks/${Uri.encodeComponent(blockId)}');
 
   String _friendshipPath(String friendshipId) =>
+      '/v1/friendships/${Uri.encodeComponent(friendshipId)}';
+
+  String _decisionPath(String friendshipId) =>
       '/v1/friendships/${Uri.encodeComponent(friendshipId)}/decision';
 }

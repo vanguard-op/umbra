@@ -129,6 +129,37 @@ void main() {
     });
   });
 
+  test(
+    'changing consent PATCHes the scope and decodes the friendship',
+    () async {
+      final client = _RecordingClient(
+        (request) => friendshipItem(
+          'friendship-1',
+          status: 'accepted',
+          consent: 'none',
+        ).friendship.toJson(),
+      );
+
+      final updated = await FriendsApi(client)
+          .updateConsent('friendship-1', shadowConsent: 'none');
+
+      expect(updated.shadowConsent, 'none');
+      expect(client.requests.single.method, 'PATCH');
+      expect(client.requests.single.path, '/v1/friendships/friendship-1');
+      expect(client.requests.single.body, {'shadowConsent': 'none'});
+    },
+  );
+
+  test('removing a friend DELETEs the friendship', () async {
+    final client = _RecordingClient((request) => const <String, Object?>{});
+
+    await FriendsApi(client).revokeFriendship('friendship-1');
+
+    expect(client.requests.single.method, 'DELETE');
+    expect(client.requests.single.path, '/v1/friendships/friendship-1');
+    expect(client.requests.single.body, isNull);
+  });
+
   test('declining sends no consent scope and no reason', () async {
     final client = _RecordingClient(
       (request) => friendshipItem(

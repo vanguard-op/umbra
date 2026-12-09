@@ -1198,6 +1198,14 @@
   "@threadConsentEndedBody": {
     "description": "Consent-ended notice body (FEAT-010)."
   },
+  "threadFriendshipEndedTitle": "This friendship has ended",
+  "@threadFriendshipEndedTitle": {
+    "description": "Friendship-ended notice title (Screen 8 Ended; FEAT-003)."
+  },
+  "threadFriendshipEndedBody": "The friendship was removed, so this conversation is read-only. You can still report a message if something is wrong.",
+  "@threadFriendshipEndedBody": {
+    "description": "Friendship-ended notice body (Screen 8 Ended; FEAT-003)."
+  },
   "threadTakenOverTitle": "You are speaking for yourself",
   "@threadTakenOverTitle": {
     "description": "Takeover notice title (Screen 8 Takeover dialog Open)."
@@ -4516,6 +4524,99 @@
   "friendsUnblockError": "The unblock could not be saved. Try again.",
   "@friendsUnblockError": {
     "description": "Screen 9 Unblock action error (FEAT-010)."
+  },
+  "friendsChangeConsent": "Change consent",
+  "@friendsChangeConsent": {
+    "description": "Friend menu item that opens the consent scope sheet (Screen 9, FEAT-003)."
+  },
+  "friendsConsentTitle": "Shadow consent for {name}",
+  "@friendsConsentTitle": {
+    "description": "Consent scope sheet title naming the friend (Screen 9, FEAT-003).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsConsentSubtitle": "Choose what shadow contact allows. Only the owner who granted consent can change it.",
+  "@friendsConsentSubtitle": {
+    "description": "Consent scope sheet subtitle (Screen 9, FEAT-003)."
+  },
+  "friendsConsentIntro": "You granted consent for {name}. A change applies to both of you.",
+  "@friendsConsentIntro": {
+    "description": "Consent scope sheet introduction naming the friend (Screen 9).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsConsentNoneDescription": "Your shadows stop contacting each other, and every open conversation becomes read-only.",
+  "@friendsConsentNoneDescription": {
+    "description": "Consent scope option explaining that none closes open conversations (Screen 9)."
+  },
+  "friendsConsentSave": "Save consent",
+  "@friendsConsentSave": {
+    "description": "Consent scope sheet save action (Screen 9, FEAT-003)."
+  },
+  "friendsConsentCancel": "Cancel",
+  "@friendsConsentCancel": {
+    "description": "Consent scope sheet cancel action (Screen 9)."
+  },
+  "friendsConsentSaved": "Consent updated for {name}.",
+  "@friendsConsentSaved": {
+    "description": "Confirmation after a consent change saves (Screen 9).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsConsentQueued": "Consent saved on this device. It will apply when you're back online.",
+  "@friendsConsentQueued": {
+    "description": "Queued notice after an offline consent change (Screen 9)."
+  },
+  "friendsConsentError": "The consent change could not be saved. Nothing changed.",
+  "@friendsConsentError": {
+    "description": "Consent scope sheet error (Screen 9, FEAT-003)."
+  },
+  "friendsRemove": "Remove friend",
+  "@friendsRemove": {
+    "description": "Friend menu item that opens the removal confirmation (Screen 9, Flow 9)."
+  },
+  "friendsRemoveTitle": "Remove {name}?",
+  "@friendsRemoveTitle": {
+    "description": "Remove friend confirmation title (Screen 9, Flow 9).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsRemoveBody": "Your shadows will stop contacting each other and every open conversation closes. Reconnecting takes a new request or invite.",
+  "@friendsRemoveBody": {
+    "description": "Remove friend confirmation consequence copy (Screen 9, Flow 9)."
+  },
+  "friendsRemoveConfirm": "Remove friend",
+  "@friendsRemoveConfirm": {
+    "description": "Remove friend confirmation action (Screen 9, Flow 9)."
+  },
+  "friendsRemoveCancel": "Cancel",
+  "@friendsRemoveCancel": {
+    "description": "Remove friend confirmation cancel action (Screen 9)."
+  },
+  "friendsRemoved": "{name} is no longer your friend.",
+  "@friendsRemoved": {
+    "description": "Confirmation after a friendship is removed (Screen 9, Flow 9).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendsRemoveError": "The friend could not be removed. Nothing changed.",
+  "@friendsRemoveError": {
+    "description": "Remove friend confirmation error (Screen 9, Flow 9)."
   },
   "settingsReportsHeading": "Your reports",
   "@settingsReportsHeading": {
