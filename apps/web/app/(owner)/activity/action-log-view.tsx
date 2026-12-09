@@ -6,13 +6,22 @@ import {
   ButtonLink,
   Card,
   EmptyState,
+  Field,
   Icon,
+  Input,
   buttonClassName,
 } from "../../../components/primitives";
 import { focusRing } from "../../../components/primitives/focus";
 import { cx } from "../../../lib/cn";
 
-import { activityHref, type ActionCategory, type ActionRowData } from "./format";
+import {
+  ACTIVITY_RANGE_PRESETS,
+  activityHref,
+  rangeDescription,
+  type ActionCategory,
+  type ActionRowData,
+  type ActivityRange,
+} from "./format";
 import type { ActivityStatusFilter, SortOrder } from "./format";
 import { ActivityHeader } from "./activity-header";
 import { actionLogCopy } from "./copy";
@@ -24,12 +33,64 @@ export interface ActionLogViewProps {
   readonly statusFilter: ActivityStatusFilter;
   readonly category: ActionCategory | null;
   readonly sort: SortOrder;
+  readonly range: ActivityRange;
   readonly q: string;
+  readonly locale: string;
   readonly cursor: string | null;
   readonly nextCursor: string | null;
   readonly loadError: boolean;
   readonly empty: boolean;
   readonly noMatch: boolean;
+}
+
+/** The filter state every link and form on the screen carries forward. */
+interface AppliedFilters {
+  readonly status: ActivityStatusFilter;
+  readonly category: ActionCategory | null;
+  readonly sort: SortOrder;
+  readonly range: ActivityRange;
+  readonly q: string;
+}
+
+/**
+ * Carries the filters a form does not edit into its GET submission, so the search form and the date
+ * form each change one thing and keep the rest of the view (Screen 15 → Date range filter).
+ */
+function FilterHiddenInputs({
+  filters,
+  includeRangeDates = true,
+  includeQuery = true,
+}: {
+  readonly filters: AppliedFilters;
+  readonly includeRangeDates?: boolean;
+  /** False in the search form, whose visible field already submits `q` once. */
+  readonly includeQuery?: boolean;
+}) {
+  return (
+    <>
+      {filters.status === "all" ? null : (
+        <input type="hidden" name="status" value={filters.status} />
+      )}
+      {filters.category === null ? null : (
+        <input type="hidden" name="category" value={filters.category} />
+      )}
+      {filters.sort === "newest" ? null : (
+        <input type="hidden" name="sort" value={filters.sort} />
+      )}
+      {filters.range.preset === "all" ? null : (
+        <input type="hidden" name="range" value={filters.range.preset} />
+      )}
+      {includeRangeDates && filters.range.preset === "custom" && filters.range.from !== null ? (
+        <input type="hidden" name="from" value={filters.range.from} />
+      ) : null}
+      {includeRangeDates && filters.range.preset === "custom" && filters.range.to !== null ? (
+        <input type="hidden" name="to" value={filters.range.to} />
+      ) : null}
+      {includeQuery && filters.q.length > 0 ? (
+        <input type="hidden" name="q" value={filters.q} />
+      ) : null}
+    </>
+  );
 }
 
 interface FilterLinkProps {
@@ -126,7 +187,8 @@ function ActionRow({ action }: { readonly action: ActionRowData }) {
 /**
  * Screen 15, Action Log. The status of the most recent action owns the first view; the filters and
  * the rest of the list stay quieter beneath it (Screen 15 → Visual Focus). Every filter is a link
- * that carries its state in the URL, so a filtered log is shareable and the back button works.
+ * that carries its state in the URL, and the two forms submit the filters they do not edit as
+ * hidden inputs, so a filtered log is shareable, survives a reload, and the back button works.
  */
 export function ActionLogView({
   latest,
@@ -134,7 +196,9 @@ export function ActionLogView({
   statusFilter,
   category,
   sort,
+  range,
   q,
+  locale,
   cursor,
   nextCursor,
   loadError,
@@ -142,6 +206,14 @@ export function ActionLogView({
   noMatch,
 }: ActionLogViewProps) {
   const total = rows.length + (latest === null ? 0 : 1);
+  const applied: AppliedFilters = { status: statusFilter, category, sort, range, q };
+  const customApplied: AppliedFilters = {
+    ...applied,
+    range: { preset: "custom", from: null, to: null },
+  };
+  const customDates = range.preset === "custom" ? range : null;
+  const customTarget: ActivityRange = customDates ?? { preset: "custom", from: null, to: null };
+  const rangeLabel = rangeDescription(range, locale);
 
   return (
     <div className="flex flex-col gap-8">
@@ -153,13 +225,7 @@ export function ActionLogView({
       />
 
       <form method="get" action="/activity" className="flex flex-wrap items-end gap-3">
-        {statusFilter === "all" ? null : (
-          <input type="hidden" name="status" value={statusFilter} />
-        )}
-        {category === null ? null : (
-          <input type="hidden" name="category" value={category} />
-        )}
-        {sort === "newest" ? null : <input type="hidden" name="sort" value={sort} />}
+        <FilterHiddenInputs filters={applied} includeQuery={false} />
         <label htmlFor="activity-search" className="flex min-w-64 flex-1 flex-col gap-2">
           <span className="text-label text-text-secondary">{actionLogCopy.search.label}</span>
           <input
@@ -219,7 +285,7 @@ export function ActionLogView({
                 (candidate) => (
                   <FilterLink
                     key={candidate}
-                    href={activityHref({ status: candidate, category, sort, q })}
+                    href={activityHref({ ...applied, status: candidate })}
                     active={statusFilter === candidate}
                   >
                     {actionLogCopy.filters.status[candidate]}
@@ -234,7 +300,7 @@ export function ActionLogView({
               className="flex flex-wrap gap-2"
             >
               <FilterLink
-                href={activityHref({ status: statusFilter, sort, q })}
+                href={activityHref({ ...applied, category: null })}
                 active={category === null}
               >
                 {actionLogCopy.filters.status.all}
@@ -243,7 +309,7 @@ export function ActionLogView({
                 (candidate) => (
                   <FilterLink
                     key={candidate}
-                    href={activityHref({ status: statusFilter, category: candidate, sort, q })}
+                    href={activityHref({ ...applied, category: candidate })}
                     active={category === candidate}
                   >
                     {actionLogCopy.categories[candidate]}
@@ -254,17 +320,87 @@ export function ActionLogView({
 
             <div
               role="group"
+              aria-label={actionLogCopy.filters.rangeLabel}
+              className="flex flex-wrap gap-2"
+            >
+              <FilterLink
+                href={activityHref({ ...applied, range: { preset: "all", from: null, to: null } })}
+                active={range.preset === "all"}
+              >
+                {actionLogCopy.filters.range.all}
+              </FilterLink>
+              {ACTIVITY_RANGE_PRESETS.map((preset) => (
+                <FilterLink
+                  key={preset}
+                  href={activityHref({ ...applied, range: { preset, from: null, to: null } })}
+                  active={range.preset === preset}
+                >
+                  {actionLogCopy.filters.range[preset]}
+                </FilterLink>
+              ))}
+              <FilterLink
+                href={activityHref({ ...applied, range: customTarget })}
+                active={range.preset === "custom"}
+              >
+                {actionLogCopy.filters.range.custom}
+              </FilterLink>
+            </div>
+
+            <form
+              method="get"
+              action="/activity"
+              aria-label={actionLogCopy.filters.customLabel}
+              className="flex flex-wrap items-end gap-3"
+            >
+              <FilterHiddenInputs filters={customApplied} includeRangeDates={false} />
+              <Field
+                id="activity-date-from"
+                label={actionLogCopy.filters.custom.from}
+                className="min-w-36 flex-1 tablet:w-44 tablet:flex-none"
+              >
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    type="date"
+                    name="from"
+                    defaultValue={customDates?.from ?? ""}
+                    max={customDates?.to ?? undefined}
+                  />
+                )}
+              </Field>
+              <Field
+                id="activity-date-to"
+                label={actionLogCopy.filters.custom.to}
+                className="min-w-36 flex-1 tablet:w-44 tablet:flex-none"
+              >
+                {({ id }) => (
+                  <Input
+                    id={id}
+                    type="date"
+                    name="to"
+                    defaultValue={customDates?.to ?? ""}
+                    min={customDates?.from ?? undefined}
+                  />
+                )}
+              </Field>
+              <button type="submit" className={buttonClassName("ghost")}>
+                {actionLogCopy.filters.custom.apply}
+              </button>
+            </form>
+
+            <div
+              role="group"
               aria-label={actionLogCopy.filters.sortLabel}
               className="flex flex-wrap items-center gap-2"
             >
               <FilterLink
-                href={activityHref({ status: statusFilter, category, sort: "newest", q })}
+                href={activityHref({ ...applied, sort: "newest" })}
                 active={sort === "newest"}
               >
                 {actionLogCopy.filters.sort.newest}
               </FilterLink>
               <FilterLink
-                href={activityHref({ status: statusFilter, category, sort: "oldest", q })}
+                href={activityHref({ ...applied, sort: "oldest" })}
                 active={sort === "oldest"}
               >
                 {actionLogCopy.filters.sort.oldest}
@@ -285,7 +421,7 @@ export function ActionLogView({
             {noMatch ? (
               <EmptyState
                 title={actionLogCopy.noMatch.title}
-                body={actionLogCopy.noMatch.body}
+                body={actionLogCopy.noMatch.body(rangeLabel)}
                 headingLevel={2}
                 action={
                   <ButtonLink href={activityHref({})}>
@@ -305,7 +441,7 @@ export function ActionLogView({
               {cursor === null ? null : (
                 <ButtonLink
                   variant="ghost"
-                  href={activityHref({ status: statusFilter, category, sort, q })}
+                  href={activityHref({ ...applied })}
                 >
                   {actionLogCopy.rows.backToNewest}
                 </ButtonLink>
@@ -313,13 +449,7 @@ export function ActionLogView({
               {nextCursor === null ? null : (
                 <ButtonLink
                   variant="outline"
-                  href={activityHref({
-                    status: statusFilter,
-                    category,
-                    sort,
-                    q,
-                    cursor: nextCursor,
-                  })}
+                  href={activityHref({ ...applied, cursor: nextCursor })}
                 >
                   {actionLogCopy.rows.nextPage}
                 </ButtonLink>

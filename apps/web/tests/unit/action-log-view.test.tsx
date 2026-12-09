@@ -56,7 +56,9 @@ function renderView(
       statusFilter="all"
       category={null}
       sort="newest"
+      range={{ preset: "all", from: null, to: null }}
       q=""
+      locale="en-US"
       cursor={null}
       nextCursor={null}
       loadError={false}
@@ -133,7 +135,7 @@ describe("ActionLogView (Screen 15)", () => {
     });
 
     expect(
-      screen.getByRole("heading", { name: "No action matches these filters." }),
+      screen.getByRole("heading", { name: "No actions match these filters." }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
       "href",
