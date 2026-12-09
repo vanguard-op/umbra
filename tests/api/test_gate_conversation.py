@@ -2,9 +2,9 @@
 
 The scenarios use the real routes and the real database. A thread opened without
 a reachable Shadow Runtime takes the FEAT-004 fallback (a system notice and a
-paused thread); resuming it exercises the owner-message path, idempotency,
-takeover, and the C-005 policy decision. Memory edits show the corrected/active
-split FEAT-002 declares.
+paused thread); the paused thread still accepts owner messages, which exercises
+idempotency, takeover, and the C-005 policy decision. Memory edits show the
+corrected/active split FEAT-002 declares.
 """
 
 from __future__ import annotations
@@ -79,13 +79,15 @@ async def test_owner_messages_are_idempotent_and_takeover_is_recorded(
     dana, _sam, _friendship, thread = await _pair_with_thread(
         gate_http, gate_redis, owned_emails
     )
-    resumed = await gate_http.patch(
+    # The opening fallback pause has no owner cause, so no participant may
+    # resume it (FEAT-004, C-001 revision 14). Owners still write while paused.
+    refused = await gate_http.patch(
         f"/v1/threads/{thread['id']}",
         json={"status": "active"},
         headers=dana.headers,
     )
-    assert resumed.status_code == 200, resumed.text
-    assert resumed.json()["status"] == "active"
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"] == "Only the owner who paused this thread can resume it."
 
     key = f"gate-message-1-{thread['id']}"
     first = await gate_http.post(

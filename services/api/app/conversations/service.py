@@ -511,10 +511,10 @@ class ConversationService:
                 raise ProblemException(
                     status=403, detail="This thread is closed and cannot take new messages."
                 )
-            if thread.status == ThreadStatus.PAUSED:
-                raise ProblemException(
-                    status=409, detail="This thread is paused. Resume it to send a message."
-                )
+            # FEAT-004: a pause holds shadow replies, never the owners. Both
+            # participants keep writing while the thread is paused; the turn is
+            # not dispatched so no shadow reply can land in the paused thread.
+            paused = thread.status == ThreadStatus.PAUSED
             await self._require_current_contact(uow.session, thread, user_id)
             message = await repository.add_message(
                 uow.session,
@@ -548,7 +548,7 @@ class ConversationService:
             taken_over = await repository.has_takeover(uow.session, thread_id)
             result = _thread_message(message)
 
-        if not taken_over:
+        if not taken_over and not paused:
             await self._dispatch_turn(
                 thread_id,
                 triggering_message_id=result.message.id,
