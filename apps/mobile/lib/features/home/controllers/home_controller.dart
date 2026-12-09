@@ -4,14 +4,14 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/connectivity/connectivity_monitor.dart';
 import '../../../core/session/session_providers.dart';
 import '../../memory/data/memory_models.dart';
+import '../data/digest_models.dart';
 import '../data/home_api.dart';
 import '../data/home_cache.dart';
-import '../data/home_digest.dart';
 import '../data/home_models.dart';
 import '../data/home_providers.dart';
 
 /// The composed Home read (Screen 6): the approvals waiting on a decision,
-/// the active threads touched in the last seven days, and the digest hour.
+/// the active threads touched in the last seven days, and the day's digest.
 ///
 /// Each section keeps its own failure so a broken read leaves the others
 /// usable (Screen 6 Error state). [offline] is true when the device has no
@@ -20,13 +20,12 @@ class HomeData {
   const HomeData({
     required this.approvals,
     required this.threads,
-    required this.actions,
     required this.memories,
-    required this.digestHour,
+    required this.latestDigest,
+    required this.digestPreference,
     required this.shadow,
     required this.approvalsError,
     required this.threadsError,
-    required this.actionsError,
     required this.memoriesError,
     required this.shadowError,
     required this.digestError,
@@ -35,6 +34,7 @@ class HomeData {
   });
 
   static const Object _digestUnset = Object();
+  static const Object _preferenceUnset = Object();
   static const Object _shadowUnset = Object();
 
   final List<ApprovalListItem> approvals;
@@ -47,15 +47,16 @@ class HomeData {
   /// The owner's own shadow, when the card could name it.
   final HomeShadow? shadow;
 
-  /// The day's actions the digest summary counts (`GET /v1/actions`).
-  final List<ActionEntity> actions;
+  /// The newest digest Home's card summarises (`GET /v1/digests`). Null means
+  /// no digest has been built for this owner yet (Screen 6 Digest card Empty).
+  final DigestView? latestDigest;
 
-  /// The saved digest hour, or null when the owner has no digest preference
-  /// (the declared "digest is off" answer).
-  final int? digestHour;
+  /// The digest hour and quiet window the card paints (C-001
+  /// NotificationPreference). Null when the read failed or no preference is
+  /// saved.
+  final DigestPreference? digestPreference;
   final bool approvalsError;
   final bool threadsError;
-  final bool actionsError;
   final bool memoriesError;
   final bool shadowError;
   final bool digestError;
@@ -65,13 +66,12 @@ class HomeData {
   HomeData copyWith({
     List<ApprovalListItem>? approvals,
     List<ThreadListItem>? threads,
-    List<ActionEntity>? actions,
     List<ShadowMemory>? memories,
-    Object? digestHour = _digestUnset,
+    Object? latestDigest = _digestUnset,
+    Object? digestPreference = _preferenceUnset,
     Object? shadow = _shadowUnset,
     bool? approvalsError,
     bool? threadsError,
-    bool? actionsError,
     bool? memoriesError,
     bool? shadowError,
     bool? digestError,
@@ -81,17 +81,18 @@ class HomeData {
     return HomeData(
       approvals: approvals ?? this.approvals,
       threads: threads ?? this.threads,
-      actions: actions ?? this.actions,
       memories: memories ?? this.memories,
-      digestHour: identical(digestHour, _digestUnset)
-          ? this.digestHour
-          : digestHour as int?,
+      latestDigest: identical(latestDigest, _digestUnset)
+          ? this.latestDigest
+          : latestDigest as DigestView?,
+      digestPreference: identical(digestPreference, _preferenceUnset)
+          ? this.digestPreference
+          : digestPreference as DigestPreference?,
       shadow: identical(shadow, _shadowUnset)
           ? this.shadow
           : shadow as HomeShadow?,
       approvalsError: approvalsError ?? this.approvalsError,
       threadsError: threadsError ?? this.threadsError,
-      actionsError: actionsError ?? this.actionsError,
       memoriesError: memoriesError ?? this.memoriesError,
       shadowError: shadowError ?? this.shadowError,
       digestError: digestError ?? this.digestError,
@@ -132,20 +133,18 @@ class HomeController extends AsyncNotifier<HomeData> {
     if (!online) {
       final threads = await cache.readThreads();
       final approvals = await cache.readApprovals();
-      final actions = await cache.readActions();
-      final digest = await cache.readDigest();
+      final digest = await cache.readLatestDigest();
       final shadow = await cache.readShadow();
       final memories = await cache.readMemories();
       return HomeData(
         approvals: approvals?.items ?? const [],
         threads: threads?.items ?? const [],
-        actions: actions?.items ?? const [],
         memories: memories?.items ?? const [],
-        digestHour: digest?.digestHour,
+        latestDigest: digest?.digest,
+        digestPreference: digest?.preference,
         shadow: shadow,
         approvalsError: false,
         threadsError: false,
-        actionsError: actions == null,
         memoriesError: false,
         shadowError: false,
         // With no cached digest entry the section has no value to show; the
@@ -160,13 +159,11 @@ class HomeController extends AsyncNotifier<HomeData> {
     final api = ref.read(homeApiProvider);
     final threadsFuture = _loadThreads(api, cache);
     final approvalsFuture = _loadApprovals(api, cache);
-    final actionsFuture = _loadActions(api, cache, now);
-    final digestFuture = _loadDigest(api, cache);
+    final digestFuture = _loadLatestDigest(api, cache);
     final shadowFuture = _loadShadow(api, cache);
     final memoriesFuture = _loadMemories(api, cache);
     final threads = await threadsFuture;
     final approvals = await approvalsFuture;
-    final actions = await actionsFuture;
     final digest = await digestFuture;
     final shadow = await shadowFuture;
     final memories = await memoriesFuture;
@@ -174,13 +171,12 @@ class HomeController extends AsyncNotifier<HomeData> {
     return HomeData(
       approvals: approvals.value?.items ?? const [],
       threads: threads.value?.items ?? const [],
-      actions: actions.value?.items ?? const [],
       memories: memories.value?.items ?? const [],
-      digestHour: digest.value?.digestHour,
+      latestDigest: digest.value?.digest,
+      digestPreference: digest.value?.preference,
       shadow: shadow.value,
       approvalsError: approvals.failed,
       threadsError: threads.failed,
-      actionsError: actions.failed,
       memoriesError: memories.failed,
       shadowError: shadow.failed || memories.failed,
       digestError: digest.failed,
@@ -238,34 +234,32 @@ class HomeController extends AsyncNotifier<HomeData> {
     }
   }
 
-  Future<_Section<ActionPage>> _loadActions(
+  /// Reads the newest digest and the owner's digest preference in one section.
+  ///
+  /// A missing preference is not a failure: the card still renders the digest
+  /// it has, with the schedule line only when an hour is saved.
+  Future<_Section<LatestDigestSnapshot>> _loadLatestDigest(
     HomeApi api,
     HomeCache cache,
-    DateTime now,
   ) async {
     try {
-      final page = await api.listActions(
-        from: homeDigestActionWindowStart(now),
-        to: now,
+      final page = await api.listDigests(limit: 1);
+      DigestPreference preference;
+      try {
+        preference = await api.getDigestPreference() ??
+            const DigestPreference();
+      } on ApiException {
+        final cached = await cache.readLatestDigest();
+        preference = cached?.preference ?? const DigestPreference();
+      }
+      final snapshot = LatestDigestSnapshot(
+        digest: page.items.isEmpty ? null : page.items.first,
+        preference: preference,
       );
-      await cache.writeActions(page);
-      return _Section(value: page, failed: false);
+      await cache.writeLatestDigest(snapshot);
+      return _Section(value: snapshot, failed: false);
     } on ApiException {
-      return _Section(value: await cache.readActions(), failed: true);
-    }
-  }
-
-  Future<_Section<HomeDigestPreference>> _loadDigest(
-    HomeApi api,
-    HomeCache cache,
-  ) async {
-    try {
-      final hour = await api.getDigestHour();
-      final preference = HomeDigestPreference(digestHour: hour);
-      await cache.writeDigest(preference);
-      return _Section(value: preference, failed: false);
-    } on ApiException {
-      return _Section(value: await cache.readDigest(), failed: true);
+      return _Section(value: await cache.readLatestDigest(), failed: true);
     }
   }
 
@@ -338,45 +332,6 @@ class HomeController extends AsyncNotifier<HomeData> {
     );
   }
 
-  /// Retries only the failed digest summary action read (Screen 6 Error
-  /// state), leaving the schedule line and every other section usable.
-  Future<void> retryActions() async {
-    final current = state.value;
-    if (current == null) {
-      return;
-    }
-    final cache = ref.read(homeCacheProvider);
-    if (ref.read(isOnlineProvider) == false) {
-      final cached = await cache.readActions();
-      if (!ref.mounted) {
-        return;
-      }
-      state = AsyncData(
-        current.copyWith(
-          actions: cached?.items ?? current.actions,
-          actionsError: false,
-          offline: true,
-        ),
-      );
-      return;
-    }
-    final section = await _loadActions(
-      ref.read(homeApiProvider),
-      cache,
-      ref.read(homeNowProvider),
-    );
-    if (!ref.mounted) {
-      return;
-    }
-    state = AsyncData(
-      current.copyWith(
-        actions: section.value?.items ?? current.actions,
-        actionsError: section.failed,
-        offline: false,
-      ),
-    );
-  }
-
   /// Retries only the failed digest section, leaving the decision card and
   /// active threads usable (Screen 6 Error state).
   Future<void> retryDigest() async {
@@ -386,26 +341,28 @@ class HomeController extends AsyncNotifier<HomeData> {
     }
     final cache = ref.read(homeCacheProvider);
     if (ref.read(isOnlineProvider) == false) {
-      final cached = await cache.readDigest();
+      final cached = await cache.readLatestDigest();
       if (!ref.mounted) {
         return;
       }
       state = AsyncData(
         current.copyWith(
-          digestHour: cached?.digestHour,
+          latestDigest: cached?.digest,
+          digestPreference: cached?.preference,
           digestError: cached == null,
           offline: true,
         ),
       );
       return;
     }
-    final section = await _loadDigest(ref.read(homeApiProvider), cache);
+    final section = await _loadLatestDigest(ref.read(homeApiProvider), cache);
     if (!ref.mounted) {
       return;
     }
     state = AsyncData(
       current.copyWith(
-        digestHour: section.value?.digestHour,
+        latestDigest: section.value?.digest,
+        digestPreference: section.value?.preference,
         digestError: section.failed,
         offline: false,
       ),

@@ -1,16 +1,17 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/storage/cache_store.dart';
 import '../../memory/data/memory_models.dart';
+import 'digest_models.dart';
 import 'home_models.dart';
 
-/// The cached reads Screens 6 and 7 show while offline.
+/// The cached reads Screens 6, 7, and 27 show while offline.
 ///
 /// Home and Conversations read the same thread list, so both share one cache
-/// key; the approvals page backs the Home decision card, and the digest
-/// preference backs the digest schedule card. A cache miss returns null and
-/// the screen renders its declared empty state instead of a stale copy. The
-/// cache never holds credentials or message text beyond the last loaded
-/// summary the Offline states name.
+/// key; the approvals page backs the Home decision card, the latest digest
+/// backs the digest card, and the screen snapshot backs Screen 27's Offline
+/// state. A cache miss returns null and the screen renders its declared empty
+/// state instead of a stale copy. The cache never holds credentials or message
+/// text beyond the last loaded summary the Offline states name.
 abstract class HomeCache {
   Future<ThreadPage?> readThreads();
 
@@ -20,13 +21,13 @@ abstract class HomeCache {
 
   Future<void> writeApprovals(ApprovalPage page);
 
-  Future<ActionPage?> readActions();
+  Future<LatestDigestSnapshot?> readLatestDigest();
 
-  Future<void> writeActions(ActionPage page);
+  Future<void> writeLatestDigest(LatestDigestSnapshot snapshot);
 
-  Future<HomeDigestPreference?> readDigest();
+  Future<DigestScreenSnapshot?> readDigestScreen();
 
-  Future<void> writeDigest(HomeDigestPreference preference);
+  Future<void> writeDigestScreen(DigestScreenSnapshot snapshot);
 
   Future<HomeShadow?> readShadow();
 
@@ -42,8 +43,8 @@ class PreferencesHomeCache implements HomeCache {
 
   static const _threadsKey = 'home.threads.v1';
   static const _approvalsKey = 'home.approvals.v1';
-  static const _actionsKey = 'home.actions.v1';
-  static const _digestKey = 'home.digest.v1';
+  static const _latestDigestKey = 'home.digest.latest.v1';
+  static const _digestScreenKey = 'home.digest.screen.v1';
   static const _shadowKey = 'home.shadow.v1';
   static const _memoriesKey = 'home.memories.v1';
 
@@ -66,20 +67,24 @@ class PreferencesHomeCache implements HomeCache {
       _store.write(_approvalsKey, page.toJson());
 
   @override
-  Future<ActionPage?> readActions() async =>
-      _decode(await _store.read(_actionsKey), ActionPage.fromJson);
+  Future<LatestDigestSnapshot?> readLatestDigest() async => _decode(
+    await _store.read(_latestDigestKey),
+    LatestDigestSnapshot.fromJson,
+  );
 
   @override
-  Future<void> writeActions(ActionPage page) =>
-      _store.write(_actionsKey, page.toJson());
+  Future<void> writeLatestDigest(LatestDigestSnapshot snapshot) =>
+      _store.write(_latestDigestKey, snapshot.toJson());
 
   @override
-  Future<HomeDigestPreference?> readDigest() async =>
-      _decode(await _store.read(_digestKey), HomeDigestPreference.fromJson);
+  Future<DigestScreenSnapshot?> readDigestScreen() async => _decode(
+    await _store.read(_digestScreenKey),
+    DigestScreenSnapshot.fromJson,
+  );
 
   @override
-  Future<void> writeDigest(HomeDigestPreference preference) =>
-      _store.write(_digestKey, preference.toJson());
+  Future<void> writeDigestScreen(DigestScreenSnapshot snapshot) =>
+      _store.write(_digestScreenKey, snapshot.toJson());
 
   @override
   Future<HomeShadow?> readShadow() async =>

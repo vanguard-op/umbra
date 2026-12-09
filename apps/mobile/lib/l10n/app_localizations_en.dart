@@ -3935,4 +3935,230 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ruleEditorSummaryEmptyGroup =>
       'This group has no members yet, so the rule governs no one.';
+
+  @override
+  String get digestTitle => 'Daily digest';
+
+  @override
+  String digestPeriod(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String digestBuilt(String time) {
+    return 'Built $time';
+  }
+
+  @override
+  String digestEarlierPeriod(String day) {
+    return '$day';
+  }
+
+  @override
+  String digestNextDue(String time) {
+    return 'Next digest is due around $time.';
+  }
+
+  @override
+  String get digestNextDueOff =>
+      'Digest delivery is off. Notification settings can turn it on.';
+
+  @override
+  String get digestCategoryPendingApproval => 'Waiting for you';
+
+  @override
+  String get digestCategoryResolvedThread => 'Resolved conversations';
+
+  @override
+  String get digestCategoryExecutedAction => 'Actions taken';
+
+  @override
+  String get digestCategoryUnfinished => 'Couldn\'t finish';
+
+  @override
+  String digestItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get digestGroupedHint => 'Tap a category to see every item.';
+
+  @override
+  String get digestOpenDigest => 'Open digest';
+
+  @override
+  String digestHeldNotice(String time) {
+    return 'Held until quiet hours end at $time. Every item is readable now, and delivery resumes then.';
+  }
+
+  @override
+  String get digestFailedNotice =>
+      'This digest could not be built, and nothing was sent.';
+
+  @override
+  String get digestRetry => 'Retry digest';
+
+  @override
+  String get digestRetryHint => 'Retry the digest to try this item again.';
+
+  @override
+  String get digestErrorHeadline => 'The digest could not load';
+
+  @override
+  String get digestErrorBody => 'Check your connection and try again.';
+
+  @override
+  String get digestOfflineNotice =>
+      'You\'re offline. Showing the last saved digest, which may be out of date.';
+
+  @override
+  String get digestEmptyHeadline => 'No digest has arrived yet';
+
+  @override
+  String get digestEmptyAction => 'Notification settings';
+
+  @override
+  String get digestEmptyDayHeadline => 'Nothing needed your shadow';
+
+  @override
+  String get digestEmptyDayBody =>
+      'The period held no activity, so no digest was built.';
+
+  @override
+  String get digestLastDigest => 'Last digest';
+
+  @override
+  String get digestEarlierHeading => 'Earlier digests';
+
+  @override
+  String get digestFullLog => 'Full action log';
+
+  @override
+  String get digestRowYourShadow => 'Your shadow';
+
+  @override
+  String get digestThreadFallback => 'A conversation';
+
+  @override
+  String get digestActionFallback => 'An action';
+
+  @override
+  String digestThreadWithShadow(String category) {
+    return '$category with your shadow';
+  }
+
+  @override
+  String digestActionResult(String service, String status) {
+    return '$service · $status';
+  }
+
+  @override
+  String digestActionFailure(String result, String reason) {
+    return '$result — $reason';
+  }
+
+  @override
+  String get digestRowGone => 'No longer available';
+
+  @override
+  String get digestRowLoadFailed => 'Couldn\'t load this item';
+
+  @override
+  String digestWaited(String duration) {
+    return 'Waited $duration';
+  }
+
+  @override
+  String get digestStaleBadge => 'Over a day';
+
+  @override
+  String get digestStatusExecuted => 'Executed';
+
+  @override
+  String get digestStatusFailed => 'Failed';
+
+  @override
+  String get digestStatusUndone => 'Undone';
+
+  @override
+  String get digestStatusCancelled => 'Cancelled';
+
+  @override
+  String get digestStatusDenied => 'Denied';
+
+  @override
+  String get digestStatusAuthenticating => 'Awaiting confirmation';
+
+  @override
+  String get digestStatusApproved => 'Approved';
+
+  @override
+  String get digestStatusProposed => 'Proposed';
+
+  @override
+  String get digestOneDay => '1 day';
+
+  @override
+  String digestDays(int count) {
+    return '$count days';
+  }
+
+  @override
+  String digestHours(int count) {
+    return '$count h';
+  }
+
+  @override
+  String digestMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String get digestLoading => 'Loading the digest';
+
+  @override
+  String homeDigestNoDigest(String next) {
+    return 'No digest yet. $next';
+  }
+
+  @override
+  String homeDigestBuilt(String time) {
+    return 'Built $time.';
+  }
+
+  @override
+  String homeDigestHeld(String time) {
+    return 'Held until quiet hours end at $time.';
+  }
+
+  @override
+  String get homeDigestFailed => 'The last digest could not be built.';
+
+  @override
+  String get homeDigestOpenRetry => 'Open digest to retry';
+
+  @override
+  String get digestHeldNoticeGeneric =>
+      'Held for quiet hours. Delivery resumes when the window ends.';
+
+  @override
+  String digestShortDays(int count) {
+    return '${count}d';
+  }
+
+  @override
+  String digestShortHours(int count) {
+    return '${count}h';
+  }
+
+  @override
+  String digestShortMinutes(int count) {
+    return '${count}m';
+  }
 }

@@ -7,7 +7,6 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../controllers/home_controller.dart';
-import '../data/home_digest.dart';
 import '../data/home_models.dart';
 import '../data/home_providers.dart';
 import '../data/home_selection.dart';
@@ -102,12 +101,6 @@ class _HomeBody extends ConsumerWidget {
     final now = ref.watch(homeNowProvider);
     final pending = pendingApprovals(data.approvals, now);
     final recent = recentThreads(data.threads, now);
-    final digestSummary = buildHomeDigestSummary(
-      actions: data.actions,
-      threads: data.threads,
-      approvals: data.approvals,
-      now: now,
-    );
     final approvalsFailed = data.approvalsError;
     final threadsFailed = data.threadsError;
     final shadowThread = ownerShadowThread(data.threads);
@@ -183,16 +176,17 @@ class _HomeBody extends ConsumerWidget {
       ),
       SizedBox(height: spacing.space6),
       HomeDigestCard(
-        summary: digestSummary,
-        digestHour: data.digestHour,
-        digestFailed: data.digestError,
-        actionsFailed: data.actionsError,
+        digest: data.latestDigest,
+        preference: data.digestPreference,
+        digestError: data.digestError,
+        timeZone:
+            ref.watch(sessionStateProvider).value?.user?.timeZone ??
+            'Etc/UTC',
+        now: now,
         onRetryDigest: () =>
             ref.read(homeControllerProvider.notifier).retryDigest(),
-        onRetryActions: () =>
-            ref.read(homeControllerProvider.notifier).retryActions(),
+        onOpenDigest: () => _open(context, '/digest'),
         onOpenSettings: () => _open(context, '/settings'),
-        onOpenActivity: () => _open(context, '/activity'),
       ),
     ];
 
