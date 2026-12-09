@@ -39,6 +39,11 @@ def _at(day: int, hour: int, minute: int = 0) -> datetime:
     return datetime(2026, 12, day, hour, minute, tzinfo=UTC)
 
 
+def _instant(value: datetime) -> datetime:
+    """Return a UTC instant even when the SQLite driver drops the offset."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def _build_payload(user_id: str, **overrides: object) -> dict[str, object]:
     payload: dict[str, object] = {
         "userId": user_id,
@@ -139,6 +144,74 @@ async def test_build_records_every_category_in_display_order(
         "executed_action",
         "unfinished",
     }
+
+
+async def test_a_thread_that_went_quiet_before_it_closed_is_filed_by_its_close(
+    digest_jobs: DigestJobs,
+    digest_database,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+) -> None:
+    """FEAT-012: a resolved thread belongs to the period its close falls in."""
+    owner = await digest_seeder.owner()
+    closed_thread = await digest_seeder.thread(
+        owner,
+        status="closed",
+        last_message_at=_at(3, 14),
+        closed_at=_at(4, 17),
+    )
+    notification_clock.now = PERIOD_END
+
+    await digest_jobs.handle_build(make_envelope(DIGEST_BUILD_TOPIC, _build_payload(owner)))
+
+    items = await _items(digest_database)
+    assert [(item["category"], item["target_id"]) for item in items] == [
+        (DigestItemCategory.RESOLVED_THREAD.value, closed_thread)
+    ]
+    assert _instant(items[0]["occurred_at"]) == _at(4, 17)
+
+
+async def test_a_thread_closed_in_an_earlier_period_is_not_refiled(
+    digest_jobs: DigestJobs,
+    digest_database,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+) -> None:
+    owner = await digest_seeder.owner()
+    await digest_seeder.thread(
+        owner,
+        status="closed",
+        last_message_at=_at(4, 10),
+        closed_at=_at(3, 17),
+    )
+    notification_clock.now = PERIOD_END
+
+    await digest_jobs.handle_build(make_envelope(DIGEST_BUILD_TOPIC, _build_payload(owner)))
+
+    assert await _digests(digest_database) == []
+    assert await _items(digest_database) == []
+
+
+async def test_a_legacy_closed_thread_falls_back_to_its_last_message_time(
+    digest_jobs: DigestJobs,
+    digest_database,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+) -> None:
+    """A row closed before the close time existed carries no closedAt."""
+    owner = await digest_seeder.owner()
+    legacy_thread = await digest_seeder.thread(
+        owner, status="closed", last_message_at=_at(4, 10)
+    )
+    notification_clock.now = PERIOD_END
+
+    await digest_jobs.handle_build(make_envelope(DIGEST_BUILD_TOPIC, _build_payload(owner)))
+
+    items = await _items(digest_database)
+    assert [(item["category"], item["target_id"]) for item in items] == [
+        (DigestItemCategory.RESOLVED_THREAD.value, legacy_thread)
+    ]
+    assert _instant(items[0]["occurred_at"]) == _at(4, 10)
 
 
 async def test_pending_approvals_lead_oldest_first(

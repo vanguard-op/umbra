@@ -123,6 +123,9 @@ class ThreadModel(_ResponseModel):
     disclosureState: DisclosureState
     createdAt: datetime
     lastMessageAt: datetime
+    # The moment the thread entered closed, fixed once set; omitted while the
+    # thread is active or paused (C-001 revision 19, FEAT-004).
+    closedAt: datetime | None = None
 
 
 class ThreadParticipantModel(_ResponseModel):

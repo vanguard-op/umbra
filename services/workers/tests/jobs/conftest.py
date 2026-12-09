@@ -696,6 +696,7 @@ class DigestSeeder:
         *,
         status: str = "closed",
         last_message_at: datetime = NOW,
+        closed_at: datetime | None = None,
         paused_at: datetime | None = None,
         pause_causes: list[str] | None = None,
     ) -> str:
@@ -712,6 +713,7 @@ class DigestSeeder:
                     disclosure_state="labeled",
                     created_at=NOW,
                     last_message_at=last_message_at,
+                    closed_at=closed_at,
                 )
             )
             await session.execute(

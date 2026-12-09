@@ -382,6 +382,7 @@ class ConversationService:
     ) -> ThreadModel:
         paused = False
         resumed = False
+        now = self._clock()
         async with self._database.unit_of_work() as uow:
             thread = await repository.get_thread_for_update(
                 uow.session, thread_id=thread_id, user_id=user_id
@@ -416,6 +417,10 @@ class ConversationService:
                     resumed = True
                 else:
                     thread.status = payload.status
+                    # The close time is written once by the transition that ends
+                    # the thread and never moved afterward (C-001 revision 19).
+                    if thread.closed_at is None:
+                        thread.closed_at = now
             result = _thread_model(thread)
         if paused:
             self._analytics.thread_paused(user_id=user_id, cause=_OWNER_PAUSE_CAUSE)
@@ -843,6 +848,10 @@ class ConversationService:
                 await repository.touch_thread(uow.session, thread, _as_utc(message.created_at))
                 if reply.intent == "confirmation":
                     thread.status = ThreadStatus.CLOSED
+                    # The settled outcome fixes the close time in the same
+                    # transaction that ends the thread (C-001 revision 19).
+                    if thread.closed_at is None:
+                        thread.closed_at = now
                     resolved = True
                 if repeat:
                     notice = await repository.add_message(
@@ -1101,6 +1110,7 @@ def _thread_model(thread: Thread) -> ThreadModel:
         disclosureState=thread.disclosure_state,
         createdAt=_as_utc(thread.created_at),
         lastMessageAt=_as_utc(thread.last_message_at),
+        closedAt=None if thread.closed_at is None else _as_utc(thread.closed_at),
     )
 
 
@@ -1163,18 +1173,27 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
 
 
 async def close_shadow_threads_for_pair(
-    session: AsyncSession, *, first_user_id: str, second_user_id: str
+    session: AsyncSession,
+    *,
+    first_user_id: str,
+    second_user_id: str,
+    closed_at: datetime | None = None,
 ) -> list[str]:
     """Close every open shadow thread a pair shares, inside the caller's unit of work.
 
-    The friend graph calls this when shadow consent is withdrawn, so the consent
-    change and the thread close commit together (FEAT-010; C-001). A closed thread
-    is read-only: the message path refuses it and a later turn cannot reopen it.
-    Returns the identifiers of the threads it closed.
+    The friend graph calls this when shadow consent is withdrawn, a friendship is
+    revoked, or an owner blocks the other, so the relationship change and the
+    thread close commit together (FEAT-010; C-001). A closed thread is read-only:
+    the message path refuses it and a later turn cannot reopen it. The close time
+    is written once, on the transition that ended the thread, and never moved
+    (C-001 revision 19). Returns the identifiers of the threads it closed.
     """
+    moment = closed_at if closed_at is not None else datetime.now(UTC)
     threads = await repository.list_open_threads_for_pair(
         session, first_user_id=first_user_id, second_user_id=second_user_id
     )
     for thread in threads:
         thread.status = ThreadStatus.CLOSED
+        if thread.closed_at is None:
+            thread.closed_at = moment
     return [thread.id for thread in threads]

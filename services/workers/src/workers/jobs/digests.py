@@ -43,6 +43,7 @@ from sqlalchemy import (
     String,
     Table,
     delete,
+    func,
     insert,
     select,
     update,
@@ -188,6 +189,7 @@ _THREADS = Table(
     Column("disclosure_state", String(16), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("last_message_at", DateTime(timezone=True), nullable=False),
+    Column("closed_at", DateTime(timezone=True), nullable=True),
 )
 
 _THREAD_PARTICIPANTS = Table(
@@ -809,6 +811,12 @@ class DigestJobs:
                     )
                 )
 
+            # A resolved thread belongs to the period its close falls in and
+            # shows that time, so a thread that went quiet before it closed is
+            # not misfiled (FEAT-012, FEAT-004, C-001 revision 19). A thread
+            # closed before the close time existed falls back to its last
+            # message, the only time the old row carries.
+            resolved_at = func.coalesce(_THREADS.c.closed_at, _THREADS.c.last_message_at)
             resolved_threads = (
                 (
                     await session.execute(
@@ -821,8 +829,8 @@ class DigestJobs:
                             _THREAD_PARTICIPANTS.c.user_id == user_id,
                             _THREAD_PARTICIPANTS.c.role.in_(("owner", "recipient")),
                             _THREADS.c.status == "closed",
-                            _THREADS.c.last_message_at > period_start,
-                            _THREADS.c.last_message_at <= period_end,
+                            resolved_at > period_start,
+                            resolved_at <= period_end,
                         )
                     )
                 )
@@ -835,7 +843,9 @@ class DigestJobs:
                         category=DigestItemCategory.RESOLVED_THREAD,
                         target_type=DigestTargetType.THREAD,
                         target_id=str(thread["id"]),
-                        occurred_at=_as_utc(thread["last_message_at"]),
+                        occurred_at=_as_utc(
+                            thread["closed_at"] or thread["last_message_at"]
+                        ),
                     )
                 )
 

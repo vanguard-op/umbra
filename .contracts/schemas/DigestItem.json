@@ -21,7 +21,7 @@
         "pending_approval",
         "unfinished"
       ],
-      "description": "What the item reports: a thread resolved in the period, an action executed in it, an approval still waiting, or work the shadow did not finish. Unfinished covers a failed action and a thread a pause still holds."
+      "description": "What the item reports: a thread that closed in the period, an action executed in it, an approval still waiting, or work the shadow did not finish. Unfinished covers a failed action and a thread a pause still holds."
     },
     "targetType": {
       "type": "string",
@@ -38,7 +38,7 @@
     "occurredAt": {
       "type": "string",
       "format": "date-time",
-      "description": "Time the reported activity happened; for a pending approval, the time the approval was requested."
+      "description": "Time the reported activity happened; for a resolved thread, the time the thread closed; for a pending approval, the time the approval was requested."
     }
   },
   "required": [

@@ -69,6 +69,7 @@ class Thread(_Entity):
     disclosureState: DisclosureState
     createdAt: AwareDatetime
     lastMessageAt: AwareDatetime
+    closedAt: AwareDatetime | None = None
 
 
 class Message(_Entity):
