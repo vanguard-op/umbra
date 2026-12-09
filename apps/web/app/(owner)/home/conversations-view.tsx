@@ -109,7 +109,6 @@ function ShadowPlusAction({
       label={label}
       action={onTalkToShadow}
       variant="secondary"
-      className="size-button-height shrink-0 px-0"
     />
   );
 }

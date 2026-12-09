@@ -19,7 +19,6 @@ export interface TalkToShadowFormProps {
   readonly action: (state: TalkToShadowState) => Promise<TalkToShadowState>;
   /** The empty state leads with the action; the pinned row keeps it quiet. */
   readonly variant?: "primary" | "secondary" | "outline" | "ghost";
-  readonly className?: string;
 }
 
 const INITIAL: TalkToShadowState = { status: "idle", message: "" };
@@ -28,18 +27,12 @@ export function TalkToShadowForm({
   label,
   action,
   variant = "primary",
-  className,
 }: TalkToShadowFormProps) {
   const [state, submit, pending] = useActionState(action, INITIAL);
 
   return (
     <form action={submit} className="flex flex-col gap-2">
-      <Button
-        type="submit"
-        variant={variant}
-        isPending={pending}
-        {...(className === undefined ? {} : { className })}
-      >
+      <Button type="submit" variant={variant} isPending={pending}>
         {label}
       </Button>
       {state.status === "failed" ? <Alert tone="error">{state.message}</Alert> : null}
