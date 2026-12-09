@@ -11,7 +11,7 @@ import { ThreadScreen } from "./thread-screen";
 import { threadCopy } from "./thread-copy";
 import { formatMessageTime } from "./thread-format";
 import type { MemoryProposalItem } from "./thread-memory-model";
-import { memoryNoticeFor, proposalsForThread } from "./thread-memory-model";
+import { memoryRegionFor } from "./thread-memory-model";
 import { readThreadHistory } from "./thread-projection";
 
 export const metadata: Metadata = {
@@ -135,40 +135,35 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   const historyMessages = messages.ok ? history.messages : [];
   // Only the owner-shadow conversation teaches the shadow, so only it reads memories; the memory
   // content never leaves the owner-scoped read for any other thread (FEAT-002, Screen 8). The
-  // whole list is read so a confirmed or dismissed statement is not mistaken for one never saved.
+  // memory list supplies the proposal's content; the reply's memoryOutcome decides whether that
+  // card or either note is rendered (C-001 revision 15).
   const memories =
     detail.thread.kind === "owner_shadow"
       ? await api.client.call("listShadowMemories", { query: { limit: 100 } })
       : null;
   const allMemories = memories !== null && memories.ok ? memories.data.items : [];
-  const proposals = proposalsForThread(allMemories, threadId);
-  const proposalItems: MemoryProposalItem[] = proposals.map((memory) => {
-    const source = historyMessages.find(
-      (candidate) => candidate.id === memory.sourceMessageId,
-    );
-    return {
-      id: memory.id,
-      kindLabel: memoryKindLabel(memory.kind),
-      content: memory.content,
-      sourceLabel:
-        source === undefined
-          ? null
-          : formatMessageTime(source.createdAt, locale, timeZone),
-    };
-  });
-  // C-001 carries no extraction outcome on Message; the screen's two reply fallbacks read from
-  // what the client can observe: no proposal for the latest statement, or an unavailable memory
-  // read (thread-memory-model.ts documents the rule).
-  const memoryNotice = memoryNoticeFor({
+  const memoryRegion = memoryRegionFor({
     isOwnerShadow: detail.thread.kind === "owner_shadow",
     messages: historyMessages,
     memories: allMemories,
-    memoryUnavailable:
-      memories !== null &&
-      !memories.ok &&
-      (memories.failure.code === "unavailable" ||
-        memories.failure.code === "server_error"),
+    threadId,
   });
+  const proposalItems: MemoryProposalItem[] = memoryRegion.proposals.map(
+    (memory) => {
+      const source = historyMessages.find(
+        (candidate) => candidate.id === memory.sourceMessageId,
+      );
+      return {
+        id: memory.id,
+        kindLabel: memoryKindLabel(memory.kind),
+        content: memory.content,
+        sourceLabel:
+          source === undefined
+            ? null
+            : formatMessageTime(source.createdAt, locale, timeZone),
+      };
+    },
+  );
 
   return (
     <ThreadScreen
@@ -186,7 +181,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       timeZone={timeZone}
       initialNow={now.toISOString()}
       proposals={proposalItems}
-      memoryNotice={memoryNotice}
+      memoryNotice={memoryRegion.notice}
       messagesError={!messages.ok}
       approvalsError={!approvals.ok}
       friendshipError={!friendships.ok && counterpart !== undefined}

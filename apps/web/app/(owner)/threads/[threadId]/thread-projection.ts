@@ -1,11 +1,11 @@
 /**
  * Runtime projection of the C-001 envelopes Screen 8 now consumes.
  *
- * The committed generated client predates C-001 revisions 5 and 8, so `schema.d.ts` does not yet
- * carry `ThreadMessage.hold`, `ApprovalDecision.previousAction`, or the `held`/`blocked` delivery
- * states. These readers narrow the payload once, at the server boundary, so the screen only ever
- * sees validated data and no call site casts the contract away. When the generated client catches
- * up, only this module changes.
+ * The committed generated client predates C-001 revisions 5, 8, and 15, so `schema.d.ts` does not
+ * yet carry `ThreadMessage.hold`, `ApprovalDecision.previousAction`, the `held`/`blocked` delivery
+ * states, or `Message.memoryOutcome`. These readers narrow the payload once, at the server boundary,
+ * so the screen only ever sees validated data and no call site casts the contract away. When the
+ * generated client catches up, only this module changes.
  */
 import type {
   Action,
@@ -15,6 +15,7 @@ import type {
   HeldMessage,
   HoldCategory,
   HoldStatus,
+  MemoryOutcome,
   Message,
 } from "./thread-types";
 
@@ -35,6 +36,12 @@ const HOLD_CATEGORIES: readonly HoldCategory[] = [
 ];
 
 const HOLD_STATUSES: readonly HoldStatus[] = ["held", "cleared", "blocked"];
+
+const MEMORY_OUTCOMES: readonly MemoryOutcome[] = [
+  "proposed",
+  "nothing_extracted",
+  "limited",
+];
 
 const ACTION_STATUSES: readonly Action["status"][] = [
   "proposed",
@@ -88,6 +95,13 @@ function readHoldStatus(value: unknown): HoldStatus | null {
   return isOneOf(value, HOLD_STATUSES) ? value : null;
 }
 
+/** Null is the declared "no outcome"; an unknown value is dropped like an absent one. */
+function readMemoryOutcome(value: unknown): MemoryOutcome | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  return isOneOf(value, MEMORY_OUTCOMES) ? value : undefined;
+}
+
 function readSeverity(value: unknown): number | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
@@ -119,6 +133,7 @@ function readMessage(value: Record<string, unknown>): Message | null {
   }
   const status = readDeliveryStatus(value.status);
   if (status === null) return null;
+  const memoryOutcome = readMemoryOutcome(value.memoryOutcome);
 
   return {
     id: value.id,
@@ -130,6 +145,7 @@ function readMessage(value: Record<string, unknown>): Message | null {
     createdAt: value.createdAt,
     ...(typeof value.senderUserId === "string" ? { senderUserId: value.senderUserId } : {}),
     ...(typeof value.senderShadowId === "string" ? { senderShadowId: value.senderShadowId } : {}),
+    ...(memoryOutcome === undefined ? {} : { memoryOutcome }),
   };
 }
 

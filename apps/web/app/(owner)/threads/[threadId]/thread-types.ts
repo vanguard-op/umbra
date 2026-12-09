@@ -16,13 +16,18 @@ export type { PauseCause };
 /** Message delivery states declared by the schema, including the states the generated types omit. */
 export type DeliveryStatus = "sent" | "delivered" | "failed" | "held" | "blocked";
 
+/** What the shadow did with the owner statement a reply answers (C-001 revision 15). */
+export type MemoryOutcome = "proposed" | "nothing_extracted" | "limited";
+
 /**
- * `schema.md` and C-001 declare `held` and `blocked` (FEAT-011), but the committed generated client
- * predates that revision. Re-state only the status union from the schema so held messages are typed
- * without casting the contract away.
+ * `schema.md` and C-001 declare `status` `held` and `blocked` (FEAT-011) and `memoryOutcome`
+ * (revision 15), but the committed generated client predates both. Re-state only those properties so
+ * the screen reads the reply's outcome without casting the contract away. `memoryOutcome` stays
+ * optional because a reply recorded before the property existed carries null or omits it.
  */
 export type Message = Omit<components["schemas"]["Message"], "status"> & {
   status: DeliveryStatus;
+  memoryOutcome?: MemoryOutcome | null;
 };
 
 /**

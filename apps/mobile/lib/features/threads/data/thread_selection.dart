@@ -237,34 +237,6 @@ DateTime? memorySourceTime(
   return null;
 }
 
-/// Whether a statement already produced a memory the owner kept or is still
-/// deciding on. A dismissed memory is deleted and counts as not saved.
-bool statementProducedMemory(
-  Iterable<ShadowMemory> memories,
-  String messageId,
-) {
-  return memories.any(
-    (memory) =>
-        memory.sourceMessageId == messageId && memory.status != 'deleted',
-  );
-}
-
-/// Whether a shadow reply followed the named message, so the client knows the
-/// runtime finished its turn for that statement (Screen 8 Not saved).
-bool hasShadowReplyAfter(
-  Iterable<ThreadMessageItem> messages,
-  String messageId,
-) {
-  final ordered = chronologicalThreadMessages(messages);
-  final index = ordered.indexWhere((item) => item.message.id == messageId);
-  if (index < 0) {
-    return false;
-  }
-  return ordered
-      .skip(index + 1)
-      .any((item) => item.message.senderType == 'shadow');
-}
-
 ThreadComposerState composerStateFor(ThreadData data) {
   if (data.readOnly) {
     return ThreadComposerState.readOnly;

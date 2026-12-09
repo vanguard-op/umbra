@@ -123,6 +123,7 @@ _ThreadMessageEntity _$ThreadMessageEntityFromJson(Map<String, dynamic> json) =>
       body: json['body'] as String,
       disclosureLabel: json['disclosureLabel'] as String,
       status: json['status'] as String,
+      memoryOutcome: json['memoryOutcome'] as String?,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
 
@@ -137,6 +138,7 @@ Map<String, dynamic> _$ThreadMessageEntityToJson(
   'body': instance.body,
   'disclosureLabel': instance.disclosureLabel,
   'status': instance.status,
+  'memoryOutcome': instance.memoryOutcome,
   'createdAt': instance.createdAt.toIso8601String(),
 };
 

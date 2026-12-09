@@ -1474,7 +1474,7 @@ $ThreadEntityCopyWith<$Res> get thread {
 /// @nodoc
 mixin _$ThreadMessageEntity {
 
- String get id; String get threadId; String get senderType; String? get senderUserId; String? get senderShadowId; String get body; String get disclosureLabel; String get status; DateTime get createdAt;
+ String get id; String get threadId; String get senderType; String? get senderUserId; String? get senderShadowId; String get body; String get disclosureLabel; String get status; String? get memoryOutcome; DateTime get createdAt;
 /// Create a copy of ThreadMessageEntity
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1488,20 +1488,20 @@ $ThreadMessageEntityCopyWith<ThreadMessageEntity> get copyWith => _$ThreadMessag
 @override
 bool operator ==(Object other) {
   final _this = this as ThreadMessageEntity;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadMessageEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.threadId, _this.threadId) || other.threadId == _this.threadId)&&(identical(other.senderType, _this.senderType) || other.senderType == _this.senderType)&&(identical(other.senderUserId, _this.senderUserId) || other.senderUserId == _this.senderUserId)&&(identical(other.senderShadowId, _this.senderShadowId) || other.senderShadowId == _this.senderShadowId)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.disclosureLabel, _this.disclosureLabel) || other.disclosureLabel == _this.disclosureLabel)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadMessageEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.threadId, _this.threadId) || other.threadId == _this.threadId)&&(identical(other.senderType, _this.senderType) || other.senderType == _this.senderType)&&(identical(other.senderUserId, _this.senderUserId) || other.senderUserId == _this.senderUserId)&&(identical(other.senderShadowId, _this.senderShadowId) || other.senderShadowId == _this.senderShadowId)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.disclosureLabel, _this.disclosureLabel) || other.disclosureLabel == _this.disclosureLabel)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.memoryOutcome, _this.memoryOutcome) || other.memoryOutcome == _this.memoryOutcome)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThreadMessageEntity;
-  return Object.hash(runtimeType,_this.id,_this.threadId,_this.senderType,_this.senderUserId,_this.senderShadowId,_this.body,_this.disclosureLabel,_this.status,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.threadId,_this.senderType,_this.senderUserId,_this.senderShadowId,_this.body,_this.disclosureLabel,_this.status,_this.memoryOutcome,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as ThreadMessageEntity;
-  return 'ThreadMessageEntity(id: ${_this.id}, threadId: ${_this.threadId}, senderType: ${_this.senderType}, senderUserId: ${_this.senderUserId}, senderShadowId: ${_this.senderShadowId}, body: ${_this.body}, disclosureLabel: ${_this.disclosureLabel}, status: ${_this.status}, createdAt: ${_this.createdAt})';
+  return 'ThreadMessageEntity(id: ${_this.id}, threadId: ${_this.threadId}, senderType: ${_this.senderType}, senderUserId: ${_this.senderUserId}, senderShadowId: ${_this.senderShadowId}, body: ${_this.body}, disclosureLabel: ${_this.disclosureLabel}, status: ${_this.status}, memoryOutcome: ${_this.memoryOutcome}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -1512,7 +1512,7 @@ abstract mixin class $ThreadMessageEntityCopyWith<$Res>  {
   factory $ThreadMessageEntityCopyWith(ThreadMessageEntity value, $Res Function(ThreadMessageEntity) _then) = _$ThreadMessageEntityCopyWithImpl;
 @useResult
 $Res call({
- String id, String threadId, String senderType, String? senderUserId, String? senderShadowId, String body, String disclosureLabel, String status, DateTime createdAt
+ String id, String threadId, String senderType, String? senderUserId, String? senderShadowId, String body, String disclosureLabel, String status, String? memoryOutcome, DateTime createdAt
 });
 
 
@@ -1529,7 +1529,7 @@ class _$ThreadMessageEntityCopyWithImpl<$Res>
 
 /// Create a copy of ThreadMessageEntity
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? threadId = null,Object? senderType = null,Object? senderUserId = freezed,Object? senderShadowId = freezed,Object? body = null,Object? disclosureLabel = null,Object? status = null,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? threadId = null,Object? senderType = null,Object? senderUserId = freezed,Object? senderShadowId = freezed,Object? body = null,Object? disclosureLabel = null,Object? status = null,Object? memoryOutcome = freezed,Object? createdAt = null,}) {
   return _then(ThreadMessageEntity(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,threadId: null == threadId ? _self.threadId : threadId // ignore: cast_nullable_to_non_nullable
@@ -1539,7 +1539,8 @@ as String?,senderShadowId: freezed == senderShadowId ? _self.senderShadowId : se
 as String?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,disclosureLabel: null == disclosureLabel ? _self.disclosureLabel : disclosureLabel // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as String,memoryOutcome: freezed == memoryOutcome ? _self.memoryOutcome : memoryOutcome // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
 }
@@ -1625,10 +1626,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String threadId,  String senderType,  String? senderUserId,  String? senderShadowId,  String body,  String disclosureLabel,  String status,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String threadId,  String senderType,  String? senderUserId,  String? senderShadowId,  String body,  String disclosureLabel,  String status,  String? memoryOutcome,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadMessageEntity() when $default != null:
-return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_that.senderShadowId,_that.body,_that.disclosureLabel,_that.status,_that.createdAt);case _:
+return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_that.senderShadowId,_that.body,_that.disclosureLabel,_that.status,_that.memoryOutcome,_that.createdAt);case _:
   return orElse();
 
 }
@@ -1646,10 +1647,10 @@ return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String threadId,  String senderType,  String? senderUserId,  String? senderShadowId,  String body,  String disclosureLabel,  String status,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String threadId,  String senderType,  String? senderUserId,  String? senderShadowId,  String body,  String disclosureLabel,  String status,  String? memoryOutcome,  DateTime createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadMessageEntity():
-return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_that.senderShadowId,_that.body,_that.disclosureLabel,_that.status,_that.createdAt);case _:
+return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_that.senderShadowId,_that.body,_that.disclosureLabel,_that.status,_that.memoryOutcome,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1666,10 +1667,10 @@ return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String threadId,  String senderType,  String? senderUserId,  String? senderShadowId,  String body,  String disclosureLabel,  String status,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String threadId,  String senderType,  String? senderUserId,  String? senderShadowId,  String body,  String disclosureLabel,  String status,  String? memoryOutcome,  DateTime createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadMessageEntity() when $default != null:
-return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_that.senderShadowId,_that.body,_that.disclosureLabel,_that.status,_that.createdAt);case _:
+return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_that.senderShadowId,_that.body,_that.disclosureLabel,_that.status,_that.memoryOutcome,_that.createdAt);case _:
   return null;
 
 }
@@ -1681,7 +1682,7 @@ return $default(_that.id,_that.threadId,_that.senderType,_that.senderUserId,_tha
 @JsonSerializable()
 
 class _ThreadMessageEntity implements ThreadMessageEntity {
-  const _ThreadMessageEntity({required this.id, required this.threadId, required this.senderType, this.senderUserId, this.senderShadowId, required this.body, required this.disclosureLabel, required this.status, required this.createdAt});
+  const _ThreadMessageEntity({required this.id, required this.threadId, required this.senderType, this.senderUserId, this.senderShadowId, required this.body, required this.disclosureLabel, required this.status, this.memoryOutcome, required this.createdAt});
   factory _ThreadMessageEntity.fromJson(Map<String, dynamic> json) => _$ThreadMessageEntityFromJson(json);
 
 @override final  String id;
@@ -1692,6 +1693,7 @@ class _ThreadMessageEntity implements ThreadMessageEntity {
 @override final  String body;
 @override final  String disclosureLabel;
 @override final  String status;
+@override final  String? memoryOutcome;
 @override final  DateTime createdAt;
 
 /// Create a copy of ThreadMessageEntity
@@ -1707,18 +1709,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadMessageEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.threadId, threadId) || other.threadId == threadId)&&(identical(other.senderType, senderType) || other.senderType == senderType)&&(identical(other.senderUserId, senderUserId) || other.senderUserId == senderUserId)&&(identical(other.senderShadowId, senderShadowId) || other.senderShadowId == senderShadowId)&&(identical(other.body, body) || other.body == body)&&(identical(other.disclosureLabel, disclosureLabel) || other.disclosureLabel == disclosureLabel)&&(identical(other.status, status) || other.status == status)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadMessageEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.threadId, threadId) || other.threadId == threadId)&&(identical(other.senderType, senderType) || other.senderType == senderType)&&(identical(other.senderUserId, senderUserId) || other.senderUserId == senderUserId)&&(identical(other.senderShadowId, senderShadowId) || other.senderShadowId == senderShadowId)&&(identical(other.body, body) || other.body == body)&&(identical(other.disclosureLabel, disclosureLabel) || other.disclosureLabel == disclosureLabel)&&(identical(other.status, status) || other.status == status)&&(identical(other.memoryOutcome, memoryOutcome) || other.memoryOutcome == memoryOutcome)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,threadId,senderType,senderUserId,senderShadowId,body,disclosureLabel,status,createdAt);
+    return Object.hash(runtimeType,id,threadId,senderType,senderUserId,senderShadowId,body,disclosureLabel,status,memoryOutcome,createdAt);
 }
 
 @override
 String toString() {
-    return 'ThreadMessageEntity(id: $id, threadId: $threadId, senderType: $senderType, senderUserId: $senderUserId, senderShadowId: $senderShadowId, body: $body, disclosureLabel: $disclosureLabel, status: $status, createdAt: $createdAt)';
+    return 'ThreadMessageEntity(id: $id, threadId: $threadId, senderType: $senderType, senderUserId: $senderUserId, senderShadowId: $senderShadowId, body: $body, disclosureLabel: $disclosureLabel, status: $status, memoryOutcome: $memoryOutcome, createdAt: $createdAt)';
 }
 
 
@@ -1729,7 +1731,7 @@ abstract mixin class _$ThreadMessageEntityCopyWith<$Res> implements $ThreadMessa
   factory _$ThreadMessageEntityCopyWith(_ThreadMessageEntity value, $Res Function(_ThreadMessageEntity) _then) = __$ThreadMessageEntityCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String threadId, String senderType, String? senderUserId, String? senderShadowId, String body, String disclosureLabel, String status, DateTime createdAt
+ String id, String threadId, String senderType, String? senderUserId, String? senderShadowId, String body, String disclosureLabel, String status, String? memoryOutcome, DateTime createdAt
 });
 
 
@@ -1746,7 +1748,7 @@ class __$ThreadMessageEntityCopyWithImpl<$Res>
 
 /// Create a copy of ThreadMessageEntity
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? threadId = null,Object? senderType = null,Object? senderUserId = freezed,Object? senderShadowId = freezed,Object? body = null,Object? disclosureLabel = null,Object? status = null,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? threadId = null,Object? senderType = null,Object? senderUserId = freezed,Object? senderShadowId = freezed,Object? body = null,Object? disclosureLabel = null,Object? status = null,Object? memoryOutcome = freezed,Object? createdAt = null,}) {
   return _then(_ThreadMessageEntity(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,threadId: null == threadId ? _self.threadId : threadId // ignore: cast_nullable_to_non_nullable
@@ -1756,7 +1758,8 @@ as String?,senderShadowId: freezed == senderShadowId ? _self.senderShadowId : se
 as String?,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,disclosureLabel: null == disclosureLabel ? _self.disclosureLabel : disclosureLabel // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as String,memoryOutcome: freezed == memoryOutcome ? _self.memoryOutcome : memoryOutcome // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
 }

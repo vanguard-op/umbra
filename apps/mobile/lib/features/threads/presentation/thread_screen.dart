@@ -248,8 +248,11 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
 
   /// The memory states an owner-shadow conversation can follow the reply with
   /// (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  ///
+  /// Every branch reads the reply's own memoryOutcome through [ThreadData];
+  /// the proposal's content is the only thing the memory read contributes.
   List<Widget> _memory(ThreadData data, AppLocalizations l10n) {
-    final proposal = data.proposal;
+    final proposal = data.memoryProposal;
     final remembered = data.remembered;
     return [
       if (proposal != null)

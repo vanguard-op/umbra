@@ -223,7 +223,6 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       block: block,
       contactUnavailable: contactUnavailable,
       proposal: proposal,
-      memoryLimited: proposalRead.failed,
     );
     await cache.write(
       threadId,
@@ -355,7 +354,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       if (state.value?.isOwnerShadow ?? false) {
         // The message is delivered; the reply and its proposal follow as the
         // runtime finishes, so the composer never waits on that refresh.
-        unawaited(_refreshAfterStatement(saved.message.id));
+        unawaited(_refreshAfterStatement());
       }
       return ThreadActionResult.success(saved);
     } on ApiException catch (error) {
@@ -377,13 +376,13 @@ class ThreadController extends AsyncNotifier<ThreadData> {
   }
 
   /// Re-reads the reply and the memories after the owner's statement so the
-  /// proposal, the Not saved note, or the Limited notice follows the reply
-  /// (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  /// proposal follows the reply (Screen 8 Memory proposal, Not saved,
+  /// Limited; FEAT-002).
   ///
-  /// C-001 exposes no extraction outcome, so the client reads the memories the
-  /// extraction owns: a memory that names the statement proves extraction
-  /// found one; a reply with none means the statement was not saved.
-  Future<void> _refreshAfterStatement(String messageId) async {
+  /// The notes render from Message.memoryOutcome on the reply itself (C-001
+  /// revision 15); this refresh only brings the reply's outcome and the
+  /// proposal's content into state. A failed memory read is not an outcome.
+  Future<void> _refreshAfterStatement() async {
     final messagesRead = await _read(
       () => ref.read(threadApiProvider).listMessages(threadId),
     );
@@ -408,20 +407,12 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     }
     next = next.copyWith(remembered: null);
 
-    if (memoriesRead.failed) {
-      state = AsyncData(next.copyWith(memoryLimited: true, notSaved: false));
-      return;
+    if (memoriesRead.value != null) {
+      next = next.copyWith(
+        proposal: proposedMemoryForThread(memoriesRead.value!.items, threadId),
+      );
     }
-    final memories = memoriesRead.value!.items;
-    final proposal = proposedMemoryForThread(memories, threadId);
-    final produced = statementProducedMemory(memories, messageId);
-    state = AsyncData(
-      next.copyWith(
-        proposal: proposal,
-        memoryLimited: false,
-        notSaved: !produced && hasShadowReplyAfter(next.messages, messageId),
-      ),
-    );
+    state = AsyncData(next);
   }
 
   /// Confirms the proposed memory so it becomes active (Screen 8 Confirm
@@ -444,14 +435,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
           .update(proposal.id, status: 'active');
       final latest = state.value;
       if (latest != null) {
-        state = AsyncData(
-          latest.copyWith(
-            proposal: null,
-            remembered: updated,
-            notSaved: false,
-            memoryLimited: false,
-          ),
-        );
+        state = AsyncData(latest.copyWith(proposal: null, remembered: updated));
       }
       // Screen 17 may already hold a stale list in memory; the next read
       // rebuilds it with the confirmed state.
@@ -522,7 +506,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       await ref.read(memoryApiProvider).delete(proposal.id);
       final latest = state.value;
       if (latest != null) {
-        state = AsyncData(latest.copyWith(proposal: null, notSaved: false));
+        state = AsyncData(latest.copyWith(proposal: null));
       }
       ref.invalidate(memoryControllerProvider);
       return ThreadActionResult.success(proposal);

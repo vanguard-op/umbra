@@ -1,16 +1,16 @@
 /**
  * Screen 8's memory-proposal projection (FEAT-002, Flow 7).
  *
- * A proposal is a proposed ShadowMemory whose source is this conversation; the card renders after
- * the reply that followed the owner's statement. C-001 projects neither the extraction outcome nor
- * a "limited" flag on Message, so the screen reads the two declared fallbacks from what it can
- * observe: a successful memory read that produced no proposal for the latest statement means the
- * statement was not saved, and an unavailable memory read means the reply ran on the profile only.
+ * Every memory state under the latest reply is driven by that reply's
+ * Message.memoryOutcome (C-001 revision 15): proposed shows the card,
+ * nothing_extracted shows the quiet not-saved note, limited shows the
+ * profile-only notice, and null shows neither. The memory list supplies the
+ * proposal's content only and is never read as an outcome.
  */
 import { chronological } from "./thread-format";
-import type { Message, ShadowMemory } from "./thread-types";
+import type { MemoryOutcome, Message, ShadowMemory } from "./thread-types";
 
-/** The declared Screen 8 fallbacks that are not attached to a specific message. */
+/** The declared Screen 8 reply fallbacks that are not attached to a specific memory. */
 export type MemoryThreadNotice = "not_saved" | "limited" | null;
 
 /** One proposed memory projected for the card; the source time is already formatted. */
@@ -20,6 +20,33 @@ export interface MemoryProposalItem {
   readonly content: string;
   /** The source message's time, or null when the source is no longer in the loaded history. */
   readonly sourceLabel: string | null;
+}
+
+export interface MemoryOutcomeInput {
+  readonly isOwnerShadow: boolean;
+  readonly messages: readonly Message[];
+}
+
+/**
+ * The reply the memory region describes: the newest message when it is a
+ * delivered shadow reply. A held or blocked reply never reached the owner, and
+ * a newer owner statement means the exchange no longer ends in that reply.
+ */
+function replyForMemory({ isOwnerShadow, messages }: MemoryOutcomeInput): Message | null {
+  if (!isOwnerShadow) return null;
+  const ordered = chronological(messages);
+  const latest = ordered[ordered.length - 1];
+  if (latest === undefined || latest.senderType !== "shadow") return null;
+  if (latest.status === "held" || latest.status === "blocked") return null;
+  return latest;
+}
+
+/** What the latest reply reports it did with the owner statement, or null. */
+export function memoryOutcomeFor({
+  isOwnerShadow,
+  messages,
+}: MemoryOutcomeInput): MemoryOutcome | null {
+  return replyForMemory({ isOwnerShadow, messages })?.memoryOutcome ?? null;
 }
 
 /**
@@ -44,56 +71,46 @@ export function proposalsForThread(
     );
 }
 
-export interface MemoryNoticeInput {
-  readonly isOwnerShadow: boolean;
-  readonly messages: readonly Message[];
-  /**
-   * Every memory the latest read returned. A proposal, a confirmed memory, and one the owner
-   * dismissed all show that extraction kept something from the statement; only the absence of any
-   * memory means nothing was saved.
-   */
-  readonly memories: readonly ShadowMemory[];
-  /** The memory read failed for a reason that means the store is unavailable. */
-  readonly memoryUnavailable: boolean;
-}
+export type MemoryNoticeInput = MemoryOutcomeInput;
 
 /**
  * Screen 8 → Not saved and Limited.
  *
- * Limited wins when the memory read itself reports the store unavailable: the reply cannot have
- * read what the shadow knows. Otherwise a statement whose reply arrived with no proposal for it is
- * the "not saved" state Flow 7 alternate path A declares; a cleared hold or a system notice is not
- * a reply, so neither triggers it.
+ * Only the reply's own outcome chooses a note. A failed memory read or a list
+ * with no matching proposal proves nothing about what extraction did.
  */
-export function memoryNoticeFor({
+export function memoryNoticeFor(input: MemoryNoticeInput): MemoryThreadNotice {
+  const outcome = memoryOutcomeFor(input);
+  if (outcome === "nothing_extracted") return "not_saved";
+  if (outcome === "limited") return "limited";
+  return null;
+}
+
+export interface MemoryRegionInput extends MemoryOutcomeInput {
+  readonly memories: readonly ShadowMemory[];
+  readonly threadId: string;
+}
+
+/** The proposal card and the two notes under the latest reply. */
+export interface MemoryRegion {
+  readonly proposals: readonly ShadowMemory[];
+  readonly notice: MemoryThreadNotice;
+}
+
+/**
+ * The whole memory region under the latest reply. The card and the notes are
+ * exclusive because the same outcome selects all three.
+ */
+export function memoryRegionFor({
   isOwnerShadow,
   messages,
   memories,
-  memoryUnavailable,
-}: MemoryNoticeInput): MemoryThreadNotice {
-  if (!isOwnerShadow) return null;
-
-  const ordered = chronological(messages);
-  const latest = ordered[ordered.length - 1];
-  const replied =
-    latest !== undefined &&
-    latest.senderType === "shadow" &&
-    latest.status !== "held" &&
-    latest.status !== "blocked";
-
-  if (memoryUnavailable) {
-    return replied ? "limited" : null;
-  }
-  if (!replied || latest === undefined) return null;
-
-  const statement = [...ordered]
-    .reverse()
-    .find((message) => message.senderType === "human");
-  if (statement === undefined) return null;
-  if (Date.parse(statement.createdAt) > Date.parse(latest.createdAt)) return null;
-
-  const remembered = memories.some(
-    (memory) => memory.sourceMessageId === statement.id,
-  );
-  return remembered ? null : "not_saved";
+  threadId,
+}: MemoryRegionInput): MemoryRegion {
+  const outcome = memoryOutcomeFor({ isOwnerShadow, messages });
+  return {
+    proposals:
+      outcome === "proposed" ? proposalsForThread(memories, threadId) : [],
+    notice: memoryNoticeFor({ isOwnerShadow, messages }),
+  };
 }
