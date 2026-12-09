@@ -9,7 +9,9 @@ import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
 import 'package:umbra/features/friends/data/friends_providers.dart';
+import 'package:umbra/features/friends/presentation/friend_groups_screen.dart';
 import 'package:umbra/features/friends/presentation/friend_requests_screen.dart';
+import 'package:umbra/features/friends/presentation/group_editor_screen.dart';
 import 'package:umbra/features/friends/presentation/invite_friend_screen.dart';
 import 'package:umbra/l10n/app_localizations.dart';
 import 'package:umbra/theme/generated/umbra_tokens.dart';
@@ -67,6 +69,18 @@ Widget buildFriendsApp({
       GoRoute(
         path: '/friends/invite',
         builder: (context, state) => const InviteFriendScreen(),
+      ),
+      GoRoute(
+        path: '/friends/groups',
+        builder: (context, state) => const FriendGroupsScreen(),
+        routes: [
+          GoRoute(
+            path: ':groupId',
+            builder: (context, state) => GroupEditorScreen(
+              groupId: state.pathParameters['groupId'] ?? '',
+            ),
+          ),
+        ],
       ),
     ],
   );

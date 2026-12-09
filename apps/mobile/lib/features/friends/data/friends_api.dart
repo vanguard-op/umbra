@@ -34,7 +34,7 @@ class FriendsApi {
   }
 
   /// Lists the named groups the owner uses as policy scopes
-  /// (`GET /v1/friend-groups`, Screen 9).
+  /// (`GET /v1/friend-groups`, Screens 9 and 25).
   Future<FriendGroupPage> listFriendGroups({
     String? cursor,
     int limit = 100,
@@ -48,6 +48,101 @@ class FriendsApi {
     );
     return FriendGroupPage.fromJson(decoded);
   }
+
+  /// Creates one named group (`POST /v1/friend-groups`, Screens 13 and 25).
+  ///
+  /// The server trims the name and rejects one that is empty or longer than
+  /// 60 characters; the sheet validates the same bounds before sending
+  /// (FEAT-005).
+  Future<FriendGroupEntity> createFriendGroup(String name) async {
+    final decoded = await _client.postJson(
+      '/v1/friend-groups',
+      body: {'name': name},
+    );
+    return FriendGroupEntity.fromJson(decoded);
+  }
+
+  /// Renames one group (`PATCH /v1/friend-groups/{groupId}`, Screen 26).
+  Future<FriendGroupEntity> renameFriendGroup(
+    String groupId,
+    String name,
+  ) async {
+    final decoded = await _client.patchJson(
+      _groupPath(groupId),
+      body: {'name': name},
+    );
+    return FriendGroupEntity.fromJson(decoded);
+  }
+
+  /// Deletes one group and its memberships
+  /// (`DELETE /v1/friend-groups/{groupId}`, Screen 26).
+  ///
+  /// C-001 refuses the delete with a 409 while a policy rule still scopes to
+  /// the group; the editor keeps the dialog open and surfaces the failure.
+  Future<void> deleteFriendGroup(String groupId) =>
+      _client.delete(_groupPath(groupId));
+
+  /// Lists one group's memberships
+  /// (`GET /v1/friend-groups/{groupId}/members`, Screens 9, 25, and 26).
+  Future<FriendGroupMemberPage> listFriendGroupMembers(
+    String groupId, {
+    String? cursor,
+    int limit = 100,
+  }) async {
+    final decoded = await _client.getJson(
+      '${_groupPath(groupId)}/members',
+      query: {
+        'limit': '$limit',
+        'cursor': ?(cursor == null || cursor.isEmpty ? null : cursor),
+      },
+    );
+    return FriendGroupMemberPage.fromJson(decoded);
+  }
+
+  /// Reads every membership of one group, following C-001's cursor so a
+  /// member count is exact beyond one page (Screens 9, 25, and 26).
+  Future<FriendGroupMemberPage> listAllFriendGroupMembers(
+    String groupId, {
+    int pageSize = 100,
+  }) async {
+    final items = <FriendGroupMemberEntity>[];
+    String? cursor;
+    while (true) {
+      final page = await listFriendGroupMembers(
+        groupId,
+        cursor: cursor,
+        limit: pageSize,
+      );
+      items.addAll(page.items);
+      final next = page.nextCursor;
+      if (next == null || next.isEmpty || page.items.isEmpty) {
+        break;
+      }
+      cursor = next;
+    }
+    return FriendGroupMemberPage(items: items, nextCursor: null);
+  }
+
+  /// Adds one person to a group
+  /// (`POST /v1/friend-groups/{groupId}/members`, Screen 26).
+  Future<FriendGroupMemberEntity> addFriendGroupMember(
+    String groupId,
+    String userId,
+  ) async {
+    final decoded = await _client.postJson(
+      '${_groupPath(groupId)}/members',
+      body: {'userId': userId},
+    );
+    return FriendGroupMemberEntity.fromJson(decoded);
+  }
+
+  /// Removes one person from a group
+  /// (`DELETE /v1/friend-groups/{groupId}/members/{userId}`, Screen 26).
+  Future<void> removeFriendGroupMember(String groupId, String userId) => _client
+      .delete('${_groupPath(groupId)}/members/${Uri.encodeComponent(userId)}');
+
+  String _groupPath(String groupId) =>
+      '/v1/friend-groups/${Uri.encodeComponent(groupId)}';
 
   /// Stores the addressee's decision on a pending request
   /// (`POST /v1/friendships/{friendshipId}/decision`, Screen 10).

@@ -112,6 +112,16 @@ class PolicyRuleDraft {
   }
 }
 
+/// A group created from the Screen 13 New group action, with the identifier
+/// the editor selects as the new scope.
+@immutable
+class PolicyGroup {
+  const PolicyGroup({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
 /// The friendship and group identifiers a rule row names.
 ///
 /// The contract projects the social graph as two lists; this value keeps the

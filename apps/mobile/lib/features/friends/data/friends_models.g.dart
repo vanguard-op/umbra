@@ -99,6 +99,40 @@ Map<String, dynamic> _$FriendGroupPageToJson(_FriendGroupPage instance) =>
       'nextCursor': instance.nextCursor,
     };
 
+_FriendGroupMemberEntity _$FriendGroupMemberEntityFromJson(
+  Map<String, dynamic> json,
+) => _FriendGroupMemberEntity(
+  id: json['id'] as String,
+  groupId: json['groupId'] as String,
+  userId: json['userId'] as String,
+  addedAt: DateTime.parse(json['addedAt'] as String),
+);
+
+Map<String, dynamic> _$FriendGroupMemberEntityToJson(
+  _FriendGroupMemberEntity instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'groupId': instance.groupId,
+  'userId': instance.userId,
+  'addedAt': instance.addedAt.toIso8601String(),
+};
+
+_FriendGroupMemberPage _$FriendGroupMemberPageFromJson(
+  Map<String, dynamic> json,
+) => _FriendGroupMemberPage(
+  items: (json['items'] as List<dynamic>)
+      .map((e) => FriendGroupMemberEntity.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  nextCursor: json['nextCursor'] as String?,
+);
+
+Map<String, dynamic> _$FriendGroupMemberPageToJson(
+  _FriendGroupMemberPage instance,
+) => <String, dynamic>{
+  'items': instance.items,
+  'nextCursor': instance.nextCursor,
+};
+
 _InviteEntity _$InviteEntityFromJson(Map<String, dynamic> json) =>
     _InviteEntity(
       id: json['id'] as String,

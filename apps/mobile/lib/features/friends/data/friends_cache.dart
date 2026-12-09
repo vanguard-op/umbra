@@ -18,6 +18,12 @@ abstract class FriendsCache {
 
   Future<void> writeGroups(FriendGroupPage page);
 
+  Future<FriendGroupMemberPage?> readGroupMembers(String groupId);
+
+  Future<void> writeGroupMembers(String groupId, FriendGroupMemberPage page);
+
+  Future<void> deleteGroupMembers(String groupId);
+
   Future<BlockPage?> readBlocks();
 
   Future<void> writeBlocks(BlockPage page);
@@ -32,6 +38,7 @@ class PreferencesFriendsCache implements FriendsCache {
 
   static const _friendshipsPrefix = 'friends.friendships.v1.';
   static const _groupsKey = 'friends.groups.v1';
+  static const _groupMembersPrefix = 'friends.group-members.v1.';
   static const _blocksKey = 'friends.blocks.v1';
   static const _invitesKey = 'friends.invites.v1';
 
@@ -54,6 +61,21 @@ class PreferencesFriendsCache implements FriendsCache {
   @override
   Future<void> writeGroups(FriendGroupPage page) =>
       _store.write(_groupsKey, page.toJson());
+
+  @override
+  Future<FriendGroupMemberPage?> readGroupMembers(String groupId) async =>
+      _decode(
+        await _store.read('$_groupMembersPrefix$groupId'),
+        FriendGroupMemberPage.fromJson,
+      );
+
+  @override
+  Future<void> writeGroupMembers(String groupId, FriendGroupMemberPage page) =>
+      _store.write('$_groupMembersPrefix$groupId', page.toJson());
+
+  @override
+  Future<void> deleteGroupMembers(String groupId) =>
+      _store.remove('$_groupMembersPrefix$groupId');
 
   @override
   Future<BlockPage?> readBlocks() async =>

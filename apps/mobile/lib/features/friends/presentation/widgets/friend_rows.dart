@@ -5,6 +5,7 @@ import '../../../../app/theme/umbra_theme.dart';
 import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../theme/generated/umbra_tokens.dart';
+import '../../data/friend_group_format.dart';
 import '../../data/friends_format.dart';
 import '../../data/friends_models.dart';
 
@@ -287,42 +288,49 @@ class FriendRow extends StatelessWidget {
   }
 }
 
-/// One named group used as a policy scope (Screen 9, secondary).
+/// One named group used as a policy scope (Screens 9 and 25).
+///
+/// The member count is the row's supporting line, and the row opens the group
+/// editor when the screen gives it an action.
 class FriendGroupRow extends StatelessWidget {
-  const FriendGroupRow({super.key, required this.name});
+  const FriendGroupRow({
+    super.key,
+    required this.name,
+    this.memberCount,
+    this.onTap,
+    this.showDivider = false,
+  });
 
   final String name;
+  final int? memberCount;
+  final VoidCallback? onTap;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final colors = context.umbraColors;
-    final spacing = context.umbraSpace;
     final sizing = context.umbraSize;
-    final type = context.umbraType;
 
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: spacing.space4,
-        vertical: spacing.space2,
+    return UmbraListRow(
+      leading: Icon(
+        Icons.group_outlined,
+        size: sizing.iconMd,
+        color: colors.textSecondary,
       ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.group_outlined,
-            size: sizing.iconMd,
-            color: colors.textSecondary,
-          ),
-          SizedBox(width: spacing.space3),
-          Expanded(
-            child: Text(
-              name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: type.body.copyWith(color: colors.textPrimary),
+      title: name,
+      subtitle: memberCount == null
+          ? null
+          : groupMemberCountLabel(l10n, memberCount!),
+      trailing: onTap == null
+          ? null
+          : Icon(
+              Icons.chevron_right_rounded,
+              size: sizing.iconMd,
+              color: colors.textSecondary,
             ),
-          ),
-        ],
-      ),
+      onTap: onTap,
+      showDivider: showDivider,
     );
   }
 }
@@ -364,11 +372,14 @@ class RequestsLink extends StatelessWidget {
   }
 }
 
-/// Loading rows shaped like the accepted friend list and its badge placeholders.
+/// Loading rows shaped like the accepted friend list, its badge placeholders,
+/// and the group section's rows with their count placeholders (Screen 9
+/// Loading and Group section Loading).
 class FriendsSkeleton extends StatelessWidget {
-  const FriendsSkeleton({super.key, this.rows = 4});
+  const FriendsSkeleton({super.key, this.rows = 4, this.groupRows = 2});
 
   final int rows;
+  final int groupRows;
 
   @override
   Widget build(BuildContext context) {
@@ -401,6 +412,40 @@ class FriendsSkeleton extends StatelessWidget {
                         SizedBox(height: spacing.space2),
                         FractionallySizedBox(
                           widthFactor: 0.4,
+                          alignment: Alignment.centerLeft,
+                          child: UmbraSkeleton(height: sizing.iconSm),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            SizedBox(height: spacing.space6),
+            UmbraSkeleton(
+              height: spacing.space3,
+              width: spacing.space8,
+              borderRadius: UmbraRadii.sm,
+            ),
+            SizedBox(height: spacing.space3),
+            for (var index = 0; index < groupRows; index++) ...[
+              if (index > 0) SizedBox(height: spacing.space3),
+              Row(
+                children: [
+                  UmbraSkeleton(
+                    width: sizing.iconMd,
+                    height: sizing.iconMd,
+                    borderRadius: UmbraRadii.sm,
+                  ),
+                  SizedBox(width: spacing.space3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        UmbraSkeleton(height: spacing.space3),
+                        SizedBox(height: spacing.space2),
+                        FractionallySizedBox(
+                          widthFactor: 0.3,
                           alignment: Alignment.centerLeft,
                           child: UmbraSkeleton(height: sizing.iconSm),
                         ),

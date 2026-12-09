@@ -54,6 +54,37 @@ class PolicyApi {
     await _client.delete('/v1/policy-rules/${Uri.encodeComponent(ruleId)}');
   }
 
+  /// Creates one friend group from the rule editor's New group action
+  /// (`POST /v1/friend-groups`, Screen 13 New group).
+  ///
+  /// Screen 13 offers the action so a rule can scope to a group that does not
+  /// exist yet; the returned group is selected immediately.
+  Future<PolicyGroup> createGroup(String name) async {
+    final decoded = await _client.postJson(
+      '/v1/friend-groups',
+      body: {'name': name},
+    );
+    final id = decoded['id'];
+    final returned = decoded['name'];
+    if (id is! String || returned is! String) {
+      throw const FormatException('A group is missing a required field.');
+    }
+    return PolicyGroup(id: id, name: returned);
+  }
+
+  /// Whether a group has at least one member, so Screen 13's summary can
+  /// state that a rule scoped to an empty group governs no one yet.
+  ///
+  /// One row is enough: the state names the empty case only.
+  Future<bool> groupHasMembers(String groupId) async {
+    final decoded = await _client.getJson(
+      '/v1/friend-groups/${Uri.encodeComponent(groupId)}/members',
+      query: {'limit': '1'},
+    );
+    final items = decoded['items'];
+    return items is List && items.isNotEmpty;
+  }
+
   /// Loads the accepted friendships and named groups a scope can select
   /// (`GET /v1/friendships`, `GET /v1/friend-groups`).
   ///

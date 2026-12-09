@@ -6,6 +6,7 @@ import '../../../app/theme/umbra_theme.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
+import '../../friends/presentation/widgets/group_name_sheet.dart';
 import '../controllers/rule_editor_controller.dart';
 import '../data/policy_format.dart';
 import '../data/policy_models.dart';
@@ -46,6 +47,7 @@ class _PolicyRuleEditorScreenState
   bool _saveFailed = false;
   bool _saveConflict = false;
   bool _deleteFailed = false;
+  bool _groupCreated = false;
 
   @override
   void dispose() {
@@ -85,7 +87,9 @@ class _PolicyRuleEditorScreenState
     final l10n = AppLocalizations.of(context);
     final colors = context.umbraColors;
     final spacing = context.umbraSpace;
+    final type = context.umbraType;
     final options = _scopeOptions(data, l10n);
+    final hasGroups = data.scopes.groups.isNotEmpty;
 
     final selected = await UmbraSheet.show<_ScopeOption>(
       context,
@@ -94,27 +98,48 @@ class _PolicyRuleEditorScreenState
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.55,
         ),
-        child: ListView.separated(
+        child: ListView(
           shrinkWrap: true,
-          itemCount: options.length,
-          separatorBuilder: (context, index) =>
+          children: [
+            if (!hasGroups)
+              Padding(
+                padding: EdgeInsets.only(bottom: spacing.space3),
+                child: Text(
+                  l10n.ruleEditorScopeNoGroups,
+                  style: type.body.copyWith(color: colors.textSecondary),
+                ),
+              ),
+            for (final option in options) ...[
+              Builder(
+                builder: (context) {
+                  final isSelected =
+                      option.type == _scopeType && option.id == _scopeId;
+                  return UmbraListRow(
+                    title: option.label,
+                    trailing: isSelected
+                        ? Icon(
+                            Icons.check,
+                            size: context.umbraSize.iconMd,
+                            color: colors.dusk700,
+                          )
+                        : null,
+                    onTap: () => Navigator.of(context).pop(option),
+                  );
+                },
+              ),
               Divider(height: spacing.space1, color: colors.border),
-          itemBuilder: (context, index) {
-            final option = options[index];
-            final isSelected =
-                option.type == _scopeType && option.id == _scopeId;
-            return UmbraListRow(
-              title: option.label,
-              trailing: isSelected
-                  ? Icon(
-                      Icons.check,
-                      size: context.umbraSize.iconMd,
-                      color: colors.dusk700,
-                    )
-                  : null,
-              onTap: () => Navigator.of(context).pop(option),
-            );
-          },
+            ],
+            UmbraListRow(
+              leading: Icon(
+                Icons.group_add_outlined,
+                size: context.umbraSize.iconMd,
+                color: colors.textSecondary,
+              ),
+              title: l10n.ruleEditorScopeNewGroup,
+              onTap: () =>
+                  Navigator.of(context).pop(const _ScopeOption.newGroup()),
+            ),
+          ],
         ),
       ),
     );
@@ -122,9 +147,38 @@ class _PolicyRuleEditorScreenState
     if (selected == null || !mounted) {
       return;
     }
+    if (selected.isNewGroup) {
+      await _createGroup(data);
+      return;
+    }
     setState(() {
       _scopeType = selected.type;
       _scopeId = selected.id;
+      _groupCreated = false;
+    });
+    ref
+        .read(ruleEditorControllerProvider(widget.ruleId).notifier)
+        .noteScope(scopeType: selected.type, scopeId: selected.id);
+  }
+
+  /// Creates a group from the Screen 13 New group action and returns with it
+  /// chosen in the scope (FEAT-005, Flow 10 alternate path E).
+  Future<void> _createGroup(RuleEditorData data) async {
+    final created = await GroupNameSheet.show<PolicyGroup>(
+      context,
+      existingNames: data.scopes.groups.values.toList(),
+      onCreate: (name) => ref.read(policyApiProvider).createGroup(name),
+    );
+    if (created == null || !mounted) {
+      return;
+    }
+    ref
+        .read(ruleEditorControllerProvider(widget.ruleId).notifier)
+        .rememberGroup(created.id, created.name);
+    setState(() {
+      _scopeType = 'group';
+      _scopeId = created.id;
+      _groupCreated = true;
     });
   }
 
@@ -474,6 +528,9 @@ class _PolicyRuleEditorScreenState
                 : quiet.window == null
                 ? l10n.ruleEditorSummaryNoQuiet
                 : l10n.ruleEditorSummaryQuiet(quiet.window!),
+            emptyGroupLine: _scopeType == 'group' && data.selectedGroupEmpty
+                ? l10n.ruleEditorSummaryEmptyGroup
+                : null,
           ),
           SizedBox(height: spacing.space6),
           Text(
@@ -497,6 +554,14 @@ class _PolicyRuleEditorScreenState
             value: _scopeFieldLabel(data, l10n),
             onTap: () => _pickScope(data),
           ),
+          if (_groupCreated) ...[
+            SizedBox(height: spacing.space2),
+            UmbraInlineNotice(
+              message: l10n.ruleEditorGroupCreated,
+              tone: UmbraNoticeTone.success,
+              liveRegion: true,
+            ),
+          ],
           SizedBox(height: spacing.space5),
           Text(
             l10n.ruleEditorCategoryLabel,
@@ -785,6 +850,7 @@ class _RuleSummary extends StatelessWidget {
     required this.scope,
     this.spendLine,
     this.quietLine,
+    this.emptyGroupLine,
   });
 
   final String label;
@@ -792,6 +858,7 @@ class _RuleSummary extends StatelessWidget {
   final String scope;
   final String? spendLine;
   final String? quietLine;
+  final String? emptyGroupLine;
 
   @override
   Widget build(BuildContext context) {
@@ -832,6 +899,13 @@ class _RuleSummary extends StatelessWidget {
             SizedBox(height: spacing.space1),
             Text(
               quietLine!,
+              style: type.body.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          if (emptyGroupLine != null) ...[
+            SizedBox(height: spacing.space1),
+            Text(
+              emptyGroupLine!,
               style: type.body.copyWith(color: colors.textSecondary),
             ),
           ],
@@ -1128,9 +1202,17 @@ class _ScopeOption {
     required this.label,
   });
 
+  /// The sheet's New group action, which opens the group name sheet instead
+  /// of selecting a scope (Screen 13 New group).
+  const _ScopeOption.newGroup() : type = _newGroupType, id = null, label = '';
+
+  static const _newGroupType = '__new_group__';
+
   final String type;
   final String? id;
   final String label;
+
+  bool get isNewGroup => type == _newGroupType;
 }
 
 class _DecisionChoice {

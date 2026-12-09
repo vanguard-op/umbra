@@ -19,6 +19,7 @@ class FriendsData {
     required this.blocked,
     required this.pending,
     required this.groups,
+    required this.groupMembers,
     required this.blocks,
     required this.friendsError,
     required this.groupsError,
@@ -34,6 +35,10 @@ class FriendsData {
   final List<FriendshipListItem> blocked;
   final List<FriendshipListItem> pending;
   final List<FriendGroupEntity> groups;
+
+  /// Each group's memberships, so the Screen 9 group rows carry their member
+  /// counts (FEAT-005).
+  final Map<String, List<FriendGroupMemberEntity>> groupMembers;
   final List<BlockEntity> blocks;
   final bool friendsError;
   final bool groupsError;
@@ -42,6 +47,8 @@ class FriendsData {
   final DateTime loadedAt;
 
   int get pendingCount => pending.length;
+
+  int memberCountFor(String groupId) => groupMembers[groupId]?.length ?? 0;
 
   /// Accepted and blocked contacts in one list so a blocked friend still
   /// appears with its badge (Screen 9).
@@ -65,6 +72,7 @@ class FriendsData {
     List<FriendshipListItem>? blocked,
     List<FriendshipListItem>? pending,
     List<FriendGroupEntity>? groups,
+    Map<String, List<FriendGroupMemberEntity>>? groupMembers,
     List<BlockEntity>? blocks,
     bool? friendsError,
     bool? groupsError,
@@ -77,6 +85,7 @@ class FriendsData {
       blocked: blocked ?? this.blocked,
       pending: pending ?? this.pending,
       groups: groups ?? this.groups,
+      groupMembers: groupMembers ?? this.groupMembers,
       blocks: blocks ?? this.blocks,
       friendsError: friendsError ?? this.friendsError,
       groupsError: groupsError ?? this.groupsError,
@@ -107,11 +116,13 @@ class FriendsController extends AsyncNotifier<FriendsData> {
       final pending = await cache.readFriendships('pending');
       final groups = await cache.readGroups();
       final blocks = await cache.readBlocks();
+      final cachedGroups = groups?.items ?? const <FriendGroupEntity>[];
       return FriendsData(
         accepted: accepted?.items ?? const [],
         blocked: blocked?.items ?? const [],
         pending: pending?.items ?? const [],
-        groups: groups?.items ?? const [],
+        groups: cachedGroups,
+        groupMembers: await _cachedGroupMembers(cache, cachedGroups),
         blocks: blocks?.items ?? const [],
         friendsError: false,
         groupsError: false,
@@ -132,19 +143,63 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     final pending = await pendingFuture;
     final groups = await groupsFuture;
     final blocks = await blocksFuture;
+    final groupItems = groups.value?.items ?? const <FriendGroupEntity>[];
+    final members = await _readGroupMembers(api, cache, groupItems);
 
     return FriendsData(
       accepted: accepted.value?.items ?? const [],
       blocked: blocked.value?.items ?? const [],
       pending: pending.value?.items ?? const [],
-      groups: groups.value?.items ?? const [],
+      groups: groupItems,
+      groupMembers: members.value ?? const {},
       blocks: blocks.value?.items ?? const [],
       friendsError: accepted.failed || blocked.failed,
-      groupsError: groups.failed,
+      groupsError: groups.failed || members.failed,
       blocksError: blocks.failed,
       offline: false,
       loadedAt: now,
     );
+  }
+
+  /// Reads every group's memberships so each Screen 9 row can show its count.
+  ///
+  /// A failed read keeps any cached memberships under the section's inline
+  /// error; one group's failure never blocks the others.
+  Future<_Section<Map<String, List<FriendGroupMemberEntity>>>>
+  _readGroupMembers(
+    FriendsApi api,
+    FriendsCache cache,
+    List<FriendGroupEntity> groups,
+  ) async {
+    final members = <String, List<FriendGroupMemberEntity>>{};
+    var failed = false;
+    await Future.wait([
+      for (final group in groups)
+        () async {
+          try {
+            final page = await api.listAllFriendGroupMembers(group.id);
+            await cache.writeGroupMembers(group.id, page);
+            members[group.id] = page.items;
+          } on ApiException {
+            failed = true;
+            members[group.id] =
+                (await cache.readGroupMembers(group.id))?.items ?? const [];
+          }
+        }(),
+    ]);
+    return _Section(value: members, failed: failed);
+  }
+
+  Future<Map<String, List<FriendGroupMemberEntity>>> _cachedGroupMembers(
+    FriendsCache cache,
+    List<FriendGroupEntity> groups,
+  ) async {
+    final members = <String, List<FriendGroupMemberEntity>>{};
+    for (final group in groups) {
+      members[group.id] =
+          (await cache.readGroupMembers(group.id))?.items ?? const [];
+    }
+    return members;
   }
 
   Future<_Section<FriendshipPage>> _readFriendships(
@@ -245,12 +300,15 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     final cache = ref.read(friendsCacheProvider);
     if (ref.read(isOnlineProvider) == false) {
       final groups = await cache.readGroups();
+      final items = groups?.items ?? current.groups;
+      final members = await _cachedGroupMembers(cache, items);
       if (!ref.mounted) {
         return;
       }
       state = AsyncData(
         current.copyWith(
-          groups: groups?.items ?? current.groups,
+          groups: items,
+          groupMembers: members,
           groupsError: false,
           offline: true,
         ),
@@ -258,13 +316,20 @@ class FriendsController extends AsyncNotifier<FriendsData> {
       return;
     }
     final section = await _readGroups(ref.read(friendsApiProvider), cache);
+    final items = section.value?.items ?? current.groups;
+    final members = await _readGroupMembers(
+      ref.read(friendsApiProvider),
+      cache,
+      items,
+    );
     if (!ref.mounted) {
       return;
     }
     state = AsyncData(
       current.copyWith(
-        groups: section.value?.items ?? current.groups,
-        groupsError: section.failed,
+        groups: items,
+        groupMembers: members.value ?? const {},
+        groupsError: section.failed || members.failed,
         offline: false,
       ),
     );

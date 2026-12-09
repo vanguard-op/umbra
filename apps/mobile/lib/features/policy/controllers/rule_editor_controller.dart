@@ -19,6 +19,7 @@ class RuleEditorData {
     this.timeZone = 'Etc/UTC',
     this.missing = false,
     this.failed = false,
+    this.selectedGroupEmpty = false,
   });
 
   /// Null for a new rule.
@@ -32,6 +33,10 @@ class RuleEditorData {
 
   /// The rule read failed for a transient reason.
   final bool failed;
+
+  /// True while the chosen scope is a group with no member, so the summary can
+  /// state that the rule governs no one yet (Screen 13 Empty group).
+  final bool selectedGroupEmpty;
 }
 
 /// The three outcomes a rule write maps to a screen state.
@@ -93,6 +98,13 @@ class RuleEditorController extends AsyncNotifier<RuleEditorData> {
     final scopesFuture = _scopes(api);
     final rules = await rulesFuture;
     final scopes = await scopesFuture;
+    final groupScope = rule;
+    final selectedGroupEmpty =
+        groupScope != null &&
+            groupScope.scopeType == 'group' &&
+            groupScope.scopeId != null
+        ? !await _groupHasMembers(api, groupScope.scopeId!)
+        : false;
 
     return RuleEditorData(
       rule: rule,
@@ -101,6 +113,7 @@ class RuleEditorController extends AsyncNotifier<RuleEditorData> {
       timeZone: ref.read(policyTimeZoneProvider),
       missing: missing,
       failed: failed,
+      selectedGroupEmpty: selectedGroupEmpty,
     );
   }
 
@@ -120,6 +133,72 @@ class RuleEditorController extends AsyncNotifier<RuleEditorData> {
     } on ApiException {
       return const PolicyScopes();
     }
+  }
+
+  Future<bool> _groupHasMembers(PolicyApi api, String groupId) async {
+    try {
+      return await api.groupHasMembers(groupId);
+    } on ApiException {
+      // The summary falls back to the group's name; the rule still saves.
+      return true;
+    }
+  }
+
+  /// Re-evaluates the chosen scope after the owner picks or creates one, so
+  /// the summary can name the empty-group case (Screen 13 Empty group).
+  Future<void> noteScope({required String scopeType, String? scopeId}) async {
+    final current = state.value;
+    if (current == null) {
+      return;
+    }
+    final empty = scopeType == 'group' && scopeId != null
+        ? !await _groupHasMembers(ref.read(policyApiProvider), scopeId)
+        : false;
+    final latest = state.value;
+    if (latest == null) {
+      return;
+    }
+    state = AsyncData(
+      RuleEditorData(
+        rule: latest.rule,
+        rules: latest.rules,
+        scopes: latest.scopes,
+        timeZone: latest.timeZone,
+        missing: latest.missing,
+        failed: latest.failed,
+        selectedGroupEmpty: empty,
+      ),
+    );
+  }
+
+  /// Adds a group created from the Screen 13 New group action to the scope
+  /// options and selects it.
+  ///
+  /// The group is created through the same C-001 endpoint Screen 25 uses, so
+  /// the editor does not reload the whole route; the declared scope and its
+  /// label resolve immediately. Screen 12 reloads its group names too.
+  void rememberGroup(String id, String name) {
+    final current = state.value;
+    if (current == null) {
+      return;
+    }
+    final groups = {...current.scopes.groups, id: name};
+    state = AsyncData(
+      RuleEditorData(
+        rule: current.rule,
+        rules: current.rules,
+        scopes: PolicyScopes(
+          friendships: current.scopes.friendships,
+          groups: groups,
+        ),
+        timeZone: current.timeZone,
+        missing: current.missing,
+        failed: current.failed,
+        // The group was created with no member (Screen 13 Empty group).
+        selectedGroupEmpty: true,
+      ),
+    );
+    ref.invalidate(policyControllerProvider);
   }
 
   /// Creates or updates the draft and emits EVT-027 only after the server
