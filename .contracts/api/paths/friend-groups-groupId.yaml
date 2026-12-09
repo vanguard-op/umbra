@@ -37,7 +37,7 @@ patch:
 delete:
   operationId: deleteFriendGroup
   summary: Delete a friend group. Derived from FriendGroup and FEAT-005.
-  description: Deletes the group and its memberships. Rules scoped to the group must be re-scoped first.
+  description: Deletes the group, its memberships, and every group-scoped rule in one transaction. Actions those rules covered fall back to the next matching scope.
   tags: [Friend Groups]
   parameters:
     - $ref: '../components/common.yaml#/parameters/GroupId'
@@ -50,8 +50,6 @@ delete:
       $ref: '../components/common.yaml#/responses/Forbidden'
     '404':
       $ref: '../components/common.yaml#/responses/NotFound'
-    '409':
-      $ref: '../components/common.yaml#/responses/Conflict'
     '429':
       $ref: '../components/common.yaml#/responses/TooManyRequests'
     '500':
