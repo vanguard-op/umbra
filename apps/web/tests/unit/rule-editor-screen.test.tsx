@@ -18,6 +18,7 @@ const SCOPES: ScopeNames = {
 
 const save = vi.fn();
 const remove = vi.fn();
+const createGroup = vi.fn();
 
 function renderEditor(
   overrides: Partial<Parameters<typeof RuleEditorView>[0]> = {},
@@ -27,6 +28,7 @@ function renderEditor(
       rule={null}
       rules={[]}
       scopes={SCOPES}
+      groupMemberCounts={{ "group-1": 2 }}
       timeZone="Europe/Berlin"
       locale="en-US"
       missing={false}
@@ -34,6 +36,7 @@ function renderEditor(
       retryHref="/settings/policy/new"
       onSave={save}
       onDelete={remove}
+      onCreateGroup={createGroup}
       {...overrides}
     />,
   );
@@ -45,6 +48,15 @@ beforeEach(() => {
   navigation.refresh.mockReset();
   save.mockReset().mockResolvedValue({ ok: true });
   remove.mockReset().mockResolvedValue({ ok: true });
+  createGroup.mockReset().mockResolvedValue({
+    ok: true,
+    group: {
+      id: "group-2",
+      ownerId: "user-owner",
+      name: "Neighbors",
+      createdAt: "2026-12-09T09:00:00.000Z",
+    },
+  });
   Object.defineProperty(window.navigator, "onLine", {
     configurable: true,
     value: true,
@@ -164,6 +176,53 @@ describe("policy rule editor (Screen 13; FEAT-005)", () => {
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("friend-purchases"));
     expect(navigation.push).toHaveBeenCalledWith("/settings/policy?deleted=1");
+  });
+
+  it("creates a group from the scope and returns with it selected (Flow 10)", async () => {
+    renderEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Scheduling" }));
+    fireEvent.click(screen.getByRole("button", { name: "New group" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Name the group" });
+    fireEvent.change(within(dialog).getByLabelText("Group name"), {
+      target: { value: "Neighbors" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save group" }));
+
+    await waitFor(() => expect(createGroup).toHaveBeenCalledWith({ name: "Neighbors" }));
+    expect(await screen.findByText("The group Neighbors")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save rule" }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ scopeType: "group", scopeId: "group-2" }),
+      ),
+    );
+  });
+
+  it("offers New group even when the owner has no group (Screen 13 → No groups)", () => {
+    renderEditor({ scopes: { friendships: {}, groups: {} }, groupMemberCounts: {} });
+
+    expect(
+      screen.getByText("No groups yet. Create one to scope a rule to a group."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New group" })).toBeInTheDocument();
+  });
+
+  it("states that a group with no member governs no one yet", () => {
+    renderEditor({
+      rule: policyRule("group-scheduling", {
+        scopeType: "group",
+        scopeId: "group-1",
+        actionCategory: "scheduling",
+        decision: "allow",
+      }),
+      groupMemberCounts: { "group-1": 0 },
+    });
+
+    expect(
+      screen.getByText("This group has no member, so this rule governs no one yet."),
+    ).toBeInTheDocument();
   });
 
   it("shows the missing-rule state instead of an empty form", () => {
