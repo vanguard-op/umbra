@@ -161,4 +161,53 @@ void main() {
 
     expect(sink.payloads, isEmpty);
   });
+
+  test('carries EVT-039 through EVT-044 with their declared keys', () async {
+    final (client, sink) = await clientWithSink();
+    client.setConsent(true);
+
+    const events = <String, Map<String, Object?>>{
+      TelemetryEvents.intentReceived: {},
+      TelemetryEvents.threadProposalShown: {'status': 'proposed'},
+      TelemetryEvents.threadProposalConfirmed: {'status': 'confirmed'},
+      TelemetryEvents.threadProposalCancelled: {'status': 'cancelled'},
+      TelemetryEvents.threadSpawned: {'kind': 'shadow_shadow'},
+      TelemetryEvents.threadOutcomeReturned: {'status': 'active'},
+    };
+
+    events.forEach((name, properties) {
+      client.track(name, properties: properties);
+    });
+
+    expect(sink.payloads.map((payload) => payload['event']), events.keys);
+  });
+
+  test('rejects a 039-044 payload whose keys drift from the catalog', () async {
+    final (client, sink) = await clientWithSink();
+    client.setConsent(true);
+
+    client.track(
+      TelemetryEvents.intentReceived,
+      properties: {'status': 'proposed'},
+    );
+    client.track(TelemetryEvents.threadProposalShown);
+    client.track(
+      TelemetryEvents.threadProposalConfirmed,
+      properties: {'status': 'confirmed', 'kind': 'shadow_shadow'},
+    );
+    client.track(
+      TelemetryEvents.threadProposalCancelled,
+      properties: {'kind': 'shadow_shadow'},
+    );
+    client.track(
+      TelemetryEvents.threadSpawned,
+      properties: {'status': 'active'},
+    );
+    client.track(
+      TelemetryEvents.threadOutcomeReturned,
+      properties: {'kind': 'owner_shadow'},
+    );
+
+    expect(sink.payloads, isEmpty);
+  });
 }

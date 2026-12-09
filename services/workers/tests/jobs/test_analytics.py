@@ -1,6 +1,6 @@
 """Analytics ingestion behavior: validation, consent, sampling, and warehouse.
 
-EVT-001..EVT-038 and the governance rules in ``docs/Umbra/analytics.md``.
+EVT-001..EVT-044 and the governance rules in ``docs/Umbra/analytics.md``.
 """
 
 from __future__ import annotations
@@ -442,7 +442,7 @@ def test_event_models_match_the_canonical_schema() -> None:
         assert required == set(definition["required"])
 
 
-# -- Client and worker catalog parity (EVT-033..EVT-038) ----------------------
+# -- Client and worker catalog parity (EVT-033..EVT-044) ----------------------
 
 
 NEW_CLIENT_EVENTS = [
@@ -456,6 +456,12 @@ NEW_CLIENT_EVENTS = [
         {"scope": "friendship", "tone": "warm"},
         {"scope": "friendship", "tone": "warm"},
     ),
+    ("intent_received", {}, {}),
+    ("thread_proposal_shown", {"status": "proposed"}, {"status": "proposed"}),
+    ("thread_proposal_confirmed", {"status": "confirmed"}, {"status": "confirmed"}),
+    ("thread_proposal_cancelled", {"status": "cancelled"}, {"status": "cancelled"}),
+    ("thread_spawned", {"kind": "shadow_shadow"}, {"kind": "shadow_shadow"}),
+    ("thread_outcome_returned", {"status": "active"}, {"status": "active"}),
 ]
 
 
@@ -489,6 +495,12 @@ async def test_a_new_catalog_event_reaches_the_warehouse(
         ("thread_resumed", {"cause": "owner", "tone": "warm"}),
         ("friendship_revoked", {"cause": "owner"}),
         ("voice_updated", {"scope": "friendship"}),
+        ("intent_received", {"status": "proposed"}),
+        ("thread_proposal_shown", {}),
+        ("thread_proposal_confirmed", {"status": "confirmed", "kind": "shadow_shadow"}),
+        ("thread_proposal_cancelled", {"kind": "shadow_shadow"}),
+        ("thread_spawned", {"status": "active"}),
+        ("thread_outcome_returned", {"kind": "owner_shadow"}),
     ],
 )
 async def test_a_new_catalog_event_rejects_a_drifted_payload(

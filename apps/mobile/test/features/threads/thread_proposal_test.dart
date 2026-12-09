@@ -6,6 +6,9 @@ import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/offline/offline_providers.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
+import 'package:umbra/core/telemetry/telemetry_client.dart';
+import 'package:umbra/core/telemetry/telemetry_event.dart';
+import 'package:umbra/core/telemetry/telemetry_providers.dart';
 import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/memory/data/memory_providers.dart';
 import 'package:umbra/features/threads/data/thread_models.dart';
@@ -38,11 +41,19 @@ void main() {
     outboxStoreProvider.overrideWithValue(MemoryOutboxStore()),
   ];
 
-  Future<void> pump(WidgetTester tester, FakeThreadApi api) async {
+  Future<void> pump(
+    WidgetTester tester,
+    FakeThreadApi api, {
+    TelemetryClient? telemetry,
+  }) async {
     setThreadViewport(tester, size: const Size(390, 1200));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: overrides(api).cast(),
+        overrides: [
+          ...overrides(api),
+          if (telemetry != null)
+            telemetryClientProvider.overrideWithValue(telemetry),
+        ].cast(),
         child: threadApp(
           const ThreadScreen(threadId: 'thread-1', focusIntent: true),
           theme: threadTheme(Brightness.light, 390),
@@ -264,4 +275,58 @@ void main() {
     final field = tester.widget<TextField>(find.byType(TextField).last);
     expect(field.autofocus, isTrue);
   });
+
+  testWidgets('reports a spawned thread that moved (EVT-044)', (tester) async {
+    final telemetry = _RecordingTelemetryClient();
+    final moved = threadEntity(id: 'thread-spawned').copyWith(
+      lastMessageAt: threadTestNow.add(const Duration(minutes: 5)),
+    );
+    await pump(
+      tester,
+      ownerShadowApi(
+        card: threadProposalCard(status: 'confirmed', thread: moved),
+      ),
+      telemetry: telemetry,
+    );
+
+    expect(
+      telemetry.events,
+      contains(TelemetryEvents.threadOutcomeReturned),
+    );
+  });
+
+  testWidgets('does not report a spawned thread that has not moved', (
+    tester,
+  ) async {
+    final telemetry = _RecordingTelemetryClient();
+    final thread = threadEntity(id: 'thread-spawned');
+    await pump(
+      tester,
+      ownerShadowApi(
+        card: threadProposalCard(status: 'confirmed', thread: thread),
+      ),
+      telemetry: telemetry,
+    );
+
+    expect(
+      telemetry.events,
+      isNot(contains(TelemetryEvents.threadOutcomeReturned)),
+    );
+  });
+}
+
+class _RecordingTelemetryClient extends TelemetryClient {
+  _RecordingTelemetryClient()
+    : super(identityStore: TelemetryIdentityStore());
+
+  final List<String> events = [];
+
+  @override
+  void track(
+    String name, {
+    Map<String, Object?> properties = const {},
+    TelemetrySurface surface = TelemetrySurface.product,
+  }) {
+    events.add(name);
+  }
 }
