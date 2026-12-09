@@ -5,10 +5,19 @@ from __future__ import annotations
 import logging
 
 import httpx
-from helpers import create_friendship, create_thread, create_user
+from helpers import (
+    create_friendship,
+    create_pending_approval,
+    create_shadow,
+    create_thread,
+    create_user,
+)
 
+from app.persistence.models.actions import Action, Approval
 from app.persistence.models.conversations import Thread
 from app.persistence.models.enums import (
+    ActionStatus,
+    ApprovalStatus,
     FriendshipStatus,
     ShadowConsent,
     ThreadStatus,
@@ -350,6 +359,100 @@ async def test_either_owner_can_revoke_and_a_second_revoke_conflicts(
     assert again.status_code == 409
     listing = await client.get("/v1/friendships", headers=await auth(dana.id))
     assert listing.json()["items"][0]["friendship"]["status"] == "revoked"
+
+
+async def test_revoking_a_friendship_closes_threads_lapses_approvals_and_emits_one_event(
+    database, client: httpx.AsyncClient, auth, caplog, outbox
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    friendship = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.ACCEPTED,
+        shadow_consent=ShadowConsent.PERSISTENT,
+    )
+    thread = await create_thread(
+        database, requester_id=dana.id, addressee_id=jonas.id
+    )
+    shadow = await create_shadow(database, user_id=dana.id)
+    action, approval = await create_pending_approval(
+        database, thread=thread, owner_id=dana.id, shadow_id=shadow.id
+    )
+    caplog.set_level(logging.INFO, logger="app.friends.analytics")
+
+    revoked = await client.delete(
+        f"/v1/friendships/{friendship.id}", headers=await auth(dana.id)
+    )
+
+    assert revoked.status_code == 204
+    async with database.session() as session:
+        assert (await session.get(Friendship, friendship.id)).status is (
+            FriendshipStatus.REVOKED
+        )
+        assert (await session.get(Thread, thread.id)).status is ThreadStatus.CLOSED
+        assert (await session.get(Approval, approval.id)).status is ApprovalStatus.EXPIRED
+        # The plan lapses; it is never executed.
+        assert (await session.get(Action, action.id)).status is ActionStatus.PROPOSED
+
+    events = [
+        record
+        for record in caplog.records
+        if getattr(record, "event", None) == "friendship_revoked"
+    ]
+    assert len(events) == 1
+    assert events[0].eventId == "EVT-037"
+    assert events[0].userId == dana.id
+    # The other owner is not notified; the change is read from Friends or the thread.
+    assert outbox.messages == []
+
+
+async def test_a_revoked_friendship_reconnects_and_old_threads_stay_closed(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    friendship = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.ACCEPTED,
+        shadow_consent=ShadowConsent.PERSISTENT,
+    )
+    old_thread = await create_thread(
+        database, requester_id=dana.id, addressee_id=jonas.id
+    )
+    revoked = await client.delete(
+        f"/v1/friendships/{friendship.id}", headers=await auth(dana.id)
+    )
+    assert revoked.status_code == 204
+
+    reconnected = await client.post(
+        "/v1/friendships",
+        json={"addresseeId": jonas.id},
+        headers=await auth(dana.id),
+    )
+
+    assert reconnected.status_code == 201
+    new_friendship = reconnected.json()
+    assert new_friendship["status"] == "pending"
+    assert new_friendship["shadowConsent"] == "none"
+
+    accepted = await client.post(
+        f"/v1/friendships/{new_friendship['id']}/decision",
+        json={"status": "accepted", "shadowConsent": "persistent"},
+        headers=await auth(jonas.id),
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+
+    async with database.session() as session:
+        # The reconnection creates no write path into the closed thread.
+        assert (await session.get(Thread, old_thread.id)).status is ThreadStatus.CLOSED
+        assert (await session.get(Friendship, friendship.id)).status is (
+            FriendshipStatus.ACCEPTED
+        )
 
 
 async def test_deleted_addressee_is_not_contactable_and_disappears_from_lists(

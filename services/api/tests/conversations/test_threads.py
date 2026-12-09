@@ -148,6 +148,45 @@ async def test_a_blocked_friendship_refuses_a_new_thread(
     assert blocker_response.status_code == 403
 
 
+async def test_a_revoked_friendship_refuses_a_thread_until_a_reconnection(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    jonas = await create_user(database, display_name="Jonas Weber")
+    revoked = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.REVOKED,
+        shadow_consent=ShadowConsent.NONE,
+    )
+    headers = await auth(dana.id)
+
+    refused = await client.post(
+        "/v1/threads",
+        json={"kind": "shadow_shadow", "friendshipId": revoked.id},
+        headers=headers,
+    )
+
+    assert refused.status_code == 403
+
+    # A later request or invite reactivates the pair's friendship row with a
+    # freshly chosen consent scope; the thread is allowed only from then on.
+    async with database.session() as session:
+        row = await session.get(Friendship, revoked.id)
+        row.status = FriendshipStatus.ACCEPTED
+        row.shadow_consent = ShadowConsent.PERSISTENT
+        await session.commit()
+    allowed = await client.post(
+        "/v1/threads",
+        json={"kind": "shadow_shadow", "friendshipId": revoked.id},
+        headers=headers,
+    )
+
+    assert allowed.status_code == 201
+    assert allowed.json()["thread"]["status"] == "active"
+
+
 async def test_a_second_open_thread_conflicts(
     database, client: httpx.AsyncClient, auth
 ) -> None:

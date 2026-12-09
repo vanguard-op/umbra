@@ -605,6 +605,19 @@ class ActionService:
             return await repository.expire_due(uow.session, now=now)
 
 
+async def lapse_pending_approvals_for_threads(
+    session: AsyncSession, *, thread_ids: Sequence[str]
+) -> int:
+    """Expire every pending approval on these threads in the caller's transaction.
+
+    Revoking a friendship closes its threads and lapses an unanswered approval
+    so its action never executes (FEAT-003; Flow 9 alternate path C). The caller
+    supplies its own session so the friendship change, the thread close, and the
+    approval lapse commit together; the Action row stays proposed.
+    """
+    return await repository.lapse_pending_for_threads(session, thread_ids=thread_ids)
+
+
 class ActionApprovalReader:
     """The conversations module's answer for which threads wait on the owner.
 
@@ -899,5 +912,6 @@ __all__ = [
     "ActionProposalRecorder",
     "ActionService",
     "ProposalResult",
+    "lapse_pending_approvals_for_threads",
     "proposal_idempotency_key",
 ]

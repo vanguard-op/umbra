@@ -209,6 +209,32 @@ async def expire_due(session: AsyncSession, *, now: datetime) -> int:
     return int(result.rowcount or 0)
 
 
+async def lapse_pending_for_threads(
+    session: AsyncSession, *, thread_ids: Sequence[str]
+) -> int:
+    """Expire every pending approval on these threads inside the caller's unit of work.
+
+    Revoking a friendship closes its threads and lapses any unanswered approval
+    without executing its action (FEAT-003; schema.md Friendship). The Action row
+    keeps its proposed state; only the Approval moves to expired so no decision
+    can bind it, matching how a past-due approval lapses (FEAT-007).
+    """
+    if not thread_ids:
+        return 0
+    result = await session.execute(
+        update(Approval)
+        .where(
+            Approval.status == ApprovalStatus.PENDING,
+            Approval.action_id.in_(
+                select(Action.id).where(Action.thread_id.in_(list(thread_ids)))
+            ),
+        )
+        .values(status=ApprovalStatus.EXPIRED)
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)
+
+
 async def pending_thread_ids(
     session: AsyncSession, thread_ids: Sequence[str], *, now: datetime
 ) -> set[str]:

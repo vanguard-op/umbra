@@ -10,23 +10,31 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.persistence.database import Database
+from app.persistence.models.actions import Action, Approval
 from app.persistence.models.conversations import Thread, ThreadParticipant
 from app.persistence.models.enums import (
     ActionCategory,
+    ActionClass,
+    ActionStatus,
+    ApprovalStatus,
     DisclosureState,
     FriendshipStatus,
     InviteStatus,
     ParticipantRole,
     PolicyDecision,
     PolicyScopeType,
+    RiskLevel,
     ShadowConsent,
+    ShadowStatus,
+    ShadowTone,
+    TargetService,
     ThreadKind,
     ThreadStatus,
     UserLocale,
     UserRole,
     UserStatus,
 )
-from app.persistence.models.identity import User
+from app.persistence.models.identity import Shadow, User
 from app.persistence.models.policy import PolicyRule
 from app.persistence.models.social import Friendship, Invite
 
@@ -119,6 +127,64 @@ async def create_thread(
         )
         await session.commit()
     return thread
+
+
+async def create_shadow(
+    database: Database, *, user_id: str, name: str = "Dana's shadow"
+) -> Shadow:
+    """Seed the owner's running shadow, which a proposed Action names."""
+    shadow = Shadow(
+        user_id=user_id,
+        name=name,
+        tone=ShadowTone.PLAIN,
+        status=ShadowStatus.ACTIVE,
+        model_version="test-model",
+        created_at=NOW,
+    )
+    async with database.session() as session:
+        session.add(shadow)
+        await session.commit()
+    return shadow
+
+
+async def create_pending_approval(
+    database: Database,
+    *,
+    thread: Thread,
+    owner_id: str,
+    shadow_id: str,
+    description: str = "Book a table for two on Thursday at seven.",
+) -> tuple[Action, Approval]:
+    """Seed the unanswered approval a thread holds when the friend is removed."""
+    action = Action(
+        id=str(uuid4()),
+        thread_id=thread.id,
+        actor_shadow_id=shadow_id,
+        owner_user_id=owner_id,
+        category=ActionClass.SCHEDULING,
+        target_service=TargetService.CALENDAR,
+        description=description,
+        parameters={},
+        risk_level=RiskLevel.LOW,
+        status=ActionStatus.PROPOSED,
+        reversible=True,
+        cost_cents=0,
+        created_at=NOW,
+        idempotency_key=str(uuid4()),
+    )
+    approval = Approval(
+        id=str(uuid4()),
+        action_id=action.id,
+        owner_user_id=owner_id,
+        status=ApprovalStatus.PENDING,
+        created_at=NOW,
+        expires_at=NOW + timedelta(hours=1),
+    )
+    async with database.session() as session:
+        session.add(action)
+        session.add(approval)
+        await session.commit()
+    return action, approval
 
 
 async def create_invite(
