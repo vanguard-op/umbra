@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-18
+x-contract-status: frozen-revision-19
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
@@ -56,6 +56,9 @@ x-contract-revisions:
   - revision: 18
     settledBy: '#508'
     summary: Carry optional formality, replyLength, and emojiUse on PreviewShadowRequest, defaulting each to the saved Shadow when absent; a generated preview reports the tone capability's modelVersion, and a model failure returns the static sample with generated false (FEAT-013, Screens 5, 9, and 18, C-003 revision 6).
+  - revision: 19
+    settledBy: '#514'
+    summary: Project the nullable Thread.closedAt on the thread read, list, and detail projections; the conversation service records it once on every close transition and never moves it, and the digest reads it as the resolved-thread time (FEAT-004, FEAT-012, Screen 27).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

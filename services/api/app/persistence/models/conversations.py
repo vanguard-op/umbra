@@ -66,6 +66,12 @@ class Thread(Base):
         DateTime(timezone=True), nullable=False, default=utcnow
     )
     last_message_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The moment the thread entered closed, written once by whichever transition
+    # ended it and never moved; null while the thread is active or paused
+    # (C-001 revision 19, FEAT-004).
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class ThreadParticipant(Base):

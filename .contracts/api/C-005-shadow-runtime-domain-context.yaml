@@ -37,7 +37,7 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-005
-x-contract-status: frozen-revision-3
+x-contract-status: frozen-revision-4
 x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, FriendGroup, FriendGroupMember, User]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -48,7 +48,7 @@ x-contract-transport:
   timestamps: ISO-8601 UTC, carried as date-time
   identifiers: Opaque strings; callers never parse them
 x-contract-guarantees:
-  - Thread context carries the Thread pause causes and Message.memoryOutcome that C-001 revisions 14 and 15 declare, so a context validates after an owner pause or a reported extraction outcome.
+  - Thread context carries the Thread pause causes, the nullable Thread.closedAt, and Message.memoryOutcome that C-001 revisions 14, 15, and 19 declare, so a context validates after an owner pause, a reported extraction outcome, or a closed thread.
   - Thread context returns only records the caller may read for the named thread.
   - Thread context carries the friendship consent scope and both participant display names for a shadow_shadow thread, the running shadow's identity, name, and tone, the first-shadow-message state, and the thread's disclosure state, so a disclosure turn never invents an owner label.
   - Thread context carries the friendship identifier and the owner's friend-group identifiers for a shadow_shadow thread, so the runtime can pass the relationship and group scope on a policy decision.

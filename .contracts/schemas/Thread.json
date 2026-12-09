@@ -71,6 +71,14 @@
       "type": "string",
       "format": "date-time",
       "description": "Time of the latest message, denormalized for the list."
+    },
+    "closedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time the thread entered closed, set once on the close transition and unchanged afterward; null while the thread is active or paused."
     }
   },
   "required": [
