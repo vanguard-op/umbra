@@ -113,6 +113,10 @@ abstract class ThreadMessageEntity with _$ThreadMessageEntity {
     required String body,
     required String disclosureLabel,
     required String status,
+    // C-001 revision 15. Null on a message that is not an owner-shadow reply,
+    // on a turn that ran no extraction, and on a reply recorded before the
+    // outcome existed.
+    String? memoryOutcome,
     required DateTime createdAt,
   }) = _ThreadMessageEntity;
 
@@ -454,8 +458,6 @@ class ThreadData {
     this.contactUnavailable = false,
     this.proposal,
     this.remembered,
-    this.memoryLimited = false,
-    this.notSaved = false,
   });
 
   final ThreadDetailEntity detail;
@@ -496,13 +498,45 @@ class ThreadData {
   /// Saved state until the screen leaves (Screen 8 Memory proposal Saved).
   final ShadowMemory? remembered;
 
-  /// The memory store could not be read, so the reply uses the owner's profile
-  /// only (Screen 8 Limited, FEAT-002).
-  final bool memoryLimited;
+  /// The newest message when it is the delivered shadow reply the memory
+  /// region follows (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  ThreadMessageEntity? get memoryReply {
+    ThreadMessageItem? newest;
+    for (final item in messages) {
+      final message = item.message;
+      if (newest == null ||
+          message.createdAt.isAfter(newest.message.createdAt) ||
+          (message.createdAt == newest.message.createdAt &&
+              message.id.compareTo(newest.message.id) > 0)) {
+        newest = item;
+      }
+    }
+    final message = newest?.message;
+    if (message == null ||
+        message.senderType != 'shadow' ||
+        message.status == 'held' ||
+        message.status == 'blocked') {
+      return null;
+    }
+    return message;
+  }
 
-  /// The last owner statement produced no memory, so the card is replaced by
-  /// the quiet not-saved note (Screen 8 Not saved, FEAT-002).
-  final bool notSaved;
+  /// What the shadow did with the statement the reply answers (C-001
+  /// revision 15). The memory region renders from this value alone and never
+  /// infers an outcome from the memory list or a failed memory read.
+  String? get memoryOutcome => memoryReply?.memoryOutcome;
+
+  /// The proposal card shows only when the reply reports a proposed memory
+  /// (Screen 8 Memory proposal, FEAT-002).
+  ShadowMemory? get memoryProposal =>
+      memoryOutcome == 'proposed' ? proposal : null;
+
+  /// The reply found nothing durable to keep (Screen 8 Not saved, FEAT-002).
+  bool get notSaved => memoryOutcome == 'nothing_extracted';
+
+  /// The memory store was unavailable for this reply (Screen 8 Limited,
+  /// FEAT-002).
+  bool get memoryLimited => memoryOutcome == 'limited';
 
   ThreadEntity get thread => detail.thread;
 
@@ -533,8 +567,6 @@ class ThreadData {
     bool? contactUnavailable,
     Object? proposal = _unset,
     Object? remembered = _unset,
-    bool? memoryLimited,
-    bool? notSaved,
   }) {
     return ThreadData(
       detail: detail ?? this.detail,
@@ -563,8 +595,6 @@ class ThreadData {
       remembered: identical(remembered, _unset)
           ? this.remembered
           : remembered as ShadowMemory?,
-      memoryLimited: memoryLimited ?? this.memoryLimited,
-      notSaved: notSaved ?? this.notSaved,
     );
   }
 }

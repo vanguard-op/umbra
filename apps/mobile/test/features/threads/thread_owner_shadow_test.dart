@@ -42,6 +42,7 @@ void main() {
       senderType: 'shadow',
       senderShadowId: 'shadow-1',
       disclosureLabel: "Dana's shadow",
+      memoryOutcome: 'proposed',
       createdAt: threadTestCreatedAt.add(const Duration(minutes: 1)),
     ),
   );
@@ -163,6 +164,8 @@ void main() {
     expect(find.text(l10n.threadMemoryConfirm), findsOneWidget);
     expect(find.text(l10n.threadMemoryEdit), findsOneWidget);
     expect(find.text(l10n.threadMemoryDismiss), findsOneWidget);
+    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
+    expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
 
     final replyY = tester.getTopLeft(find.text('I will remember that.')).dy;
     final cardY = tester
@@ -372,19 +375,129 @@ void main() {
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
   });
 
-  testWidgets('an unavailable memory store marks the reply limited', (
-    tester,
-  ) async {
+  testWidgets('a reply reporting a limited memory shows only the limited '
+      'notice', (tester) async {
+    final limitedReply = threadItem(
+      message: threadMessage(
+        id: 'message-reply',
+        body: 'I cannot reach your memories right now.',
+        senderType: 'shadow',
+        senderShadowId: 'shadow-1',
+        disclosureLabel: "Dana's shadow",
+        memoryOutcome: 'limited',
+        createdAt: threadTestCreatedAt.add(const Duration(minutes: 1)),
+      ),
+    );
     await pump(
       tester,
       providers: overrides(
-        api: ownerShadowApi(messages: [shadowReply]),
+        api: ownerShadowApi(messages: [ownerStatement, limitedReply]),
+        // A failed memory read is not the outcome: the reply reports limited.
         memory: FakeMemoryApi(listFailure: const NetworkFailure()),
       ),
     );
 
     expect(find.text(l10n.threadMemoryLimitedTitle), findsOneWidget);
     expect(find.text(l10n.threadMemoryLimited), findsOneWidget);
+    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
+    expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
+  });
+
+  testWidgets('a reply reporting no outcome shows neither note even when a '
+      'memory read fails', (tester) async {
+    final noOutcomeReply = threadItem(
+      message: threadMessage(
+        id: 'message-reply',
+        body: 'I will remember that.',
+        senderType: 'shadow',
+        senderShadowId: 'shadow-1',
+        disclosureLabel: "Dana's shadow",
+        createdAt: threadTestCreatedAt.add(const Duration(minutes: 1)),
+      ),
+    );
+    await pump(
+      tester,
+      providers: overrides(
+        api: ownerShadowApi(messages: [ownerStatement, noOutcomeReply]),
+        memory: FakeMemoryApi(listFailure: const NetworkFailure()),
+      ),
+    );
+
+    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
+    expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
+    expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
+  });
+
+  testWidgets('a proposed memory behind a null outcome stays hidden', (
+    tester,
+  ) async {
+    final noOutcomeReply = threadItem(
+      message: threadMessage(
+        id: 'message-reply',
+        body: 'I will remember that.',
+        senderType: 'shadow',
+        senderShadowId: 'shadow-1',
+        disclosureLabel: "Dana's shadow",
+        createdAt: threadTestCreatedAt.add(const Duration(minutes: 1)),
+      ),
+    );
+    await pump(
+      tester,
+      providers: overrides(
+        api: ownerShadowApi(messages: [ownerStatement, noOutcomeReply]),
+        memory: FakeMemoryApi(
+          memories: [
+            shadowMemory(
+              'memory-1',
+              content: 'Prefers morning calls.',
+              sourceThreadId: 'thread-1',
+              sourceMessageId: 'message-owner',
+              status: 'proposed',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
+    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
+    expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
+  });
+
+  testWidgets('a reply reporting nothing extracted shows only the not-saved '
+      'note', (tester) async {
+    final nothingReply = threadItem(
+      message: threadMessage(
+        id: 'message-reply',
+        body: 'I will keep that in mind.',
+        senderType: 'shadow',
+        senderShadowId: 'shadow-1',
+        disclosureLabel: "Dana's shadow",
+        memoryOutcome: 'nothing_extracted',
+        createdAt: threadTestCreatedAt.add(const Duration(minutes: 1)),
+      ),
+    );
+    await pump(
+      tester,
+      providers: overrides(
+        api: ownerShadowApi(messages: [ownerStatement, nothingReply]),
+        // A stale proposed memory never overrides the reply's outcome.
+        memory: FakeMemoryApi(
+          memories: [
+            shadowMemory(
+              'memory-1',
+              content: 'Prefers morning calls.',
+              sourceThreadId: 'thread-1',
+              sourceMessageId: 'message-owner',
+              status: 'proposed',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text(l10n.threadMemoryNotSaved), findsOneWidget);
+    expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
   });
 

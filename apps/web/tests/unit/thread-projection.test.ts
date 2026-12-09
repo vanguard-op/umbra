@@ -111,6 +111,24 @@ describe("readThreadHistory", () => {
     ]);
   });
 
+  it("projects the reply's memory outcome and drops an unknown value", () => {
+    const history = readThreadHistory([
+      { ...MESSAGE, status: "delivered", memoryOutcome: "nothing_extracted" },
+      { ...MESSAGE, id: "m2", memoryOutcome: "limited" },
+      { ...MESSAGE, id: "m3", memoryOutcome: null },
+      { ...MESSAGE, id: "m4", memoryOutcome: "not-a-real-outcome" },
+      { ...MESSAGE, id: "m5" },
+    ]);
+
+    expect(history.messages.map((message) => message.memoryOutcome)).toEqual([
+      "nothing_extracted",
+      "limited",
+      null,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("skips a malformed hold rather than half-rendering it", () => {
     const history = readThreadHistory([
       { ...MESSAGE, hold: { ...HOLD, category: "not-a-category" } },

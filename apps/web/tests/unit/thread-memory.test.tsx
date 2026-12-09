@@ -31,10 +31,13 @@ vi.mock("../../app/(owner)/threads/[threadId]/actions", () => ({
 
 import { MemoryProposals } from "../../app/(owner)/threads/[threadId]/thread-memory";
 import {
-  memoryNoticeFor,
+  memoryRegionFor,
   type MemoryProposalItem,
 } from "../../app/(owner)/threads/[threadId]/thread-memory-model";
-import type { Message } from "../../app/(owner)/threads/[threadId]/thread-types";
+import type {
+  Message,
+  ShadowMemory,
+} from "../../app/(owner)/threads/[threadId]/thread-types";
 import { stubDialogs } from "./dialog-polyfill";
 
 const AT = "2026-12-05T10:00:00.000Z";
@@ -63,6 +66,33 @@ function message(overrides: Partial<Message> = {}): Message {
   };
 }
 
+function reply(memoryOutcome?: Message["memoryOutcome"]): Message {
+  return message({
+    id: "m2",
+    senderType: "shadow",
+    senderShadowId: "shadow-1",
+    senderUserId: undefined,
+    createdAt: "2026-12-05T10:01:00.000Z",
+    disclosureLabel: "Umbra",
+    memoryOutcome,
+  });
+}
+
+function storedProposal(): ShadowMemory {
+  return {
+    id: "memory-1",
+    shadowId: "shadow-1",
+    kind: "preference",
+    content: "Does not take meetings before ten.",
+    confidence: 0.9,
+    status: "proposed",
+    sourceThreadId: "thread-1",
+    sourceMessageId: "m1",
+    createdAt: AT,
+    updatedAt: AT,
+  };
+}
+
 beforeEach(() => {
   stubDialogs();
   refresh.mockReset();
@@ -71,128 +101,104 @@ beforeEach(() => {
   dismissMemory.mockReset().mockResolvedValue({ ok: true, data: {} });
 });
 
-describe("memoryNoticeFor (Screen 8 → Not saved, Limited)", () => {
-  it("reads a reply with no proposal for the statement as not saved", () => {
-    const reply = message({
-      id: "m2",
-      senderType: "shadow",
-      senderShadowId: "shadow-1",
-      senderUserId: undefined,
-      createdAt: "2026-12-05T10:01:00.000Z",
-      disclosureLabel: "Umbra",
+describe("memory region (Screen 8 → proposal, Not saved, Limited)", () => {
+  it("proposed shows the card and neither note", () => {
+    const region = memoryRegionFor({
+      isOwnerShadow: true,
+      messages: [message(), reply("proposed")],
+      memories: [storedProposal()],
+      threadId: "thread-1",
     });
 
-    expect(
-      memoryNoticeFor({
-        isOwnerShadow: true,
-        messages: [reply, message()],
-        memories: [],
-        memoryUnavailable: false,
-      }),
-    ).toBe("not_saved");
+    expect(region.proposals).toHaveLength(1);
+    expect(region.notice).toBeNull();
   });
 
-  it("does not repeat the note when the statement produced a proposal", () => {
-    const reply = message({
-      id: "m2",
-      senderType: "shadow",
-      senderShadowId: "shadow-1",
-      senderUserId: undefined,
-      createdAt: "2026-12-05T10:01:00.000Z",
-      disclosureLabel: "Umbra",
+  it("nothing_extracted shows only the not-saved note", () => {
+    const region = memoryRegionFor({
+      isOwnerShadow: true,
+      messages: [message(), reply("nothing_extracted")],
+      memories: [storedProposal()],
+      threadId: "thread-1",
     });
 
-    expect(
-      memoryNoticeFor({
-        isOwnerShadow: true,
-        messages: [message(), reply],
-        memories: [
-          {
-            id: "memory-1",
-            shadowId: "shadow-1",
-            kind: "preference",
-            content: "Does not take meetings before ten.",
-            confidence: 0.9,
-            status: "proposed",
-            sourceThreadId: "thread-1",
-            sourceMessageId: "m1",
-            createdAt: AT,
-            updatedAt: AT,
-          },
-        ],
-        memoryUnavailable: false,
-      }),
-    ).toBeNull();
+    expect(region.notice).toBe("not_saved");
+    expect(region.proposals).toHaveLength(0);
   });
 
-  it("marks a reply limited when the memory store is unavailable", () => {
-    const reply = message({
-      id: "m2",
-      senderType: "shadow",
-      senderShadowId: "shadow-1",
-      senderUserId: undefined,
-      createdAt: "2026-12-05T10:01:00.000Z",
-      disclosureLabel: "Umbra",
+  it("limited shows only the limited notice", () => {
+    const region = memoryRegionFor({
+      isOwnerShadow: true,
+      messages: [message(), reply("limited")],
+      memories: [storedProposal()],
+      threadId: "thread-1",
     });
 
-    expect(
-      memoryNoticeFor({
-        isOwnerShadow: true,
-        messages: [message(), reply],
-        memories: [],
-        memoryUnavailable: true,
-      }),
-    ).toBe("limited");
+    expect(region.notice).toBe("limited");
+    expect(region.proposals).toHaveLength(0);
   });
 
-  it("never reads a confirmed or dismissed statement as not saved", () => {
-    const reply = message({
-      id: "m2",
-      senderType: "shadow",
-      senderShadowId: "shadow-1",
-      senderUserId: undefined,
-      createdAt: "2026-12-05T10:01:00.000Z",
-      disclosureLabel: "Umbra",
+  it("null shows neither note and no card", () => {
+    const region = memoryRegionFor({
+      isOwnerShadow: true,
+      messages: [message(), reply()],
+      memories: [storedProposal()],
+      threadId: "thread-1",
     });
-    const stored = {
-      id: "memory-1",
-      shadowId: "shadow-1",
-      kind: "preference" as const,
-      content: "Does not take meetings before ten.",
-      confidence: 0.9,
-      sourceThreadId: "thread-1",
-      sourceMessageId: "m1",
-      createdAt: AT,
-      updatedAt: AT,
-    };
 
+    expect(region.notice).toBeNull();
+    expect(region.proposals).toHaveLength(0);
+  });
+
+  it("never turns an empty or failed memory read into a limited reply", () => {
+    const region = memoryRegionFor({
+      isOwnerShadow: true,
+      messages: [message(), reply("proposed")],
+      memories: [],
+      threadId: "thread-1",
+    });
+
+    expect(region.notice).toBeNull();
+    expect(region.proposals).toHaveLength(0);
+  });
+
+  it("follows the memory's own state when the reply still reports proposed", () => {
     for (const status of ["active", "deleted", "corrected"] as const) {
-      expect(
-        memoryNoticeFor({
-          isOwnerShadow: true,
-          messages: [message(), reply],
-          memories: [{ ...stored, status }],
-          memoryUnavailable: false,
-        }),
-      ).toBeNull();
+      const region = memoryRegionFor({
+        isOwnerShadow: true,
+        messages: [message(), reply("proposed")],
+        memories: [{ ...storedProposal(), status }],
+        threadId: "thread-1",
+      });
+
+      expect(region.notice).toBeNull();
+      expect(region.proposals).toHaveLength(0);
     }
   });
 
-  it("never reads the fallbacks into a friend conversation", () => {
-    const reply = message({
-      id: "m2",
-      senderType: "shadow",
-      createdAt: "2026-12-05T10:01:00.000Z",
+  it("ignores a reply the owner never received", () => {
+    const held = { ...reply("limited"), status: "held" as const };
+    const region = memoryRegionFor({
+      isOwnerShadow: true,
+      messages: [message(), held],
+      memories: [],
+      threadId: "thread-1",
     });
 
-    expect(
-      memoryNoticeFor({
-        isOwnerShadow: false,
-        messages: [message(), reply],
-        memories: [],
-        memoryUnavailable: false,
-      }),
-    ).toBeNull();
+    expect(region.notice).toBeNull();
+    expect(region.proposals).toHaveLength(0);
+  });
+
+  it("never reads the region into a friend conversation", () => {
+    const region = memoryRegionFor({
+      isOwnerShadow: false,
+      messages: [message(), reply("limited")],
+      memories: [storedProposal()],
+      threadId: "thread-1",
+    });
+
+    expect(region.notice).toBeNull();
+    expect(region.proposals).toHaveLength(0);
   });
 });
 

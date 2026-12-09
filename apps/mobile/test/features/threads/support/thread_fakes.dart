@@ -96,6 +96,7 @@ ThreadMessageEntity threadMessage({
   String? senderShadowId = 'shadow-2',
   String disclosureLabel = "Ravi's shadow",
   String status = 'delivered',
+  String? memoryOutcome,
   DateTime? createdAt,
 }) => ThreadMessageEntity(
   id: id,
@@ -106,6 +107,7 @@ ThreadMessageEntity threadMessage({
   body: body,
   disclosureLabel: disclosureLabel,
   status: status,
+  memoryOutcome: memoryOutcome,
   createdAt: createdAt ?? threadTestCreatedAt,
 );
 
@@ -349,6 +351,7 @@ class FakeThreadApi implements ThreadApi {
             senderType: 'shadow',
             senderShadowId: 'shadow-1',
             disclosureLabel: "Dana's shadow",
+            memoryOutcome: 'nothing_extracted',
             createdAt: threadTestNow.add(const Duration(minutes: 1)),
           ),
         ),
