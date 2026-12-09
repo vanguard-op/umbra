@@ -3445,6 +3445,44 @@
   "@activitySearchClose": {
     "description": "Screen 15 action that closes the search field."
   },
+  "activityFiltersPill": "Filters",
+  "@activityFiltersPill": {
+    "description": "Screen 15 toolbar pill that opens the filter sheet when no filter is applied."
+  },
+  "activityFiltersPillCount": "Filters · {count}",
+  "@activityFiltersPillCount": {
+    "description": "Screen 15 toolbar pill that opens the filter sheet and names how many filters are applied.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityFilterRemove": "Remove {filter}",
+  "@activityFilterRemove": {
+    "description": "Screen 15 applied filter chip action that removes one status, category, or date range filter.",
+    "placeholders": {
+      "filter": {
+        "type": "String"
+      }
+    }
+  },
+  "activityFiltersClear": "Clear",
+  "@activityFiltersClear": {
+    "description": "Screen 15 toolbar action that clears every applied filter."
+  },
+  "activityFiltersSheetTitle": "Filters",
+  "@activityFiltersSheetTitle": {
+    "description": "Screen 15 filter sheet headline."
+  },
+  "activityFiltersClearAll": "Clear all",
+  "@activityFiltersClearAll": {
+    "description": "Screen 15 filter sheet action that clears every drafted filter."
+  },
+  "activityFiltersApply": "Apply",
+  "@activityFiltersApply": {
+    "description": "Screen 15 filter sheet action that applies the drafted filters."
+  },
   "activityFilterStatusLabel": "Status",
   "@activityFilterStatusLabel": {
     "description": "Screen 15 status filter group label."

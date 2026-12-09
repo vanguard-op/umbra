@@ -26,7 +26,7 @@ final activityCacheProvider = Provider<ActivityCache>(
 /// with a fixed clock.
 final activityNowProvider = Provider<DateTime>((ref) => DateTime.now());
 
-/// The Screen 15 status tab, shared by the filter row and every read.
+/// The Screen 15 status filter when the screen is composed without a router.
 class ActivityStatusFilterController extends Notifier<ActionStatusFilter> {
   @override
   ActionStatusFilter build() => ActionStatusFilter.all;
@@ -39,7 +39,25 @@ final activityStatusFilterProvider =
       ActivityStatusFilterController.new,
     );
 
-/// The Screen 15 category tab, shared by the filter row and every read.
+/// The Screen 15 date range when the screen is composed without a router.
+///
+/// The app carries all three filters in the location; these three providers
+/// are only the fallback a widget test or a standalone preview reads, so the
+/// same selection still drives the toolbar and the log.
+class ActivityDateRangeFilterController extends Notifier<ActionDateRange> {
+  @override
+  ActionDateRange build() => const ActionDateRange.allTime();
+
+  void select(ActionDateRange value) => state = value;
+}
+
+final activityDateRangeFilterProvider =
+    NotifierProvider<ActivityDateRangeFilterController, ActionDateRange>(
+      ActivityDateRangeFilterController.new,
+    );
+
+/// The Screen 15 category filter when the screen is composed without a
+/// router.
 class ActivityCategoryFilterController extends Notifier<ActionCategoryFilter> {
   @override
   ActionCategoryFilter build() => ActionCategoryFilter.all;

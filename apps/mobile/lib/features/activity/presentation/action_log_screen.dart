@@ -10,6 +10,7 @@ import '../controllers/action_log_controller.dart';
 import '../data/activity_models.dart';
 import '../data/activity_providers.dart';
 import 'activity_format.dart';
+import 'widgets/action_log_filter_sheet.dart';
 import 'widgets/action_log_filters.dart';
 import 'widgets/action_log_skeleton.dart';
 import 'widgets/action_row.dart';
@@ -48,30 +49,45 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
     });
   }
 
-  /// The date range the location currently names.
+  /// The three filters the location currently names.
   ///
-  /// The location is the single source for the range, so a filtered link, a
-  /// back navigation, and a reload apply the same way. A screen pumped outside
-  /// a router (as a widget test may do) reads All time.
-  ActionDateRange _currentRange() {
+  /// The location is the single source in the app, so a filtered link, a back
+  /// navigation, and a reload apply the same filters. A screen pumped outside a
+  /// router (as a widget test may do) falls back to the filter providers.
+  ActionFilterSelection _currentFilters() {
     if (GoRouter.maybeOf(context) == null) {
-      return const ActionDateRange.allTime();
+      return ActionFilterSelection(
+        status: ref.watch(activityStatusFilterProvider),
+        category: ref.watch(activityCategoryFilterProvider),
+        dateRange: ref.watch(activityDateRangeFilterProvider),
+      );
     }
-    return ActionDateRange.fromQuery(
+    return ActionFilterSelection.fromQuery(
       GoRouterState.of(context).uri.queryParameters,
       now: ref.read(activityNowProvider),
     );
   }
 
-  void _applyDateRange(ActionDateRange range) {
-    _syncLocation(range);
+  void _applyFilters(ActionFilterSelection filters) {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      ref.read(activityStatusFilterProvider.notifier).select(filters.status);
+      ref
+          .read(activityCategoryFilterProvider.notifier)
+          .select(filters.category);
+      ref
+          .read(activityDateRangeFilterProvider.notifier)
+          .select(filters.dateRange);
+      return;
+    }
+    _syncLocation(filters);
   }
 
-  /// Writes the range into the Screen 15 location so the link keeps it.
+  /// Writes the selection into the Screen 15 location so the link keeps it.
   ///
-  /// The other query parameters survive, and All time removes the keys rather
-  /// than leaving an empty range behind.
-  void _syncLocation(ActionDateRange range) {
+  /// The other query parameters survive, and an unfiltered selection removes
+  /// every filter key rather than leaving an empty value behind.
+  void _syncLocation(ActionFilterSelection filters) {
     final router = GoRouter.maybeOf(context);
     if (router == null) {
       return;
@@ -81,61 +97,34 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
       ..remove('range')
       ..remove('start')
       ..remove('end')
-      ..addAll(range.toQuery());
+      ..remove('status')
+      ..remove('category')
+      ..addAll(filters.toQuery());
     final location = Uri(path: current.path, queryParameters: query).toString();
     if (location != current.toString()) {
       router.go(location);
     }
   }
 
-  Future<void> _pickCustomRange() async {
-    final l10n = AppLocalizations.of(context);
-    final now = ref.read(activityNowProvider).toLocal();
-    final current = _currentRange();
-    final firstDate = DateTime(now.year - 5);
-    final lastDate = DateTime(now.year, now.month, now.day);
-    final currentStart = _clampDay(
-      current.start?.toLocal(),
-      firstDate,
-      lastDate,
+  Future<void> _openFilterSheet(ActionFilterSelection filters) async {
+    final next = await ActionLogFilterSheet.show(
+      context,
+      initial: filters,
+      now: ref.read(activityNowProvider),
     );
-    final currentEnd = _clampDay(current.end?.toLocal(), firstDate, lastDate);
-    final picked = await showDateRangePicker(
-      context: context,
-      currentDate: now,
-      firstDate: firstDate,
-      lastDate: lastDate,
-      initialDateRange: DateTimeRange(start: currentStart, end: currentEnd),
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-      helpText: l10n.activityFilterDatePickerTitle,
-      saveText: l10n.activityFilterDatePickerApply,
-      cancelText: l10n.activityFilterDatePickerCancel,
-    );
-    if (!mounted || picked == null) {
+    if (!mounted || next == null) {
       return;
     }
-    _applyDateRange(ActionDateRange.custom(picked.start, picked.end));
+    _applyFilters(next);
   }
 
-  DateTime _clampDay(DateTime? day, DateTime first, DateTime last) {
-    final candidate = day ?? last;
-    if (candidate.isBefore(first)) {
-      return first;
-    }
-    if (candidate.isAfter(last)) {
-      return last;
-    }
-    return candidate;
-  }
-
-  void _clearFilters(ActionDateRange range) {
+  void _clearFilters() {
     _searchController.clear();
     setState(() {
       _query = '';
       _searching = false;
     });
-    ref.read(actionLogControllerProvider(range).notifier).resetFilters();
-    _syncLocation(const ActionDateRange.allTime());
+    _applyFilters(const ActionFilterSelection.all());
   }
 
   void _openAction(String actionId) {
@@ -150,8 +139,8 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final range = _currentRange();
-    final async = ref.watch(actionLogControllerProvider(range));
+    final filters = _currentFilters();
+    final async = ref.watch(actionLogControllerProvider(filters));
 
     return UmbraScaffold(
       appBar: UmbraAppBar(
@@ -176,7 +165,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
             body: l10n.onboardingGenericError,
             retryLabel: l10n.retryLabel,
             onRetry: () =>
-                ref.read(actionLogControllerProvider(range).notifier).retry(),
+                ref.read(actionLogControllerProvider(filters).notifier).retry(),
           ),
         ),
         data: (data) => _buildBody(context, data),
@@ -192,11 +181,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
       for (final action in data.actions)
         if (actionMatchesQuery(l10n, action, _query)) action,
     ];
-    final filtersActive =
-        data.status.isActive ||
-        data.category != ActionCategoryFilter.all ||
-        data.dateRange.isActive ||
-        _query.trim().isNotEmpty;
+    final filtersActive = data.filters.isActive || _query.trim().isNotEmpty;
 
     final children = <Widget>[
       if (data.offline) ...[
@@ -213,7 +198,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
           body: l10n.onboardingGenericError,
           retryLabel: l10n.retryLabel,
           onRetry: () => ref
-              .read(actionLogControllerProvider(data.dateRange).notifier)
+              .read(actionLogControllerProvider(data.filters).notifier)
               .retry(),
         ),
         SizedBox(height: spacing.space5),
@@ -230,18 +215,10 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
         SizedBox(height: spacing.space4),
       ],
       ActionLogFilters(
-        status: data.status,
-        category: data.category,
-        dateRange: data.dateRange,
+        filters: data.filters,
         now: now,
-        onStatus: (value) => ref
-            .read(actionLogControllerProvider(data.dateRange).notifier)
-            .setStatus(value),
-        onCategory: (value) => ref
-            .read(actionLogControllerProvider(data.dateRange).notifier)
-            .setCategory(value),
-        onDateRange: _applyDateRange,
-        onCustomRange: _pickCustomRange,
+        onOpen: () => _openFilterSheet(data.filters),
+        onChanged: _applyFilters,
       ),
       SizedBox(height: spacing.space5),
     ];
@@ -259,7 +236,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
                         )
                       : l10n.activityNoMatchBody,
                   actionLabel: l10n.activityNoMatchClear,
-                  onAction: () => _clearFilters(data.dateRange),
+                  onAction: _clearFilters,
                   compact: true,
                 )
               : UmbraEmptyState(
@@ -311,7 +288,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
               tone: UmbraNoticeTone.warning,
               actionLabel: l10n.retryLabel,
               onAction: () => ref
-                  .read(actionLogControllerProvider(data.dateRange).notifier)
+                  .read(actionLogControllerProvider(data.filters).notifier)
                   .loadMore(),
             ),
           );
@@ -323,7 +300,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
             variant: UmbraButtonVariant.secondary,
             loading: data.loadingMore,
             onPressed: () => ref
-                .read(actionLogControllerProvider(data.dateRange).notifier)
+                .read(actionLogControllerProvider(data.filters).notifier)
                 .loadMore(),
           ),
         );
@@ -331,9 +308,8 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: () => ref
-          .read(actionLogControllerProvider(data.dateRange).notifier)
-          .retry(),
+      onRefresh: () =>
+          ref.read(actionLogControllerProvider(data.filters).notifier).retry(),
       child: _list(context, children),
     );
   }

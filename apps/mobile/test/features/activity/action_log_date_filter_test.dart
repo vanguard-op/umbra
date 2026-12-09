@@ -25,12 +25,31 @@ void main() {
     now.day + 1,
   ).subtract(const Duration(microseconds: 1));
 
-  Future<void> tapFilter(WidgetTester tester, String label) async {
-    final finder = find.text(label);
+  Future<void> openFilters(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('activity-filter-open')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseInSheet(WidgetTester tester, String key) async {
+    final finder = find.byKey(ValueKey(key));
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
+  }
+
+  Future<void> applySheet(WidgetTester tester) async {
+    final finder = find.byKey(const ValueKey('activity-filter-apply'));
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> applyDatePreset(WidgetTester tester, String key) async {
+    await openFilters(tester);
+    await chooseInSheet(tester, key);
+    await applySheet(tester);
   }
 
   testWidgets('Today requests the local day and only its actions', (
@@ -52,7 +71,7 @@ void main() {
     expect(api.lastFrom, isNull);
     expect(api.lastTo, isNull);
 
-    await tapFilter(tester, l10n.activityFilterDateToday);
+    await applyDatePreset(tester, 'activity-filter-date-today');
 
     expect(api.lastFrom, startOfToday);
     expect(api.lastTo, endOfToday);
@@ -69,12 +88,12 @@ void main() {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
     await pumpRoutedActionLog(tester, api: api);
 
-    await tapFilter(tester, l10n.activityFilterDateLast7);
+    await applyDatePreset(tester, 'activity-filter-date-7d');
 
     expect(api.lastFrom, DateTime(now.year, now.month, now.day - 6));
     expect(api.lastTo, endOfToday);
 
-    await tapFilter(tester, l10n.activityFilterDateLast30);
+    await applyDatePreset(tester, 'activity-filter-date-30d');
 
     expect(api.lastFrom, DateTime(now.year, now.month, now.day - 29));
     expect(api.lastTo, endOfToday);
@@ -86,10 +105,10 @@ void main() {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
     final router = await pumpRoutedActionLog(tester, api: api);
 
-    await tapFilter(tester, l10n.activityFilterDateToday);
+    await applyDatePreset(tester, 'activity-filter-date-today');
     expect(api.lastFrom, isNotNull);
 
-    await tapFilter(tester, l10n.activityFilterDateAll);
+    await applyDatePreset(tester, 'activity-filter-date-all');
 
     expect(api.lastFrom, isNull);
     expect(api.lastTo, isNull);
@@ -105,7 +124,8 @@ void main() {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
     final router = await pumpRoutedActionLog(tester, api: api);
 
-    await tapFilter(tester, l10n.activityFilterDateCustom);
+    await openFilters(tester);
+    await chooseInSheet(tester, 'activity-filter-date-custom');
 
     final dialog = find.byType(DateRangePickerDialog);
     expect(dialog, findsOneWidget);
@@ -128,6 +148,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await applySheet(tester);
 
     expect(api.lastFrom, DateTime(now.year, now.month, 1));
     expect(
@@ -168,7 +189,7 @@ void main() {
     );
     final router = await pumpRoutedActionLog(tester, api: api);
 
-    await tapFilter(tester, l10n.activityFilterDateToday);
+    await applyDatePreset(tester, 'activity-filter-date-today');
 
     expect(find.text(l10n.activityNoMatchHeadline), findsOneWidget);
     expect(
@@ -195,8 +216,10 @@ void main() {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
     await pumpRoutedActionLog(tester, api: api);
 
-    await tapFilter(tester, l10n.activityStatusFailed);
-    await tapFilter(tester, l10n.activityFilterDateLast7);
+    await openFilters(tester);
+    await chooseInSheet(tester, 'activity-filter-status-failed');
+    await chooseInSheet(tester, 'activity-filter-date-7d');
+    await applySheet(tester);
 
     expect(api.lastStatuses, containsAll(['failed', 'cancelled']));
     expect(api.lastFrom, DateTime(now.year, now.month, now.day - 6));
@@ -237,6 +260,7 @@ void main() {
 
     expect(api.lastFrom, DateTime(now.year, now.month, now.day - 29));
     expect(api.lastTo, endOfToday);
+    await openFilters(tester);
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -292,11 +316,11 @@ void main() {
         brightness: entry.$2,
       );
 
-      await tapFilter(tester, l10n.activityFilterDateLast30);
+      await applyDatePreset(tester, 'activity-filter-date-30d');
 
       expect(tester.takeException(), isNull);
       expect(api.lastFrom, DateTime(now.year, now.month, now.day - 29));
-      expect(find.text(l10n.activityFilterDateCustom), findsOneWidget);
+      expect(find.text(l10n.activityFilterDateLast30), findsOneWidget);
     }
   });
 }

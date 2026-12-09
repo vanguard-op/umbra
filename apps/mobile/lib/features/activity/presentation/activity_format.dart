@@ -25,6 +25,31 @@ String actionStatusLabel(AppLocalizations l10n, String status) {
   };
 }
 
+/// The Screen 15 status filter label, including the All option.
+String actionStatusFilterLabel(
+  AppLocalizations l10n,
+  ActionStatusFilter status,
+) {
+  return switch (status) {
+    ActionStatusFilter.all => l10n.activityFilterAll,
+    ActionStatusFilter.pending => l10n.activityStatusPending,
+    ActionStatusFilter.executed => l10n.activityStatusExecuted,
+    ActionStatusFilter.failed => l10n.activityStatusFailed,
+    ActionStatusFilter.undone => l10n.activityStatusUndone,
+  };
+}
+
+/// The Screen 15 category filter label, including the All option.
+String actionCategoryFilterLabel(
+  AppLocalizations l10n,
+  ActionCategoryFilter category,
+) {
+  final value = category.value;
+  return value == null
+      ? l10n.activityFilterAll
+      : actionCategoryLabel(l10n, value);
+}
+
 /// The badge tone for an action lifecycle state. Colour always travels with
 /// the label and glyph, never alone.
 UmbraBadgeTone actionStatusTone(String status) {

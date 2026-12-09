@@ -34,6 +34,14 @@ class ActionLogData {
   final bool loadingMore;
   final bool loadMoreFailed;
 
+  /// The three filters this read carries; the screen uses it to address the
+  /// same family instance for retry, load more, and its filter actions.
+  ActionFilterSelection get filters => ActionFilterSelection(
+    status: status,
+    category: category,
+    dateRange: dateRange,
+  );
+
   ActionLogData copyWith({
     List<ActivityAction>? actions,
     ActionStatusFilter? status,
@@ -61,45 +69,40 @@ class ActionLogData {
 }
 
 class ActionLogController extends AsyncNotifier<ActionLogData> {
-  ActionLogController(this._dateRange);
+  ActionLogController(this._filters);
 
-  /// The range this family instance reads, taken from the Screen 15 location.
+  /// The three filters this family instance reads.
   ///
-  /// Keeping the range in the family key rather than in mutable controller
-  /// state lets a location change build a fresh read with the right bounds; the
-  /// status and category live in their own providers so they survive it.
-  final ActionDateRange _dateRange;
+  /// Keeping the selection in the family key rather than in mutable controller
+  /// state lets a location change build a fresh read with the right status,
+  /// category, and bounds, and lets back navigation restore the same one.
+  final ActionFilterSelection _filters;
 
   @override
   Future<ActionLogData> build() async {
     final online = ref.watch(isOnlineProvider) != false;
-    final status = ref.watch(activityStatusFilterProvider);
-    final category = ref.watch(activityCategoryFilterProvider);
     // Reload when the owner changes so a second account never sees the previous
     // owner's cached activity.
     ref.watch(sessionStateProvider);
-    return _load(online: online, status: status, category: category);
+    return _load(online: online);
   }
 
-  Future<ActionLogData> _load({
-    required bool online,
-    required ActionStatusFilter status,
-    required ActionCategoryFilter category,
-  }) async {
+  Future<ActionLogData> _load({required bool online}) async {
     final cache = ref.read(activityCacheProvider);
+    final filters = _filters;
 
     if (!online) {
       final cached = await cache.readActions();
       return ActionLogData(
         actions: filterActions(
           cached?.items ?? const [],
-          status: status,
-          category: category,
-          dateRange: _dateRange,
+          status: filters.status,
+          category: filters.category,
+          dateRange: filters.dateRange,
         ),
-        status: status,
-        category: category,
-        dateRange: _dateRange,
+        status: filters.status,
+        category: filters.category,
+        dateRange: filters.dateRange,
         offline: true,
       );
     }
@@ -108,23 +111,21 @@ class ActionLogController extends AsyncNotifier<ActionLogData> {
       final page = await ref
           .read(activityApiProvider)
           .listActions(
-            statuses: status.statuses,
-            category: category.value,
-            from: _dateRange.from,
-            to: _dateRange.to,
+            statuses: filters.status.statuses,
+            category: filters.category.value,
+            from: filters.dateRange.from,
+            to: filters.dateRange.to,
           );
       // Only the unfiltered page is a safe offline snapshot; a filtered read
       // must not replace it.
-      if (status == ActionStatusFilter.all &&
-          category == ActionCategoryFilter.all &&
-          !_dateRange.isActive) {
+      if (!filters.isActive) {
         await cache.writeActions(page);
       }
       return ActionLogData(
         actions: page.items,
-        status: status,
-        category: category,
-        dateRange: _dateRange,
+        status: filters.status,
+        category: filters.category,
+        dateRange: filters.dateRange,
         nextCursor: page.nextCursor,
       );
     } on ApiException {
@@ -132,60 +133,25 @@ class ActionLogController extends AsyncNotifier<ActionLogData> {
       return ActionLogData(
         actions: filterActions(
           cached?.items ?? const [],
-          status: status,
-          category: category,
-          dateRange: _dateRange,
+          status: filters.status,
+          category: filters.category,
+          dateRange: filters.dateRange,
         ),
-        status: status,
-        category: category,
-        dateRange: _dateRange,
+        status: filters.status,
+        category: filters.category,
+        dateRange: filters.dateRange,
         failed: true,
       );
     }
   }
 
-  /// Selects a status tab; its provider change re-runs [build] once.
-  void setStatus(ActionStatusFilter status) {
-    if (status == ref.read(activityStatusFilterProvider)) {
-      return;
-    }
-    ref.read(activityStatusFilterProvider.notifier).select(status);
-  }
-
-  /// Selects a category tab; its provider change re-runs [build] once.
-  void setCategory(ActionCategoryFilter category) {
-    if (category == ref.read(activityCategoryFilterProvider)) {
-      return;
-    }
-    ref.read(activityCategoryFilterProvider.notifier).select(category);
-  }
-
-  /// Clears the status and category tabs for the Screen 15 Clear filters action.
-  ///
-  /// The screen clears the date range by returning to the unfiltered location,
-  /// which builds the All time instance; only the two providers are reset here.
-  void resetFilters() {
-    ref
-        .read(activityStatusFilterProvider.notifier)
-        .select(ActionStatusFilter.all);
-    ref
-        .read(activityCategoryFilterProvider.notifier)
-        .select(ActionCategoryFilter.all);
-  }
-
-  /// Reloads the current filter after a failed read (Screen 15 retry).
+  /// Reloads the current filters after a failed read (Screen 15 retry).
   Future<void> retry() => _reload();
 
   Future<void> _reload() async {
-    final status = ref.read(activityStatusFilterProvider);
-    final category = ref.read(activityCategoryFilterProvider);
     state = const AsyncLoading();
     final next = await AsyncValue.guard(
-      () => _load(
-        online: ref.read(isOnlineProvider) != false,
-        status: status,
-        category: category,
-      ),
+      () => _load(online: ref.read(isOnlineProvider) != false),
     );
     if (!ref.mounted) {
       return;
@@ -244,7 +210,7 @@ class ActionLogController extends AsyncNotifier<ActionLogData> {
 }
 
 final actionLogControllerProvider = AsyncNotifierProvider.autoDispose
-    .family<ActionLogController, ActionLogData, ActionDateRange>(
+    .family<ActionLogController, ActionLogData, ActionFilterSelection>(
       ActionLogController.new,
       // The screen owns its retry control; an automatic provider retry would
       // hide the declared inline error behind a loading skeleton.

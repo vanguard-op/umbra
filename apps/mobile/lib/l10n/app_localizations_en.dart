@@ -2745,6 +2745,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activitySearchClose => 'Close search';
 
   @override
+  String get activityFiltersPill => 'Filters';
+
+  @override
+  String activityFiltersPillCount(int count) {
+    return 'Filters · $count';
+  }
+
+  @override
+  String activityFilterRemove(String filter) {
+    return 'Remove $filter';
+  }
+
+  @override
+  String get activityFiltersClear => 'Clear';
+
+  @override
+  String get activityFiltersSheetTitle => 'Filters';
+
+  @override
+  String get activityFiltersClearAll => 'Clear all';
+
+  @override
+  String get activityFiltersApply => 'Apply';
+
+  @override
   String get activityFilterStatusLabel => 'Status';
 
   @override

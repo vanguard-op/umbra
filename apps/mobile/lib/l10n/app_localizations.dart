@@ -4780,6 +4780,48 @@ abstract class AppLocalizations {
   /// **'Close search'**
   String get activitySearchClose;
 
+  /// Screen 15 toolbar pill that opens the filter sheet when no filter is applied.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get activityFiltersPill;
+
+  /// Screen 15 toolbar pill that opens the filter sheet and names how many filters are applied.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters · {count}'**
+  String activityFiltersPillCount(int count);
+
+  /// Screen 15 applied filter chip action that removes one status, category, or date range filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {filter}'**
+  String activityFilterRemove(String filter);
+
+  /// Screen 15 toolbar action that clears every applied filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get activityFiltersClear;
+
+  /// Screen 15 filter sheet headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get activityFiltersSheetTitle;
+
+  /// Screen 15 filter sheet action that clears every drafted filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get activityFiltersClearAll;
+
+  /// Screen 15 filter sheet action that applies the drafted filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get activityFiltersApply;
+
   /// Screen 15 status filter group label.
   ///
   /// In en, this message translates to:
