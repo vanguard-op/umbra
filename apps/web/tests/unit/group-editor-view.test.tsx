@@ -29,7 +29,7 @@ function renderEditor(overrides: Partial<GroupEditorViewProps> = {}) {
     group: GROUP,
     members: [
       { userId: "them", name: "Mira Chen", connected: true },
-      { userId: "gone", name: "Sam Ortiz", connected: false },
+      { userId: "gone", name: null, connected: false },
     ],
     acceptedFriends: [
       { userId: "them", name: "Mira Chen" },
@@ -68,7 +68,8 @@ describe("Group Editor (Screen 26; FEAT-005)", () => {
     renderEditor();
 
     expect(screen.getByText("Mira Chen")).toBeInTheDocument();
-    expect(screen.getByText("Sam Ortiz")).toBeInTheDocument();
+    expect(screen.getByText("Former friend")).toBeInTheDocument();
+    expect(screen.queryByText("Sam Ortiz")).not.toBeInTheDocument();
     expect(screen.getByText("Accepted friend")).toBeInTheDocument();
     expect(screen.getByText("Not connected")).toBeInTheDocument();
     expect(screen.getByText("Their rules wait for a new friendship.")).toBeInTheDocument();
@@ -154,6 +155,41 @@ describe("Group Editor (Screen 26; FEAT-005)", () => {
       within(sheet).getByText("Every accepted friend is already in this group."),
     ).toBeInTheDocument();
     expect(within(sheet).getAllByRole("button", { name: "Close" }).length).toBeGreaterThan(0);
+  });
+
+  it("keeps a former friend removable without exposing a name", async () => {
+    const { props } = renderEditor();
+
+    const remove = screen.getByRole("button", { name: "Remove Former friend" });
+    expect(remove).toBeEnabled();
+    fireEvent.click(remove);
+
+    await waitFor(() =>
+      expect(props.onRemoveMember).toHaveBeenCalledWith({
+        groupId: "group-1",
+        userId: "gone",
+      }),
+    );
+    expect(navigation.refresh).toHaveBeenCalled();
+    expect(
+      await screen.findByText("Former friend was removed from the group."),
+    ).toBeInTheDocument();
+  });
+
+  it("lowers the member count when the refreshed list no longer holds a former friend", () => {
+    const { props, rerender } = renderEditor();
+
+    expect(screen.getByText("2 members")).toBeInTheDocument();
+
+    rerender(
+      <GroupEditorView
+        {...props}
+        members={[{ userId: "them", name: "Mira Chen", connected: true }]}
+      />,
+    );
+
+    expect(screen.getByText("1 member")).toBeInTheDocument();
+    expect(screen.queryByText("Former friend")).not.toBeInTheDocument();
   });
 
   it("removes one member", async () => {

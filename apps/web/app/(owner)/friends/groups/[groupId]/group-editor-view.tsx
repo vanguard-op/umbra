@@ -29,14 +29,10 @@ import type {
 } from "../../action-types";
 import { groupEditorCopy } from "../../copy";
 import { groupNameIssue, normalizeGroupName, type GroupNameSource } from "../../group-name";
+import type { GroupMemberView } from "../../group-members";
 import { useOnline } from "../../use-online";
 
-export interface GroupMemberView {
-  readonly userId: string;
-  readonly name: string;
-  /** True while the friendship is still accepted; false marks the member not connected. */
-  readonly connected: boolean;
-}
+export type { GroupMemberView } from "../../group-members";
 
 export interface AddableFriendView {
   readonly userId: string;
@@ -189,7 +185,10 @@ export function GroupEditorView({
       });
       return;
     }
-    setAnnouncement(groupEditorCopy.members.removed(member.name));
+    const name = member.connected && member.name !== null
+      ? member.name
+      : groupEditorCopy.members.unknownName;
+    setAnnouncement(groupEditorCopy.members.removed(name));
     router.refresh();
   }
 
@@ -358,43 +357,50 @@ export function GroupEditorView({
           />
         ) : (
           <ul className="flex flex-col border-t border-border">
-            {members.map((member) => (
-              <li
-                key={member.userId}
-                className="flex flex-col gap-3 border-b border-border py-4"
-              >
-                <div className="flex flex-col gap-3 phablet:flex-row phablet:items-center phablet:justify-between">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate text-label text-text-primary">
-                      {member.name}
-                    </span>
-                    {member.connected ? (
-                      <Badge tone="success">{groupEditorCopy.members.connected}</Badge>
-                    ) : (
-                      <span className="flex flex-col gap-1">
-                        <Badge tone="warning">{groupEditorCopy.members.notConnected}</Badge>
-                        <span className="text-caption text-text-secondary">
-                          {groupEditorCopy.members.notConnectedNote}
-                        </span>
+            {members.map((member) => {
+              // A membership outlives the friendship; without an accepted friendship the row
+              // stands in "Former friend" for a name it no longer has (Screen 26, FEAT-005).
+              const displayName = member.connected ? member.name : null;
+              const connected = displayName !== null;
+              const shownName = displayName ?? groupEditorCopy.members.unknownName;
+              return (
+                <li
+                  key={member.userId}
+                  className="flex flex-col gap-3 border-b border-border py-4"
+                >
+                  <div className="flex flex-col gap-3 phablet:flex-row phablet:items-center phablet:justify-between">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span className="truncate text-label text-text-primary">
+                        {shownName}
                       </span>
-                    )}
+                      {connected ? (
+                        <Badge tone="success">{groupEditorCopy.members.connected}</Badge>
+                      ) : (
+                        <span className="flex flex-col gap-1">
+                          <Badge tone="warning">{groupEditorCopy.members.notConnected}</Badge>
+                          <span className="text-caption text-text-secondary">
+                            {groupEditorCopy.members.notConnectedNote}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      disabled={!online || busyMemberId !== null}
+                      aria-label={groupEditorCopy.members.remove(shownName)}
+                      onClick={() => void removeMember(member)}
+                    >
+                      {groupEditorCopy.members.removeAction}
+                    </Button>
                   </div>
-                  <Button
-                    variant="ghost"
-                    disabled={!online || busyMemberId !== null}
-                    aria-label={groupEditorCopy.members.remove(member.name)}
-                    onClick={() => void removeMember(member)}
-                  >
-                    {groupEditorCopy.members.removeAction}
-                  </Button>
-                </div>
-                {memberError?.userId === member.userId ? (
-                  <p role="alert" className="text-caption text-crimson-700">
-                    {memberError.message}
-                  </p>
-                ) : null}
-              </li>
-            ))}
+                  {memberError?.userId === member.userId ? (
+                    <p role="alert" className="text-caption text-crimson-700">
+                      {memberError.message}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
