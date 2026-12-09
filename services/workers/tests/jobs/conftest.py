@@ -187,13 +187,30 @@ class Seeder:
         status: str = "sent",
         body: str = "A private message.",
         thread_status: str = "active",
+        pause_causes: list[str] | None = None,
+        paused_by_user_id: str | None = None,
+        paused_at: datetime | None = None,
     ) -> SeedIds:
         user_id = self._identifier("user")
         thread_id = self._identifier("thread")
         message_id = self._identifier("message")
+        owner_cause = pause_causes is not None and "owner" in pause_causes
         async with self._database.session_scope() as session:
             await session.execute(insert(USERS).values(id=user_id, locale=locale))
-            await session.execute(insert(THREADS).values(id=thread_id, status=thread_status))
+            await session.execute(
+                insert(THREADS).values(
+                    id=thread_id,
+                    status=thread_status,
+                    pause_causes=[] if pause_causes is None else pause_causes,
+                    # An owner cause names the thread's seeded owner by default.
+                    paused_by_user_id=(
+                        paused_by_user_id
+                        if paused_by_user_id is not None
+                        else (user_id if owner_cause else None)
+                    ),
+                    paused_at=paused_at,
+                )
+            )
             await session.execute(
                 insert(THREAD_PARTICIPANTS).values(
                     id=self._identifier("participant"),
@@ -221,8 +238,18 @@ class Seeder:
         status: str = "held",
         category: str = "self_harm",
         locale: str = "en-US",
+        pause_causes: list[str] | None = None,
+        paused_by_user_id: str | None = None,
+        paused_at: datetime | None = None,
     ) -> HoldIds:
-        seed = await self.message(locale=locale, status="held", thread_status="paused")
+        seed = await self.message(
+            locale=locale,
+            status="held",
+            thread_status="paused",
+            pause_causes=pause_causes,
+            paused_by_user_id=paused_by_user_id,
+            paused_at=paused_at,
+        )
         hold_id = self._identifier("hold")
         reviewer_id = self._identifier("reviewer")
         async with self._database.session_scope() as session:

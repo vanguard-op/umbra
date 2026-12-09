@@ -8,6 +8,7 @@ import logging
 import httpx
 import pytest
 from conftest import (
+    NOW,
     FakeClassifier,
     FakeRedis,
     HoldIds,
@@ -233,6 +234,34 @@ async def test_classifier_timeout_holds_unclassified_then_recovers(
     assert recovered["thread"]["status"] == "active"
 
 
+async def test_fail_closed_recovery_keeps_an_owner_pause(
+    database, seeder: Seeder, jobs, classifier: FakeClassifier
+) -> None:
+    ids = await seeder.message(
+        thread_status="paused", pause_causes=["owner"], paused_at=NOW
+    )
+    classifier.error = ClassifierUnavailable("timeout")
+    envelope = make_envelope(
+        SAFETY_CHECK_TOPIC,
+        {"messageId": ids.message_id, "direction": SafetyDirection.INCOMING.value},
+    )
+
+    with pytest.raises(RetryableJobError):
+        await jobs.handle_check(envelope)
+
+    held = await snapshot(database, ids.message_id)
+    assert held["thread"]["pause_causes"] == ["owner", "safety"]
+
+    classifier.error = None
+    classifier.label = RiskCategory.NONE
+    await jobs.handle_check(envelope)
+
+    recovered = await snapshot(database, ids.message_id)
+    assert recovered["thread"]["status"] == "paused"
+    assert recovered["thread"]["pause_causes"] == ["owner"]
+    assert recovered["thread"]["paused_by_user_id"] == ids.user_id
+
+
 # -- Release -----------------------------------------------------------------
 
 
@@ -265,6 +294,61 @@ async def test_release_blocked_hold_keeps_the_message_from_sending(
     assert state["message"]["status"] == MessageStatus.BLOCKED.value
     assert state["thread"]["status"] == "active"
     assert state["case"]["status"] == "resolved"
+
+
+async def test_release_with_no_other_cause_activates_the_thread(
+    database, seeder: Seeder, jobs
+) -> None:
+    ids: HoldIds = await seeder.held(
+        status=HoldStatus.CLEARED.value, pause_causes=["safety"]
+    )
+
+    await jobs.handle_release(
+        make_envelope(SAFETY_RELEASE_TOPIC, {"holdId": ids.hold_id})
+    )
+
+    state = await snapshot(database, ids.message_id)
+    assert state["thread"]["status"] == "active"
+    assert state["thread"]["pause_causes"] == []
+
+
+async def test_release_keeps_an_owner_pause(database, seeder: Seeder, jobs) -> None:
+    ids: HoldIds = await seeder.held(
+        status=HoldStatus.CLEARED.value,
+        pause_causes=["owner", "safety"],
+        paused_at=NOW,
+    )
+
+    await jobs.handle_release(
+        make_envelope(SAFETY_RELEASE_TOPIC, {"holdId": ids.hold_id})
+    )
+
+    state = await snapshot(database, ids.message_id)
+    assert state["thread"]["status"] == "paused"
+    assert state["thread"]["pause_causes"] == ["owner"]
+    assert state["thread"]["paused_by_user_id"] == ids.user_id
+    paused_at = state["thread"]["paused_at"]
+    assert paused_at is not None
+    assert paused_at.replace(tzinfo=None) == NOW.replace(tzinfo=None)
+
+
+async def test_release_keeps_the_owner_and_provider_causes(
+    database, seeder: Seeder, jobs
+) -> None:
+    ids: HoldIds = await seeder.held(
+        status=HoldStatus.CLEARED.value,
+        pause_causes=["owner", "provider", "safety"],
+        paused_at=NOW,
+    )
+
+    await jobs.handle_release(
+        make_envelope(SAFETY_RELEASE_TOPIC, {"holdId": ids.hold_id})
+    )
+
+    state = await snapshot(database, ids.message_id)
+    assert state["thread"]["status"] == "paused"
+    assert state["thread"]["pause_causes"] == ["owner", "provider"]
+    assert state["thread"]["paused_by_user_id"] == ids.user_id
 
 
 async def test_release_before_the_decision_retries(database, seeder: Seeder, jobs) -> None:
