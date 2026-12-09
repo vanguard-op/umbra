@@ -24,6 +24,7 @@ from workers.jobs.analytics import (
     AnalyticsJobSettings,
     WarehouseSink,
 )
+from workers.jobs.digests import DigestJobs, DigestJobSettings, enqueue_digest_tick
 from workers.jobs.notifications import (
     EmailClient,
     JobScheduler,
@@ -80,12 +81,21 @@ def build_registry(
         guard=guard,
         warehouse=warehouse,
     )
+    digests = DigestJobs(
+        settings=DigestJobSettings(
+            retention_days=settings.digest_retention_days,
+        ),
+        database=database,
+        guard=guard,
+        scheduler=scheduler,
+    )
     registry = HandlerRegistry(
         {
             SAFETY_CHECK_TOPIC: safety.handle_check,
             SAFETY_RELEASE_TOPIC: safety.handle_release,
             **notifications.handlers(),
             **analytics.handlers(),
+            **digests.handlers(),
         }
     )
     registry.validate(settings.queues)
@@ -127,6 +137,8 @@ async def run() -> None:
         warehouse=adapters.warehouse,
     )
     consumers = build_consumers(settings, registry, queue)
+    # Seed the hourly digest trigger; the tick queues its own successor.
+    await enqueue_digest_tick(queue)
 
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):

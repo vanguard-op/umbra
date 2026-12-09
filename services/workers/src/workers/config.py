@@ -48,7 +48,8 @@ class Settings(BaseSettings):
     # handler, so a typo fails boot instead of dropping queued jobs.
     worker_queues: str = Field(
         default=(
-            "safety.check,safety.release,notifications.deliver,analytics.ingest"
+            "safety.check,safety.release,notifications.deliver,analytics.ingest,"
+            "digests.schedule,digests.build,digests.rebuild,digests.release"
         ),
         validation_alias="WORKER_QUEUES",
     )
@@ -110,6 +111,12 @@ class Settings(BaseSettings):
     notification_default_channels: Literal["push", "email", "both", "none"] = Field(
         default="push",
         validation_alias="NOTIFICATION_DEFAULT_CHANNELS",
+    )
+
+    # Digest history (FEAT-012, NFR-042). A digest and its items stay readable
+    # for 90 days and are then deleted by the retention sweep.
+    digest_retention_days: int = Field(
+        default=90, ge=1, le=3650, validation_alias="DIGEST_RETENTION_DAYS"
     )
 
     # Analytics ingestion (analytics.md governance). The warehouse endpoint is
