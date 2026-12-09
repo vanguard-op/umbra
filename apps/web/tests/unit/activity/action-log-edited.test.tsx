@@ -56,7 +56,9 @@ function renderView(
       statusFilter="all"
       category={null}
       sort="newest"
+      range={{ preset: "all", from: null, to: null }}
       q=""
+      locale="en-US"
       cursor={null}
       nextCursor={null}
       loadError={false}

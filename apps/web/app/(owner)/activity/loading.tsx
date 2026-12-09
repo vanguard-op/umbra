@@ -47,6 +47,16 @@ export default function ActivityLoading() {
             <Skeleton key={index} shape="block" className="h-11 w-28 rounded-md" />
           ))}
         </div>
+        <div className="flex flex-wrap gap-2">
+          {[0, 1, 2, 3, 4].map((index) => (
+            <Skeleton key={index} shape="block" className="h-11 w-24 rounded-md" />
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Skeleton shape="block" className="h-input-height w-44 rounded-md" />
+          <Skeleton shape="block" className="h-input-height w-44 rounded-md" />
+          <Skeleton shape="block" className="h-input-height w-28 rounded-md" />
+        </div>
       </div>
 
       <div className="flex flex-col gap-3" aria-hidden="true">

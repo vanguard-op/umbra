@@ -19,6 +19,7 @@ export const actionLogCopy = {
   filters: {
     statusLabel: "Filter by status",
     categoryLabel: "Filter by action",
+    rangeLabel: "Filter by date",
     sortLabel: "Sort actions",
     status: {
       all: "All",
@@ -27,10 +28,31 @@ export const actionLogCopy = {
       failed: "Failed",
       undone: "Undone",
     },
+    range: {
+      all: "All time",
+      today: "Today",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      custom: "Custom",
+    },
+    customLabel: "Custom date range",
+    custom: {
+      from: "Start date",
+      to: "End date",
+      apply: "Apply dates",
+    },
     sort: {
       newest: "Newest first",
       oldest: "Oldest first",
     },
+  },
+  ranges: {
+    today: "today",
+    sevenDays: "in the last 7 days",
+    thirtyDays: "in the last 30 days",
+    between: (from: string, to: string) => `between ${from} and ${to}`,
+    since: (from: string) => `from ${from} onward`,
+    until: (to: string) => `up to ${to}`,
   },
   status: {
     proposed: "Pending",
@@ -67,8 +89,11 @@ export const actionLogCopy = {
     action: "Back to home",
   },
   noMatch: {
-    title: "No action matches these filters.",
-    body: "Try another status or action, or return to the full log.",
+    title: "No actions match these filters.",
+    body: (range: string | null) =>
+      range === null
+        ? "Try another status or action, or return to the full log."
+        : `No actions were recorded ${range}. Try a wider range, or clear the filters.`,
     action: "Clear filters",
   },
   errors: {

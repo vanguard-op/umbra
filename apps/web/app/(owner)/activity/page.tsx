@@ -9,21 +9,19 @@ import { ActivityHeader } from "./activity-header";
 import { ActionLogView } from "./action-log-view";
 import { actionLogCopy } from "./copy";
 import {
-  STATUS_QUERY,
+  actionListQuery,
   actionRowFor,
   activityHref,
+  isRangeApplied,
   parseCategory,
+  parseRange,
   parseSort,
   parseStatusFilter,
   sortActions,
-  type ActionCategory,
-  type ActivityStatusFilter,
   type SortOrder,
 } from "./format";
-import type { components } from "../../../lib/api/schema";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-type ActionStatus = components["schemas"]["Action_properties-status"];
 
 export const metadata: Metadata = {
   title: actionLogCopy.title,
@@ -34,24 +32,11 @@ function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function statusQuery(
-  filter: ActivityStatusFilter,
-): ActionStatus[] | undefined {
-  if (filter === "all") return undefined;
-  return [...STATUS_QUERY[filter]];
-}
-
-interface ActivityQuery {
-  limit: number;
-  cursor?: string;
-  status?: ActionStatus[];
-  category?: ActionCategory;
-}
-
 /**
- * Screen 15, Action Log. Filters, sort, and the cursor are URL parameters so a filtered log is
- * shareable and the back button restores the previous view (FEAT-008). The action list is the one
- * personal read; the owner profile supplies the locale and zone for the timestamps.
+ * Screen 15, Action Log. Filters, the date range, sort, and the cursor are URL parameters so a
+ * filtered log is shareable and the back button restores the previous view (FEAT-008). The owner
+ * profile is read first: the range presets count calendar days in the owner's zone, so the list
+ * cannot be requested until that zone is known.
  */
 export default async function ActivityPage({
   searchParams,
@@ -63,21 +48,26 @@ export default async function ActivityPage({
   const statusFilter = parseStatusFilter(firstValue(params.status));
   const category = parseCategory(firstValue(params.category));
   const sort: SortOrder = parseSort(firstValue(params.sort));
+  const range = parseRange(
+    firstValue(params.range),
+    firstValue(params.from),
+    firstValue(params.to),
+  );
   const q = firstValue(params.q)?.trim() ?? "";
   const cursorValue = firstValue(params.cursor);
   const cursor =
     cursorValue !== undefined && cursorValue.trim().length > 0 ? cursorValue.trim() : null;
 
-  const query: ActivityQuery = { limit: 50 };
-  if (cursor !== null) query.cursor = cursor;
-  const status = statusQuery(statusFilter);
-  if (status !== undefined) query.status = status;
-  if (category !== null) query.category = category;
+  const user = await api.client.call("getCurrentUser");
+  const locale = user.ok ? user.data.locale : "en-US";
+  const timeZone = user.ok ? user.data.timeZone : "Etc/UTC";
 
-  const [user, actions] = await Promise.all([
-    api.client.call("getCurrentUser"),
-    api.client.call("listActions", { query }),
-  ]);
+  const query = actionListQuery(
+    { statusFilter, category, range },
+    { now: new Date(), timeZone, cursor },
+  );
+
+  const actions = await api.client.call("listActions", { query });
 
   if (!actions.ok) {
     if (actions.failure.code === "unauthenticated") redirect("/welcome");
@@ -94,7 +84,7 @@ export default async function ActivityPage({
           title={actionLogCopy.errors.title}
           action={
             <ButtonLink
-              href={activityHref({ status: statusFilter, category, sort, q })}
+              href={activityHref({ status: statusFilter, category, sort, range, q })}
               variant="outline"
             >
               {actionLogCopy.errors.retry}
@@ -107,8 +97,6 @@ export default async function ActivityPage({
     );
   }
 
-  const locale = user.ok ? user.data.locale : "en-US";
-  const timeZone = user.ok ? user.data.timeZone : "Etc/UTC";
   const ordered = sortActions(actions.data.items, sort);
   const allRows = ordered.map((action) => actionRowFor(action, locale, timeZone));
   const needle = q.toLocaleLowerCase(locale);
@@ -122,7 +110,13 @@ export default async function ActivityPage({
         );
   const latest = rows[0] ?? null;
   const rest = rows.slice(1);
-  const filtered = statusFilter !== "all" || category !== null || cursor !== null || q.length > 0;
+  // A custom range with no dates yet is unbounded, so it filters nothing.
+  const filtered =
+    statusFilter !== "all" ||
+    category !== null ||
+    isRangeApplied(range) ||
+    cursor !== null ||
+    q.length > 0;
 
   return (
     <ActionLogView
@@ -131,7 +125,9 @@ export default async function ActivityPage({
       statusFilter={statusFilter}
       category={category}
       sort={sort}
+      range={range}
       q={q}
+      locale={locale}
       cursor={cursor}
       nextCursor={actions.data.nextCursor}
       loadError={false}
