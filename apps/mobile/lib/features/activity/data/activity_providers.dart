@@ -5,6 +5,7 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/storage/cache_store.dart';
 import 'activity_api.dart';
 import 'activity_cache.dart';
+import 'activity_models.dart';
 
 /// The C-001 calls Screens 15 and 16 perform.
 final activityApiProvider = Provider<ActivityApi>(
@@ -24,6 +25,32 @@ final activityCacheProvider = Provider<ActivityCache>(
 /// A single "now" so every relative time on a screen agrees; tests override it
 /// with a fixed clock.
 final activityNowProvider = Provider<DateTime>((ref) => DateTime.now());
+
+/// The Screen 15 status tab, shared by the filter row and every read.
+class ActivityStatusFilterController extends Notifier<ActionStatusFilter> {
+  @override
+  ActionStatusFilter build() => ActionStatusFilter.all;
+
+  void select(ActionStatusFilter value) => state = value;
+}
+
+final activityStatusFilterProvider =
+    NotifierProvider<ActivityStatusFilterController, ActionStatusFilter>(
+      ActivityStatusFilterController.new,
+    );
+
+/// The Screen 15 category tab, shared by the filter row and every read.
+class ActivityCategoryFilterController extends Notifier<ActionCategoryFilter> {
+  @override
+  ActionCategoryFilter build() => ActionCategoryFilter.all;
+
+  void select(ActionCategoryFilter value) => state = value;
+}
+
+final activityCategoryFilterProvider =
+    NotifierProvider<ActivityCategoryFilterController, ActionCategoryFilter>(
+      ActivityCategoryFilterController.new,
+    );
 
 /// Opens the Stripe-hosted authentication step outside the app.
 ///

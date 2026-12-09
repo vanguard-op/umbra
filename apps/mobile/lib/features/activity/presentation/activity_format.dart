@@ -241,6 +241,53 @@ String actionTimeLabel(AppLocalizations l10n, DateTime time) {
   return DateFormat.yMMMd(l10n.localeName).add_jm().format(time.toLocal());
 }
 
+/// The Screen 15 date filter's pill label.
+///
+/// A custom range shows the days it applies, so the selected pill names the
+/// window without opening the picker again.
+String actionDateRangeLabel(AppLocalizations l10n, ActionDateRange range) {
+  return switch (range.preset) {
+    ActionDatePreset.allTime => l10n.activityFilterDateAll,
+    ActionDatePreset.today => l10n.activityFilterDateToday,
+    ActionDatePreset.last7Days => l10n.activityFilterDateLast7,
+    ActionDatePreset.last30Days => l10n.activityFilterDateLast30,
+    ActionDatePreset.custom => l10n.activityFilterDateCustomRange(
+      DateFormat.MMMd(l10n.localeName).format(range.start!),
+      DateFormat.MMMd(l10n.localeName).format(range.end!),
+    ),
+  };
+}
+
+/// The applied range as a phrase for the Screen 15 No matches copy.
+///
+/// The body needs a preposition the dates can follow ("Nothing in the last 7
+/// days", "Nothing between December 1 and December 5"), which a plain label
+/// cannot supply. The year is named only when the range leaves this one, so the
+/// common custom range stays short.
+String actionDateRangePhrase(
+  AppLocalizations l10n,
+  ActionDateRange range, {
+  required DateTime now,
+}) {
+  return switch (range.preset) {
+    ActionDatePreset.allTime => l10n.activityDateRangeAllTime,
+    ActionDatePreset.today => l10n.activityDateRangeToday,
+    ActionDatePreset.last7Days => l10n.activityDateRangeLast7,
+    ActionDatePreset.last30Days => l10n.activityDateRangeLast30,
+    ActionDatePreset.custom => l10n.activityDateRangeCustom(
+      _rangeDate(l10n, range.start!, now),
+      _rangeDate(l10n, range.end!, now),
+    ),
+  };
+}
+
+String _rangeDate(AppLocalizations l10n, DateTime day, DateTime now) {
+  final local = day.toLocal();
+  return local.year == now.toLocal().year
+      ? DateFormat.MMMMd(l10n.localeName).format(local)
+      : DateFormat.yMMMd(l10n.localeName).format(local);
+}
+
 /// Whether a free-text query matches the action's description or category.
 bool actionMatchesQuery(
   AppLocalizations l10n,

@@ -24,9 +24,14 @@ class ActivityApi {
   /// per key, so a tab that maps to more than one status asks for each and
   /// merges the first page; that tab reports no next cursor because a merged
   /// page has no single continuation.
+  ///
+  /// [from] and [to] are the Screen 15 date range's inclusive createdAt bounds;
+  /// both travel on every page so a range and a status tab compose.
   Future<ActivityActionPage> listActions({
     List<String> statuses = const [],
     String? category,
+    DateTime? from,
+    DateTime? to,
     String? cursor,
     int limit = 100,
   }) async {
@@ -37,6 +42,8 @@ class ActivityApi {
           await _listPage(
             status: status,
             category: category,
+            from: from,
+            to: to,
             cursor: cursor,
             limit: limit,
           ),
@@ -52,6 +59,8 @@ class ActivityApi {
     return _listPage(
       status: statuses.isEmpty ? null : statuses.single,
       category: category,
+      from: from,
+      to: to,
       cursor: cursor,
       limit: limit,
     );
@@ -60,6 +69,8 @@ class ActivityApi {
   Future<ActivityActionPage> _listPage({
     String? status,
     String? category,
+    DateTime? from,
+    DateTime? to,
     String? cursor,
     required int limit,
   }) async {
@@ -69,6 +80,10 @@ class ActivityApi {
         'limit': '$limit',
         'status': ?status,
         'category': ?category,
+        // C-001 bounds createdAt inclusively, so the range's first and last
+        // local microseconds travel as one instant pair.
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
         'cursor': ?cursor,
       },
     );

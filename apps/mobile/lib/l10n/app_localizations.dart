@@ -4786,6 +4786,96 @@ abstract class AppLocalizations {
   /// **'All'**
   String get activityFilterAll;
 
+  /// Screen 15 date range filter group label.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get activityFilterDateLabel;
+
+  /// Screen 15 date filter value that applies no date bound.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get activityFilterDateAll;
+
+  /// Screen 15 date filter preset for actions created since local midnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get activityFilterDateToday;
+
+  /// Screen 15 date filter preset for the seven calendar days ending today.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get activityFilterDateLast7;
+
+  /// Screen 15 date filter preset for the thirty calendar days ending today.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get activityFilterDateLast30;
+
+  /// Screen 15 date filter value that opens a custom start and end date picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get activityFilterDateCustom;
+
+  /// Screen 15 date filter pill once a custom range is applied. The dates are already formatted for the locale.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String activityFilterDateCustomRange(String start, String end);
+
+  /// Screen 15 custom date range picker headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a date range'**
+  String get activityFilterDatePickerTitle;
+
+  /// Screen 15 custom date range picker action that applies the selected days.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get activityFilterDatePickerApply;
+
+  /// Screen 15 custom date range picker action that keeps the previous range.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get activityFilterDatePickerCancel;
+
+  /// Screen 15 no-match phrase for the Today date filter.
+  ///
+  /// In en, this message translates to:
+  /// **'today'**
+  String get activityDateRangeToday;
+
+  /// Screen 15 no-match phrase for the Last 7 days date filter.
+  ///
+  /// In en, this message translates to:
+  /// **'in the last 7 days'**
+  String get activityDateRangeLast7;
+
+  /// Screen 15 no-match phrase for the Last 30 days date filter.
+  ///
+  /// In en, this message translates to:
+  /// **'in the last 30 days'**
+  String get activityDateRangeLast30;
+
+  /// Screen 15 no-match phrase when the date filter is All time.
+  ///
+  /// In en, this message translates to:
+  /// **'across all time'**
+  String get activityDateRangeAllTime;
+
+  /// Screen 15 no-match phrase for a custom date range. The dates are already formatted for the locale.
+  ///
+  /// In en, this message translates to:
+  /// **'between {start} and {end}'**
+  String activityDateRangeCustom(String start, String end);
+
   /// Screen 15 badge and filter label for proposed or approved actions.
   ///
   /// In en, this message translates to:
@@ -4834,17 +4924,23 @@ abstract class AppLocalizations {
   /// **'You\'re offline. Showing the last saved activity.'**
   String get activityOffline;
 
-  /// Screen 15 no-match headline when the status, category, or search returns nothing.
+  /// Screen 15 no-match headline when the status, category, date range, or search returns nothing.
   ///
   /// In en, this message translates to:
-  /// **'No action matches these filters.'**
+  /// **'No actions match these filters.'**
   String get activityNoMatchHeadline;
 
-  /// Screen 15 no-match supporting line.
+  /// Screen 15 no-match supporting line when no date range narrows the list.
   ///
   /// In en, this message translates to:
   /// **'Try a different status, category, or search.'**
   String get activityNoMatchBody;
+
+  /// Screen 15 no-match supporting line that names the applied date range.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing {range}. Try a different range, status, or category.'**
+  String activityNoMatchRangeBody(String range);
 
   /// Screen 15 action that clears every filter and the search.
   ///

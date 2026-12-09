@@ -17,6 +17,8 @@ class _PendingActivityApi extends FakeActivityApi {
   Future<ActivityActionPage> listActions({
     List<String> statuses = const [],
     String? category,
+    DateTime? from,
+    DateTime? to,
     String? cursor,
     int limit = 100,
   }) => _page.future;

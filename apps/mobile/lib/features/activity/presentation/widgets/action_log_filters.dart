@@ -5,25 +5,36 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../theme/generated/umbra_tokens.dart';
 import '../../../home/presentation/home_format.dart';
 import '../../data/activity_models.dart';
+import '../activity_format.dart';
 
-/// The quiet status and category filters above the Screen 15 log.
+/// The quiet status, category, and date filters above the Screen 15 log.
 ///
 /// They sit below the app bar and never take the first view from the most
 /// recent action. The selected pill uses the single dusk tint; every other pill
-/// stays on the paper. Each row is a labelled group for screen readers.
+/// stays on the paper. Each row is a labelled group for screen readers. The
+/// date row is last so the most recent action keeps the highest position the
+/// three filter rows allow.
 class ActionLogFilters extends StatelessWidget {
   const ActionLogFilters({
     super.key,
     required this.status,
     required this.category,
+    required this.dateRange,
+    required this.now,
     required this.onStatus,
     required this.onCategory,
+    required this.onDateRange,
+    required this.onCustomRange,
   });
 
   final ActionStatusFilter status;
   final ActionCategoryFilter category;
+  final ActionDateRange dateRange;
+  final DateTime now;
   final ValueChanged<ActionStatusFilter> onStatus;
   final ValueChanged<ActionCategoryFilter> onCategory;
+  final ValueChanged<ActionDateRange> onDateRange;
+  final VoidCallback onCustomRange;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +67,43 @@ class ActionLogFilters extends StatelessWidget {
               ),
           ],
         ),
+        SizedBox(height: spacing.space3),
+        _FilterGroup(
+          label: l10n.activityFilterDateLabel,
+          // The five date ranges stay on screen instead of scrolling out of
+          // reach: the custom range is the only path to a start and end date,
+          // so it must not hide at the row's edge.
+          wrap: true,
+          children: [
+            _FilterPill(
+              label: l10n.activityFilterDateAll,
+              selected: dateRange.preset == ActionDatePreset.allTime,
+              onTap: () => onDateRange(const ActionDateRange.allTime()),
+            ),
+            _FilterPill(
+              label: l10n.activityFilterDateToday,
+              selected: dateRange.preset == ActionDatePreset.today,
+              onTap: () => onDateRange(ActionDateRange.today(now)),
+            ),
+            _FilterPill(
+              label: l10n.activityFilterDateLast7,
+              selected: dateRange.preset == ActionDatePreset.last7Days,
+              onTap: () => onDateRange(ActionDateRange.last7Days(now)),
+            ),
+            _FilterPill(
+              label: l10n.activityFilterDateLast30,
+              selected: dateRange.preset == ActionDatePreset.last30Days,
+              onTap: () => onDateRange(ActionDateRange.last30Days(now)),
+            ),
+            _FilterPill(
+              label: dateRange.preset == ActionDatePreset.custom
+                  ? actionDateRangeLabel(l10n, dateRange)
+                  : l10n.activityFilterDateCustom,
+              selected: dateRange.preset == ActionDatePreset.custom,
+              onTap: onCustomRange,
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -79,10 +127,20 @@ class ActionLogFilters extends StatelessWidget {
 }
 
 class _FilterGroup extends StatelessWidget {
-  const _FilterGroup({required this.label, required this.children});
+  const _FilterGroup({
+    required this.label,
+    required this.children,
+    this.wrap = false,
+  });
 
   final String label;
   final List<Widget> children;
+
+  /// Whether the values flow onto as many lines as they need instead of
+  /// scrolling sideways. The status and category rows scroll because a long
+  /// vocabulary would otherwise push the list too far down; the date row wraps
+  /// because every range has to stay reachable.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -96,19 +154,29 @@ class _FilterGroup extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: type.caption.copyWith(color: colors.textSecondary)),
-          SizedBox(height: spacing.space1),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var index = 0; index < children.length; index++) ...[
-                  if (index > 0) SizedBox(width: spacing.space2),
-                  children[index],
-                ],
-              ],
-            ),
+          Text(
+            label,
+            style: type.caption.copyWith(color: colors.textSecondary),
           ),
+          SizedBox(height: spacing.space1),
+          if (wrap)
+            Wrap(
+              spacing: spacing.space2,
+              runSpacing: spacing.space2,
+              children: children,
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var index = 0; index < children.length; index++) ...[
+                    if (index > 0) SizedBox(width: spacing.space2),
+                    children[index],
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -165,9 +233,7 @@ class _FilterPill extends StatelessWidget {
                     child: Text(
                       label,
                       style: type.label.copyWith(
-                        color: selected
-                            ? colors.dusk700
-                            : colors.textSecondary,
+                        color: selected ? colors.dusk700 : colors.textSecondary,
                       ),
                     ),
                   ),

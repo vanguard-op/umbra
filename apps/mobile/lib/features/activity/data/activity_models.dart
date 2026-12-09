@@ -56,7 +56,174 @@ extension ActionCategoryFilterRules on ActionCategoryFilter {
       value == null || action.action.category == value;
 }
 
-/// Applies the selected status and category to a page of actions.
+/// The date presets Screen 15 offers beside the custom range (Screen 15 Date
+/// range filter, FEAT-008).
+enum ActionDatePreset { allTime, today, last7Days, last30Days, custom }
+
+/// One applied date window over the action's creation time.
+///
+/// The start is the first microsecond of the local day and the end is the last
+/// microsecond of the local end day, so both ends match C-001's inclusive
+/// `from` and `to` bounds. The presets count calendar days around "now", which
+/// keeps "Today" and "Last 7 days" stable across a daylight-saving change.
+final class ActionDateRange {
+  const ActionDateRange._({required this.preset, this.start, this.end});
+
+  /// The default: every action, with no bounds on the request.
+  const ActionDateRange.allTime() : this._(preset: ActionDatePreset.allTime);
+
+  /// Since the owner's local midnight.
+  factory ActionDateRange.today(DateTime now) {
+    final local = now.toLocal();
+    return ActionDateRange._(
+      preset: ActionDatePreset.today,
+      start: _startOfDay(local),
+      end: _endOfDay(local),
+    );
+  }
+
+  /// The seven calendar days ending today, today included.
+  factory ActionDateRange.last7Days(DateTime now) {
+    final local = now.toLocal();
+    return ActionDateRange._(
+      preset: ActionDatePreset.last7Days,
+      start: _startOfDay(_daysBefore(local, 6)),
+      end: _endOfDay(local),
+    );
+  }
+
+  /// The thirty calendar days ending today, today included.
+  factory ActionDateRange.last30Days(DateTime now) {
+    final local = now.toLocal();
+    return ActionDateRange._(
+      preset: ActionDatePreset.last30Days,
+      start: _startOfDay(_daysBefore(local, 29)),
+      end: _endOfDay(local),
+    );
+  }
+
+  /// The owner's chosen start and end dates, both days included.
+  ///
+  /// A reversed pair is swapped rather than discarded, so a picker that returns
+  /// the two dates out of order still applies the days the owner selected.
+  factory ActionDateRange.custom(DateTime start, DateTime end) {
+    final first = _startOfDay(start);
+    final last = _endOfDay(end);
+    if (last.isBefore(first)) {
+      return ActionDateRange._(
+        preset: ActionDatePreset.custom,
+        start: _startOfDay(end),
+        end: _endOfDay(start),
+      );
+    }
+    return ActionDateRange._(
+      preset: ActionDatePreset.custom,
+      start: first,
+      end: last,
+    );
+  }
+
+  /// Reads the range back from a Screen 15 location's query parameters.
+  ///
+  /// An absent or unrecognized value is All time, so a hand-edited or stale
+  /// link never hides the log behind a range the client cannot resolve.
+  factory ActionDateRange.fromQuery(
+    Map<String, String?> query, {
+    required DateTime now,
+  }) {
+    final start = DateTime.tryParse(query['start'] ?? '');
+    final end = DateTime.tryParse(query['end'] ?? '');
+    return switch (query['range']) {
+      'today' => ActionDateRange.today(now),
+      '7d' => ActionDateRange.last7Days(now),
+      '30d' => ActionDateRange.last30Days(now),
+      'custom' when start != null && end != null => ActionDateRange.custom(
+        start,
+        end,
+      ),
+      _ => const ActionDateRange.allTime(),
+    };
+  }
+
+  final ActionDatePreset preset;
+
+  /// The inclusive local start of the window; null for All time.
+  final DateTime? start;
+
+  /// The inclusive local end of the window; null for All time.
+  final DateTime? end;
+
+  bool get isActive => preset != ActionDatePreset.allTime;
+
+  /// The C-001 `from` bound, or null when the range is All time.
+  DateTime? get from => start;
+
+  /// The C-001 `to` bound, or null when the range is All time.
+  DateTime? get to => end;
+
+  /// Whether the action was created inside the window (both ends included).
+  bool matches(ActivityAction action) {
+    final start = this.start;
+    final end = this.end;
+    if (start == null || end == null) {
+      return true;
+    }
+    final created = action.action.createdAt;
+    return !created.isBefore(start) && !created.isAfter(end);
+  }
+
+  /// The Screen 15 query parameters that persist this range in the location.
+  ///
+  /// All time emits nothing so the default log link stays clean.
+  Map<String, String> toQuery() {
+    return switch (preset) {
+      ActionDatePreset.allTime => const {},
+      ActionDatePreset.today => const {'range': 'today'},
+      ActionDatePreset.last7Days => const {'range': '7d'},
+      ActionDatePreset.last30Days => const {'range': '30d'},
+      ActionDatePreset.custom => {
+        'range': 'custom',
+        'start': _dateKey(start!),
+        'end': _dateKey(end!),
+      },
+    };
+  }
+
+  static DateTime _startOfDay(DateTime day) =>
+      DateTime(day.year, day.month, day.day);
+
+  /// The next local midnight minus one microsecond, so a daylight-saving
+  /// change inside the day never trims or spills the window.
+  static DateTime _endOfDay(DateTime day) => DateTime(
+    day.year,
+    day.month,
+    day.day + 1,
+  ).subtract(const Duration(microseconds: 1));
+
+  /// A local calendar day offset that stays on the same wall-clock day across a
+  /// daylight-saving change.
+  static DateTime _daysBefore(DateTime day, int days) =>
+      DateTime(day.year, day.month, day.day - days);
+
+  static String _dateKey(DateTime day) {
+    final month = day.month.toString().padLeft(2, '0');
+    final date = day.day.toString().padLeft(2, '0');
+    return '${day.year}-$month-$date';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ActionDateRange &&
+        other.preset == preset &&
+        other.start == start &&
+        other.end == end;
+  }
+
+  @override
+  int get hashCode => Object.hash(preset, start, end);
+}
+
+/// Applies the selected status, category, and date range to a page of actions.
 ///
 /// Offline reads and merged status requests have already been filtered by the
 /// server where possible; this local pass keeps the cached list honest and
@@ -65,10 +232,14 @@ List<ActivityAction> filterActions(
   Iterable<ActivityAction> actions, {
   required ActionStatusFilter status,
   required ActionCategoryFilter category,
+  ActionDateRange dateRange = const ActionDateRange.allTime(),
 }) {
   return [
     for (final action in actions)
-      if (status.matches(action) && category.matches(action)) action,
+      if (status.matches(action) &&
+          category.matches(action) &&
+          dateRange.matches(action))
+        action,
   ];
 }
 
