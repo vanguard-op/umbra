@@ -191,11 +191,15 @@ class FakeActivityApi implements ActivityApi {
   List<String> lastStatuses = const [];
   String? lastCategory;
   String? lastCursor;
+  DateTime? lastFrom;
+  DateTime? lastTo;
 
   @override
   Future<ActivityActionPage> listActions({
     List<String> statuses = const [],
     String? category,
+    DateTime? from,
+    DateTime? to,
     String? cursor,
     int limit = 100,
   }) async {
@@ -203,13 +207,17 @@ class FakeActivityApi implements ActivityApi {
     lastStatuses = statuses;
     lastCategory = category;
     lastCursor = cursor;
+    lastFrom = from;
+    lastTo = to;
     if (listFailure != null) {
       throw ApiException(listFailure!);
     }
     final filtered = [
       for (final action in actions)
         if ((statuses.isEmpty || statuses.contains(action.action.status)) &&
-            (category == null || action.action.category == category))
+            (category == null || action.action.category == category) &&
+            (from == null || !action.action.createdAt.isBefore(from)) &&
+            (to == null || !action.action.createdAt.isAfter(to)))
           action,
     ];
     return ActivityActionPage(items: filtered, nextCursor: null);

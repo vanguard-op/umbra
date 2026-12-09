@@ -2698,6 +2698,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityFilterAll => 'All';
 
   @override
+  String get activityFilterDateLabel => 'Date';
+
+  @override
+  String get activityFilterDateAll => 'All time';
+
+  @override
+  String get activityFilterDateToday => 'Today';
+
+  @override
+  String get activityFilterDateLast7 => 'Last 7 days';
+
+  @override
+  String get activityFilterDateLast30 => 'Last 30 days';
+
+  @override
+  String get activityFilterDateCustom => 'Custom';
+
+  @override
+  String activityFilterDateCustomRange(String start, String end) {
+    return '$start – $end';
+  }
+
+  @override
+  String get activityFilterDatePickerTitle => 'Choose a date range';
+
+  @override
+  String get activityFilterDatePickerApply => 'Apply';
+
+  @override
+  String get activityFilterDatePickerCancel => 'Cancel';
+
+  @override
+  String get activityDateRangeToday => 'today';
+
+  @override
+  String get activityDateRangeLast7 => 'in the last 7 days';
+
+  @override
+  String get activityDateRangeLast30 => 'in the last 30 days';
+
+  @override
+  String get activityDateRangeAllTime => 'across all time';
+
+  @override
+  String activityDateRangeCustom(String start, String end) {
+    return 'between $start and $end';
+  }
+
+  @override
   String get activityStatusPending => 'Pending';
 
   @override
@@ -2724,11 +2773,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'re offline. Showing the last saved activity.';
 
   @override
-  String get activityNoMatchHeadline => 'No action matches these filters.';
+  String get activityNoMatchHeadline => 'No actions match these filters.';
 
   @override
   String get activityNoMatchBody =>
       'Try a different status, category, or search.';
+
+  @override
+  String activityNoMatchRangeBody(String range) {
+    return 'Nothing $range. Try a different range, status, or category.';
+  }
 
   @override
   String get activityNoMatchClear => 'Clear filters';

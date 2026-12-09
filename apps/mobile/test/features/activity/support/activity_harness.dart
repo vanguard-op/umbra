@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:umbra/app/theme/umbra_theme.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
@@ -85,6 +86,61 @@ Future<void> pumpActionLog(
   } else {
     await tester.pump();
   }
+}
+
+/// Pumps Screen 15 behind a real go_router so the location query that carries
+/// the date range can be read and changed the way the app does (Screen 15 Date
+/// range filter).
+Future<GoRouter> pumpRoutedActionLog(
+  WidgetTester tester, {
+  String initialLocation = '/activity',
+  FakeActivityApi? api,
+  FakeActivityCache? cache,
+  bool online = true,
+  Size size = const Size(390, 844),
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+}) async {
+  setActivityViewport(tester, size: size);
+  final router = GoRouter(
+    initialLocation: initialLocation,
+    routes: [
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => const Scaffold(body: Text('home-page')),
+      ),
+      GoRoute(
+        path: '/activity',
+        builder: (context, state) => const ActionLogScreen(),
+      ),
+    ],
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        activityApiProvider.overrideWithValue(api ?? FakeActivityApi()),
+        activityCacheProvider.overrideWithValue(cache ?? FakeActivityCache()),
+        activityNowProvider.overrideWithValue(activityTestNow),
+        isOnlineProvider.overrideWithValue(online),
+        sessionStateProvider.overrideWithValue(AsyncData(SignedIn(testUser()))),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: activityTheme(brightness, size.width),
+        builder: (context, child) => textScale == 1
+            ? child!
+            : MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return router;
 }
 
 Future<void> pumpActionDetail(

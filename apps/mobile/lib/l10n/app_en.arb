@@ -3378,6 +3378,82 @@
   "@activityFilterAll": {
     "description": "Screen 15 filter value that clears the status or category selection."
   },
+  "activityFilterDateLabel": "Date",
+  "@activityFilterDateLabel": {
+    "description": "Screen 15 date range filter group label."
+  },
+  "activityFilterDateAll": "All time",
+  "@activityFilterDateAll": {
+    "description": "Screen 15 date filter value that applies no date bound."
+  },
+  "activityFilterDateToday": "Today",
+  "@activityFilterDateToday": {
+    "description": "Screen 15 date filter preset for actions created since local midnight."
+  },
+  "activityFilterDateLast7": "Last 7 days",
+  "@activityFilterDateLast7": {
+    "description": "Screen 15 date filter preset for the seven calendar days ending today."
+  },
+  "activityFilterDateLast30": "Last 30 days",
+  "@activityFilterDateLast30": {
+    "description": "Screen 15 date filter preset for the thirty calendar days ending today."
+  },
+  "activityFilterDateCustom": "Custom",
+  "@activityFilterDateCustom": {
+    "description": "Screen 15 date filter value that opens a custom start and end date picker."
+  },
+  "activityFilterDateCustomRange": "{start} – {end}",
+  "@activityFilterDateCustomRange": {
+    "description": "Screen 15 date filter pill once a custom range is applied. The dates are already formatted for the locale.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "activityFilterDatePickerTitle": "Choose a date range",
+  "@activityFilterDatePickerTitle": {
+    "description": "Screen 15 custom date range picker headline."
+  },
+  "activityFilterDatePickerApply": "Apply",
+  "@activityFilterDatePickerApply": {
+    "description": "Screen 15 custom date range picker action that applies the selected days."
+  },
+  "activityFilterDatePickerCancel": "Cancel",
+  "@activityFilterDatePickerCancel": {
+    "description": "Screen 15 custom date range picker action that keeps the previous range."
+  },
+  "activityDateRangeToday": "today",
+  "@activityDateRangeToday": {
+    "description": "Screen 15 no-match phrase for the Today date filter."
+  },
+  "activityDateRangeLast7": "in the last 7 days",
+  "@activityDateRangeLast7": {
+    "description": "Screen 15 no-match phrase for the Last 7 days date filter."
+  },
+  "activityDateRangeLast30": "in the last 30 days",
+  "@activityDateRangeLast30": {
+    "description": "Screen 15 no-match phrase for the Last 30 days date filter."
+  },
+  "activityDateRangeAllTime": "across all time",
+  "@activityDateRangeAllTime": {
+    "description": "Screen 15 no-match phrase when the date filter is All time."
+  },
+  "activityDateRangeCustom": "between {start} and {end}",
+  "@activityDateRangeCustom": {
+    "description": "Screen 15 no-match phrase for a custom date range. The dates are already formatted for the locale.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "activityStatusPending": "Pending",
   "@activityStatusPending": {
     "description": "Screen 15 badge and filter label for proposed or approved actions."
@@ -3418,13 +3494,22 @@
   "@activityEmptyBody": {
     "description": "Screen 15 empty-state supporting line."
   },
-  "activityNoMatchHeadline": "No action matches these filters.",
+  "activityNoMatchHeadline": "No actions match these filters.",
   "@activityNoMatchHeadline": {
-    "description": "Screen 15 no-match headline when the status, category, or search returns nothing."
+    "description": "Screen 15 no-match headline when the status, category, date range, or search returns nothing."
   },
   "activityNoMatchBody": "Try a different status, category, or search.",
   "@activityNoMatchBody": {
-    "description": "Screen 15 no-match supporting line."
+    "description": "Screen 15 no-match supporting line when no date range narrows the list."
+  },
+  "activityNoMatchRangeBody": "Nothing {range}. Try a different range, status, or category.",
+  "@activityNoMatchRangeBody": {
+    "description": "Screen 15 no-match supporting line that names the applied date range.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
   },
   "activityNoMatchClear": "Clear filters",
   "@activityNoMatchClear": {
