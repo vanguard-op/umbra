@@ -4,9 +4,10 @@
  * Screen 9, Friends (FEAT-003, FEAT-010).
  *
  * The consent state sits beside every friend and carries the strongest weight in the row; the name,
- * the avatar, and the groups stay quieter. A friend the viewer blocked swaps the consent badge for a
- * blocked badge and offers Unblock; a friend who blocked the viewer shows the consent-none badge and
- * a contact-unavailable note with no block label (Screen 9 → Friend row states).
+ * the avatar, a voice override, and the groups stay quieter. A friend the viewer blocked swaps the
+ * consent badge for a blocked badge and offers Unblock; a friend who blocked the viewer shows the
+ * consent-none badge and a contact-unavailable note with no block label (Screen 9 → Friend row
+ * states).
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,6 +26,8 @@ import {
 import { focusRing } from "../../../components/primitives/focus";
 import { cx } from "../../../lib/cn";
 import { useTelemetry } from "../../../lib/telemetry";
+import { VOICE_TONE_WORD, type VoiceSettings } from "../../../lib/voice/model";
+import { voiceOptionCopy } from "../../../lib/voice/copy";
 
 import {
   blockFriendAction,
@@ -34,6 +37,7 @@ import {
 import type { ActionFailureCode, CreateGroupResult } from "./action-types";
 import { ChangeConsentSheet } from "./change-consent-sheet";
 import { friendsCopy, requestsCopy, type ConsentChoice } from "./copy";
+import { FriendVoiceSheet, type FriendVoiceSaved } from "./friend-voice-sheet";
 import { GroupNameDialog } from "./group-name-dialog";
 import { OfflineNotice, RetryButton } from "../home/notices";
 import { useOnline } from "./use-online";
@@ -56,6 +60,8 @@ export interface FriendRowView {
   readonly blockedAtLabel?: string | null;
   /** The friend blocked the viewer: no block label and no Unblock is offered. */
   readonly unavailable?: boolean;
+  /** The owner's voice override for this friend, or null when the friend hears the shadow voice. */
+  readonly voice?: VoiceSettings | null;
 }
 
 export interface GroupSummaryView {
@@ -66,6 +72,8 @@ export interface GroupSummaryView {
 
 export interface FriendsViewProps {
   readonly friends: readonly FriendRowView[];
+  /** The owner's shadow voice, which a friend without an override reads (Screen 9 → Inherit). */
+  readonly shadowVoice?: VoiceSettings | null;
   readonly groups: readonly GroupSummaryView[];
   readonly pendingCount: number;
   readonly friendsError: boolean;
@@ -88,6 +96,7 @@ function failureCopy(code: ActionFailureCode, fallback: string): string {
 
 export function FriendsView({
   friends,
+  shadowVoice = null,
   groups,
   pendingCount,
   friendsError,
@@ -101,6 +110,7 @@ export function FriendsView({
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [blockFor, setBlockFor] = useState<FriendRowView | null>(null);
   const [consentFor, setConsentFor] = useState<FriendRowView | null>(null);
+  const [voiceFor, setVoiceFor] = useState<FriendRowView | null>(null);
   const [removeFor, setRemoveFor] = useState<FriendRowView | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -163,6 +173,18 @@ export function FriendsView({
     telemetry.dispatch("friendship_revoked", {});
     setAnnouncement(friendsCopy.remove.done(removeFor.name));
     setRemoveFor(null);
+    refresh();
+  }
+
+  function voiceSaved(friend: FriendRowView, result: FriendVoiceSaved): void {
+    // EVT-038: an owner saved a friendship voice, or removed it and returned to the shadow voice.
+    telemetry.dispatch("voice_updated", { scope: "friendship", tone: result.voice.tone });
+    setVoiceFor(null);
+    setAnnouncement(
+      result.removed
+        ? friendsCopy.voice.removed(friend.name)
+        : friendsCopy.voice.saved(friend.name, VOICE_TONE_WORD[result.voice.tone]),
+    );
     refresh();
   }
 
@@ -289,9 +311,16 @@ export function FriendsView({
                       {blocked ? (
                         <Badge tone="danger">{friendsCopy.block.blockedBadge}</Badge>
                       ) : (
-                        <Badge tone={CONSENT_TONE[friend.consent]}>
-                          {friend.consentLabel}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1 phablet:justify-end">
+                          <Badge tone={CONSENT_TONE[friend.consent]}>
+                            {friend.consentLabel}
+                          </Badge>
+                          {/* The voice badge names the preset only when it differs from the
+                              shadow voice, so a friend without an override says nothing (Screen 9). */}
+                          {friend.voice === undefined || friend.voice === null ? null : (
+                            <Badge tone="neutral">{voiceOptionCopy.presetLabel[friend.voice.tone]}</Badge>
+                          )}
+                        </div>
                       )}
                       <p className="max-w-56 text-caption text-text-secondary phablet:text-right">
                         {blocked
@@ -345,6 +374,24 @@ export function FriendsView({
                                   {friendsCopy.consentSheet.menu}
                                 </Button>
                               ) : null}
+
+                              {/* The voice this friend hears opens only for a friend the viewer
+                                  can still reach, and only when the shadow voice loaded, because
+                                  an override starts from it; a blocked friend offers Unblock alone. */}
+                              {blocked || shadowVoice === null ? null : (
+                                <Button
+                                  role="menuitem"
+                                  variant="ghost"
+                                  className="w-full justify-start"
+                                  disabled={!online}
+                                  onClick={() => {
+                                    setMenuFor(null);
+                                    setVoiceFor(friend);
+                                  }}
+                                >
+                                  {friendsCopy.voice.menu}
+                                </Button>
+                              )}
 
                               <Button
                                 role="menuitem"
@@ -522,6 +569,19 @@ export function FriendsView({
       >
         {removeError === null ? null : <Alert tone="error">{removeError}</Alert>}
       </Dialog>
+
+      {voiceFor === null || shadowVoice === null ? null : (
+        <FriendVoiceSheet
+          key={voiceFor.id}
+          friendshipId={voiceFor.id}
+          name={voiceFor.name}
+          initial={voiceFor.voice ?? null}
+          shadowVoice={shadowVoice}
+          open
+          onClose={() => setVoiceFor(null)}
+          onSaved={(result) => voiceSaved(voiceFor, result)}
+        />
+      )}
 
       {consentFor === null ? null : (
         <ChangeConsentSheet

@@ -111,6 +111,25 @@ export const friendsCopy = {
     saveError: "The consent did not save. Nothing changed.",
     offline: "Connect to change consent.",
   },
+  voice: {
+    menu: "Voice",
+    title: (name: string) => `Voice for ${name}`,
+    body: (name: string) =>
+      `Replies to ${name} use this voice. Your shadow voice stays as it is.`,
+    inheritBody: (name: string) =>
+      `Your shadow uses your own voice with ${name} until you save one for them.`,
+    inheritNote: (preset: string) =>
+      `Saving sets a voice for this friend only. Until then they hear your own ${preset} voice.`,
+    save: "Save voice",
+    saving: "Saving voice",
+    useDefault: "Use my default",
+    cancel: "Close",
+    saved: (name: string, preset: string) => `${name} now hears your ${preset} voice.`,
+    removed: (name: string) => `${name} is back to your shadow voice.`,
+    saveError: "The voice did not save. Nothing changed.",
+    forbidden: "The voice cannot change while this friendship is blocked or ended.",
+    offline: "Connect to change the voice for this friend.",
+  },
   remove: {
     menu: "Remove friend",
     title: (name: string) => `Remove ${name}?`,

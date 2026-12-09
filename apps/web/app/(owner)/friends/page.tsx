@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { getSessionApi } from "../../../lib/api/server";
+import { voiceFrom, type VoiceSettings } from "../../../lib/voice/model";
 
 import { friendsCopy } from "./copy";
 import { formatDate, initials } from "./format";
@@ -20,14 +21,16 @@ export default async function FriendsPage() {
   const api = await getSessionApi();
   if (api === null) redirect("/welcome");
 
-  const [user, accepted, blockedFriendships, pending, groups, blocks] = await Promise.all([
-    api.client.call("getCurrentUser"),
-    api.client.call("listFriendships", { query: { status: "accepted", limit: 100 } }),
-    api.client.call("listFriendships", { query: { status: "blocked", limit: 100 } }),
-    api.client.call("listFriendships", { query: { status: "pending", limit: 100 } }),
-    api.client.call("listFriendGroups", { query: { limit: 100 } }),
-    api.client.call("listBlocks", { query: { limit: 100 } }),
-  ]);
+  const [user, shadow, accepted, blockedFriendships, pending, groups, blocks] =
+    await Promise.all([
+      api.client.call("getCurrentUser"),
+      api.client.call("getCurrentShadow"),
+      api.client.call("listFriendships", { query: { status: "accepted", limit: 100 } }),
+      api.client.call("listFriendships", { query: { status: "blocked", limit: 100 } }),
+      api.client.call("listFriendships", { query: { status: "pending", limit: 100 } }),
+      api.client.call("listFriendGroups", { query: { limit: 100 } }),
+      api.client.call("listBlocks", { query: { limit: 100 } }),
+    ]);
 
   const locale = user.ok ? user.data.locale : "en-US";
   const currentUserId = user.ok ? user.data.id : "";
@@ -79,6 +82,23 @@ export default async function FriendsPage() {
       };
     });
 
+  // A friend's voice override is the owner's own row, so each friendship is read for it. A missing
+  // override answers not_found, which reads as "inherits the shadow voice" rather than a failure
+  // (C-001 GET /v1/friendships/{friendshipId}/voice).
+  const voicePages = await Promise.all(
+    rows.map((row) =>
+      api.client.call("getFriendshipVoice", { path: { friendshipId: row.id } }),
+    ),
+  );
+  const rowsWithVoice: FriendRowView[] = rows.map((row, index) => {
+    const page = voicePages[index];
+    const voice: VoiceSettings | null =
+      page !== undefined && page.ok ? voiceFrom(page.data) : null;
+    return { ...row, voice };
+  });
+
+  const shadowVoice = shadow.ok ? voiceFrom(shadow.data) : null;
+
   const pendingCount = pending.ok
     ? pending.data.items.filter(
         (item) =>
@@ -113,7 +133,8 @@ export default async function FriendsPage() {
 
   return (
     <FriendsView
-      friends={rows}
+      friends={rowsWithVoice}
+      shadowVoice={shadowVoice}
       groups={groupRows}
       pendingCount={pendingCount}
       friendsError={!accepted.ok}

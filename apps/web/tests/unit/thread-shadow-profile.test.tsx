@@ -66,6 +66,9 @@ function shadow(id: string, userId: string, name: string) {
     userId,
     name,
     tone: "plain" as const,
+    formality: "neutral" as const,
+    replyLength: "balanced" as const,
+    emojiUse: "sparing" as const,
     status: "active" as const,
     modelVersion: "test-model",
     createdAt: "2026-12-01T10:00:00.000Z",
@@ -294,7 +297,7 @@ describe("Shadow profile sheet (Screen 8 → Shadow profile; FEAT-009)", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: "Voice settings" })).toHaveAttribute(
       "href",
-      "/settings",
+      "/settings#voice",
     );
     expect(within(dialog).queryByRole("button", { name: "Report" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Block/ })).toBeNull();

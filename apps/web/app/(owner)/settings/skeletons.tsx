@@ -77,6 +77,25 @@ export function SettingsSkeleton() {
           <Skeleton key={index} className="h-14 w-full" />
         ))}
       </div>
+      <div aria-hidden="true">
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-4 w-full max-w-xl" />
+          </div>
+          <div className="grid gap-5 desktop:grid-cols-2">
+            {[0, 1].map((index) => (
+              <div key={index} className="flex flex-col gap-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-12 w-36" />
+        </Card>
+      </div>
       <DevicesSkeleton />
       <ReportsSkeleton />
     </LoadingRegion>

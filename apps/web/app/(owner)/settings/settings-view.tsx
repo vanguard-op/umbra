@@ -13,23 +13,32 @@ import { cx } from "@/lib/cn";
 
 import { ProfileSection } from "./profile-section";
 import { NotificationSection } from "./notification-section";
+import { VoiceSection } from "./voice-section";
 import { ScreenHeader } from "./screen-header";
 import { settingsCopy } from "./copy";
 import { useOnline } from "./use-online";
 import type { ProfileInput } from "./account-actions";
 import type { NotificationInput } from "./notification-actions";
 import type { ActionResult } from "./types";
+import type { VoicePreviewOutcome } from "./voice-actions";
+import type { VoiceSettings } from "../../../lib/voice/model";
 import type { components } from "../../../lib/api/schema";
 
 type UserView = components["schemas"]["UserView"];
 type NotificationPreference = components["schemas"]["NotificationPreference"];
+type Shadow = components["schemas"]["Shadow"];
 
 export interface SettingsViewProps {
   readonly user: UserView;
   readonly notification: NotificationPreference | null;
   readonly notificationFailed?: boolean;
+  /** The owner's shadow, or null when its read failed (Screen 18 -> Shadow voice). */
+  readonly shadow: Shadow | null;
+  readonly shadowFailed?: boolean;
   readonly onSaveProfile: (input: ProfileInput) => Promise<ActionResult>;
   readonly onSaveNotification: (input: NotificationInput) => Promise<ActionResult>;
+  readonly onSaveVoice: (voice: VoiceSettings) => Promise<ActionResult>;
+  readonly onPreviewVoice: (voice: VoiceSettings) => Promise<VoicePreviewOutcome>;
   readonly onSignOut: () => Promise<void>;
   /** Server-rendered Device section, streamed behind its own skeleton. */
   readonly devices?: ReactNode;
@@ -87,8 +96,12 @@ export function SettingsView({
   user,
   notification,
   notificationFailed = false,
+  shadow,
+  shadowFailed = false,
   onSaveProfile,
   onSaveNotification,
+  onSaveVoice,
+  onPreviewVoice,
   onSignOut,
   devices,
   reports,
@@ -132,6 +145,20 @@ export function SettingsView({
             />
           </Card>
         </div>
+      </div>
+
+      {/* The shadow voice sits below the two focuses: it shapes every reply, so it belongs on
+          the screen, but it is quieter than the profile and the notification choice (Screen 18). */}
+      <div className="border-t border-border pt-6">
+        <Card>
+          <VoiceSection
+            shadow={shadow}
+            online={online}
+            loadFailed={shadowFailed}
+            onPreview={onPreviewVoice}
+            onSave={onSaveVoice}
+          />
+        </Card>
       </div>
 
       <section aria-labelledby={controlsHeadingId} className="flex flex-col gap-2 border-t border-border pt-6">

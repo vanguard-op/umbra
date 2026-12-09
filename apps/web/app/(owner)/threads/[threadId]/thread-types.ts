@@ -1,50 +1,35 @@
 /**
  * Types shared by the Screen 8 server composition, its client leaves, and its tests.
  *
- * The entity and envelope types come from the generated C-001 client. `docs/Umbra/schema.md`
- * declares `Message.status` `held` and `blocked` (FEAT-011), but the committed client types were
- * generated before that schema change; `deliveryStatus` narrows the runtime value without casting
- * the contract away.
+ * The entity and envelope types come from the generated C-001 client, which carries the pause
+ * fields and the reply's memory outcome; only the memory outcome is re-stated so the projection can
+ * narrow it.
  */
 import type { components, ApiFailureCode } from "../../../../lib/api";
 import type { PauseCause } from "../../../../lib/threads/pause";
+import type { VoiceTone } from "../../../../lib/voice/model";
 
 import type { MemoryProposalItem, MemoryThreadNotice } from "./thread-memory-model";
 
 export type { PauseCause };
 
-/** Message delivery states declared by the schema, including the states the generated types omit. */
-export type DeliveryStatus = "sent" | "delivered" | "failed" | "held" | "blocked";
+/** Message delivery states the schema declares (Message.status). */
+export type DeliveryStatus = components["schemas"]["Message"]["status"];
 
 /** What the shadow did with the owner statement a reply answers (C-001 revision 15). */
 export type MemoryOutcome = "proposed" | "nothing_extracted" | "limited";
 
 /**
- * `schema.md` and C-001 declare `status` `held` and `blocked` (FEAT-011) and `memoryOutcome`
- * (revision 15), but the committed generated client predates both. Re-state only those properties so
- * the screen reads the reply's outcome without casting the contract away. `memoryOutcome` stays
- * optional because a reply recorded before the property existed carries null or omits it.
+ * The reply's memory outcome stays a plain union so the projection can narrow it, and it stays
+ * optional because a reply recorded before the outcome existed carries null or omits it
+ * (C-001 revision 15).
  */
-export type Message = Omit<components["schemas"]["Message"], "status"> & {
-  status: DeliveryStatus;
+export type Message = Omit<components["schemas"]["Message"], "memoryOutcome"> & {
   memoryOutcome?: MemoryOutcome | null;
 };
 
-/**
- * The schema and C-001 revision 14 project pauseCauses, pausedByUserId, and pausedAt, but the
- * committed generated client predates that revision. Re-state only those three properties so the
- * screen reads the pause state without casting the contract away. pauseCauses stays optional
- * because a payload recorded before the property existed reads as a safety pause.
- */
-export type Thread = components["schemas"]["Thread"] & {
-  pauseCauses?: readonly PauseCause[];
-  pausedByUserId?: string | null;
-  pausedAt?: string | null;
-};
-
-export type ThreadDetail = Omit<components["schemas"]["ThreadDetail"], "thread"> & {
-  thread: Thread;
-};
+export type Thread = components["schemas"]["Thread"];
+export type ThreadDetail = components["schemas"]["ThreadDetail"];
 export type ThreadParticipant = components["schemas"]["ThreadParticipant"];
 export type UserSummary = components["schemas"]["UserSummary"];
 export type Shadow = components["schemas"]["Shadow"];
@@ -115,6 +100,17 @@ export type ActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; failure: SafeFailure };
 
+/**
+ * The voice the speaking shadow uses in this conversation, and whether a friend override is set
+ * (FEAT-013, C-001 Shadow and FriendshipVoice).
+ */
+export interface ThreadVoice {
+  /** The owner's shadow voice, which a conversation without an override reads. */
+  readonly tone: VoiceTone;
+  /** The friendship override, when the owner set one for this friend. */
+  readonly overrideTone: VoiceTone | null;
+}
+
 /** The friendship behind a shadow-to-shadow thread, as Screen 8 reads it. */
 export interface ThreadFriendship {
   id: string;
@@ -148,6 +144,8 @@ export interface ThreadScreenProps {
   proposals?: readonly MemoryProposalItem[];
   /** The declared "not saved" and "limited" fallbacks for an owner-shadow reply. */
   memoryNotice?: MemoryThreadNotice;
+  /** The voice in use in this conversation; absent while the voice reads are unavailable. */
+  voice?: ThreadVoice;
 }
 
 /** Narrows a select value to the report classes a person may file. */

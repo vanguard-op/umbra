@@ -2,20 +2,30 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsView } from "../../app/(owner)/settings/settings-view";
-import { userView } from "./settings-fixtures";
+import type { components } from "../../lib/api/schema";
+import { shadowView, userView } from "./settings-fixtures";
+
+type Shadow = components["schemas"]["Shadow"];
 import { stubDialogs } from "./dialog-polyfill";
 
 const saveProfile = vi.fn();
 const saveNotification = vi.fn();
+const saveVoice = vi.fn();
+const previewVoice = vi.fn();
 const signOut = vi.fn();
 
-function renderSettings(options: { notification?: null } = {}) {
+function renderSettings(
+  options: { notification?: null; shadow?: Shadow | null } = {},
+) {
   return render(
     <SettingsView
       user={userView()}
       notification={options.notification ?? null}
+      shadow={options.shadow === undefined ? shadowView() : options.shadow}
       onSaveProfile={saveProfile}
       onSaveNotification={saveNotification}
+      onSaveVoice={saveVoice}
+      onPreviewVoice={previewVoice}
       onSignOut={signOut}
     />,
   );
@@ -25,6 +35,8 @@ beforeEach(() => {
   stubDialogs();
   saveProfile.mockReset().mockResolvedValue({ ok: true });
   saveNotification.mockReset().mockResolvedValue({ ok: true });
+  saveVoice.mockReset().mockResolvedValue({ ok: true });
+  previewVoice.mockReset().mockResolvedValue({ ok: true, text: "", generated: false });
   signOut.mockReset().mockResolvedValue(undefined);
   Object.defineProperty(window.navigator, "onLine", {
     configurable: true,

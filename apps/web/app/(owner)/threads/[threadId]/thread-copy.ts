@@ -71,6 +71,12 @@ export const threadCopy = {
     provider:
       "The model provider was unavailable, so shadow replies are held. Nothing was invented while it was down.",
   },
+  voice: {
+    label: "Voice in use",
+    shadow: "Your shadow replies here in a {tone} voice.",
+    override:
+      "This conversation uses the {tone} voice you set for {name}. Every other friend keeps your {shadowTone} voice.",
+  },
   consentEnded: {
     title: "Shadow contact has ended",
     body: "Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.",
