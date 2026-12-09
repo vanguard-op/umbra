@@ -32,6 +32,12 @@ from workers.jobs.analytics import (  # noqa: E402
     AnalyticsJobs,
     AnalyticsJobSettings,
 )
+from workers.jobs.deletion import (  # noqa: E402
+    DELETION_METADATA,
+    DeletionJobs,
+    DeletionJobSettings,
+    RedisRefreshSessions,
+)
 from workers.jobs.digests import (  # noqa: E402
     DIGEST_METADATA,
     DigestJobs,
@@ -932,4 +938,376 @@ def analytics_envelope(
         ANALYTICS_INGEST_TOPIC,
         {"consentGranted": consent, "surface": surface, "event": event},
         job_id=job_id,
+    )
+# -- Deletion harness --------------------------------------------------------
+
+DELETION_USERS = DELETION_METADATA.tables["users"]
+DELETION_PASSKEYS = DELETION_METADATA.tables["passkey_credentials"]
+DELETION_SHADOWS = DELETION_METADATA.tables["shadows"]
+DELETION_MEMORIES = DELETION_METADATA.tables["shadow_memories"]
+DELETION_THREADS = DELETION_METADATA.tables["threads"]
+DELETION_PARTICIPANTS = DELETION_METADATA.tables["thread_participants"]
+DELETION_MESSAGES = DELETION_METADATA.tables["messages"]
+DELETION_HOLDS = DELETION_METADATA.tables["message_holds"]
+DELETION_ACTIONS = DELETION_METADATA.tables["actions"]
+DELETION_APPROVALS = DELETION_METADATA.tables["approvals"]
+DELETION_CONNECTIONS = DELETION_METADATA.tables["connections"]
+DELETION_REPORTS = DELETION_METADATA.tables["reports"]
+DELETION_AUDIT = DELETION_METADATA.tables["audit_events"]
+DELETION_FRIENDSHIPS = DELETION_METADATA.tables["friendships"]
+DELETION_VOICES = DELETION_METADATA.tables["friendship_voices"]
+DELETION_INVITES = DELETION_METADATA.tables["invites"]
+DELETION_GROUPS = DELETION_METADATA.tables["friend_groups"]
+DELETION_GROUP_MEMBERS = DELETION_METADATA.tables["friend_group_members"]
+DELETION_BLOCKS = DELETION_METADATA.tables["blocks"]
+DELETION_POLICY = DELETION_METADATA.tables["policy_rules"]
+DELETION_PREFERENCES = DELETION_METADATA.tables["notification_preferences"]
+DELETION_DIGESTS = DELETION_METADATA.tables["digests"]
+DELETION_DIGEST_ITEMS = DELETION_METADATA.tables["digest_items"]
+
+
+class FakePhotoStore:
+    """Record photo-object deletions; optionally fail the first attempt."""
+
+    def __init__(self, *, error: Exception | None = None, fail_times: int = 0) -> None:
+        self.error = error
+        self.fail_times = fail_times
+        self.deleted: list[str] = []
+        self.calls = 0
+
+    async def delete(self, key: str) -> None:
+        self.calls += 1
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise self.error or OSError("object store unavailable")
+        if self.error is not None:
+            raise self.error
+        self.deleted.append(key)
+
+
+@dataclass(frozen=True, slots=True)
+class PurgeIds:
+    user_id: str
+    counterpart_id: str
+    shadow_id: str
+    thread_id: str
+    human_message_id: str
+    shadow_message_id: str
+    counterpart_message_id: str
+    report_id: str
+    counterpart_report_id: str
+    audit_id: str
+    photo_key: str
+
+
+class DeletionSeeder:
+    """Insert one account and a row in every store the purge must reach."""
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+        self._counter = 0
+
+    def _identifier(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}-{self._counter}"
+
+    async def account(
+        self,
+        *,
+        email: str = "deleted@example.test",
+        display_name: str = "Deleted Owner",
+        scheduled_for: datetime | None = NOW,
+        photo_key: str | None = "users/user-1/photo/one.jpg",
+        status: str = "deleted",
+    ) -> PurgeIds:
+        user_id = self._identifier("user")
+        counterpart_id = self._identifier("user")
+        shadow_id = self._identifier("shadow")
+        thread_id = self._identifier("thread")
+        human_message_id = self._identifier("message")
+        shadow_message_id = self._identifier("message")
+        counterpart_message_id = self._identifier("message")
+        action_id = self._identifier("action")
+        friendship_out = self._identifier("friendship")
+        friendship_in = self._identifier("friendship")
+        report_id = self._identifier("report")
+        counterpart_report_id = self._identifier("report")
+        audit_id = self._identifier("audit")
+        group_id = self._identifier("group")
+        counterpart_group_id = self._identifier("group")
+        digest_id = self._identifier("digest")
+
+        async with self._database.session_scope() as session:
+            for account_id, account_email, name in (
+                (user_id, email, display_name),
+                (counterpart_id, f"{counterpart_id}@example.test", "Counterpart"),
+            ):
+                await session.execute(
+                    insert(DELETION_USERS).values(
+                        id=account_id,
+                        display_name=name,
+                        email=account_email,
+                        photo_url=photo_key if account_id == user_id else None,
+                        locale="en-US",
+                        time_zone="Etc/UTC",
+                        role="user",
+                        age_attested_at=NOW,
+                        status=status if account_id == user_id else "active",
+                        deletion_scheduled_for=(scheduled_for if account_id == user_id else None),
+                        created_at=NOW,
+                    )
+                )
+            await session.execute(
+                insert(DELETION_PASSKEYS).values(id=self._identifier("passkey"), user_id=user_id)
+            )
+            await session.execute(insert(DELETION_SHADOWS).values(id=shadow_id, user_id=user_id))
+            await session.execute(
+                insert(DELETION_MEMORIES).values(id=self._identifier("memory"), shadow_id=shadow_id)
+            )
+            await session.execute(insert(DELETION_THREADS).values(id=thread_id, status="closed"))
+            for participant_user in (user_id, counterpart_id):
+                await session.execute(
+                    insert(DELETION_PARTICIPANTS).values(
+                        id=self._identifier("participant"),
+                        thread_id=thread_id,
+                        user_id=participant_user,
+                        role="owner",
+                    )
+                )
+            await session.execute(
+                insert(DELETION_MESSAGES).values(
+                    id=human_message_id,
+                    thread_id=thread_id,
+                    sender_type="human",
+                    sender_user_id=user_id,
+                    sender_shadow_id=None,
+                )
+            )
+            await session.execute(
+                insert(DELETION_MESSAGES).values(
+                    id=shadow_message_id,
+                    thread_id=thread_id,
+                    sender_type="shadow",
+                    sender_user_id=None,
+                    sender_shadow_id=shadow_id,
+                )
+            )
+            await session.execute(
+                insert(DELETION_MESSAGES).values(
+                    id=counterpart_message_id,
+                    thread_id=thread_id,
+                    sender_type="human",
+                    sender_user_id=counterpart_id,
+                    sender_shadow_id=None,
+                )
+            )
+            await session.execute(
+                insert(DELETION_HOLDS).values(
+                    id=self._identifier("hold"),
+                    message_id=shadow_message_id,
+                    reviewed_by_user_id=None,
+                )
+            )
+            await session.execute(
+                insert(DELETION_ACTIONS).values(
+                    id=action_id,
+                    thread_id=thread_id,
+                    actor_shadow_id=shadow_id,
+                    owner_user_id=user_id,
+                    idempotency_key=self._identifier("key"),
+                )
+            )
+            await session.execute(
+                insert(DELETION_APPROVALS).values(
+                    id=self._identifier("approval"),
+                    action_id=action_id,
+                    owner_user_id=user_id,
+                )
+            )
+            await session.execute(
+                insert(DELETION_CONNECTIONS).values(
+                    id=self._identifier("connection"), user_id=user_id
+                )
+            )
+            await session.execute(
+                insert(DELETION_FRIENDSHIPS).values(
+                    id=friendship_out,
+                    requester_id=user_id,
+                    addressee_id=counterpart_id,
+                    status="accepted",
+                )
+            )
+            await session.execute(
+                insert(DELETION_FRIENDSHIPS).values(
+                    id=friendship_in,
+                    requester_id=counterpart_id,
+                    addressee_id=user_id,
+                    status="pending",
+                )
+            )
+            await session.execute(
+                insert(DELETION_VOICES).values(
+                    id=self._identifier("voice"),
+                    user_id=user_id,
+                    friendship_id=friendship_out,
+                )
+            )
+            await session.execute(
+                insert(DELETION_INVITES).values(
+                    id=self._identifier("invite"),
+                    owner_id=user_id,
+                    invited_email="friend@example.test",
+                    token_hash=self._identifier("token"),
+                )
+            )
+            await session.execute(
+                insert(DELETION_INVITES).values(
+                    id=self._identifier("invite"),
+                    owner_id=counterpart_id,
+                    invited_email=email,
+                    token_hash=self._identifier("token"),
+                )
+            )
+            await session.execute(insert(DELETION_GROUPS).values(id=group_id, owner_id=user_id))
+            await session.execute(
+                insert(DELETION_GROUPS).values(id=counterpart_group_id, owner_id=counterpart_id)
+            )
+            await session.execute(
+                insert(DELETION_GROUP_MEMBERS).values(
+                    id=self._identifier("member"), group_id=group_id, user_id=counterpart_id
+                )
+            )
+            await session.execute(
+                insert(DELETION_GROUP_MEMBERS).values(
+                    id=self._identifier("member"),
+                    group_id=counterpart_group_id,
+                    user_id=user_id,
+                )
+            )
+            await session.execute(
+                insert(DELETION_BLOCKS).values(
+                    id=self._identifier("block"),
+                    user_id=user_id,
+                    blocked_user_id=counterpart_id,
+                )
+            )
+            await session.execute(
+                insert(DELETION_BLOCKS).values(
+                    id=self._identifier("block"),
+                    user_id=counterpart_id,
+                    blocked_user_id=user_id,
+                )
+            )
+            await session.execute(
+                insert(DELETION_POLICY).values(id=self._identifier("rule"), user_id=user_id)
+            )
+            await session.execute(
+                insert(DELETION_PREFERENCES).values(
+                    id=self._identifier("preference"), user_id=user_id
+                )
+            )
+            await session.execute(insert(DELETION_DIGESTS).values(id=digest_id, user_id=user_id))
+            await session.execute(
+                insert(DELETION_DIGEST_ITEMS).values(
+                    id=self._identifier("item"), digest_id=digest_id
+                )
+            )
+            await session.execute(
+                insert(DELETION_REPORTS).values(
+                    id=report_id,
+                    reporter_user_id=user_id,
+                    reporter_ref=self._identifier("ref"),
+                    thread_id=thread_id,
+                    message_id=counterpart_message_id,
+                    category="harassment",
+                    detail="The account's report.",
+                    status="open",
+                    created_at=NOW,
+                )
+            )
+            await session.execute(
+                insert(DELETION_REPORTS).values(
+                    id=counterpart_report_id,
+                    reporter_user_id=counterpart_id,
+                    reporter_ref=self._identifier("ref"),
+                    thread_id=thread_id,
+                    message_id=human_message_id,
+                    category="spam",
+                    detail="The counterpart's report.",
+                    status="open",
+                    created_at=NOW,
+                )
+            )
+            await session.execute(
+                insert(DELETION_AUDIT).values(
+                    id=audit_id,
+                    actor_id="system",
+                    actor_role="system",
+                    action="suspend_shadow",
+                    target_type="user",
+                    target_id=user_id,
+                    reason="A privileged action.",
+                    created_at=NOW,
+                )
+            )
+
+        return PurgeIds(
+            user_id=user_id,
+            counterpart_id=counterpart_id,
+            shadow_id=shadow_id,
+            thread_id=thread_id,
+            human_message_id=human_message_id,
+            shadow_message_id=shadow_message_id,
+            counterpart_message_id=counterpart_message_id,
+            report_id=report_id,
+            counterpart_report_id=counterpart_report_id,
+            audit_id=audit_id,
+            photo_key=photo_key or "",
+        )
+
+
+@pytest.fixture
+async def deletion_database(tmp_path: Path) -> AsyncIterator[Database]:
+    database = Database(f"sqlite+aiosqlite:///{tmp_path / 'deletion.sqlite3'}")
+
+    @event.listens_for(database.engine.sync_engine, "connect")
+    def _enable_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    async with database.engine.begin() as connection:
+        await connection.run_sync(DELETION_METADATA.create_all)
+    try:
+        yield database
+    finally:
+        await database.dispose()
+
+
+@pytest.fixture
+def deletion_seeder(deletion_database: Database) -> DeletionSeeder:
+    return DeletionSeeder(deletion_database)
+
+
+@pytest.fixture
+def photo_store() -> FakePhotoStore:
+    return FakePhotoStore()
+
+
+@pytest.fixture
+def deletion_jobs(
+    deletion_database: Database,
+    fake_redis: FakeRedis,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+    photo_store: FakePhotoStore,
+) -> DeletionJobs:
+    return DeletionJobs(
+        settings=DeletionJobSettings(),
+        database=deletion_database,
+        guard=EffectKeyGuard(fake_redis, ttl_seconds=3600),
+        scheduler=scheduler,
+        photos=photo_store,
+        sessions=RedisRefreshSessions(fake_redis),
+        clock=notification_clock,
     )

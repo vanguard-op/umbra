@@ -40,6 +40,11 @@ from workers.jobs.analytics import (
     HttpWarehouseSink,
     WarehouseSink,
 )
+from workers.jobs.deletion import (
+    DELETION_PURGE_TOPIC,
+    DELETION_SCHEDULE_TOPIC,
+    PhotoStore,
+)
 from workers.jobs.notifications import (
     NOTIFICATION_DELIVERY_TOPIC,
     DeliveryRejected,
@@ -49,6 +54,7 @@ from workers.jobs.notifications import (
     PushClient,
     PushMessage,
 )
+from workers.storage import S3PhotoStore
 
 
 class ProviderConfigurationError(RuntimeError):
@@ -357,6 +363,7 @@ class ProviderAdapters:
     push: PushClient | None
     email: EmailClient | None
     warehouse: WarehouseSink | None
+    photos: PhotoStore | None
 
 
 _DEPLOYED_ENVIRONMENTS = frozenset({"staging", "production"})
@@ -397,6 +404,10 @@ def build_provider_adapters(settings: Settings) -> ProviderAdapters:
     """
     notifications = NOTIFICATION_DELIVERY_TOPIC in settings.queues
     analytics = ANALYTICS_INGEST_TOPIC in settings.queues
+    deletion = (
+        DELETION_SCHEDULE_TOPIC in settings.queues
+        or DELETION_PURGE_TOPIC in settings.queues
+    )
 
     missing: list[str] = []
     if settings.environment in _DEPLOYED_ENVIRONMENTS:
@@ -404,6 +415,15 @@ def build_provider_adapters(settings: Settings) -> ProviderAdapters:
             missing.extend(_missing_notification_settings(settings))
         if analytics and settings.analytics_warehouse_url is None:
             missing.append("ANALYTICS_WAREHOUSE_URL")
+        if deletion:
+            for name, value in (
+                ("S3_ENDPOINT_URL", settings.s3_endpoint_url),
+                ("S3_BUCKET", settings.s3_bucket),
+                ("S3_ACCESS_KEY_ID", settings.s3_access_key_id),
+                ("S3_SECRET_ACCESS_KEY", settings.s3_secret_access_key),
+            ):
+                if not _is_set(value):
+                    missing.append(name)
     if missing:
         raise ProviderConfigurationError(
             "the worker is missing required provider settings: "
@@ -420,7 +440,10 @@ def build_provider_adapters(settings: Settings) -> ProviderAdapters:
             settings.analytics_warehouse_url,
             timeout_seconds=settings.analytics_warehouse_timeout_seconds,
         )
-    return ProviderAdapters(push=push, email=email, warehouse=warehouse)
+    photos = S3PhotoStore.from_settings(settings) if deletion else None
+    return ProviderAdapters(
+        push=push, email=email, warehouse=warehouse, photos=photos
+    )
 
 
 __all__ = [
@@ -428,6 +451,7 @@ __all__ = [
     "OAuthTokenProvider",
     "ProviderAdapters",
     "ProviderConfigurationError",
+    "S3PhotoStore",
     "SmtpEmailClient",
     "StaticTokenProvider",
     "TokenProvider",
