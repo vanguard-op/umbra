@@ -4400,4 +4400,184 @@ class AppLocalizationsEn extends AppLocalizations {
   String threadVoiceOverride(String tone) {
     return '$tone voice, set for this friend';
   }
+
+  @override
+  String conversationsTalkToShadow(String name) {
+    return 'Talk to $name';
+  }
+
+  @override
+  String get conversationsWithFriends => 'With friends';
+
+  @override
+  String conversationsFriendsEmpty(String name) {
+    return 'No friend threads yet. $name can arrange one.';
+  }
+
+  @override
+  String conversationsEmptyBodyShadow(String name) {
+    return 'Tell $name what you want to arrange, and the conversation opens with your intent ready.';
+  }
+
+  @override
+  String get conversationsShadowProposalLabel =>
+      'A thread proposal is waiting.';
+
+  @override
+  String conversationsShadowProposal(String name) {
+    return '$name is proposed as a new friend thread.';
+  }
+
+  @override
+  String get conversationsShadowWaitingReply => 'A shadow reply is waiting.';
+
+  @override
+  String get conversationsShadowWaitingApproval => 'An approval is waiting.';
+
+  @override
+  String get conversationsShadowQuiet => 'All quiet.';
+
+  @override
+  String get conversationsShadowOpen => 'Open conversation';
+
+  @override
+  String get conversationsShadowLoadError =>
+      'Your shadow could not load. Try again.';
+
+  @override
+  String get conversationsShadowOpenError =>
+      'The conversation could not open. Try again.';
+
+  @override
+  String conversationsSpawnedThread(String name) {
+    return 'Opened by $name';
+  }
+
+  @override
+  String conversationsNoMatchShadow(String name) {
+    return 'Or ask $name to arrange a plan.';
+  }
+
+  @override
+  String homeShadowThreadProposal(String name) {
+    return 'A thread with $name is waiting for your confirmation.';
+  }
+
+  @override
+  String get homeShadowThreadProposalLabel => 'Thread proposal';
+
+  @override
+  String get homeShadowThreadProposalAction => 'Review proposal';
+
+  @override
+  String get threadIntentComposerLabel => 'What do you want to arrange?';
+
+  @override
+  String get threadIntentComposerHint =>
+      'Tell your shadow what you want, and it will decide what to do next.';
+
+  @override
+  String get threadIntentComposerSend => 'Send intent';
+
+  @override
+  String get threadIntentComposerReadOnly => 'This conversation is read-only.';
+
+  @override
+  String get threadProposalTitle => 'Thread proposal';
+
+  @override
+  String threadProposalWith(String name) {
+    return 'With $name';
+  }
+
+  @override
+  String get threadProposalDraftLabel => 'Draft opening message';
+
+  @override
+  String get threadProposalConsentNone =>
+      'Contact is not permitted because this friend has not allowed shadow contact. Send is off until they do.';
+
+  @override
+  String threadProposalPolicyBlocked(String reason) {
+    return 'A policy rule blocks contact with this friend: $reason';
+  }
+
+  @override
+  String get threadProposalPolicyBlockedFallback => 'contact is not allowed';
+
+  @override
+  String get threadProposalSend => 'Send';
+
+  @override
+  String get threadProposalEdit => 'Edit';
+
+  @override
+  String get threadProposalCancel => 'Cancel';
+
+  @override
+  String get threadProposalSendError =>
+      'The thread could not open. The proposal is still here.';
+
+  @override
+  String get threadProposalCancelError =>
+      'The proposal could not be cancelled. Try again.';
+
+  @override
+  String get threadProposalEditorTitle => 'Edit the opening message';
+
+  @override
+  String get threadProposalEditorNote =>
+      'This is the first message the thread sends.';
+
+  @override
+  String get threadProposalEditorHint =>
+      'Write the message your shadow should open with.';
+
+  @override
+  String threadProposalEditorCount(int count) {
+    return '$count / 4,000 characters';
+  }
+
+  @override
+  String get threadProposalEditorLong =>
+      'Keep the message under 4,000 characters.';
+
+  @override
+  String get threadProposalEditorError =>
+      'The edit could not be saved. The sheet stays open.';
+
+  @override
+  String get threadProposalEditorSave => 'Save';
+
+  @override
+  String get threadProposalEditorCancel => 'Cancel';
+
+  @override
+  String get threadSpawnedTitle => 'Thread opened by your shadow';
+
+  @override
+  String get threadSpawnedActive => 'Active';
+
+  @override
+  String get threadSpawnedPaused => 'Paused';
+
+  @override
+  String get threadSpawnedClosed => 'Closed';
+
+  @override
+  String threadSpawnedLastReply(String when) {
+    return 'Latest reply $when';
+  }
+
+  @override
+  String get threadSpawnedOpen => 'Open thread';
+
+  @override
+  String get threadSpawnedApprovalTitle => 'Approval needed';
+
+  @override
+  String get threadSpawnedApprovalReview => 'Review approval';
+
+  @override
+  String get threadProposalNothingSent => 'Nothing was sent.';
 }

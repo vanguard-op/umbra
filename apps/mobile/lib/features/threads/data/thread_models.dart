@@ -103,6 +103,80 @@ extension ThreadShadowVoice on ThreadShadow {
   );
 }
 
+/// One thread the owner's shadow proposes to open with a friend
+/// (C-001 ThreadProposal, Screen 8; FEAT-004, Flow 12).
+@freezed
+abstract class ThreadProposalEntity with _$ThreadProposalEntity {
+  const factory ThreadProposalEntity({
+    required String id,
+    required String ownerUserId,
+    required String friendshipId,
+    required String recipientUserId,
+    required String draftBody,
+    required String status,
+    String? threadId,
+    required DateTime createdAt,
+    DateTime? decidedAt,
+  }) = _ThreadProposalEntity;
+
+  factory ThreadProposalEntity.fromJson(Map<String, Object?> json) =>
+      _$ThreadProposalEntityFromJson(json);
+}
+
+/// A proposal with the friend, live consent, policy decision, and any spawned
+/// thread Screen 8 renders (C-001 ThreadProposalCard revision 21).
+///
+/// The card is transport-only: it carries the friend summary and the current
+/// consent so the screen decides Send, Edit, Cancel, or the policy-blocked
+/// state without a second request.
+@freezed
+abstract class ThreadProposalCardEntity with _$ThreadProposalCardEntity {
+  const factory ThreadProposalCardEntity({
+    required ThreadProposalEntity proposal,
+    required ThreadUserSummary recipient,
+    required String shadowConsent,
+    required bool policyBlocked,
+    String? policyReason,
+    ThreadEntity? thread,
+  }) = _ThreadProposalCardEntity;
+
+  factory ThreadProposalCardEntity.fromJson(Map<String, Object?> json) =>
+      _$ThreadProposalCardEntityFromJson(json);
+}
+
+extension ThreadProposalState on ThreadProposalCardEntity {
+  /// The owner still has to send, edit, or cancel this proposal
+  /// (Screen 8 Thread proposal card Proposed).
+  bool get waitsForOwner => proposal.status == 'proposed';
+
+  /// Contact is not permitted, so Send is disabled and the card says why
+  /// (Screen 8 Thread proposal card Consent none).
+  bool get consentNone => shadowConsent == 'none';
+
+  /// A policy rule blocks contact, so only Cancel remains
+  /// (Screen 8 Thread proposal card Policy blocked).
+  bool get blocked => policyBlocked;
+
+  /// The confirmed proposal opened this thread
+  /// (Screen 8 Spawned thread card).
+  bool get spawned => proposal.status == 'confirmed' && thread != null;
+}
+
+/// The confirmation a sent proposal returns: the proposal, the thread it
+/// opened, and the draft as its first agent message (C-001
+/// ThreadProposalSendResult revision 21).
+@freezed
+abstract class ThreadProposalSendResult with _$ThreadProposalSendResult {
+  const factory ThreadProposalSendResult({
+    required ThreadProposalEntity proposal,
+    required ThreadEntity thread,
+    required ThreadMessageEntity message,
+  }) = _ThreadProposalSendResult;
+
+  factory ThreadProposalSendResult.fromJson(Map<String, Object?> json) =>
+      _$ThreadProposalSendResultFromJson(json);
+}
+
 /// The thread and the projections its header needs (C-001 ThreadDetail).
 @freezed
 abstract class ThreadDetailEntity with _$ThreadDetailEntity {
@@ -111,6 +185,9 @@ abstract class ThreadDetailEntity with _$ThreadDetailEntity {
     required List<ThreadParticipantEntity> participants,
     required List<ThreadUserSummary> users,
     required List<ThreadShadow> shadows,
+    // C-001 revision 21. Present only on the owner-shadow conversation and
+    // absent on a friend thread; the default keeps an older snapshot readable.
+    @Default(<ThreadProposalCardEntity>[]) List<ThreadProposalCardEntity> proposals,
   }) = _ThreadDetailEntity;
 
   factory ThreadDetailEntity.fromJson(Map<String, Object?> json) =>
@@ -477,6 +554,8 @@ class ThreadData {
     this.contactStateFailed = false,
     this.proposal,
     this.remembered,
+    this.proposals = const [],
+    this.spawnedApprovals = const [],
   });
 
   final ThreadDetailEntity detail;
@@ -533,6 +612,29 @@ class ThreadData {
   /// The proposal the owner confirmed in this session, so the card keeps its
   /// Saved state until the screen leaves (Screen 8 Memory proposal Saved).
   final ShadowMemory? remembered;
+
+  /// The owner's thread proposals in the owner-shadow conversation, newest
+  /// first (C-001 revision 21; Screen 8 Thread proposal card, Spawned thread
+  /// card).
+  final List<ThreadProposalCardEntity> proposals;
+
+  /// Pending approvals carried by spawned threads, soonest expiry first
+  /// (Screen 8 Approval card surfaced in the owner-shadow conversation).
+  final List<ThreadApprovalListItem> spawnedApprovals;
+
+  /// The proposals still waiting for the owner's decision
+  /// (Screen 8 Thread proposal card Proposed).
+  List<ThreadProposalCardEntity> get proposedThreadProposals => [
+    for (final card in proposals)
+      if (card.waitsForOwner) card,
+  ];
+
+  /// The proposals that opened a friend thread
+  /// (Screen 8 Spawned thread card).
+  List<ThreadProposalCardEntity> get spawnedThreadProposals => [
+    for (final card in proposals)
+      if (card.spawned) card,
+  ];
 
   /// The newest message when it is the delivered shadow reply the memory
   /// region follows (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
@@ -607,6 +709,8 @@ class ThreadData {
     bool? contactStateFailed,
     Object? proposal = _unset,
     Object? remembered = _unset,
+    List<ThreadProposalCardEntity>? proposals,
+    List<ThreadApprovalListItem>? spawnedApprovals,
   }) {
     return ThreadData(
       detail: detail ?? this.detail,
@@ -642,6 +746,8 @@ class ThreadData {
       remembered: identical(remembered, _unset)
           ? this.remembered
           : remembered as ShadowMemory?,
+      proposals: proposals ?? this.proposals,
+      spawnedApprovals: spawnedApprovals ?? this.spawnedApprovals,
     );
   }
 }
@@ -657,6 +763,8 @@ class ThreadSnapshot {
     this.voiceOverride,
     this.block,
     this.report,
+    this.proposals = const [],
+    this.spawnedApprovals = const [],
   });
 
   final ThreadDetailEntity detail;
@@ -666,6 +774,8 @@ class ThreadSnapshot {
   final VoiceSettings? voiceOverride;
   final ThreadBlockEntity? block;
   final ThreadReportEntity? report;
+  final List<ThreadProposalCardEntity> proposals;
+  final List<ThreadApprovalListItem> spawnedApprovals;
 
   Map<String, Object?> toJson() => {
     'detail': detail.toJson(),
@@ -675,6 +785,12 @@ class ThreadSnapshot {
     if (voiceOverride != null) 'voiceOverride': voiceOverride!.toJson(),
     if (block != null) 'block': block!.toJson(),
     if (report != null) 'report': report!.toJson(),
+    if (proposals.isNotEmpty)
+      'proposals': [for (final card in proposals) card.toJson()],
+    if (spawnedApprovals.isNotEmpty)
+      'spawnedApprovals': [
+        for (final item in spawnedApprovals) item.toJson(),
+      ],
   };
 }
 

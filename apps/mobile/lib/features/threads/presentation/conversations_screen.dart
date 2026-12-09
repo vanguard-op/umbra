@@ -9,10 +9,10 @@ import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
 import '../../home/controllers/conversations_controller.dart';
-import '../../home/data/home_models.dart';
 import '../../home/data/home_providers.dart';
 import '../../home/data/home_selection.dart';
 import '../../home/presentation/home_layout.dart';
+import '../../home/presentation/widgets/conversations_shadow_row.dart';
 import '../../home/presentation/widgets/conversations_thread_row.dart';
 import 'conversation_filters.dart';
 
@@ -39,6 +39,11 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   /// with waiting conversations opens on Waiting.
   bool _choseTab = false;
 
+  /// The + action and the empty-state action open or create the owner-shadow
+  /// conversation, then focus its intent composer (Screen 7 App bar +).
+  bool _openingShadow = false;
+  bool _shadowFailed = false;
+
   @override
   void dispose() {
     _search.dispose();
@@ -55,16 +60,64 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     ref.read(conversationsFilterProvider.notifier).clear();
   }
 
+  /// Opens the owner-shadow conversation at its intent composer, creating it
+  /// on the first visit (Screen 7 App bar +; Flow 12).
+  Future<void> _openShadow(ConversationsData data) async {
+    final owner = ownerShadowThread(data.threads);
+    if (owner != null) {
+      GoRouter.maybeOf(context)?.push(
+        '/threads/${owner.thread.id}?focus=intent',
+      );
+      return;
+    }
+    if (_openingShadow) {
+      return;
+    }
+    setState(() {
+      _openingShadow = true;
+      _shadowFailed = false;
+    });
+    final result = await ref
+        .read(conversationsControllerProvider.notifier)
+        .openOwnerShadow();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _openingShadow = false;
+      _shadowFailed = result.thread == null;
+    });
+    final created = result.thread;
+    if (created != null) {
+      GoRouter.maybeOf(context)?.push(
+        '/threads/${created.id}?focus=intent',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final conversations = ref.watch(conversationsControllerProvider);
     final filter = ref.watch(conversationsFilterProvider);
+    final data = conversations.value;
+    final shadowName = data?.shadow?.name.trim() ?? '';
 
     return UmbraScaffold(
       appBar: UmbraAppBar(
         title: l10n.conversationsTitle,
         subtitle: l10n.conversationsSubtitle,
+        actions: [
+          IconButton(
+            tooltip: l10n.conversationsTalkToShadow(
+              shadowName.isEmpty ? l10n.threadYourShadow : shadowName,
+            ),
+            icon: const Icon(Icons.add),
+            onPressed: data == null || _openingShadow
+                ? null
+                : () => _openShadow(data),
+          ),
+        ],
       ),
       body: conversations.when(
         loading: () => _loadingFrame(context),
@@ -91,35 +144,55 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     final spacing = context.umbraSpace;
     final gutter = homeGutter(context);
     final maxWidth = homeContentWidth(context);
-    final counts = conversationCounts(data.threads);
-    // Screen 7's Visual Focus is the waiting row, so a screen that opens with
+    // The owner-shadow conversation is pinned; the With friends section and
+    // its filters read the friend threads alone (Screen 7).
+    final friendThreads = [
+      for (final item in data.threads)
+        if (item.thread.kind != 'owner_shadow') item,
+    ];
+    final ownerThread = ownerShadowThread(data.threads);
+    final counts = conversationCounts(friendThreads);
+    final proposal = proposedThreadProposal(data.proposals);
+    final spawned = spawnedThreadIds(data.proposals);
+    final now = ref.watch(homeNowProvider);
+    final approvalWaiting = data.approvals.any(
+      (item) =>
+          item.approval.status == 'pending' &&
+          item.approval.expiresAt.isAfter(now) &&
+          spawned.contains(item.action.threadId),
+    );
+    final shadowState = shadowRowStateFor(
+      ownerThread: ownerThread,
+      proposals: data.proposals,
+      approvals: data.approvals,
+      now: now,
+    );
+    // Screen 7's Visual Focus is the pinned row, so a screen that opens with
     // something waiting opens on Waiting instead of an empty Active tab. Once
     // the owner picks a tab, their choice holds.
     final tab = _choseTab || counts.waiting == 0
         ? filter.tab
         : ConversationsTab.waiting;
     final visible = filterConversationsBySection(
-      data.threads,
+      friendThreads,
       tab: tab,
       query: filter.query,
     );
-    final hasThreads = data.threads.isNotEmpty;
+    final hasFriendThreads = friendThreads.isNotEmpty;
+    final hasAnyConversation = data.threads.isNotEmpty;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            gutter,
-            spacing.space4,
-            gutter,
-            spacing.space2,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: !hasAnyConversation
+            ? _empty(context, l10n, data)
+            : ListView(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  spacing.space4,
+                  gutter,
+                  spacing.space6,
+                ),
                 children: [
                   if (data.offline) ...[
                     UmbraInlineNotice(
@@ -129,7 +202,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                     ),
                     SizedBox(height: spacing.space3),
                   ],
-                  if (hasThreads) ...[
+                  if (hasFriendThreads) ...[
                     UmbraField(
                       controller: _search,
                       label: l10n.conversationsSearchLabel,
@@ -157,9 +230,9 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                             .setTab(selected);
                       },
                     ),
+                    SizedBox(height: spacing.space4),
                   ],
                   if (data.error) ...[
-                    SizedBox(height: spacing.space3),
                     UmbraErrorState(
                       headline: l10n.conversationsError,
                       body: l10n.onboardingGenericError,
@@ -168,71 +241,97 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                           .read(conversationsControllerProvider.notifier)
                           .retry(),
                     ),
+                    SizedBox(height: spacing.space4),
                   ],
+                  ConversationsShadowRow(
+                    shadowName: data.shadow?.name,
+                    state: shadowState,
+                    ownerThread: ownerThread,
+                    proposal: proposal,
+                    waitingOnApproval: approvalWaiting,
+                    failed: data.shadowError,
+                    opening: _openingShadow,
+                    now: now,
+                    onOpen: () => _openShadow(data),
+                    onRetry: () => ref
+                        .read(conversationsControllerProvider.notifier)
+                        .retryShadow(),
+                  ),
+                  if (_shadowFailed) ...[
+                    SizedBox(height: spacing.space2),
+                    UmbraInlineNotice(
+                      message: l10n.conversationsShadowOpenError,
+                      tone: UmbraNoticeTone.danger,
+                      liveRegion: true,
+                    ),
+                  ],
+                  SizedBox(height: spacing.space5),
+                  Text(
+                    l10n.conversationsWithFriends,
+                    style: context.umbraType.heading2.copyWith(
+                      color: context.umbraColors.textPrimary,
+                    ),
+                  ),
+                  SizedBox(height: spacing.space3),
+                  if (!hasFriendThreads)
+                    _friendsEmpty(context, l10n, data)
+                  else if (visible.isEmpty)
+                    _noMatch(context, l10n, data)
+                  else
+                    for (var index = 0; index < visible.length; index++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: index == visible.length - 1
+                              ? 0
+                              : spacing.space1,
+                        ),
+                        child: ConversationsThreadRow(
+                          item: visible[index],
+                          now: now,
+                          currentUserId:
+                              ref
+                                  .watch(sessionStateProvider)
+                                  .value
+                                  ?.user
+                                  ?.id ??
+                              '',
+                          focused: index == 0,
+                          spawned:
+                              spawned.contains(visible[index].thread.id),
+                          shadowName: data.shadow?.name,
+                          onOpen: () => GoRouter.maybeOf(context)?.push(
+                            '/threads/${visible[index].thread.id}',
+                          ),
+                        ),
+                      ),
                 ],
               ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: !hasThreads
-                  ? _empty(context, l10n)
-                  : visible.isEmpty
-                  ? _noMatch(context, l10n)
-                  : _rows(context, visible, l10n, gutter),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _rows(
-    BuildContext context,
-    List<ThreadListItem> visible,
-    AppLocalizations l10n,
-    double gutter,
-  ) {
-    final spacing = context.umbraSpace;
-    final now = ref.watch(homeNowProvider);
-    final currentUserId = ref.watch(sessionStateProvider).value?.user?.id ?? '';
-    return ListView.separated(
-      padding: EdgeInsets.fromLTRB(
-        gutter,
-        spacing.space2,
-        gutter,
-        spacing.space6,
       ),
-      itemCount: visible.length,
-      separatorBuilder: (context, index) => SizedBox(height: spacing.space1),
-      itemBuilder: (context, index) {
-        final item = visible[index];
-        return ConversationsThreadRow(
-          item: item,
-          now: now,
-          currentUserId: currentUserId,
-          focused: index == 0,
-          onOpen: () =>
-              GoRouter.maybeOf(context)?.push('/threads/${item.thread.id}'),
-        );
-      },
     );
   }
 
-  Widget _empty(BuildContext context, AppLocalizations l10n) {
+  Widget _empty(
+    BuildContext context,
+    AppLocalizations l10n,
+    ConversationsData data,
+  ) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final spacing = context.umbraSpace;
+    final name = data.shadow?.name.trim() ?? '';
+    final shadowName = name.isEmpty ? l10n.threadYourShadow : name;
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(vertical: spacing.space5),
+      padding: EdgeInsets.fromLTRB(
+        homeGutter(context),
+        spacing.space5,
+        homeGutter(context),
+        spacing.space5,
+      ),
       child: UmbraEmptyState(
         icon: Icons.forum_outlined,
         headline: l10n.conversationsEmptyHeadline,
-        body: l10n.conversationsEmptyBody,
-        actionLabel: l10n.conversationsEmptyAction,
-        onAction: () => GoRouter.maybeOf(context)?.go('/friends'),
+        body: l10n.conversationsEmptyBodyShadow(shadowName),
+        actionLabel: l10n.conversationsTalkToShadow(shadowName),
+        onAction: () => _openShadow(data),
         illustration: Semantics(
           image: true,
           label: l10n.conversationsEmptyIllustrationAlt,
@@ -248,15 +347,94 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     );
   }
 
-  Widget _noMatch(BuildContext context, AppLocalizations l10n) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(vertical: context.umbraSpace.space5),
-      child: UmbraEmptyState(
-        icon: Icons.search_off_outlined,
-        headline: l10n.conversationsNoMatchTitle,
-        body: l10n.conversationsNoMatchBody,
-        actionLabel: l10n.conversationsNoMatchAction,
-        onAction: _clearAll,
+  /// The With friends section when the owner has no friend thread yet
+  /// (Screen 7 With friends section Empty).
+  Widget _friendsEmpty(
+    BuildContext context,
+    AppLocalizations l10n,
+    ConversationsData data,
+  ) {
+    final spacing = context.umbraSpace;
+    final name = data.shadow?.name.trim() ?? '';
+    final shadowName = name.isEmpty ? l10n.threadYourShadow : name;
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      padding: EdgeInsets.all(spacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.conversationsFriendsEmpty(shadowName),
+            style: context.umbraType.body.copyWith(
+              color: context.umbraColors.textSecondary,
+            ),
+          ),
+          SizedBox(height: spacing.space2),
+          UmbraButton(
+            label: l10n.conversationsTalkToShadow(shadowName),
+            variant: UmbraButtonVariant.ghost,
+            onPressed: () => _openShadow(data),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A search or filter that matches no friend thread keeps the pinned row and
+  /// offers the shadow conversation beside the clear-filter action (Screen 7
+  /// No match).
+  Widget _noMatch(
+    BuildContext context,
+    AppLocalizations l10n,
+    ConversationsData data,
+  ) {
+    final spacing = context.umbraSpace;
+    final name = data.shadow?.name.trim() ?? '';
+    final shadowName = name.isEmpty ? l10n.threadYourShadow : name;
+    return UmbraSurface(
+      tone: UmbraSurfaceTone.secondary,
+      padding: EdgeInsets.all(spacing.space4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.conversationsNoMatchTitle,
+            style: context.umbraType.heading2.copyWith(
+              color: context.umbraColors.textPrimary,
+            ),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(
+            l10n.conversationsNoMatchBody,
+            style: context.umbraType.body.copyWith(
+              color: context.umbraColors.textSecondary,
+            ),
+          ),
+          SizedBox(height: spacing.space1),
+          Text(
+            l10n.conversationsNoMatchShadow(shadowName),
+            style: context.umbraType.body.copyWith(
+              color: context.umbraColors.textSecondary,
+            ),
+          ),
+          SizedBox(height: spacing.space3),
+          Wrap(
+            spacing: spacing.space2,
+            runSpacing: spacing.space2,
+            children: [
+              UmbraButton(
+                label: l10n.conversationsNoMatchAction,
+                variant: UmbraButtonVariant.secondary,
+                onPressed: _clearAll,
+              ),
+              UmbraButton(
+                label: l10n.conversationsTalkToShadow(shadowName),
+                variant: UmbraButtonVariant.ghost,
+                onPressed: () => _openShadow(data),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

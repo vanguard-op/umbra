@@ -143,6 +143,32 @@ void main() {
     expect(find.text(l10n.homeEmptyHeadline), findsNothing);
   });
 
+  testWidgets('the Thread proposal state names the friend and the shadow', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      providers: overrides(
+        api: FakeHomeApi(
+          shadow: const HomeShadow(id: 'shadow-1', name: 'Sable'),
+          threads: [ownerShadowItem()],
+          proposals: [
+            homeThreadProposal(recipientName: 'Jonas Reed'),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text(l10n.homeShadowThreadProposalLabel), findsOneWidget);
+    expect(find.text('Jonas Reed'), findsOneWidget);
+    expect(
+      find.text(l10n.homeShadowThreadProposal('Jonas Reed')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.homeShadowThreadProposalAction), findsOneWidget);
+    expect(find.text(l10n.homeEmptyHeadline), findsNothing);
+  });
+
   testWidgets('a failed shadow read retries in place', (tester) async {
     final api = FakeHomeApi(shadowError: true);
     await pump(tester, providers: overrides(api: api));

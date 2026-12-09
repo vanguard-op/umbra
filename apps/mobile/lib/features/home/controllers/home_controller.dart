@@ -9,6 +9,7 @@ import '../data/home_api.dart';
 import '../data/home_cache.dart';
 import '../data/home_models.dart';
 import '../data/home_providers.dart';
+import '../data/home_selection.dart';
 
 /// The composed Home read (Screen 6): the approvals waiting on a decision,
 /// the active threads touched in the last seven days, and the day's digest.
@@ -21,6 +22,7 @@ class HomeData {
     required this.approvals,
     required this.threads,
     required this.memories,
+    required this.proposals,
     required this.latestDigest,
     required this.digestPreference,
     required this.shadow,
@@ -43,6 +45,10 @@ class HomeData {
   /// The owner's proposed memories, newest first (`GET /v1/shadow-memories`).
   /// The Your shadow card names the one waiting for confirmation.
   final List<ShadowMemory> memories;
+
+  /// The owner-shadow conversation's thread proposals (C-001 revision 21).
+  /// The Your shadow card names the one waiting for confirmation.
+  final List<HomeThreadProposal> proposals;
 
   /// The owner's own shadow, when the card could name it.
   final HomeShadow? shadow;
@@ -67,6 +73,7 @@ class HomeData {
     List<ApprovalListItem>? approvals,
     List<ThreadListItem>? threads,
     List<ShadowMemory>? memories,
+    List<HomeThreadProposal>? proposals,
     Object? latestDigest = _digestUnset,
     Object? digestPreference = _preferenceUnset,
     Object? shadow = _shadowUnset,
@@ -82,6 +89,7 @@ class HomeData {
       approvals: approvals ?? this.approvals,
       threads: threads ?? this.threads,
       memories: memories ?? this.memories,
+      proposals: proposals ?? this.proposals,
       latestDigest: identical(latestDigest, _digestUnset)
           ? this.latestDigest
           : latestDigest as DigestView?,
@@ -136,10 +144,12 @@ class HomeController extends AsyncNotifier<HomeData> {
       final digest = await cache.readLatestDigest();
       final shadow = await cache.readShadow();
       final memories = await cache.readMemories();
+      final proposals = await cache.readThreadProposals();
       return HomeData(
         approvals: approvals?.items ?? const [],
         threads: threads?.items ?? const [],
         memories: memories?.items ?? const [],
+        proposals: proposals ?? const [],
         latestDigest: digest?.digest,
         digestPreference: digest?.preference,
         shadow: shadow,
@@ -167,18 +177,28 @@ class HomeController extends AsyncNotifier<HomeData> {
     final digest = await digestFuture;
     final shadow = await shadowFuture;
     final memories = await memoriesFuture;
+    // Proposals live on the owner-shadow conversation, so the read waits for
+    // the thread list to name it (C-001 revision 21).
+    final ownerThread = ownerShadowThread(threads.value?.items ?? const []);
+    final proposals = ownerThread == null
+        ? const _Section<List<HomeThreadProposal>>(
+            value: <HomeThreadProposal>[],
+            failed: false,
+          )
+        : await _loadProposals(api, cache, ownerThread.thread.id);
 
     return HomeData(
       approvals: approvals.value?.items ?? const [],
       threads: threads.value?.items ?? const [],
       memories: memories.value?.items ?? const [],
+      proposals: proposals.value ?? const [],
       latestDigest: digest.value?.digest,
       digestPreference: digest.value?.preference,
       shadow: shadow.value,
       approvalsError: approvals.failed,
       threadsError: threads.failed,
       memoriesError: memories.failed,
-      shadowError: shadow.failed || memories.failed,
+      shadowError: shadow.failed || memories.failed || proposals.failed,
       digestError: digest.failed,
       offline: false,
       loadedAt: now,
@@ -205,6 +225,20 @@ class HomeController extends AsyncNotifier<HomeData> {
       return _Section(value: page, failed: false);
     } on ApiException {
       return _Section(value: await cache.readMemories(), failed: true);
+    }
+  }
+
+  Future<_Section<List<HomeThreadProposal>>> _loadProposals(
+    HomeApi api,
+    HomeCache cache,
+    String threadId,
+  ) async {
+    try {
+      final proposals = await api.listThreadProposals(threadId);
+      await cache.writeThreadProposals(proposals);
+      return _Section(value: proposals, failed: false);
+    } on ApiException {
+      return _Section(value: await cache.readThreadProposals(), failed: true);
     }
   }
 
@@ -380,6 +414,7 @@ class HomeController extends AsyncNotifier<HomeData> {
     if (ref.read(isOnlineProvider) == false) {
       final shadow = await cache.readShadow();
       final memories = await cache.readMemories();
+      final proposals = await cache.readThreadProposals();
       if (!ref.mounted) {
         return;
       }
@@ -387,6 +422,7 @@ class HomeController extends AsyncNotifier<HomeData> {
         current.copyWith(
           shadow: shadow,
           memories: memories?.items ?? current.memories,
+          proposals: proposals ?? current.proposals,
           shadowError: false,
           memoriesError: false,
           offline: true,
@@ -397,6 +433,13 @@ class HomeController extends AsyncNotifier<HomeData> {
     final api = ref.read(homeApiProvider);
     final shadow = await _loadShadow(api, cache);
     final memories = await _loadMemories(api, cache);
+    final ownerThread = ownerShadowThread(current.threads);
+    final proposals = ownerThread == null
+        ? _Section<List<HomeThreadProposal>>(
+            value: current.proposals,
+            failed: false,
+          )
+        : await _loadProposals(api, cache, ownerThread.thread.id);
     if (!ref.mounted) {
       return;
     }
@@ -404,7 +447,8 @@ class HomeController extends AsyncNotifier<HomeData> {
       current.copyWith(
         shadow: shadow.value,
         memories: memories.value?.items ?? current.memories,
-        shadowError: shadow.failed || memories.failed,
+        proposals: proposals.value ?? current.proposals,
+        shadowError: shadow.failed || memories.failed || proposals.failed,
         memoriesError: memories.failed,
         offline: false,
       ),

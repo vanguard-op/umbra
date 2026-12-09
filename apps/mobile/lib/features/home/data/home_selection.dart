@@ -92,6 +92,55 @@ ShadowMemory? shadowProposal(
   return proposed.first;
 }
 
+/// The newest thread proposal still waiting for the owner (Screen 6 Your
+/// shadow card Thread proposal, Screen 7 Shadow row Proposal).
+HomeThreadProposal? proposedThreadProposal(
+  Iterable<HomeThreadProposal> proposals,
+) {
+  final waiting = [
+    for (final proposal in proposals)
+      if (proposal.waitsForOwner) proposal,
+  ];
+  if (waiting.isEmpty) {
+    return null;
+  }
+  waiting.sort((first, second) => second.createdAt.compareTo(first.createdAt));
+  return waiting.first;
+}
+
+/// Friend threads a confirmed proposal opened (Screen 7 Thread row Spawned).
+Set<String> spawnedThreadIds(Iterable<HomeThreadProposal> proposals) => {
+  for (final proposal in proposals)
+    if (proposal.status == 'confirmed' && proposal.threadId != null)
+      proposal.threadId!,
+};
+
+/// What the pinned shadow row says waits on the owner (Screen 7 Shadow row
+/// states).
+enum ShadowRowState { quiet, waiting, proposal }
+
+ShadowRowState shadowRowStateFor({
+  required ThreadListItem? ownerThread,
+  required Iterable<HomeThreadProposal> proposals,
+  required Iterable<ApprovalListItem> approvals,
+  required DateTime now,
+}) {
+  if (proposedThreadProposal(proposals) != null) {
+    return ShadowRowState.proposal;
+  }
+  final spawned = spawnedThreadIds(proposals);
+  final approvalWaiting = approvals.any(
+    (item) =>
+        item.approval.status == 'pending' &&
+        item.approval.expiresAt.isAfter(now) &&
+        spawned.contains(item.action.threadId),
+  );
+  if (approvalWaiting || (ownerThread?.waitingForOwner ?? false)) {
+    return ShadowRowState.waiting;
+  }
+  return ShadowRowState.quiet;
+}
+
 /// The conversation list order: a thread waiting on the owner first, then the
 /// most recently touched (Screen 7 Visual Focus).
 List<ThreadListItem> conversationThreads(Iterable<ThreadListItem> items) {

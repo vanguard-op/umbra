@@ -119,7 +119,10 @@ void main() {
     await pump(tester, providers: overrides());
 
     expect(find.text(l10n.conversationsEmptyHeadline), findsOneWidget);
-    expect(find.text(l10n.conversationsEmptyAction), findsOneWidget);
+    expect(
+      find.text(l10n.conversationsTalkToShadow('Sable')),
+      findsOneWidget,
+    );
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(
       find.bySemanticsLabel(l10n.conversationsEmptyIllustrationAlt),

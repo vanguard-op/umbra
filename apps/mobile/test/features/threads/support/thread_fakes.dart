@@ -59,9 +59,11 @@ ThreadDetailEntity threadDetail({
   String status = 'active',
   String friendName = 'Ravi Menon',
   String friendId = 'user-2',
+  List<ThreadProposalCardEntity> proposals = const [],
 }) {
   final ownerShadow = kind == 'owner_shadow';
   return ThreadDetailEntity(
+    proposals: proposals,
     thread: thread ?? threadEntity(kind: kind, status: status),
     participants: [
       ThreadParticipantEntity(
@@ -140,6 +142,47 @@ ThreadMessageItem threadItem({
   ThreadMessageEntity? message,
   ThreadMessageHold? hold,
 }) => ThreadMessageItem(message: message ?? threadMessage(), hold: hold);
+
+ThreadProposalEntity threadProposal({
+  String id = 'proposal-1',
+  String status = 'proposed',
+  String draftBody = 'Jonas, are you free for dinner this week?',
+  String? threadId,
+  String recipientUserId = 'user-2',
+}) => ThreadProposalEntity(
+  id: id,
+  ownerUserId: 'user-1',
+  friendshipId: 'friendship-1',
+  recipientUserId: recipientUserId,
+  draftBody: draftBody,
+  status: status,
+  threadId: threadId,
+  createdAt: threadTestCreatedAt,
+  decidedAt: status == 'proposed' ? null : threadTestNow,
+);
+
+ThreadProposalCardEntity threadProposalCard({
+  String id = 'proposal-1',
+  String status = 'proposed',
+  String recipientName = 'Jonas Reed',
+  String draftBody = 'Jonas, are you free for dinner this week?',
+  String shadowConsent = 'persistent',
+  bool policyBlocked = false,
+  String? policyReason,
+  ThreadEntity? thread,
+}) => ThreadProposalCardEntity(
+  proposal: threadProposal(
+    id: id,
+    status: status,
+    draftBody: draftBody,
+    threadId: thread?.id,
+  ),
+  recipient: ThreadUserSummary(id: 'user-2', displayName: recipientName),
+  shadowConsent: shadowConsent,
+  policyBlocked: policyBlocked,
+  policyReason: policyReason,
+  thread: thread,
+);
 
 ThreadApprovalListItem threadApproval({
   String id = 'approval-1',
@@ -260,6 +303,9 @@ class FakeThreadApi implements ThreadApi {
     this.reportsError,
     this.voiceOverride,
     this.voiceError,
+    this.sendProposalError,
+    this.cancelProposalError,
+    this.updateProposalError,
     this.autoReply = false,
   }) : detail = detail ?? threadDetail(),
        messages = messages ?? [threadItem()],
@@ -286,7 +332,14 @@ class FakeThreadApi implements ThreadApi {
   ApiFailure? reportsError;
   VoiceSettings? voiceOverride;
   ApiFailure? voiceError;
+  ApiFailure? sendProposalError;
+  ApiFailure? cancelProposalError;
+  ApiFailure? updateProposalError;
   int voiceReadCalls = 0;
+  int sendProposalCalls = 0;
+  int cancelProposalCalls = 0;
+  int updateProposalCalls = 0;
+  String? lastProposalDraft;
 
   /// When true, a sent message is followed by a shadow reply in the history
   /// the next read returns, as the runtime turn would leave it.
@@ -417,6 +470,95 @@ class FakeThreadApi implements ThreadApi {
       throw ApiException(takeoverError!);
     }
     return detail.copyWith(thread: detail.thread.copyWith(status: 'closed'));
+  }
+
+  @override
+  Future<ThreadProposalEntity> updateThreadProposal(
+    String proposalId, {
+    required String draftBody,
+  }) async {
+    updateProposalCalls++;
+    lastProposalDraft = draftBody;
+    if (updateProposalError != null) {
+      throw ApiException(updateProposalError!);
+    }
+    final cards = detail.proposals;
+    final card = cards.firstWhere((item) => item.proposal.id == proposalId);
+    final updated = card.proposal.copyWith(draftBody: draftBody);
+    detail = detail.copyWith(
+      proposals: [
+        for (final item in cards)
+          if (item.proposal.id == proposalId)
+            item.copyWith(proposal: updated)
+          else
+            item,
+      ],
+    );
+    return updated;
+  }
+
+  @override
+  Future<ThreadProposalSendResult> sendThreadProposal(
+    String proposalId,
+  ) async {
+    sendProposalCalls++;
+    if (sendProposalError != null) {
+      throw ApiException(sendProposalError!);
+    }
+    final cards = detail.proposals;
+    final card = cards.firstWhere((item) => item.proposal.id == proposalId);
+    final spawned = threadEntity(id: 'thread-spawned');
+    final updated = card.proposal.copyWith(
+      status: 'confirmed',
+      threadId: spawned.id,
+      decidedAt: threadTestNow,
+    );
+    detail = detail.copyWith(
+      proposals: [
+        for (final item in cards)
+          if (item.proposal.id == proposalId)
+            item.copyWith(proposal: updated, thread: spawned)
+          else
+            item,
+      ],
+    );
+    return ThreadProposalSendResult(
+      proposal: updated,
+      thread: spawned,
+      message: threadMessage(
+        id: 'message-spawned',
+        body: card.proposal.draftBody,
+        senderType: 'shadow',
+        senderShadowId: 'shadow-1',
+        disclosureLabel: "Dana's shadow",
+      ),
+    );
+  }
+
+  @override
+  Future<ThreadProposalEntity> cancelThreadProposal(
+    String proposalId,
+  ) async {
+    cancelProposalCalls++;
+    if (cancelProposalError != null) {
+      throw ApiException(cancelProposalError!);
+    }
+    final cards = detail.proposals;
+    final card = cards.firstWhere((item) => item.proposal.id == proposalId);
+    final updated = card.proposal.copyWith(
+      status: 'cancelled',
+      decidedAt: threadTestNow,
+    );
+    detail = detail.copyWith(
+      proposals: [
+        for (final item in cards)
+          if (item.proposal.id == proposalId)
+            item.copyWith(proposal: updated)
+          else
+            item,
+      ],
+    );
+    return updated;
   }
 
   @override

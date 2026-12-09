@@ -7509,6 +7509,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{tone} voice, set for this friend'**
   String threadVoiceOverride(String tone);
+
+  /// Action that opens the owner-shadow conversation at the intent composer (Screen 7 empty, + action).
+  ///
+  /// In en, this message translates to:
+  /// **'Talk to {name}'**
+  String conversationsTalkToShadow(String name);
+
+  /// Heading above the friend threads in Conversations (Screen 7).
+  ///
+  /// In en, this message translates to:
+  /// **'With friends'**
+  String get conversationsWithFriends;
+
+  /// With friends section empty state (Screen 7).
+  ///
+  /// In en, this message translates to:
+  /// **'No friend threads yet. {name} can arrange one.'**
+  String conversationsFriendsEmpty(String name);
+
+  /// Conversations empty state body naming the owner shadow (Screen 7 Empty).
+  ///
+  /// In en, this message translates to:
+  /// **'Tell {name} what you want to arrange, and the conversation opens with your intent ready.'**
+  String conversationsEmptyBodyShadow(String name);
+
+  /// Pinned shadow row state label when a thread proposal waits (Screen 7 Shadow row Proposal).
+  ///
+  /// In en, this message translates to:
+  /// **'A thread proposal is waiting.'**
+  String get conversationsShadowProposalLabel;
+
+  /// Pinned shadow row detail naming the proposed friend (Screen 7 Shadow row Proposal).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is proposed as a new friend thread.'**
+  String conversationsShadowProposal(String name);
+
+  /// Pinned shadow row state label when a reply waits (Screen 7 Shadow row Waiting).
+  ///
+  /// In en, this message translates to:
+  /// **'A shadow reply is waiting.'**
+  String get conversationsShadowWaitingReply;
+
+  /// Pinned shadow row state label when a spawned thread carries an approval (Screen 7 Shadow row Waiting).
+  ///
+  /// In en, this message translates to:
+  /// **'An approval is waiting.'**
+  String get conversationsShadowWaitingApproval;
+
+  /// Pinned shadow row state label when nothing waits (Screen 7 Shadow row Quiet).
+  ///
+  /// In en, this message translates to:
+  /// **'All quiet.'**
+  String get conversationsShadowQuiet;
+
+  /// Semantics action for the pinned shadow row (Screen 7).
+  ///
+  /// In en, this message translates to:
+  /// **'Open conversation'**
+  String get conversationsShadowOpen;
+
+  /// Inline retry on the pinned shadow row when its read fails (Screen 7 Shadow row Error).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow could not load. Try again.'**
+  String get conversationsShadowLoadError;
+
+  /// Inline error when starting the owner-shadow conversation fails (Screen 7 App bar +).
+  ///
+  /// In en, this message translates to:
+  /// **'The conversation could not open. Try again.'**
+  String get conversationsShadowOpenError;
+
+  /// Marker on a friend thread a thread proposal opened (Screen 7 Thread row Spawned).
+  ///
+  /// In en, this message translates to:
+  /// **'Opened by {name}'**
+  String conversationsSpawnedThread(String name);
+
+  /// Line under No match that offers the shadow conversation (Screen 7 No match).
+  ///
+  /// In en, this message translates to:
+  /// **'Or ask {name} to arrange a plan.'**
+  String conversationsNoMatchShadow(String name);
+
+  /// Your shadow card state when a thread proposal waits (Screen 6 Your shadow card Thread proposal).
+  ///
+  /// In en, this message translates to:
+  /// **'A thread with {name} is waiting for your confirmation.'**
+  String homeShadowThreadProposal(String name);
+
+  /// Label above the friend a waiting thread proposal names (Screen 6).
+  ///
+  /// In en, this message translates to:
+  /// **'Thread proposal'**
+  String get homeShadowThreadProposalLabel;
+
+  /// Your shadow card action for a waiting thread proposal (Screen 6).
+  ///
+  /// In en, this message translates to:
+  /// **'Review proposal'**
+  String get homeShadowThreadProposalAction;
+
+  /// Intent composer label in the owner-shadow conversation (Screen 8 Intent composer).
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to arrange?'**
+  String get threadIntentComposerLabel;
+
+  /// Intent composer hint in the owner-shadow conversation (Screen 8 Intent composer).
+  ///
+  /// In en, this message translates to:
+  /// **'Tell your shadow what you want, and it will decide what to do next.'**
+  String get threadIntentComposerHint;
+
+  /// Intent composer send action in the owner-shadow conversation (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Send intent'**
+  String get threadIntentComposerSend;
+
+  /// Owner-shadow composer read-only notice (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'This conversation is read-only.'**
+  String get threadIntentComposerReadOnly;
+
+  /// Thread proposal card title (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Thread proposal'**
+  String get threadProposalTitle;
+
+  /// The friend a thread proposal names (Screen 8 Thread proposal card).
+  ///
+  /// In en, this message translates to:
+  /// **'With {name}'**
+  String threadProposalWith(String name);
+
+  /// Label above the draft opening message (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Draft opening message'**
+  String get threadProposalDraftLabel;
+
+  /// Consent-none notice on the thread proposal card (Screen 8 Consent none).
+  ///
+  /// In en, this message translates to:
+  /// **'Contact is not permitted because this friend has not allowed shadow contact. Send is off until they do.'**
+  String get threadProposalConsentNone;
+
+  /// Policy-blocked notice on the thread proposal card (Screen 8 Policy blocked).
+  ///
+  /// In en, this message translates to:
+  /// **'A policy rule blocks contact with this friend: {reason}'**
+  String threadProposalPolicyBlocked(String reason);
+
+  /// Fallback reason when the server sends a blocked proposal without text (Screen 8 Policy blocked).
+  ///
+  /// In en, this message translates to:
+  /// **'contact is not allowed'**
+  String get threadProposalPolicyBlockedFallback;
+
+  /// Send proposal action (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get threadProposalSend;
+
+  /// Edit proposal action (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get threadProposalEdit;
+
+  /// Cancel proposal action (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get threadProposalCancel;
+
+  /// Inline error when sending a proposal fails (Screen 8 Thread proposal card Error).
+  ///
+  /// In en, this message translates to:
+  /// **'The thread could not open. The proposal is still here.'**
+  String get threadProposalSendError;
+
+  /// Inline error when cancelling a proposal fails (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'The proposal could not be cancelled. Try again.'**
+  String get threadProposalCancelError;
+
+  /// Proposal draft editor sheet title (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the opening message'**
+  String get threadProposalEditorTitle;
+
+  /// Proposal draft editor supporting line (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'This is the first message the thread sends.'**
+  String get threadProposalEditorNote;
+
+  /// Proposal draft editor field hint (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Write the message your shadow should open with.'**
+  String get threadProposalEditorHint;
+
+  /// Proposal draft editor character count (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'{count} / 4,000 characters'**
+  String threadProposalEditorCount(int count);
+
+  /// Proposal draft editor error above the limit (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the message under 4,000 characters.'**
+  String get threadProposalEditorLong;
+
+  /// Proposal draft editor save error (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'The edit could not be saved. The sheet stays open.'**
+  String get threadProposalEditorError;
+
+  /// Save the edited draft (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get threadProposalEditorSave;
+
+  /// Cancel the draft editor (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get threadProposalEditorCancel;
+
+  /// Spawned thread card title (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Thread opened by your shadow'**
+  String get threadSpawnedTitle;
+
+  /// Spawned thread status when active (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get threadSpawnedActive;
+
+  /// Spawned thread status when paused (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get threadSpawnedPaused;
+
+  /// Spawned thread status when closed (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get threadSpawnedClosed;
+
+  /// Spawned thread card relative time (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Latest reply {when}'**
+  String threadSpawnedLastReply(String when);
+
+  /// Spawned thread card action (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Open thread'**
+  String get threadSpawnedOpen;
+
+  /// Approval card surfaced from a spawned thread (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Approval needed'**
+  String get threadSpawnedApprovalTitle;
+
+  /// Approval card action that opens the spawned thread with the decision in view (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Review approval'**
+  String get threadSpawnedApprovalReview;
+
+  /// Quiet notice after cancelling a thread proposal (Screen 8, Flow 12 path C).
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was sent.'**
+  String get threadProposalNothingSent;
 }
 
 class _AppLocalizationsDelegate

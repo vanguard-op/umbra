@@ -36,6 +36,10 @@ abstract class HomeCache {
   Future<ShadowMemoryPage?> readMemories();
 
   Future<void> writeMemories(ShadowMemoryPage page);
+
+  Future<List<HomeThreadProposal>?> readThreadProposals();
+
+  Future<void> writeThreadProposals(List<HomeThreadProposal> proposals);
 }
 
 class PreferencesHomeCache implements HomeCache {
@@ -47,6 +51,7 @@ class PreferencesHomeCache implements HomeCache {
   static const _digestScreenKey = 'home.digest.screen.v1';
   static const _shadowKey = 'home.shadow.v1';
   static const _memoriesKey = 'home.memories.v1';
+  static const _proposalsKey = 'home.thread_proposals.v1';
 
   final JsonCacheStore _store;
 
@@ -101,6 +106,28 @@ class PreferencesHomeCache implements HomeCache {
   @override
   Future<void> writeMemories(ShadowMemoryPage page) =>
       _store.write(_memoriesKey, page.toJson());
+
+  @override
+  Future<List<HomeThreadProposal>?> readThreadProposals() async {
+    final cached = await _store.read(_proposalsKey);
+    if (cached == null || cached.value is! List) {
+      return null;
+    }
+    try {
+      return [
+        for (final item in cached.value as List)
+          HomeThreadProposal.fromJson(asObjectMap(item)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeThreadProposals(List<HomeThreadProposal> proposals) =>
+      _store.write(_proposalsKey, [
+        for (final proposal in proposals) proposal.toJson(),
+      ]);
 
   T? _decode<T>(
     CachedValue? cached,

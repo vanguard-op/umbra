@@ -22,6 +22,7 @@ class HomeShadowCard extends ConsumerStatefulWidget {
     required this.shadowName,
     required this.thread,
     required this.proposal,
+    required this.threadProposal,
     required this.failed,
     required this.onOpen,
     required this.onRetry,
@@ -30,6 +31,10 @@ class HomeShadowCard extends ConsumerStatefulWidget {
   final String? shadowName;
   final ThreadListItem? thread;
   final ShadowMemory? proposal;
+
+  /// The thread proposal waiting in the owner-shadow conversation, when one
+  /// does (Screen 6 Your shadow card Thread proposal, FEAT-004).
+  final HomeThreadProposal? threadProposal;
   final bool failed;
 
   /// Opens the owner-shadow conversation at the given thread.
@@ -83,6 +88,7 @@ class _HomeShadowCardState extends ConsumerState<HomeShadowCard> {
     final name = widget.shadowName?.trim() ?? '';
     final displayName = name.isEmpty ? l10n.threadYourShadow : name;
     final proposal = widget.proposal;
+    final threadProposal = widget.threadProposal;
     final thread = widget.thread;
 
     // A failed read with a cached name keeps the card usable and explains the
@@ -113,11 +119,15 @@ class _HomeShadowCardState extends ConsumerState<HomeShadowCard> {
 
     final stateText = proposal != null
         ? l10n.homeShadowProposal
+        : threadProposal != null
+        ? l10n.homeShadowThreadProposal(threadProposal.recipientName)
         : thread != null
         ? l10n.homeShadowDefault(displayName)
         : l10n.homeShadowStart(displayName);
     final actionLabel = proposal != null
         ? l10n.homeShadowProposalAction
+        : threadProposal != null
+        ? l10n.homeShadowThreadProposalAction
         : thread != null
         ? l10n.homeShadowOpenAction
         : l10n.homeShadowStartAction;
@@ -127,6 +137,7 @@ class _HomeShadowCardState extends ConsumerState<HomeShadowCard> {
       stateText,
       if (proposal != null)
         '${memoryKindLabel(l10n, proposal.kind)}. ${proposal.content}',
+      if (threadProposal != null) threadProposal.recipientName,
       actionLabel,
     ].join('. ');
 
@@ -215,6 +226,21 @@ class _HomeShadowCardState extends ConsumerState<HomeShadowCard> {
                 Text(
                   stateText,
                   style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+              ] else if (threadProposal != null) ...[
+                Text(
+                  l10n.homeShadowThreadProposalLabel,
+                  style: type.label.copyWith(color: colors.clay700),
+                ),
+                SizedBox(height: spacing.space1),
+                Text(
+                  threadProposal.recipientName,
+                  style: type.bodyLg.copyWith(color: colors.textPrimary),
+                ),
+                SizedBox(height: spacing.space2),
+                Text(
+                  stateText,
+                  style: type.body.copyWith(color: colors.textSecondary),
                 ),
               ] else
                 Text(

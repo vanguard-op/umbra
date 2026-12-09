@@ -39,7 +39,9 @@ class FakeHomeApi implements HomeApi {
     this.approvals = const [],
     this.actions = const [],
     this.memories = const [],
+    this.proposals = const [],
     this.shadow,
+    this.proposalsError = false,
     this.threadsError = false,
     this.approvalsError = false,
     this.actionsError = false,
@@ -63,7 +65,9 @@ class FakeHomeApi implements HomeApi {
   /// the digest contract exposes its own counts.
   List<ActionEntity> actions;
   List<ShadowMemory> memories;
+  List<HomeThreadProposal> proposals;
   HomeShadow? shadow;
+  bool proposalsError;
   bool threadsError;
   bool approvalsError;
   bool actionsError;
@@ -85,6 +89,7 @@ class FakeHomeApi implements HomeApi {
   int digestRetryCalls = 0;
   int memoryCalls = 0;
   int shadowCalls = 0;
+  int proposalCalls = 0;
   int createThreadCalls = 0;
 
   @override
@@ -198,6 +203,15 @@ class FakeHomeApi implements HomeApi {
   }
 
   @override
+  Future<List<HomeThreadProposal>> listThreadProposals(String threadId) async {
+    proposalCalls++;
+    if (proposalsError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return proposals;
+  }
+
+  @override
   Future<ThreadEntity> createOwnerShadowThread() async {
     createThreadCalls++;
     if (createThreadError != null) {
@@ -232,6 +246,7 @@ class FakeHomeCache implements HomeCache {
     this.digestScreen,
     this.shadow,
     this.memories,
+    this.proposals,
   });
 
   ThreadPage? threads;
@@ -240,12 +255,14 @@ class FakeHomeCache implements HomeCache {
   DigestScreenSnapshot? digestScreen;
   HomeShadow? shadow;
   ShadowMemoryPage? memories;
+  List<HomeThreadProposal>? proposals;
   int threadWrites = 0;
   int approvalWrites = 0;
   int latestDigestWrites = 0;
   int digestScreenWrites = 0;
   int shadowWrites = 0;
   int memoryWrites = 0;
+  int proposalWrites = 0;
 
   @override
   Future<ThreadPage?> readThreads() async => threads;
@@ -299,6 +316,15 @@ class FakeHomeCache implements HomeCache {
   Future<void> writeMemories(ShadowMemoryPage page) async {
     memories = page;
     memoryWrites++;
+  }
+
+  @override
+  Future<List<HomeThreadProposal>?> readThreadProposals() async => proposals;
+
+  @override
+  Future<void> writeThreadProposals(List<HomeThreadProposal> value) async {
+    proposals = value;
+    proposalWrites++;
   }
 }
 
@@ -432,6 +458,33 @@ ApprovalListItem approvalItem(
       costCents: costCents,
       createdAt: created,
     ),
+  );
+}
+
+/// One thread proposal card for the Aster hub tests (C-001 revision 21).
+HomeThreadProposal homeThreadProposal({
+  String id = 'proposal-1',
+  String status = 'proposed',
+  String recipientName = 'Jonas Reed',
+  String recipientUserId = 'user-2',
+  String draftBody = 'Jonas, are you free for dinner this week?',
+  String shadowConsent = 'persistent',
+  bool policyBlocked = false,
+  String? policyReason,
+  String? threadId,
+  DateTime? createdAt,
+}) {
+  return HomeThreadProposal(
+    id: id,
+    status: status,
+    recipientUserId: recipientUserId,
+    recipientName: recipientName,
+    draftBody: draftBody,
+    shadowConsent: shadowConsent,
+    policyBlocked: policyBlocked,
+    policyReason: policyReason,
+    threadId: threadId,
+    createdAt: createdAt ?? DateTime.utc(2026, 12, 5, 10),
   );
 }
 

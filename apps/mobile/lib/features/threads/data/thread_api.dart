@@ -75,6 +75,41 @@ class ThreadApi {
     return ThreadDetailEntity.fromJson(decoded);
   }
 
+  /// Edits a thread proposal's draft while the owner still has to decide
+  /// (`PATCH /v1/thread-proposals/{threadProposalId}`; C-001 revision 21).
+  Future<ThreadProposalEntity> updateThreadProposal(
+    String proposalId, {
+    required String draftBody,
+  }) async {
+    final decoded = await _client.patchJson(
+      _proposalPath(proposalId),
+      body: {'draftBody': draftBody},
+    );
+    return ThreadProposalEntity.fromJson(decoded);
+  }
+
+  /// Opens the proposed friend thread with the draft as its first message
+  /// (`POST /v1/thread-proposals/{threadProposalId}/send`; Screen 8 Send
+  /// proposal, Flow 12). A refused send opens nothing.
+  Future<ThreadProposalSendResult> sendThreadProposal(
+    String proposalId,
+  ) async {
+    final decoded = await _client.postJson('${_proposalPath(proposalId)}/send');
+    return ThreadProposalSendResult.fromJson(decoded);
+  }
+
+  /// Cancels a waiting proposal without opening a thread
+  /// (`POST /v1/thread-proposals/{threadProposalId}/cancel`; Screen 8 Cancel
+  /// proposal).
+  Future<ThreadProposalEntity> cancelThreadProposal(
+    String proposalId,
+  ) async {
+    final decoded = await _client.postJson(
+      '${_proposalPath(proposalId)}/cancel',
+    );
+    return ThreadProposalEntity.fromJson(decoded);
+  }
+
   /// Lists the owner's approvals so the sheet can show the one attached to
   /// this thread (`GET /v1/approvals`).
   Future<ThreadApprovalPage> listApprovals({
@@ -214,4 +249,7 @@ class ThreadApi {
 
   String _threadPath(String threadId) =>
       '/v1/threads/${Uri.encodeComponent(threadId)}';
+
+  String _proposalPath(String proposalId) =>
+      '/v1/thread-proposals/${Uri.encodeComponent(proposalId)}';
 }

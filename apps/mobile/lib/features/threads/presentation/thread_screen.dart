@@ -30,6 +30,8 @@ import 'widgets/thread_notices.dart';
 import 'widgets/thread_report_dialog.dart';
 import 'widgets/thread_report_notice.dart';
 import 'widgets/thread_voice_indicator.dart';
+import 'widgets/spawned_thread_card.dart';
+import 'widgets/thread_proposal_card.dart';
 
 /// Screen 8: the exchange between two shadows.
 ///
@@ -41,12 +43,17 @@ class ThreadScreen extends ConsumerStatefulWidget {
     super.key,
     required this.threadId,
     this.openApproval = false,
+    this.focusIntent = false,
   });
 
   final String threadId;
 
   /// Set by Home's decision card so the waiting approval opens on arrival.
   final bool openApproval;
+
+  /// Set by Home's Your shadow card, the Conversations shadow row, and the +
+  /// action so the intent composer takes focus on arrival (Flow 12).
+  final bool focusIntent;
 
   @override
   ConsumerState<ThreadScreen> createState() => _ThreadScreenState();
@@ -187,6 +194,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     // latest message, inside the scrolling timeline; the composer keeps its
     // own pinned bar below it.
     final footer = <Widget>[
+      if (data.isOwnerShadow) ..._orchestration(context, data, l10n, now),
       if (data.isOwnerShadow) ..._memory(data, l10n),
       ..._notices(context, data, currentUserId, l10n, now),
       if (selfHarm != null)
@@ -254,9 +262,76 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ),
           ),
         ),
-        ThreadComposer(state: composer, offline: data.offline, onSend: _send),
+        ThreadComposer(
+          state: composer,
+          offline: data.offline,
+          intent: data.isOwnerShadow,
+          autofocus: widget.focusIntent,
+          onSend: _send,
+        ),
       ],
     );
+  }
+
+  /// The orchestration controls an owner-shadow conversation places after the
+  /// latest message: thread proposals, spawned thread cards, and approvals
+  /// surfaced from the spawned threads (Screen 8; FEAT-004, Flow 12).
+  List<Widget> _orchestration(
+    BuildContext context,
+    ThreadData data,
+    AppLocalizations l10n,
+    DateTime now,
+  ) {
+    return [
+      for (final card in data.proposedThreadProposals)
+        ThreadProposalCard(
+          threadId: widget.threadId,
+          card: card,
+          onCancelled: () => setState(
+            () => _notice = _ActionNotice(
+              message: l10n.threadProposalNothingSent,
+              tone: UmbraNoticeTone.neutral,
+            ),
+          ),
+        ),
+      for (final card in data.spawnedThreadProposals)
+        ThreadSpawnedCard(
+          card: card,
+          now: now,
+          onOpen: () => _openThread(card.thread?.id ?? ''),
+        ),
+      for (final item in data.spawnedApprovals)
+        ThreadSpawnedApprovalCard(
+          item: item,
+          now: now,
+          onOpen: () => _openThread(
+            item.action.threadId,
+            openApproval: true,
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _openThread(
+    String threadId, {
+    bool openApproval = false,
+  }) async {
+    if (threadId.isEmpty) {
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router == null) {
+      return;
+    }
+    final query = openApproval ? '?approval=1' : '';
+    await router.push('/threads/$threadId$query');
+    if (!mounted) {
+      return;
+    }
+    // The spawned thread may have carried a reply or an approval decision, so
+    // the owner's conversation re-reads its cards on return (Screen 8 Spawned
+    // thread card, Approval card).
+    ref.invalidate(threadControllerProvider(widget.threadId));
   }
 
   /// The memory states an owner-shadow conversation can follow the reply with

@@ -24,6 +24,8 @@ class ConversationsThreadRow extends StatelessWidget {
     required this.onOpen,
     this.focused = false,
     this.showDivider = false,
+    this.spawned = false,
+    this.shadowName,
   });
 
   final ThreadListItem item;
@@ -32,6 +34,13 @@ class ConversationsThreadRow extends StatelessWidget {
   final VoidCallback onOpen;
   final bool focused;
   final bool showDivider;
+
+  /// The thread was opened from a thread proposal (Screen 7 Thread row
+  /// Spawned, FEAT-004).
+  final bool spawned;
+
+  /// The owner's shadow, named by the spawned marker when it is known.
+  final String? shadowName;
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +71,18 @@ class ConversationsThreadRow extends StatelessWidget {
 
     // The row reads the same order it shows: who, why it waits, what waits,
     // and then the latest exchange (Screen 7 Waiting and Long text).
+    final spawnedLabel = spawned
+        ? l10n.conversationsSpawnedThread(
+            (shadowName?.trim().isEmpty ?? true)
+                ? l10n.threadYourShadow
+                : shadowName!.trim(),
+          )
+        : null;
+
     final semanticsLabel = [
       name,
       nextAction,
+      ?spawnedLabel,
       if (decision != null) ...[
         decision.actionDescription,
         actionCategoryLabel(l10n, decision.actionCategory),
@@ -229,6 +247,14 @@ class ConversationsThreadRow extends StatelessWidget {
                               : colors.textSecondary,
                         ),
                       ),
+                      if (spawnedLabel != null) ...[
+                        SizedBox(height: spacing.space2),
+                        FlexibleBadge(
+                          label: spawnedLabel,
+                          tone: UmbraBadgeTone.info,
+                          icon: Icons.auto_awesome_outlined,
+                        ),
+                      ],
                       if (!waiting && closed) ...[
                         SizedBox(height: spacing.space2),
                         FlexibleBadge(

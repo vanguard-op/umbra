@@ -49,6 +49,20 @@ class PreferencesThreadCache implements ThreadCache {
       final report = value['report'] == null
           ? null
           : ThreadReportEntity.fromJson(asObjectMap(value['report']));
+      final rawProposals = value['proposals'];
+      final proposals = rawProposals == null
+          ? const <ThreadProposalCardEntity>[]
+          : [
+              for (final item in asObjectList(rawProposals))
+                ThreadProposalCardEntity.fromJson(asObjectMap(item)),
+            ];
+      final rawApprovals = value['spawnedApprovals'];
+      final spawnedApprovals = rawApprovals == null
+          ? const <ThreadApprovalListItem>[]
+          : [
+              for (final item in asObjectList(rawApprovals))
+                ThreadApprovalListItem.fromJson(asObjectMap(item)),
+            ];
       return ThreadSnapshot(
         detail: detail,
         messages: messages,
@@ -57,6 +71,8 @@ class PreferencesThreadCache implements ThreadCache {
         voiceOverride: voiceOverride,
         block: block,
         report: report,
+        proposals: proposals,
+        spawnedApprovals: spawnedApprovals,
       );
     } catch (_) {
       // A snapshot that no longer matches the contract is not worth replaying.

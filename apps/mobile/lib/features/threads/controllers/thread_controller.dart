@@ -14,6 +14,8 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/storage/outbox_store.dart';
 import '../../../core/telemetry/telemetry_event.dart';
 import '../../../core/telemetry/telemetry_providers.dart';
+import '../../home/controllers/conversations_controller.dart';
+import '../../home/controllers/home_controller.dart';
 import '../../memory/controllers/memory_controller.dart';
 import '../../memory/data/memory_models.dart';
 import '../../memory/data/memory_providers.dart';
@@ -57,6 +59,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
 
   final Set<String> _seenShadowMessageIds = {};
   final Set<String> _seenHoldIds = {};
+  final Set<String> _seenProposalIds = {};
   bool _shadowScanDone = false;
   bool _disclosureSent = false;
   bool _crisisSent = false;
@@ -146,6 +149,8 @@ class ThreadController extends AsyncNotifier<ThreadData> {
           block: snapshot.block,
           friendship: snapshot.friendship,
         ),
+        proposals: snapshot.proposals,
+        spawnedApprovals: snapshot.spawnedApprovals,
       );
       _emitFirstView(data);
       return data;
@@ -186,9 +191,18 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     // (Screen 8 Shadow profile Error, FEAT-009).
     final contactStateFailed = friendships.failed || blocksRead.failed;
 
-    final approval = approvalPage == null
+    final approval = approvalPage == null || detail.thread.kind == 'owner_shadow'
         ? null
         : approvalForThread(approvalPage.items, threadId);
+    // The owner-shadow conversation surfaces pending approvals from the
+    // threads its proposals opened (Screen 8 Approval card).
+    final spawnedApprovals = detail.thread.kind == 'owner_shadow'
+        ? spawnedApprovalsFor(
+            approvalPage?.items ?? const [],
+            detail.proposals,
+            ref.read(threadNowProvider),
+          )
+        : const <ThreadApprovalListItem>[];
 
     ThreadFriendship? friendship;
     if (friendships.value != null) {
@@ -236,6 +250,8 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       contactUnavailable: contactUnavailable,
       contactStateFailed: contactStateFailed,
       proposal: proposal,
+      proposals: detail.proposals,
+      spawnedApprovals: spawnedApprovals,
     );
     await cache.write(
       threadId,
@@ -247,6 +263,8 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         voiceOverride: voiceOverride,
         block: block,
         report: report,
+        proposals: detail.proposals,
+        spawnedApprovals: spawnedApprovals,
       ),
     );
     _emitFirstView(data);
@@ -347,6 +365,8 @@ class ThreadController extends AsyncNotifier<ThreadData> {
             voiceOverride: data.voiceOverride,
             block: data.block,
             report: data.report,
+            proposals: data.proposals,
+            spawnedApprovals: data.spawnedApprovals,
           ),
         );
   }
@@ -399,6 +419,9 @@ class ThreadController extends AsyncNotifier<ThreadData> {
             body: {'body': body},
             idempotencyKey: key,
           );
+      if (current.isOwnerShadow) {
+        _trackIntentReceived();
+      }
       final queued = state.value;
       if (queued != null) {
         state = AsyncData(
@@ -435,6 +458,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       }
       _emitHolds([saved]);
       if (state.value?.isOwnerShadow ?? false) {
+        _trackIntentReceived();
         // The message is delivered; the reply and its proposal follow as the
         // runtime finishes, so the composer never waits on that refresh.
         unawaited(_refreshAfterStatement());
@@ -456,6 +480,26 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       }
       return ThreadActionResult.failure(error.failure);
     }
+  }
+
+  /// EVT-040: a thread proposal the owner has not seen before is shown.
+  void _emitProposalShown(ThreadData data) {
+    final telemetry = ref.read(telemetryClientProvider);
+    for (final card in data.proposedThreadProposals) {
+      if (_seenProposalIds.add(card.proposal.id)) {
+        telemetry.track(
+          _OrchestrationEvents.proposalShown,
+          properties: {'status': card.proposal.status},
+        );
+      }
+    }
+  }
+
+  /// EVT-039: the owner submitted an intent in their own shadow conversation.
+  void _trackIntentReceived() {
+    ref
+        .read(telemetryClientProvider)
+        .track(_OrchestrationEvents.intentReceived);
   }
 
   /// Re-reads the reply and the memories after the owner's statement so the
@@ -496,6 +540,247 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       );
     }
     state = AsyncData(next);
+    _emitProposalShown(next);
+    // A turn may have created a thread proposal. Home's Your shadow card and
+    // Conversations' pinned row read it, so both refresh on return
+    // (Screen 6, Screen 7, Flow 12).
+    _notifyOrchestrationChanged();
+  }
+
+  /// Re-reads the two list surfaces that carry proposal state after it
+  /// changes in this conversation.
+  void _notifyOrchestrationChanged() {
+    ref.invalidate(homeControllerProvider);
+    ref.invalidate(conversationsControllerProvider);
+  }
+
+  /// Sends a thread proposal, which opens the friend thread with the draft as
+  /// its first agent message (Screen 8 Send proposal; FEAT-004, Flow 12,
+  /// EVT-041, EVT-043).
+  ///
+  /// A refused send (consent ended, a block, a policy rule, or an open
+  /// thread) opens nothing and leaves the proposal proposed; the card reads
+  /// the current consent from the refreshed detail.
+  Future<ThreadActionResult<ThreadProposalSendResult>> sendThreadProposal(
+    String proposalId,
+  ) async {
+    final current = state.value;
+    final card = _proposalCard(current, proposalId);
+    if (card == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'This proposal is no longer here.'),
+      );
+    }
+    if (!card.waitsForOwner) {
+      return ThreadActionResult.failure(
+        const ConflictFailure(detail: 'This proposal has already been decided.'),
+      );
+    }
+    if (card.blocked) {
+      return ThreadActionResult.failure(
+        const ForbiddenFailure(
+          detail: 'A policy rule blocks contact with this friend.',
+        ),
+      );
+    }
+    if (card.consentNone) {
+      return ThreadActionResult.failure(
+        const ForbiddenFailure(
+          detail: 'Shadow contact with this friend is not permitted.',
+        ),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final result = await ref
+          .read(threadApiProvider)
+          .sendThreadProposal(proposalId);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          proposals: [
+            for (final item in latest.proposals)
+              if (item.proposal.id == proposalId)
+                item.copyWith(
+                  proposal: result.proposal,
+                  thread: result.thread,
+                  policyBlocked: false,
+                  policyReason: null,
+                )
+              else
+                item,
+          ],
+        );
+        state = AsyncData(next);
+        await _writeSnapshot(next);
+      }
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            _OrchestrationEvents.proposalConfirmed,
+            properties: {'status': result.proposal.status},
+          );
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            _OrchestrationEvents.threadSpawned,
+            properties: {'kind': result.thread.kind},
+          );
+      _notifyOrchestrationChanged();
+      return ThreadActionResult.success(result);
+    } on ApiException catch (error) {
+      // A send refused because consent changed between the proposal and Send
+      // must leave the card reading the current state (FEAT-004, Flow 12).
+      await _refreshProposals();
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Saves an edited draft and keeps the proposal waiting for Send
+  /// (Screen 8 Proposal draft editor, FEAT-004).
+  Future<ThreadActionResult<ThreadProposalEntity>> editThreadProposal(
+    String proposalId,
+    String draftBody,
+  ) async {
+    final card = _proposalCard(state.value, proposalId);
+    final trimmed = draftBody.trim();
+    if (card == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'This proposal is no longer here.'),
+      );
+    }
+    if (!card.waitsForOwner) {
+      return ThreadActionResult.failure(
+        const ConflictFailure(detail: 'This proposal has already been decided.'),
+      );
+    }
+    if (trimmed.isEmpty) {
+      return ThreadActionResult.failure(
+        const ValidationFailure(detail: 'A draft message cannot be empty.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final updated = await ref
+          .read(threadApiProvider)
+          .updateThreadProposal(proposalId, draftBody: trimmed);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          proposals: [
+            for (final item in latest.proposals)
+              if (item.proposal.id == proposalId)
+                item.copyWith(proposal: updated)
+              else
+                item,
+          ],
+        );
+        state = AsyncData(next);
+        await _writeSnapshot(next);
+      }
+      return ThreadActionResult.success(updated);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  /// Cancels a waiting proposal without opening a thread (Screen 8 Cancel
+  /// proposal; FEAT-004, Flow 12, EVT-042).
+  Future<ThreadActionResult<ThreadProposalEntity>> cancelThreadProposal(
+    String proposalId,
+  ) async {
+    final card = _proposalCard(state.value, proposalId);
+    if (card == null) {
+      return ThreadActionResult.failure(
+        const NotFoundFailure(detail: 'This proposal is no longer here.'),
+      );
+    }
+    if (!card.waitsForOwner) {
+      return ThreadActionResult.failure(
+        const ConflictFailure(detail: 'This proposal has already been decided.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final updated = await ref
+          .read(threadApiProvider)
+          .cancelThreadProposal(proposalId);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          proposals: [
+            for (final item in latest.proposals)
+              if (item.proposal.id == proposalId)
+                item.copyWith(proposal: updated)
+              else
+                item,
+          ],
+        );
+        state = AsyncData(next);
+        await _writeSnapshot(next);
+      }
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            _OrchestrationEvents.proposalCancelled,
+            properties: {'status': updated.status},
+          );
+      _notifyOrchestrationChanged();
+      return ThreadActionResult.success(updated);
+    } on ApiException catch (error) {
+      return ThreadActionResult.failure(error.failure);
+    }
+  }
+
+  ThreadProposalCardEntity? _proposalCard(
+    ThreadData? data,
+    String proposalId,
+  ) {
+    for (final card in data?.proposals ?? const <ThreadProposalCardEntity>[]) {
+      if (card.proposal.id == proposalId) {
+        return card;
+      }
+    }
+    return null;
+  }
+
+  /// Re-reads the proposals and their spawned approvals after a refused send
+  /// so the card shows the consent the server holds now.
+  Future<void> _refreshProposals() async {
+    final detailRead = await _read(
+      () => ref.read(threadApiProvider).getThread(threadId),
+    );
+    final approvalsRead = await _read(
+      () => ref.read(threadApiProvider).listApprovals(),
+    );
+    final latest = state.value;
+    if (!ref.mounted || latest == null || detailRead.value == null) {
+      return;
+    }
+    final detail = detailRead.value!;
+    final next = latest.copyWith(
+      detail: detail,
+      proposals: detail.proposals,
+      spawnedApprovals: spawnedApprovalsFor(
+        approvalsRead.value?.items ?? const [],
+        detail.proposals,
+        ref.read(threadNowProvider),
+      ),
+    );
+    state = AsyncData(next);
+    await _writeSnapshot(next);
   }
 
   /// Confirms the proposed memory so it becomes active (Screen 8 Confirm
@@ -1063,6 +1348,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     }
 
     _emitHolds(data.messages);
+    _emitProposalShown(data);
 
     if (data.thread.status == 'closed' &&
         !data.consentEnded &&
@@ -1091,6 +1377,50 @@ ThreadReportEntity? latestReportForThread(
   }
   matched.sort((first, second) => second.createdAt.compareTo(first.createdAt));
   return matched.first;
+}
+
+/// Pending approvals carried by the threads confirmed proposals opened,
+/// soonest expiry first (Screen 8 Approval card, Flow 12).
+///
+/// The row is surfaced only while the approval is pending and before its
+/// expiry; an expired approval drops out and the spawned card stays.
+List<ThreadApprovalListItem> spawnedApprovalsFor(
+  Iterable<ThreadApprovalListItem> items,
+  Iterable<ThreadProposalCardEntity> proposals,
+  DateTime now,
+) {
+  final spawnedIds = {
+    for (final card in proposals)
+      if (card.spawned) card.thread!.id,
+  };
+  if (spawnedIds.isEmpty) {
+    return const [];
+  }
+  final matched = [
+    for (final item in items)
+      if (item.approval.status == 'pending' &&
+          item.approval.expiresAt.isAfter(now) &&
+          spawnedIds.contains(item.action.threadId))
+        item,
+  ];
+  matched.sort(
+    (first, second) =>
+        first.approval.expiresAt.compareTo(second.approval.expiresAt),
+  );
+  return matched;
+}
+
+/// The orchestration events Flow 12 declares (EVT-040..EVT-043).
+///
+/// The shared taxonomy in `lib/core/telemetry/` predates orchestration and
+/// carries no entry for these yet; naming them here keeps the screen's intent
+/// explicit for the taxonomy task that registers them.
+abstract final class _OrchestrationEvents {
+  static const intentReceived = 'intent_received';
+  static const proposalShown = 'thread_proposal_shown';
+  static const proposalConfirmed = 'thread_proposal_confirmed';
+  static const proposalCancelled = 'thread_proposal_cancelled';
+  static const threadSpawned = 'thread_spawned';
 }
 
 class _Read<T> {

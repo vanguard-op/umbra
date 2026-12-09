@@ -1166,9 +1166,978 @@ as DateTime,
 
 
 /// @nodoc
+mixin _$ThreadProposalEntity {
+
+ String get id; String get ownerUserId; String get friendshipId; String get recipientUserId; String get draftBody; String get status; String? get threadId; DateTime get createdAt; DateTime? get decidedAt;
+/// Create a copy of ThreadProposalEntity
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ThreadProposalEntityCopyWith<ThreadProposalEntity> get copyWith => _$ThreadProposalEntityCopyWithImpl<ThreadProposalEntity>(this as ThreadProposalEntity, _$identity);
+
+  /// Serializes this ThreadProposalEntity to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ThreadProposalEntity;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadProposalEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.ownerUserId, _this.ownerUserId) || other.ownerUserId == _this.ownerUserId)&&(identical(other.friendshipId, _this.friendshipId) || other.friendshipId == _this.friendshipId)&&(identical(other.recipientUserId, _this.recipientUserId) || other.recipientUserId == _this.recipientUserId)&&(identical(other.draftBody, _this.draftBody) || other.draftBody == _this.draftBody)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.threadId, _this.threadId) || other.threadId == _this.threadId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.decidedAt, _this.decidedAt) || other.decidedAt == _this.decidedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ThreadProposalEntity;
+  return Object.hash(runtimeType,_this.id,_this.ownerUserId,_this.friendshipId,_this.recipientUserId,_this.draftBody,_this.status,_this.threadId,_this.createdAt,_this.decidedAt);
+}
+
+@override
+String toString() {
+  final _this = this as ThreadProposalEntity;
+  return 'ThreadProposalEntity(id: ${_this.id}, ownerUserId: ${_this.ownerUserId}, friendshipId: ${_this.friendshipId}, recipientUserId: ${_this.recipientUserId}, draftBody: ${_this.draftBody}, status: ${_this.status}, threadId: ${_this.threadId}, createdAt: ${_this.createdAt}, decidedAt: ${_this.decidedAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ThreadProposalEntityCopyWith<$Res>  {
+  factory $ThreadProposalEntityCopyWith(ThreadProposalEntity value, $Res Function(ThreadProposalEntity) _then) = _$ThreadProposalEntityCopyWithImpl;
+@useResult
+$Res call({
+ String id, String ownerUserId, String friendshipId, String recipientUserId, String draftBody, String status, String? threadId, DateTime createdAt, DateTime? decidedAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$ThreadProposalEntityCopyWithImpl<$Res>
+    implements $ThreadProposalEntityCopyWith<$Res> {
+  _$ThreadProposalEntityCopyWithImpl(this._self, this._then);
+
+  final ThreadProposalEntity _self;
+  final $Res Function(ThreadProposalEntity) _then;
+
+/// Create a copy of ThreadProposalEntity
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? ownerUserId = null,Object? friendshipId = null,Object? recipientUserId = null,Object? draftBody = null,Object? status = null,Object? threadId = freezed,Object? createdAt = null,Object? decidedAt = freezed,}) {
+  return _then(ThreadProposalEntity(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,ownerUserId: null == ownerUserId ? _self.ownerUserId : ownerUserId // ignore: cast_nullable_to_non_nullable
+as String,friendshipId: null == friendshipId ? _self.friendshipId : friendshipId // ignore: cast_nullable_to_non_nullable
+as String,recipientUserId: null == recipientUserId ? _self.recipientUserId : recipientUserId // ignore: cast_nullable_to_non_nullable
+as String,draftBody: null == draftBody ? _self.draftBody : draftBody // ignore: cast_nullable_to_non_nullable
+as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,threadId: freezed == threadId ? _self.threadId : threadId // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,decidedAt: freezed == decidedAt ? _self.decidedAt : decidedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ThreadProposalEntity].
+extension ThreadProposalEntityPatterns on ThreadProposalEntity {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ThreadProposalEntity value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ThreadProposalEntity() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ThreadProposalEntity value)  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadProposalEntity():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ThreadProposalEntity value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadProposalEntity() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String ownerUserId,  String friendshipId,  String recipientUserId,  String draftBody,  String status,  String? threadId,  DateTime createdAt,  DateTime? decidedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ThreadProposalEntity() when $default != null:
+return $default(_that.id,_that.ownerUserId,_that.friendshipId,_that.recipientUserId,_that.draftBody,_that.status,_that.threadId,_that.createdAt,_that.decidedAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String ownerUserId,  String friendshipId,  String recipientUserId,  String draftBody,  String status,  String? threadId,  DateTime createdAt,  DateTime? decidedAt)  $default,) {final _that = this;
+switch (_that) {
+case _ThreadProposalEntity():
+return $default(_that.id,_that.ownerUserId,_that.friendshipId,_that.recipientUserId,_that.draftBody,_that.status,_that.threadId,_that.createdAt,_that.decidedAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String ownerUserId,  String friendshipId,  String recipientUserId,  String draftBody,  String status,  String? threadId,  DateTime createdAt,  DateTime? decidedAt)?  $default,) {final _that = this;
+switch (_that) {
+case _ThreadProposalEntity() when $default != null:
+return $default(_that.id,_that.ownerUserId,_that.friendshipId,_that.recipientUserId,_that.draftBody,_that.status,_that.threadId,_that.createdAt,_that.decidedAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ThreadProposalEntity implements ThreadProposalEntity {
+  const _ThreadProposalEntity({required this.id, required this.ownerUserId, required this.friendshipId, required this.recipientUserId, required this.draftBody, required this.status, this.threadId, required this.createdAt, this.decidedAt});
+  factory _ThreadProposalEntity.fromJson(Map<String, dynamic> json) => _$ThreadProposalEntityFromJson(json);
+
+@override final  String id;
+@override final  String ownerUserId;
+@override final  String friendshipId;
+@override final  String recipientUserId;
+@override final  String draftBody;
+@override final  String status;
+@override final  String? threadId;
+@override final  DateTime createdAt;
+@override final  DateTime? decidedAt;
+
+/// Create a copy of ThreadProposalEntity
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ThreadProposalEntityCopyWith<_ThreadProposalEntity> get copyWith => __$ThreadProposalEntityCopyWithImpl<_ThreadProposalEntity>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ThreadProposalEntityToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadProposalEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.ownerUserId, ownerUserId) || other.ownerUserId == ownerUserId)&&(identical(other.friendshipId, friendshipId) || other.friendshipId == friendshipId)&&(identical(other.recipientUserId, recipientUserId) || other.recipientUserId == recipientUserId)&&(identical(other.draftBody, draftBody) || other.draftBody == draftBody)&&(identical(other.status, status) || other.status == status)&&(identical(other.threadId, threadId) || other.threadId == threadId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.decidedAt, decidedAt) || other.decidedAt == decidedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,ownerUserId,friendshipId,recipientUserId,draftBody,status,threadId,createdAt,decidedAt);
+}
+
+@override
+String toString() {
+    return 'ThreadProposalEntity(id: $id, ownerUserId: $ownerUserId, friendshipId: $friendshipId, recipientUserId: $recipientUserId, draftBody: $draftBody, status: $status, threadId: $threadId, createdAt: $createdAt, decidedAt: $decidedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ThreadProposalEntityCopyWith<$Res> implements $ThreadProposalEntityCopyWith<$Res> {
+  factory _$ThreadProposalEntityCopyWith(_ThreadProposalEntity value, $Res Function(_ThreadProposalEntity) _then) = __$ThreadProposalEntityCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String ownerUserId, String friendshipId, String recipientUserId, String draftBody, String status, String? threadId, DateTime createdAt, DateTime? decidedAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$ThreadProposalEntityCopyWithImpl<$Res>
+    implements _$ThreadProposalEntityCopyWith<$Res> {
+  __$ThreadProposalEntityCopyWithImpl(this._self, this._then);
+
+  final _ThreadProposalEntity _self;
+  final $Res Function(_ThreadProposalEntity) _then;
+
+/// Create a copy of ThreadProposalEntity
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? ownerUserId = null,Object? friendshipId = null,Object? recipientUserId = null,Object? draftBody = null,Object? status = null,Object? threadId = freezed,Object? createdAt = null,Object? decidedAt = freezed,}) {
+  return _then(_ThreadProposalEntity(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,ownerUserId: null == ownerUserId ? _self.ownerUserId : ownerUserId // ignore: cast_nullable_to_non_nullable
+as String,friendshipId: null == friendshipId ? _self.friendshipId : friendshipId // ignore: cast_nullable_to_non_nullable
+as String,recipientUserId: null == recipientUserId ? _self.recipientUserId : recipientUserId // ignore: cast_nullable_to_non_nullable
+as String,draftBody: null == draftBody ? _self.draftBody : draftBody // ignore: cast_nullable_to_non_nullable
+as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,threadId: freezed == threadId ? _self.threadId : threadId // ignore: cast_nullable_to_non_nullable
+as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime,decidedAt: freezed == decidedAt ? _self.decidedAt : decidedAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$ThreadProposalCardEntity {
+
+ ThreadProposalEntity get proposal; ThreadUserSummary get recipient; String get shadowConsent; bool get policyBlocked; String? get policyReason; ThreadEntity? get thread;
+/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ThreadProposalCardEntityCopyWith<ThreadProposalCardEntity> get copyWith => _$ThreadProposalCardEntityCopyWithImpl<ThreadProposalCardEntity>(this as ThreadProposalCardEntity, _$identity);
+
+  /// Serializes this ThreadProposalCardEntity to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ThreadProposalCardEntity;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadProposalCardEntity&&(identical(other.proposal, _this.proposal) || other.proposal == _this.proposal)&&(identical(other.recipient, _this.recipient) || other.recipient == _this.recipient)&&(identical(other.shadowConsent, _this.shadowConsent) || other.shadowConsent == _this.shadowConsent)&&(identical(other.policyBlocked, _this.policyBlocked) || other.policyBlocked == _this.policyBlocked)&&(identical(other.policyReason, _this.policyReason) || other.policyReason == _this.policyReason)&&(identical(other.thread, _this.thread) || other.thread == _this.thread));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ThreadProposalCardEntity;
+  return Object.hash(runtimeType,_this.proposal,_this.recipient,_this.shadowConsent,_this.policyBlocked,_this.policyReason,_this.thread);
+}
+
+@override
+String toString() {
+  final _this = this as ThreadProposalCardEntity;
+  return 'ThreadProposalCardEntity(proposal: ${_this.proposal}, recipient: ${_this.recipient}, shadowConsent: ${_this.shadowConsent}, policyBlocked: ${_this.policyBlocked}, policyReason: ${_this.policyReason}, thread: ${_this.thread})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ThreadProposalCardEntityCopyWith<$Res>  {
+  factory $ThreadProposalCardEntityCopyWith(ThreadProposalCardEntity value, $Res Function(ThreadProposalCardEntity) _then) = _$ThreadProposalCardEntityCopyWithImpl;
+@useResult
+$Res call({
+ ThreadProposalEntity proposal, ThreadUserSummary recipient, String shadowConsent, bool policyBlocked, String? policyReason, ThreadEntity? thread
+});
+
+
+$ThreadProposalEntityCopyWith<$Res> get proposal;$ThreadUserSummaryCopyWith<$Res> get recipient;$ThreadEntityCopyWith<$Res>? get thread;
+
+}
+/// @nodoc
+class _$ThreadProposalCardEntityCopyWithImpl<$Res>
+    implements $ThreadProposalCardEntityCopyWith<$Res> {
+  _$ThreadProposalCardEntityCopyWithImpl(this._self, this._then);
+
+  final ThreadProposalCardEntity _self;
+  final $Res Function(ThreadProposalCardEntity) _then;
+
+/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? proposal = null,Object? recipient = null,Object? shadowConsent = null,Object? policyBlocked = null,Object? policyReason = freezed,Object? thread = freezed,}) {
+  return _then(ThreadProposalCardEntity(
+proposal: null == proposal ? _self.proposal : proposal // ignore: cast_nullable_to_non_nullable
+as ThreadProposalEntity,recipient: null == recipient ? _self.recipient : recipient // ignore: cast_nullable_to_non_nullable
+as ThreadUserSummary,shadowConsent: null == shadowConsent ? _self.shadowConsent : shadowConsent // ignore: cast_nullable_to_non_nullable
+as String,policyBlocked: null == policyBlocked ? _self.policyBlocked : policyBlocked // ignore: cast_nullable_to_non_nullable
+as bool,policyReason: freezed == policyReason ? _self.policyReason : policyReason // ignore: cast_nullable_to_non_nullable
+as String?,thread: freezed == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
+as ThreadEntity?,
+  ));
+}
+/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadProposalEntityCopyWith<$Res> get proposal {
+
+  return $ThreadProposalEntityCopyWith<$Res>(_self.proposal, (value) {
+    return _then(_self.copyWith(proposal: value));
+  });
+}/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadUserSummaryCopyWith<$Res> get recipient {
+
+  return $ThreadUserSummaryCopyWith<$Res>(_self.recipient, (value) {
+    return _then(_self.copyWith(recipient: value));
+  });
+}/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadEntityCopyWith<$Res>? get thread {
+    if (_self.thread == null) {
+    return null;
+  }
+
+  return $ThreadEntityCopyWith<$Res>(_self.thread!, (value) {
+    return _then(_self.copyWith(thread: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [ThreadProposalCardEntity].
+extension ThreadProposalCardEntityPatterns on ThreadProposalCardEntity {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ThreadProposalCardEntity value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ThreadProposalCardEntity() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ThreadProposalCardEntity value)  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadProposalCardEntity():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ThreadProposalCardEntity value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadProposalCardEntity() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadProposalEntity proposal,  ThreadUserSummary recipient,  String shadowConsent,  bool policyBlocked,  String? policyReason,  ThreadEntity? thread)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ThreadProposalCardEntity() when $default != null:
+return $default(_that.proposal,_that.recipient,_that.shadowConsent,_that.policyBlocked,_that.policyReason,_that.thread);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadProposalEntity proposal,  ThreadUserSummary recipient,  String shadowConsent,  bool policyBlocked,  String? policyReason,  ThreadEntity? thread)  $default,) {final _that = this;
+switch (_that) {
+case _ThreadProposalCardEntity():
+return $default(_that.proposal,_that.recipient,_that.shadowConsent,_that.policyBlocked,_that.policyReason,_that.thread);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadProposalEntity proposal,  ThreadUserSummary recipient,  String shadowConsent,  bool policyBlocked,  String? policyReason,  ThreadEntity? thread)?  $default,) {final _that = this;
+switch (_that) {
+case _ThreadProposalCardEntity() when $default != null:
+return $default(_that.proposal,_that.recipient,_that.shadowConsent,_that.policyBlocked,_that.policyReason,_that.thread);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ThreadProposalCardEntity implements ThreadProposalCardEntity {
+  const _ThreadProposalCardEntity({required this.proposal, required this.recipient, required this.shadowConsent, required this.policyBlocked, this.policyReason, this.thread});
+  factory _ThreadProposalCardEntity.fromJson(Map<String, dynamic> json) => _$ThreadProposalCardEntityFromJson(json);
+
+@override final  ThreadProposalEntity proposal;
+@override final  ThreadUserSummary recipient;
+@override final  String shadowConsent;
+@override final  bool policyBlocked;
+@override final  String? policyReason;
+@override final  ThreadEntity? thread;
+
+/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ThreadProposalCardEntityCopyWith<_ThreadProposalCardEntity> get copyWith => __$ThreadProposalCardEntityCopyWithImpl<_ThreadProposalCardEntity>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ThreadProposalCardEntityToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadProposalCardEntity&&(identical(other.proposal, proposal) || other.proposal == proposal)&&(identical(other.recipient, recipient) || other.recipient == recipient)&&(identical(other.shadowConsent, shadowConsent) || other.shadowConsent == shadowConsent)&&(identical(other.policyBlocked, policyBlocked) || other.policyBlocked == policyBlocked)&&(identical(other.policyReason, policyReason) || other.policyReason == policyReason)&&(identical(other.thread, thread) || other.thread == thread));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,proposal,recipient,shadowConsent,policyBlocked,policyReason,thread);
+}
+
+@override
+String toString() {
+    return 'ThreadProposalCardEntity(proposal: $proposal, recipient: $recipient, shadowConsent: $shadowConsent, policyBlocked: $policyBlocked, policyReason: $policyReason, thread: $thread)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ThreadProposalCardEntityCopyWith<$Res> implements $ThreadProposalCardEntityCopyWith<$Res> {
+  factory _$ThreadProposalCardEntityCopyWith(_ThreadProposalCardEntity value, $Res Function(_ThreadProposalCardEntity) _then) = __$ThreadProposalCardEntityCopyWithImpl;
+@override @useResult
+$Res call({
+ ThreadProposalEntity proposal, ThreadUserSummary recipient, String shadowConsent, bool policyBlocked, String? policyReason, ThreadEntity? thread
+});
+
+
+@override $ThreadProposalEntityCopyWith<$Res> get proposal;@override $ThreadUserSummaryCopyWith<$Res> get recipient;@override $ThreadEntityCopyWith<$Res>? get thread;
+
+}
+/// @nodoc
+class __$ThreadProposalCardEntityCopyWithImpl<$Res>
+    implements _$ThreadProposalCardEntityCopyWith<$Res> {
+  __$ThreadProposalCardEntityCopyWithImpl(this._self, this._then);
+
+  final _ThreadProposalCardEntity _self;
+  final $Res Function(_ThreadProposalCardEntity) _then;
+
+/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? proposal = null,Object? recipient = null,Object? shadowConsent = null,Object? policyBlocked = null,Object? policyReason = freezed,Object? thread = freezed,}) {
+  return _then(_ThreadProposalCardEntity(
+proposal: null == proposal ? _self.proposal : proposal // ignore: cast_nullable_to_non_nullable
+as ThreadProposalEntity,recipient: null == recipient ? _self.recipient : recipient // ignore: cast_nullable_to_non_nullable
+as ThreadUserSummary,shadowConsent: null == shadowConsent ? _self.shadowConsent : shadowConsent // ignore: cast_nullable_to_non_nullable
+as String,policyBlocked: null == policyBlocked ? _self.policyBlocked : policyBlocked // ignore: cast_nullable_to_non_nullable
+as bool,policyReason: freezed == policyReason ? _self.policyReason : policyReason // ignore: cast_nullable_to_non_nullable
+as String?,thread: freezed == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
+as ThreadEntity?,
+  ));
+}
+
+/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadProposalEntityCopyWith<$Res> get proposal {
+
+  return $ThreadProposalEntityCopyWith<$Res>(_self.proposal, (value) {
+    return _then(_self.copyWith(proposal: value));
+  });
+}/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadUserSummaryCopyWith<$Res> get recipient {
+
+  return $ThreadUserSummaryCopyWith<$Res>(_self.recipient, (value) {
+    return _then(_self.copyWith(recipient: value));
+  });
+}/// Create a copy of ThreadProposalCardEntity
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadEntityCopyWith<$Res>? get thread {
+    if (_self.thread == null) {
+    return null;
+  }
+
+  return $ThreadEntityCopyWith<$Res>(_self.thread!, (value) {
+    return _then(_self.copyWith(thread: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$ThreadProposalSendResult {
+
+ ThreadProposalEntity get proposal; ThreadEntity get thread; ThreadMessageEntity get message;
+/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ThreadProposalSendResultCopyWith<ThreadProposalSendResult> get copyWith => _$ThreadProposalSendResultCopyWithImpl<ThreadProposalSendResult>(this as ThreadProposalSendResult, _$identity);
+
+  /// Serializes this ThreadProposalSendResult to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ThreadProposalSendResult;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadProposalSendResult&&(identical(other.proposal, _this.proposal) || other.proposal == _this.proposal)&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&(identical(other.message, _this.message) || other.message == _this.message));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ThreadProposalSendResult;
+  return Object.hash(runtimeType,_this.proposal,_this.thread,_this.message);
+}
+
+@override
+String toString() {
+  final _this = this as ThreadProposalSendResult;
+  return 'ThreadProposalSendResult(proposal: ${_this.proposal}, thread: ${_this.thread}, message: ${_this.message})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ThreadProposalSendResultCopyWith<$Res>  {
+  factory $ThreadProposalSendResultCopyWith(ThreadProposalSendResult value, $Res Function(ThreadProposalSendResult) _then) = _$ThreadProposalSendResultCopyWithImpl;
+@useResult
+$Res call({
+ ThreadProposalEntity proposal, ThreadEntity thread, ThreadMessageEntity message
+});
+
+
+$ThreadProposalEntityCopyWith<$Res> get proposal;$ThreadEntityCopyWith<$Res> get thread;$ThreadMessageEntityCopyWith<$Res> get message;
+
+}
+/// @nodoc
+class _$ThreadProposalSendResultCopyWithImpl<$Res>
+    implements $ThreadProposalSendResultCopyWith<$Res> {
+  _$ThreadProposalSendResultCopyWithImpl(this._self, this._then);
+
+  final ThreadProposalSendResult _self;
+  final $Res Function(ThreadProposalSendResult) _then;
+
+/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? proposal = null,Object? thread = null,Object? message = null,}) {
+  return _then(ThreadProposalSendResult(
+proposal: null == proposal ? _self.proposal : proposal // ignore: cast_nullable_to_non_nullable
+as ThreadProposalEntity,thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
+as ThreadEntity,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as ThreadMessageEntity,
+  ));
+}
+/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadProposalEntityCopyWith<$Res> get proposal {
+
+  return $ThreadProposalEntityCopyWith<$Res>(_self.proposal, (value) {
+    return _then(_self.copyWith(proposal: value));
+  });
+}/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadEntityCopyWith<$Res> get thread {
+
+  return $ThreadEntityCopyWith<$Res>(_self.thread, (value) {
+    return _then(_self.copyWith(thread: value));
+  });
+}/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadMessageEntityCopyWith<$Res> get message {
+
+  return $ThreadMessageEntityCopyWith<$Res>(_self.message, (value) {
+    return _then(_self.copyWith(message: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [ThreadProposalSendResult].
+extension ThreadProposalSendResultPatterns on ThreadProposalSendResult {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ThreadProposalSendResult value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ThreadProposalSendResult() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ThreadProposalSendResult value)  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadProposalSendResult():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ThreadProposalSendResult value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ThreadProposalSendResult() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadProposalEntity proposal,  ThreadEntity thread,  ThreadMessageEntity message)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ThreadProposalSendResult() when $default != null:
+return $default(_that.proposal,_that.thread,_that.message);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadProposalEntity proposal,  ThreadEntity thread,  ThreadMessageEntity message)  $default,) {final _that = this;
+switch (_that) {
+case _ThreadProposalSendResult():
+return $default(_that.proposal,_that.thread,_that.message);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadProposalEntity proposal,  ThreadEntity thread,  ThreadMessageEntity message)?  $default,) {final _that = this;
+switch (_that) {
+case _ThreadProposalSendResult() when $default != null:
+return $default(_that.proposal,_that.thread,_that.message);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ThreadProposalSendResult implements ThreadProposalSendResult {
+  const _ThreadProposalSendResult({required this.proposal, required this.thread, required this.message});
+  factory _ThreadProposalSendResult.fromJson(Map<String, dynamic> json) => _$ThreadProposalSendResultFromJson(json);
+
+@override final  ThreadProposalEntity proposal;
+@override final  ThreadEntity thread;
+@override final  ThreadMessageEntity message;
+
+/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ThreadProposalSendResultCopyWith<_ThreadProposalSendResult> get copyWith => __$ThreadProposalSendResultCopyWithImpl<_ThreadProposalSendResult>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ThreadProposalSendResultToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadProposalSendResult&&(identical(other.proposal, proposal) || other.proposal == proposal)&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.message, message) || other.message == message));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,proposal,thread,message);
+}
+
+@override
+String toString() {
+    return 'ThreadProposalSendResult(proposal: $proposal, thread: $thread, message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ThreadProposalSendResultCopyWith<$Res> implements $ThreadProposalSendResultCopyWith<$Res> {
+  factory _$ThreadProposalSendResultCopyWith(_ThreadProposalSendResult value, $Res Function(_ThreadProposalSendResult) _then) = __$ThreadProposalSendResultCopyWithImpl;
+@override @useResult
+$Res call({
+ ThreadProposalEntity proposal, ThreadEntity thread, ThreadMessageEntity message
+});
+
+
+@override $ThreadProposalEntityCopyWith<$Res> get proposal;@override $ThreadEntityCopyWith<$Res> get thread;@override $ThreadMessageEntityCopyWith<$Res> get message;
+
+}
+/// @nodoc
+class __$ThreadProposalSendResultCopyWithImpl<$Res>
+    implements _$ThreadProposalSendResultCopyWith<$Res> {
+  __$ThreadProposalSendResultCopyWithImpl(this._self, this._then);
+
+  final _ThreadProposalSendResult _self;
+  final $Res Function(_ThreadProposalSendResult) _then;
+
+/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? proposal = null,Object? thread = null,Object? message = null,}) {
+  return _then(_ThreadProposalSendResult(
+proposal: null == proposal ? _self.proposal : proposal // ignore: cast_nullable_to_non_nullable
+as ThreadProposalEntity,thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
+as ThreadEntity,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as ThreadMessageEntity,
+  ));
+}
+
+/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadProposalEntityCopyWith<$Res> get proposal {
+
+  return $ThreadProposalEntityCopyWith<$Res>(_self.proposal, (value) {
+    return _then(_self.copyWith(proposal: value));
+  });
+}/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadEntityCopyWith<$Res> get thread {
+
+  return $ThreadEntityCopyWith<$Res>(_self.thread, (value) {
+    return _then(_self.copyWith(thread: value));
+  });
+}/// Create a copy of ThreadProposalSendResult
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ThreadMessageEntityCopyWith<$Res> get message {
+
+  return $ThreadMessageEntityCopyWith<$Res>(_self.message, (value) {
+    return _then(_self.copyWith(message: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$ThreadDetailEntity {
 
- ThreadEntity get thread; List<ThreadParticipantEntity> get participants; List<ThreadUserSummary> get users; List<ThreadShadow> get shadows;
+ ThreadEntity get thread; List<ThreadParticipantEntity> get participants; List<ThreadUserSummary> get users; List<ThreadShadow> get shadows; List<ThreadProposalCardEntity> get proposals;
 /// Create a copy of ThreadDetailEntity
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1182,20 +2151,20 @@ $ThreadDetailEntityCopyWith<ThreadDetailEntity> get copyWith => _$ThreadDetailEn
 @override
 bool operator ==(Object other) {
   final _this = this as ThreadDetailEntity;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadDetailEntity&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&const DeepCollectionEquality().equals(other.participants, _this.participants)&&const DeepCollectionEquality().equals(other.users, _this.users)&&const DeepCollectionEquality().equals(other.shadows, _this.shadows));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadDetailEntity&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&const DeepCollectionEquality().equals(other.participants, _this.participants)&&const DeepCollectionEquality().equals(other.users, _this.users)&&const DeepCollectionEquality().equals(other.shadows, _this.shadows)&&const DeepCollectionEquality().equals(other.proposals, _this.proposals));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThreadDetailEntity;
-  return Object.hash(runtimeType,_this.thread,const DeepCollectionEquality().hash(_this.participants),const DeepCollectionEquality().hash(_this.users),const DeepCollectionEquality().hash(_this.shadows));
+  return Object.hash(runtimeType,_this.thread,const DeepCollectionEquality().hash(_this.participants),const DeepCollectionEquality().hash(_this.users),const DeepCollectionEquality().hash(_this.shadows),const DeepCollectionEquality().hash(_this.proposals));
 }
 
 @override
 String toString() {
   final _this = this as ThreadDetailEntity;
-  return 'ThreadDetailEntity(thread: ${_this.thread}, participants: ${_this.participants}, users: ${_this.users}, shadows: ${_this.shadows})';
+  return 'ThreadDetailEntity(thread: ${_this.thread}, participants: ${_this.participants}, users: ${_this.users}, shadows: ${_this.shadows}, proposals: ${_this.proposals})';
 }
 
 
@@ -1206,7 +2175,7 @@ abstract mixin class $ThreadDetailEntityCopyWith<$Res>  {
   factory $ThreadDetailEntityCopyWith(ThreadDetailEntity value, $Res Function(ThreadDetailEntity) _then) = _$ThreadDetailEntityCopyWithImpl;
 @useResult
 $Res call({
- ThreadEntity thread, List<ThreadParticipantEntity> participants, List<ThreadUserSummary> users, List<ThreadShadow> shadows
+ ThreadEntity thread, List<ThreadParticipantEntity> participants, List<ThreadUserSummary> users, List<ThreadShadow> shadows, List<ThreadProposalCardEntity> proposals
 });
 
 
@@ -1223,13 +2192,14 @@ class _$ThreadDetailEntityCopyWithImpl<$Res>
 
 /// Create a copy of ThreadDetailEntity
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? thread = null,Object? participants = null,Object? users = null,Object? shadows = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? thread = null,Object? participants = null,Object? users = null,Object? shadows = null,Object? proposals = null,}) {
   return _then(ThreadDetailEntity(
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,participants: null == participants ? _self.participants : participants // ignore: cast_nullable_to_non_nullable
 as List<ThreadParticipantEntity>,users: null == users ? _self.users : users // ignore: cast_nullable_to_non_nullable
 as List<ThreadUserSummary>,shadows: null == shadows ? _self.shadows : shadows // ignore: cast_nullable_to_non_nullable
-as List<ThreadShadow>,
+as List<ThreadShadow>,proposals: null == proposals ? _self.proposals : proposals // ignore: cast_nullable_to_non_nullable
+as List<ThreadProposalCardEntity>,
   ));
 }
 /// Create a copy of ThreadDetailEntity
@@ -1237,7 +2207,7 @@ as List<ThreadShadow>,
 @override
 @pragma('vm:prefer-inline')
 $ThreadEntityCopyWith<$Res> get thread {
-  
+
   return $ThreadEntityCopyWith<$Res>(_self.thread, (value) {
     return _then(_self.copyWith(thread: value));
   });
@@ -1323,10 +2293,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  List<ThreadParticipantEntity> participants,  List<ThreadUserSummary> users,  List<ThreadShadow> shadows)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  List<ThreadParticipantEntity> participants,  List<ThreadUserSummary> users,  List<ThreadShadow> shadows,  List<ThreadProposalCardEntity> proposals)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadDetailEntity() when $default != null:
-return $default(_that.thread,_that.participants,_that.users,_that.shadows);case _:
+return $default(_that.thread,_that.participants,_that.users,_that.shadows,_that.proposals);case _:
   return orElse();
 
 }
@@ -1344,10 +2314,10 @@ return $default(_that.thread,_that.participants,_that.users,_that.shadows);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  List<ThreadParticipantEntity> participants,  List<ThreadUserSummary> users,  List<ThreadShadow> shadows)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  List<ThreadParticipantEntity> participants,  List<ThreadUserSummary> users,  List<ThreadShadow> shadows,  List<ThreadProposalCardEntity> proposals)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadDetailEntity():
-return $default(_that.thread,_that.participants,_that.users,_that.shadows);case _:
+return $default(_that.thread,_that.participants,_that.users,_that.shadows,_that.proposals);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1364,10 +2334,10 @@ return $default(_that.thread,_that.participants,_that.users,_that.shadows);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  List<ThreadParticipantEntity> participants,  List<ThreadUserSummary> users,  List<ThreadShadow> shadows)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  List<ThreadParticipantEntity> participants,  List<ThreadUserSummary> users,  List<ThreadShadow> shadows,  List<ThreadProposalCardEntity> proposals)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadDetailEntity() when $default != null:
-return $default(_that.thread,_that.participants,_that.users,_that.shadows);case _:
+return $default(_that.thread,_that.participants,_that.users,_that.shadows,_that.proposals);case _:
   return null;
 
 }
@@ -1379,7 +2349,7 @@ return $default(_that.thread,_that.participants,_that.users,_that.shadows);case 
 @JsonSerializable()
 
 class _ThreadDetailEntity implements ThreadDetailEntity {
-  const _ThreadDetailEntity({required this.thread, required  List<ThreadParticipantEntity> participants, required  List<ThreadUserSummary> users, required  List<ThreadShadow> shadows}): _participants = participants,_users = users,_shadows = shadows;
+  const _ThreadDetailEntity({required this.thread, required  List<ThreadParticipantEntity> participants, required  List<ThreadUserSummary> users, required  List<ThreadShadow> shadows,  List<ThreadProposalCardEntity> proposals = const <ThreadProposalCardEntity>[]}): _participants = participants,_users = users,_shadows = shadows,_proposals = proposals;
   factory _ThreadDetailEntity.fromJson(Map<String, dynamic> json) => _$ThreadDetailEntityFromJson(json);
 
 @override final  ThreadEntity thread;
@@ -1404,6 +2374,13 @@ class _ThreadDetailEntity implements ThreadDetailEntity {
   return EqualUnmodifiableListView(_shadows);
 }
 
+ final  List<ThreadProposalCardEntity> _proposals;
+@override@JsonKey() List<ThreadProposalCardEntity> get proposals {
+  if (_proposals is EqualUnmodifiableListView) return _proposals;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_proposals);
+}
+
 
 /// Create a copy of ThreadDetailEntity
 /// with the given fields replaced by the non-null parameter values.
@@ -1418,18 +2395,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadDetailEntity&&(identical(other.thread, thread) || other.thread == thread)&&const DeepCollectionEquality().equals(other.participants, _participants)&&const DeepCollectionEquality().equals(other.users, _users)&&const DeepCollectionEquality().equals(other.shadows, _shadows));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadDetailEntity&&(identical(other.thread, thread) || other.thread == thread)&&const DeepCollectionEquality().equals(other.participants, _participants)&&const DeepCollectionEquality().equals(other.users, _users)&&const DeepCollectionEquality().equals(other.shadows, _shadows)&&const DeepCollectionEquality().equals(other.proposals, _proposals));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,thread,const DeepCollectionEquality().hash(_participants),const DeepCollectionEquality().hash(_users),const DeepCollectionEquality().hash(_shadows));
+    return Object.hash(runtimeType,thread,const DeepCollectionEquality().hash(_participants),const DeepCollectionEquality().hash(_users),const DeepCollectionEquality().hash(_shadows),const DeepCollectionEquality().hash(_proposals));
 }
 
 @override
 String toString() {
-    return 'ThreadDetailEntity(thread: $thread, participants: $participants, users: $users, shadows: $shadows)';
+    return 'ThreadDetailEntity(thread: $thread, participants: $participants, users: $users, shadows: $shadows, proposals: $proposals)';
 }
 
 
@@ -1440,7 +2417,7 @@ abstract mixin class _$ThreadDetailEntityCopyWith<$Res> implements $ThreadDetail
   factory _$ThreadDetailEntityCopyWith(_ThreadDetailEntity value, $Res Function(_ThreadDetailEntity) _then) = __$ThreadDetailEntityCopyWithImpl;
 @override @useResult
 $Res call({
- ThreadEntity thread, List<ThreadParticipantEntity> participants, List<ThreadUserSummary> users, List<ThreadShadow> shadows
+ ThreadEntity thread, List<ThreadParticipantEntity> participants, List<ThreadUserSummary> users, List<ThreadShadow> shadows, List<ThreadProposalCardEntity> proposals
 });
 
 
@@ -1457,13 +2434,14 @@ class __$ThreadDetailEntityCopyWithImpl<$Res>
 
 /// Create a copy of ThreadDetailEntity
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? thread = null,Object? participants = null,Object? users = null,Object? shadows = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? thread = null,Object? participants = null,Object? users = null,Object? shadows = null,Object? proposals = null,}) {
   return _then(_ThreadDetailEntity(
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,participants: null == participants ? _self._participants : participants // ignore: cast_nullable_to_non_nullable
 as List<ThreadParticipantEntity>,users: null == users ? _self._users : users // ignore: cast_nullable_to_non_nullable
 as List<ThreadUserSummary>,shadows: null == shadows ? _self._shadows : shadows // ignore: cast_nullable_to_non_nullable
-as List<ThreadShadow>,
+as List<ThreadShadow>,proposals: null == proposals ? _self._proposals : proposals // ignore: cast_nullable_to_non_nullable
+as List<ThreadProposalCardEntity>,
   ));
 }
 
@@ -1472,7 +2450,7 @@ as List<ThreadShadow>,
 @override
 @pragma('vm:prefer-inline')
 $ThreadEntityCopyWith<$Res> get thread {
-  
+
   return $ThreadEntityCopyWith<$Res>(_self.thread, (value) {
     return _then(_self.copyWith(thread: value));
   });
@@ -2138,7 +3116,7 @@ as ThreadMessageHold?,
 @override
 @pragma('vm:prefer-inline')
 $ThreadMessageEntityCopyWith<$Res> get message {
-  
+
   return $ThreadMessageEntityCopyWith<$Res>(_self.message, (value) {
     return _then(_self.copyWith(message: value));
   });
@@ -2363,7 +3341,7 @@ as ThreadMessageHold?,
 @override
 @pragma('vm:prefer-inline')
 $ThreadMessageEntityCopyWith<$Res> get message {
-  
+
   return $ThreadMessageEntityCopyWith<$Res>(_self.message, (value) {
     return _then(_self.copyWith(message: value));
   });
@@ -3332,7 +4310,7 @@ as ThreadAction,
 @override
 @pragma('vm:prefer-inline')
 $ThreadApprovalCopyWith<$Res> get approval {
-  
+
   return $ThreadApprovalCopyWith<$Res>(_self.approval, (value) {
     return _then(_self.copyWith(approval: value));
   });
@@ -3341,7 +4319,7 @@ $ThreadApprovalCopyWith<$Res> get approval {
 @override
 @pragma('vm:prefer-inline')
 $ThreadActionCopyWith<$Res> get action {
-  
+
   return $ThreadActionCopyWith<$Res>(_self.action, (value) {
     return _then(_self.copyWith(action: value));
   });
@@ -3554,7 +4532,7 @@ as ThreadAction,
 @override
 @pragma('vm:prefer-inline')
 $ThreadApprovalCopyWith<$Res> get approval {
-  
+
   return $ThreadApprovalCopyWith<$Res>(_self.approval, (value) {
     return _then(_self.copyWith(approval: value));
   });
@@ -3563,7 +4541,7 @@ $ThreadApprovalCopyWith<$Res> get approval {
 @override
 @pragma('vm:prefer-inline')
 $ThreadActionCopyWith<$Res> get action {
-  
+
   return $ThreadActionCopyWith<$Res>(_self.action, (value) {
     return _then(_self.copyWith(action: value));
   });
@@ -3921,7 +4899,7 @@ as ThreadAction?,
 @override
 @pragma('vm:prefer-inline')
 $ThreadApprovalCopyWith<$Res> get approval {
-  
+
   return $ThreadApprovalCopyWith<$Res>(_self.approval, (value) {
     return _then(_self.copyWith(approval: value));
   });
@@ -3930,7 +4908,7 @@ $ThreadApprovalCopyWith<$Res> get approval {
 @override
 @pragma('vm:prefer-inline')
 $ThreadActionCopyWith<$Res> get action {
-  
+
   return $ThreadActionCopyWith<$Res>(_self.action, (value) {
     return _then(_self.copyWith(action: value));
   });
@@ -4157,7 +5135,7 @@ as ThreadAction?,
 @override
 @pragma('vm:prefer-inline')
 $ThreadApprovalCopyWith<$Res> get approval {
-  
+
   return $ThreadApprovalCopyWith<$Res>(_self.approval, (value) {
     return _then(_self.copyWith(approval: value));
   });
@@ -4166,7 +5144,7 @@ $ThreadApprovalCopyWith<$Res> get approval {
 @override
 @pragma('vm:prefer-inline')
 $ThreadActionCopyWith<$Res> get action {
-  
+
   return $ThreadActionCopyWith<$Res>(_self.action, (value) {
     return _then(_self.copyWith(action: value));
   });
@@ -4544,7 +5522,7 @@ as ThreadUserSummary,
 @override
 @pragma('vm:prefer-inline')
 $ThreadFriendshipCopyWith<$Res> get friendship {
-  
+
   return $ThreadFriendshipCopyWith<$Res>(_self.friendship, (value) {
     return _then(_self.copyWith(friendship: value));
   });
@@ -4553,7 +5531,7 @@ $ThreadFriendshipCopyWith<$Res> get friendship {
 @override
 @pragma('vm:prefer-inline')
 $ThreadUserSummaryCopyWith<$Res> get counterpart {
-  
+
   return $ThreadUserSummaryCopyWith<$Res>(_self.counterpart, (value) {
     return _then(_self.copyWith(counterpart: value));
   });
@@ -4766,7 +5744,7 @@ as ThreadUserSummary,
 @override
 @pragma('vm:prefer-inline')
 $ThreadFriendshipCopyWith<$Res> get friendship {
-  
+
   return $ThreadFriendshipCopyWith<$Res>(_self.friendship, (value) {
     return _then(_self.copyWith(friendship: value));
   });
@@ -4775,7 +5753,7 @@ $ThreadFriendshipCopyWith<$Res> get friendship {
 @override
 @pragma('vm:prefer-inline')
 $ThreadUserSummaryCopyWith<$Res> get counterpart {
-  
+
   return $ThreadUserSummaryCopyWith<$Res>(_self.counterpart, (value) {
     return _then(_self.copyWith(counterpart: value));
   });

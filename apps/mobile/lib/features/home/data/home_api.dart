@@ -97,6 +97,33 @@ class HomeApi {
     return HomeShadow.fromJson(decoded);
   }
 
+  /// Reads the owner-shadow conversation's thread proposals
+  /// (`GET /v1/threads/{threadId}`, C-001 ThreadDetail.proposals revision 21).
+  ///
+  /// Home and Conversations need the proposal state and the friend's name;
+  /// Screen 8 reads the full card. A friend thread omits the property and
+  /// answers an empty list.
+  Future<List<HomeThreadProposal>> listThreadProposals(String threadId) async {
+    final decoded = await _client.getJson(
+      '/v1/threads/${Uri.encodeComponent(threadId)}',
+    );
+    final raw = decoded['proposals'];
+    if (raw is! List) {
+      return const [];
+    }
+    return [
+      for (final item in raw)
+        if (item is Map)
+          HomeThreadProposal.fromJson(asObjectMap(item))
+        else
+          throw const ApiException(
+            MalformedResponseFailure(
+              detail: 'A thread proposal card is not an object.',
+            ),
+          ),
+    ];
+  }
+
   /// Lists the owner's proposed memories, newest first
   /// (`GET /v1/shadow-memories?status=proposed`, Screen 6 Your shadow card
   /// Proposal state, FEAT-002).
