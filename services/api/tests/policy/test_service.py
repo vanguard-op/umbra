@@ -267,6 +267,45 @@ async def test_a_forged_cursor_is_a_bad_request(store: InMemoryPolicyStore) -> N
     assert raised.value.status == 400
 
 
+async def test_delete_group_rules_removes_only_that_groups_rules_without_committing(
+    store: InMemoryPolicyStore,
+) -> None:
+    """FEAT-005: deleting a group removes its rules inside the caller's transaction."""
+    service = _service(store)
+    first = await _create(
+        service,
+        category=ActionCategory.MESSAGING,
+        scope_type=PolicyScopeType.GROUP,
+        scope_id="group-1",
+    )
+    second = await _create(
+        service,
+        category=ActionCategory.SCHEDULING,
+        scope_type=PolicyScopeType.GROUP,
+        scope_id="group-1",
+    )
+    other_group = await _create(
+        service,
+        category=ActionCategory.PURCHASES,
+        scope_type=PolicyScopeType.GROUP,
+        scope_id="group-2",
+    )
+    other_owner = await _create(
+        service,
+        user_id="user-2",
+        category=ActionCategory.MESSAGING,
+        scope_type=PolicyScopeType.GROUP,
+        scope_id="group-1",
+    )
+    commits_before = store.commits
+
+    removed = await service.delete_group_rules("user-1", "group-1")
+
+    assert {rule.id for rule in removed} == {first.id, second.id}
+    assert [rule.id for rule in store.rules] == [other_group.id, other_owner.id]
+    assert store.commits == commits_before
+
+
 async def test_seed_defaults_creates_four_rules_once(store: InMemoryPolicyStore) -> None:
     service = _service(store)
 

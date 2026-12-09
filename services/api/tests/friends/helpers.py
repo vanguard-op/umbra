@@ -210,7 +210,11 @@ async def create_invite(
 
 
 async def create_group_rule(
-    database: Database, *, user_id: str, group_id: str
+    database: Database,
+    *,
+    user_id: str,
+    group_id: str,
+    decision: PolicyDecision = PolicyDecision.ALLOW,
 ) -> PolicyRule:
     rule = PolicyRule(
         id=str(uuid4()),
@@ -218,7 +222,7 @@ async def create_group_rule(
         scope_type=PolicyScopeType.GROUP,
         scope_id=group_id,
         action_category=ActionCategory.SCHEDULING,
-        decision=PolicyDecision.ALLOW,
+        decision=decision,
         created_at=NOW,
         updated_at=NOW,
     )

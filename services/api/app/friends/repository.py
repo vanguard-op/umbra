@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, delete, exists, or_, select, update
+from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.friends.models import (
@@ -290,6 +290,29 @@ async def get_group_for_owner(
             FriendGroup.owner_id == owner_id,
         )
     )
+
+
+async def find_group_by_name(
+    session: AsyncSession,
+    *,
+    owner_id: str,
+    name: str,
+    exclude_group_id: str | None = None,
+) -> FriendGroup | None:
+    """Return the owner's group whose label matches, ignoring letter case.
+
+    FEAT-005 and Screen 25 reject a name another group already holds; the clients
+    fold case when they check inline, so the server applies the same comparison to
+    a caller that skips the form. The name arrives trimmed, and a rename passes its
+    own group identifier so the group never conflicts with itself.
+    """
+    statement = select(FriendGroup).where(
+        FriendGroup.owner_id == owner_id,
+        func.lower(FriendGroup.name) == name.lower(),
+    )
+    if exclude_group_id is not None:
+        statement = statement.where(FriendGroup.id != exclude_group_id)
+    return await session.scalar(statement)
 
 
 async def list_groups(

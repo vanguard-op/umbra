@@ -276,6 +276,19 @@ class PolicyService:
         await self._store.commit()
         emit_policy_rule_changed(rule)
 
+    async def delete_group_rules(
+        self, user_id: str, group_id: str
+    ) -> list[PolicyRuleRead]:
+        """Delete every rule the owner scoped to one friend group.
+
+        FEAT-005 and Screen 26 make deleting a group remove its group-scoped
+        rules, so the rule deletion joins the friend graph's unit of work instead
+        of committing here: nothing is half-deleted when a later step fails. The
+        caller emits EVT-027 for each returned rule once its unit of work commits.
+        """
+        rules = await self._store.delete_group_rules(user_id, group_id)
+        return [PolicyRuleRead.model_validate(rule) for rule in rules]
+
     async def seed_defaults(
         self,
         user_id: str,

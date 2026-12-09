@@ -90,6 +90,10 @@ class PolicyStore(Protocol):
 
     async def delete(self, rule: PolicyRule) -> None: ...
 
+    async def delete_group_rules(
+        self, user_id: str, group_id: str
+    ) -> Sequence[PolicyRule]: ...
+
     async def commit(self) -> None: ...
 
 
@@ -175,6 +179,25 @@ class PolicyRepository:
 
     async def delete(self, rule: PolicyRule) -> None:
         await self._session.delete(rule)
+
+    async def delete_group_rules(
+        self, user_id: str, group_id: str
+    ) -> Sequence[PolicyRule]:
+        """Delete every rule the owner scoped to one friend group.
+
+        FEAT-005 makes a group's deletion remove its group-scoped rules, so this
+        runs inside the caller's unit of work and never commits; the friend graph
+        owns the transaction and emits EVT-027 only after it commits.
+        """
+        statement = select(PolicyRule).where(
+            PolicyRule.user_id == user_id,
+            PolicyRule.scope_type == PolicyScopeType.GROUP,
+            PolicyRule.scope_id == group_id,
+        )
+        rules = (await self._session.scalars(statement)).all()
+        for rule in rules:
+            await self._session.delete(rule)
+        return rules
 
     async def commit(self) -> None:
         await self._session.commit()

@@ -132,5 +132,19 @@ class InMemoryPolicyStore:
     async def delete(self, rule: PolicyRule) -> None:
         self.rules.remove(rule)
 
+    async def delete_group_rules(
+        self, user_id: str, group_id: str
+    ) -> Sequence[PolicyRule]:
+        matched = [
+            rule
+            for rule in self.rules
+            if rule.user_id == user_id
+            and rule.scope_type is PolicyScopeType.GROUP
+            and rule.scope_id == group_id
+        ]
+        for rule in matched:
+            self.rules.remove(rule)
+        return matched
+
     async def commit(self) -> None:
         self.commits += 1

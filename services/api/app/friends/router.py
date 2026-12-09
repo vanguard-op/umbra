@@ -437,7 +437,7 @@ async def delete_friend_group(
     principal: PrincipalDep,
     service: ServiceDep,
 ) -> Response:
-    """Delete a group and its memberships once no rule scopes to it."""
+    """Delete a group with its memberships and every group-scoped rule."""
     await service.delete_group(owner_id=principal.userId, group_id=groupId)
     return Response(status_code=204)
 
