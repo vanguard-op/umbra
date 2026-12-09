@@ -19,10 +19,20 @@ class ThreadComposer extends StatefulWidget {
     required this.state,
     required this.offline,
     required this.onSend,
+    this.intent = false,
+    this.autofocus = false,
   });
 
   final ThreadComposerState state;
   final bool offline;
+
+  /// The owner-shadow conversation states an intent rather than a message
+  /// (Screen 8 Intent composer).
+  final bool intent;
+
+  /// Takes focus when the screen opened from the + action, the shadow row, or
+  /// Home's Your shadow card (Screen 8 Intent composer Focused).
+  final bool autofocus;
 
   /// Returns true when the write was accepted (sent or queued), so the draft
   /// clears; false keeps the text for another try.
@@ -68,7 +78,9 @@ class _ThreadComposerState extends State<ThreadComposer> {
         ? Padding(
             padding: EdgeInsets.all(spacing.space4),
             child: UmbraInlineNotice(
-              message: l10n.threadComposerReadOnly,
+              message: widget.intent
+                  ? l10n.threadIntentComposerReadOnly
+                  : l10n.threadComposerReadOnly,
               tone: UmbraNoticeTone.neutral,
               icon: Icons.lock_outline,
             ),
@@ -101,6 +113,37 @@ class _ThreadComposerState extends State<ThreadComposer> {
             !_sending &&
             value.text.trim().isNotEmpty &&
             value.text.length <= _maxLength;
+        final field = UmbraField(
+          controller: _controller,
+          label: widget.intent
+              ? l10n.threadIntentComposerLabel
+              : l10n.threadComposerLabel,
+          hint: widget.intent
+              ? l10n.threadIntentComposerHint
+              : l10n.threadComposerHint,
+          maxLines: 4,
+          minLines: 1,
+          enabled: !_sending,
+          autofocus: widget.autofocus,
+          errorText: error,
+          helper: widget.offline ? l10n.threadComposerOfflineNote : null,
+        );
+        final send = UmbraButton(
+          label: widget.offline
+              ? l10n.threadComposerQueue
+              : widget.intent
+              ? l10n.threadIntentComposerSend
+              : l10n.threadComposerSend,
+          onPressed: canSend ? _send : null,
+          icon: widget.offline ? Icons.schedule_send : Icons.send_outlined,
+          loading: _sending,
+        );
+        // The intent action label is longer than the message one; at a large
+        // system text scale the field and action stack instead of clipping
+        // (app AGENTS.md layout rule).
+        final stacked =
+            MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
+            MediaQuery.sizeOf(context).width < 340;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             threadGutter(context),
@@ -108,36 +151,26 @@ class _ThreadComposerState extends State<ThreadComposer> {
             threadGutter(context),
             spacing.space3,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: UmbraField(
-                  controller: _controller,
-                  label: l10n.threadComposerLabel,
-                  hint: l10n.threadComposerHint,
-                  maxLines: 4,
-                  minLines: 1,
-                  enabled: !_sending,
-                  errorText: error,
-                  helper: widget.offline
-                      ? l10n.threadComposerOfflineNote
-                      : null,
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    field,
+                    SizedBox(height: spacing.space2),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: send,
+                    ),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: field),
+                    SizedBox(width: spacing.space2),
+                    send,
+                  ],
                 ),
-              ),
-              SizedBox(width: spacing.space2),
-              UmbraButton(
-                label: widget.offline
-                    ? l10n.threadComposerQueue
-                    : l10n.threadComposerSend,
-                onPressed: canSend ? _send : null,
-                icon: widget.offline
-                    ? Icons.schedule_send
-                    : Icons.send_outlined,
-                loading: _sending,
-              ),
-            ],
-          ),
         );
       },
     );

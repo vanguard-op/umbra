@@ -95,21 +95,105 @@ Map<String, dynamic> _$ThreadShadowToJson(_ThreadShadow instance) =>
       'createdAt': instance.createdAt.toIso8601String(),
     };
 
-_ThreadDetailEntity _$ThreadDetailEntityFromJson(Map<String, dynamic> json) =>
-    _ThreadDetailEntity(
-      thread: ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
-      participants: (json['participants'] as List<dynamic>)
-          .map(
-            (e) => ThreadParticipantEntity.fromJson(e as Map<String, dynamic>),
+_ThreadProposalEntity _$ThreadProposalEntityFromJson(
+  Map<String, dynamic> json,
+) => _ThreadProposalEntity(
+  id: json['id'] as String,
+  ownerUserId: json['ownerUserId'] as String,
+  friendshipId: json['friendshipId'] as String,
+  recipientUserId: json['recipientUserId'] as String,
+  draftBody: json['draftBody'] as String,
+  status: json['status'] as String,
+  threadId: json['threadId'] as String?,
+  createdAt: DateTime.parse(json['createdAt'] as String),
+  decidedAt: json['decidedAt'] == null
+      ? null
+      : DateTime.parse(json['decidedAt'] as String),
+);
+
+Map<String, dynamic> _$ThreadProposalEntityToJson(
+  _ThreadProposalEntity instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'ownerUserId': instance.ownerUserId,
+  'friendshipId': instance.friendshipId,
+  'recipientUserId': instance.recipientUserId,
+  'draftBody': instance.draftBody,
+  'status': instance.status,
+  'threadId': instance.threadId,
+  'createdAt': instance.createdAt.toIso8601String(),
+  'decidedAt': instance.decidedAt?.toIso8601String(),
+};
+
+_ThreadProposalCardEntity _$ThreadProposalCardEntityFromJson(
+  Map<String, dynamic> json,
+) => _ThreadProposalCardEntity(
+  proposal: ThreadProposalEntity.fromJson(
+    json['proposal'] as Map<String, dynamic>,
+  ),
+  recipient: ThreadUserSummary.fromJson(
+    json['recipient'] as Map<String, dynamic>,
+  ),
+  shadowConsent: json['shadowConsent'] as String,
+  policyBlocked: json['policyBlocked'] as bool,
+  policyReason: json['policyReason'] as String?,
+  thread: json['thread'] == null
+      ? null
+      : ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$ThreadProposalCardEntityToJson(
+  _ThreadProposalCardEntity instance,
+) => <String, dynamic>{
+  'proposal': instance.proposal,
+  'recipient': instance.recipient,
+  'shadowConsent': instance.shadowConsent,
+  'policyBlocked': instance.policyBlocked,
+  'policyReason': instance.policyReason,
+  'thread': instance.thread,
+};
+
+_ThreadProposalSendResult _$ThreadProposalSendResultFromJson(
+  Map<String, dynamic> json,
+) => _ThreadProposalSendResult(
+  proposal: ThreadProposalEntity.fromJson(
+    json['proposal'] as Map<String, dynamic>,
+  ),
+  thread: ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
+  message: ThreadMessageEntity.fromJson(
+    json['message'] as Map<String, dynamic>,
+  ),
+);
+
+Map<String, dynamic> _$ThreadProposalSendResultToJson(
+  _ThreadProposalSendResult instance,
+) => <String, dynamic>{
+  'proposal': instance.proposal,
+  'thread': instance.thread,
+  'message': instance.message,
+};
+
+_ThreadDetailEntity _$ThreadDetailEntityFromJson(
+  Map<String, dynamic> json,
+) => _ThreadDetailEntity(
+  thread: ThreadEntity.fromJson(json['thread'] as Map<String, dynamic>),
+  participants: (json['participants'] as List<dynamic>)
+      .map((e) => ThreadParticipantEntity.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  users: (json['users'] as List<dynamic>)
+      .map((e) => ThreadUserSummary.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  shadows: (json['shadows'] as List<dynamic>)
+      .map((e) => ThreadShadow.fromJson(e as Map<String, dynamic>))
+      .toList(),
+  proposals:
+      (json['proposals'] as List<dynamic>?)
+          ?.map(
+            (e) => ThreadProposalCardEntity.fromJson(e as Map<String, dynamic>),
           )
-          .toList(),
-      users: (json['users'] as List<dynamic>)
-          .map((e) => ThreadUserSummary.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      shadows: (json['shadows'] as List<dynamic>)
-          .map((e) => ThreadShadow.fromJson(e as Map<String, dynamic>))
-          .toList(),
-    );
+          .toList() ??
+      const <ThreadProposalCardEntity>[],
+);
 
 Map<String, dynamic> _$ThreadDetailEntityToJson(_ThreadDetailEntity instance) =>
     <String, dynamic>{
@@ -117,6 +201,7 @@ Map<String, dynamic> _$ThreadDetailEntityToJson(_ThreadDetailEntity instance) =>
       'participants': instance.participants,
       'users': instance.users,
       'shadows': instance.shadows,
+      'proposals': instance.proposals,
     };
 
 _ThreadMessageEntity _$ThreadMessageEntityFromJson(Map<String, dynamic> json) =>

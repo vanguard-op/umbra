@@ -111,7 +111,7 @@ void main() {
     expect(find.text(l10n.threadReport), findsNothing);
     expect(find.text(l10n.threadWithdraw), findsNothing);
     expect(find.text(l10n.threadTakeOver), findsNothing);
-    expect(find.text(l10n.threadComposerHint), findsOneWidget);
+    expect(find.text(l10n.threadIntentComposerHint), findsOneWidget);
   });
 
   testWidgets('the composer sends as the owner', (tester) async {
@@ -123,7 +123,7 @@ void main() {
       'I prefer morning calls.',
     );
     await tester.pump();
-    await tester.tap(find.text(l10n.threadComposerSend));
+    await tester.tap(find.text(l10n.threadIntentComposerSend));
     await tester.pumpAndSettle();
 
     expect(api.sendCalls, 1);
@@ -368,7 +368,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).last, 'I like tea.');
     await tester.pump();
-    await tester.tap(find.text(l10n.threadComposerSend));
+    await tester.tap(find.text(l10n.threadIntentComposerSend));
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.threadMemoryNotSaved), findsOneWidget);

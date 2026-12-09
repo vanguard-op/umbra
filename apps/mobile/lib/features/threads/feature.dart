@@ -20,6 +20,7 @@ final featureModule = FeatureModule(
         builder: (context, state) => ThreadScreen(
           threadId: state.pathParameters['threadId'] ?? '',
           openApproval: state.uri.queryParameters['approval'] == '1',
+          focusIntent: state.uri.queryParameters['focus'] == 'intent',
         ),
       ),
     ],

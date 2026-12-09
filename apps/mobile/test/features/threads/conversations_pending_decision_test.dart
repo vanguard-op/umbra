@@ -166,7 +166,9 @@ void main() {
           ),
     ]);
 
-    expect(find.text(l10n.threadYourShadow), findsOneWidget);
+    // The pinned row names the owner's shadow from the shadow read, never
+    // from a system disclosure label on the last message (Screen 7).
+    expect(find.text('Sable'), findsOneWidget);
     expect(find.text('System notice'), findsNothing);
   });
 

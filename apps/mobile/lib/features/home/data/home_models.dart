@@ -155,6 +155,113 @@ abstract class ThreadPage with _$ThreadPage {
       _$ThreadPageFromJson(json);
 }
 
+/// One thread the owner's shadow proposes to open, as Home and Conversations
+/// need it (C-001 ThreadProposalCard revision 21; Screen 6 Your shadow card,
+/// Screen 7 Shadow row).
+///
+/// The projection carries only the fields those surfaces name: the proposal's
+/// state and draft, the friend's display name, the live consent, and the
+/// spawned thread's identifier. The full card is Screen 8's read.
+class HomeThreadProposal {
+  const HomeThreadProposal({
+    required this.id,
+    required this.status,
+    required this.recipientUserId,
+    required this.recipientName,
+    required this.draftBody,
+    required this.shadowConsent,
+    required this.policyBlocked,
+    required this.createdAt,
+    this.policyReason,
+    this.threadId,
+    this.decidedAt,
+  });
+
+  final String id;
+  final String status;
+  final String recipientUserId;
+  final String recipientName;
+  final String draftBody;
+  final String shadowConsent;
+  final bool policyBlocked;
+  final String? policyReason;
+  final String? threadId;
+  final DateTime createdAt;
+  final DateTime? decidedAt;
+
+  bool get waitsForOwner => status == 'proposed';
+
+  factory HomeThreadProposal.fromJson(Map<String, Object?> json) {
+    final proposal = json['proposal'];
+    final recipient = json['recipient'];
+    if (proposal is! Map || recipient is! Map) {
+      throw const FormatException('A thread proposal card is incomplete.');
+    }
+    final proposalMap = _jsonObject(proposal);
+    final recipientMap = _jsonObject(recipient);
+    final id = proposalMap['id'];
+    final status = proposalMap['status'];
+    final recipientUserId = proposalMap['recipientUserId'];
+    final recipientName = recipientMap['displayName'];
+    final draftBody = proposalMap['draftBody'];
+    final consent = json['shadowConsent'];
+    final policyBlocked = json['policyBlocked'];
+    final createdAt = proposalMap['createdAt'];
+    if (id is! String ||
+        status is! String ||
+        recipientUserId is! String ||
+        recipientName is! String ||
+        draftBody is! String ||
+        consent is! String ||
+        policyBlocked is! bool ||
+        createdAt is! String) {
+      throw const FormatException('A thread proposal card is missing a field.');
+    }
+    final created = DateTime.tryParse(createdAt);
+    if (created == null) {
+      throw const FormatException('createdAt is not a valid date-time.');
+    }
+    final decidedAt = proposalMap['decidedAt'];
+    final decided = decidedAt is String ? DateTime.tryParse(decidedAt) : null;
+    final threadId = proposalMap['threadId'];
+    final reason = json['policyReason'];
+    return HomeThreadProposal(
+      id: id,
+      status: status,
+      recipientUserId: recipientUserId,
+      recipientName: recipientName,
+      draftBody: draftBody,
+      shadowConsent: consent,
+      policyBlocked: policyBlocked,
+      policyReason: reason is String ? reason : null,
+      threadId: threadId is String ? threadId : null,
+      createdAt: created,
+      decidedAt: decided,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'proposal': {
+      'id': id,
+      'status': status,
+      'recipientUserId': recipientUserId,
+      'draftBody': draftBody,
+      'createdAt': createdAt.toUtc().toIso8601String(),
+      if (threadId != null) 'threadId': threadId,
+      if (decidedAt != null)
+        'decidedAt': decidedAt!.toUtc().toIso8601String(),
+    },
+    'recipient': {'id': recipientUserId, 'displayName': recipientName},
+    'shadowConsent': shadowConsent,
+    'policyBlocked': policyBlocked,
+    if (policyReason != null) 'policyReason': policyReason,
+  };
+}
+
+Map<String, Object?> _jsonObject(Map<Object?, Object?> value) => {
+  for (final entry in value.entries) '${entry.key}': entry.value,
+};
+
 /// One owner decision required before an action may run (C-001 Approval).
 @freezed
 abstract class ApprovalEntity with _$ApprovalEntity {

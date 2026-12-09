@@ -5700,5 +5700,256 @@
         "type": "String"
       }
     }
+  },
+  "conversationsTalkToShadow": "Talk to {name}",
+  "@conversationsTalkToShadow": {
+    "description": "Action that opens the owner-shadow conversation at the intent composer (Screen 7 empty, + action).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationsWithFriends": "With friends",
+  "@conversationsWithFriends": {
+    "description": "Heading above the friend threads in Conversations (Screen 7)."
+  },
+  "conversationsFriendsEmpty": "No friend threads yet. {name} can arrange one.",
+  "@conversationsFriendsEmpty": {
+    "description": "With friends section empty state (Screen 7).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationsEmptyBodyShadow": "Tell {name} what you want to arrange, and the conversation opens with your intent ready.",
+  "@conversationsEmptyBodyShadow": {
+    "description": "Conversations empty state body naming the owner shadow (Screen 7 Empty).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationsShadowProposalLabel": "A thread proposal is waiting.",
+  "@conversationsShadowProposalLabel": {
+    "description": "Pinned shadow row state label when a thread proposal waits (Screen 7 Shadow row Proposal)."
+  },
+  "conversationsShadowProposal": "{name} is proposed as a new friend thread.",
+  "@conversationsShadowProposal": {
+    "description": "Pinned shadow row detail naming the proposed friend (Screen 7 Shadow row Proposal).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationsShadowWaitingReply": "A shadow reply is waiting.",
+  "@conversationsShadowWaitingReply": {
+    "description": "Pinned shadow row state label when a reply waits (Screen 7 Shadow row Waiting)."
+  },
+  "conversationsShadowWaitingApproval": "An approval is waiting.",
+  "@conversationsShadowWaitingApproval": {
+    "description": "Pinned shadow row state label when a spawned thread carries an approval (Screen 7 Shadow row Waiting)."
+  },
+  "conversationsShadowQuiet": "All quiet.",
+  "@conversationsShadowQuiet": {
+    "description": "Pinned shadow row state label when nothing waits (Screen 7 Shadow row Quiet)."
+  },
+  "conversationsShadowOpen": "Open conversation",
+  "@conversationsShadowOpen": {
+    "description": "Semantics action for the pinned shadow row (Screen 7)."
+  },
+  "conversationsShadowLoadError": "Your shadow could not load. Try again.",
+  "@conversationsShadowLoadError": {
+    "description": "Inline retry on the pinned shadow row when its read fails (Screen 7 Shadow row Error)."
+  },
+  "conversationsShadowOpenError": "The conversation could not open. Try again.",
+  "@conversationsShadowOpenError": {
+    "description": "Inline error when starting the owner-shadow conversation fails (Screen 7 App bar +)."
+  },
+  "conversationsSpawnedThread": "Opened by {name}",
+  "@conversationsSpawnedThread": {
+    "description": "Marker on a friend thread a thread proposal opened (Screen 7 Thread row Spawned).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationsNoMatchShadow": "Or ask {name} to arrange a plan.",
+  "@conversationsNoMatchShadow": {
+    "description": "Line under No match that offers the shadow conversation (Screen 7 No match).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeShadowThreadProposal": "A thread with {name} is waiting for your confirmation.",
+  "@homeShadowThreadProposal": {
+    "description": "Your shadow card state when a thread proposal waits (Screen 6 Your shadow card Thread proposal).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeShadowThreadProposalLabel": "Thread proposal",
+  "@homeShadowThreadProposalLabel": {
+    "description": "Label above the friend a waiting thread proposal names (Screen 6)."
+  },
+  "homeShadowThreadProposalAction": "Review proposal",
+  "@homeShadowThreadProposalAction": {
+    "description": "Your shadow card action for a waiting thread proposal (Screen 6)."
+  },
+  "threadIntentComposerLabel": "What do you want to arrange?",
+  "@threadIntentComposerLabel": {
+    "description": "Intent composer label in the owner-shadow conversation (Screen 8 Intent composer)."
+  },
+  "threadIntentComposerHint": "Tell your shadow what you want, and it will decide what to do next.",
+  "@threadIntentComposerHint": {
+    "description": "Intent composer hint in the owner-shadow conversation (Screen 8 Intent composer)."
+  },
+  "threadIntentComposerSend": "Send intent",
+  "@threadIntentComposerSend": {
+    "description": "Intent composer send action in the owner-shadow conversation (Screen 8)."
+  },
+  "threadIntentComposerReadOnly": "This conversation is read-only.",
+  "@threadIntentComposerReadOnly": {
+    "description": "Owner-shadow composer read-only notice (Screen 8)."
+  },
+  "threadProposalTitle": "Thread proposal",
+  "@threadProposalTitle": {
+    "description": "Thread proposal card title (Screen 8)."
+  },
+  "threadProposalWith": "With {name}",
+  "@threadProposalWith": {
+    "description": "The friend a thread proposal names (Screen 8 Thread proposal card).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProposalDraftLabel": "Draft opening message",
+  "@threadProposalDraftLabel": {
+    "description": "Label above the draft opening message (Screen 8)."
+  },
+  "threadProposalConsentNone": "Contact is not permitted because this friend has not allowed shadow contact. Send is off until they do.",
+  "@threadProposalConsentNone": {
+    "description": "Consent-none notice on the thread proposal card (Screen 8 Consent none)."
+  },
+  "threadProposalPolicyBlocked": "A policy rule blocks contact with this friend: {reason}",
+  "@threadProposalPolicyBlocked": {
+    "description": "Policy-blocked notice on the thread proposal card (Screen 8 Policy blocked).",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProposalPolicyBlockedFallback": "contact is not allowed",
+  "@threadProposalPolicyBlockedFallback": {
+    "description": "Fallback reason when the server sends a blocked proposal without text (Screen 8 Policy blocked)."
+  },
+  "threadProposalSend": "Send",
+  "@threadProposalSend": {
+    "description": "Send proposal action (Screen 8)."
+  },
+  "threadProposalEdit": "Edit",
+  "@threadProposalEdit": {
+    "description": "Edit proposal action (Screen 8)."
+  },
+  "threadProposalCancel": "Cancel",
+  "@threadProposalCancel": {
+    "description": "Cancel proposal action (Screen 8)."
+  },
+  "threadProposalSendError": "The thread could not open. The proposal is still here.",
+  "@threadProposalSendError": {
+    "description": "Inline error when sending a proposal fails (Screen 8 Thread proposal card Error)."
+  },
+  "threadProposalCancelError": "The proposal could not be cancelled. Try again.",
+  "@threadProposalCancelError": {
+    "description": "Inline error when cancelling a proposal fails (Screen 8)."
+  },
+  "threadProposalEditorTitle": "Edit the opening message",
+  "@threadProposalEditorTitle": {
+    "description": "Proposal draft editor sheet title (Screen 8)."
+  },
+  "threadProposalEditorNote": "This is the first message the thread sends.",
+  "@threadProposalEditorNote": {
+    "description": "Proposal draft editor supporting line (Screen 8)."
+  },
+  "threadProposalEditorHint": "Write the message your shadow should open with.",
+  "@threadProposalEditorHint": {
+    "description": "Proposal draft editor field hint (Screen 8)."
+  },
+  "threadProposalEditorCount": "{count} / 4,000 characters",
+  "@threadProposalEditorCount": {
+    "description": "Proposal draft editor character count (Screen 8).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "threadProposalEditorLong": "Keep the message under 4,000 characters.",
+  "@threadProposalEditorLong": {
+    "description": "Proposal draft editor error above the limit (Screen 8)."
+  },
+  "threadProposalEditorError": "The edit could not be saved. The sheet stays open.",
+  "@threadProposalEditorError": {
+    "description": "Proposal draft editor save error (Screen 8)."
+  },
+  "threadProposalEditorSave": "Save",
+  "@threadProposalEditorSave": {
+    "description": "Save the edited draft (Screen 8)."
+  },
+  "threadProposalEditorCancel": "Cancel",
+  "@threadProposalEditorCancel": {
+    "description": "Cancel the draft editor (Screen 8)."
+  },
+  "threadSpawnedTitle": "Thread opened by your shadow",
+  "@threadSpawnedTitle": {
+    "description": "Spawned thread card title (Screen 8)."
+  },
+  "threadSpawnedActive": "Active",
+  "@threadSpawnedActive": {
+    "description": "Spawned thread status when active (Screen 8)."
+  },
+  "threadSpawnedPaused": "Paused",
+  "@threadSpawnedPaused": {
+    "description": "Spawned thread status when paused (Screen 8)."
+  },
+  "threadSpawnedClosed": "Closed",
+  "@threadSpawnedClosed": {
+    "description": "Spawned thread status when closed (Screen 8)."
+  },
+  "threadSpawnedLastReply": "Latest reply {when}",
+  "@threadSpawnedLastReply": {
+    "description": "Spawned thread card relative time (Screen 8).",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "threadSpawnedOpen": "Open thread",
+  "@threadSpawnedOpen": {
+    "description": "Spawned thread card action (Screen 8)."
+  },
+  "threadSpawnedApprovalTitle": "Approval needed",
+  "@threadSpawnedApprovalTitle": {
+    "description": "Approval card surfaced from a spawned thread (Screen 8)."
+  },
+  "threadSpawnedApprovalReview": "Review approval",
+  "@threadSpawnedApprovalReview": {
+    "description": "Approval card action that opens the spawned thread with the decision in view (Screen 8)."
+  },
+  "threadProposalNothingSent": "Nothing was sent.",
+  "@threadProposalNothingSent": {
+    "description": "Quiet notice after cancelling a thread proposal (Screen 8, Flow 12 path C)."
   }
 }

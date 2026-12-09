@@ -105,6 +105,7 @@ class _HomeBody extends ConsumerWidget {
     final threadsFailed = data.threadsError;
     final shadowThread = ownerShadowThread(data.threads);
     final proposal = shadowProposal(data.memories, thread: shadowThread);
+    final threadProposal = proposedThreadProposal(data.proposals);
     // The declared Empty state counts threads with other people, approvals,
     // and a memory waiting for confirmation; the Your shadow card itself is
     // always on the screen (Screen 6 Empty).
@@ -115,6 +116,7 @@ class _HomeBody extends ConsumerWidget {
         !hasOtherThread &&
         data.approvals.isEmpty &&
         proposal == null &&
+        threadProposal == null &&
         !approvalsFailed &&
         !threadsFailed;
 
@@ -170,9 +172,11 @@ class _HomeBody extends ConsumerWidget {
         shadowName: data.shadow?.name,
         thread: shadowThread,
         proposal: proposal,
+        threadProposal: threadProposal,
         failed: data.shadowError,
         onRetry: () => ref.read(homeControllerProvider.notifier).retryShadow(),
-        onOpen: (threadId) => _openThread(context, threadId),
+        onOpen: (threadId) =>
+            _openThread(context, threadId, focusIntent: true),
       ),
       SizedBox(height: spacing.space6),
       HomeDigestCard(
@@ -307,7 +311,12 @@ void _openThread(
   BuildContext context,
   String threadId, {
   bool openApproval = false,
+  bool focusIntent = false,
 }) {
-  final query = openApproval ? '?approval=1' : '';
+  final query = openApproval
+      ? '?approval=1'
+      : focusIntent
+      ? '?focus=intent'
+      : '';
   GoRouter.maybeOf(context)?.push('/threads/$threadId$query');
 }

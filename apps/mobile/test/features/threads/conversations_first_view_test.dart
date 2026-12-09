@@ -86,7 +86,7 @@ void main() {
     expect(rect.top, greaterThanOrEqualTo(screen.top));
   }
 
-  testWidgets('Find friends reaches the first view at 393x852', (tester) async {
+  testWidgets('Talk to Aster reaches the first view at 393x852', (tester) async {
     await pumpConversations(
       tester,
       device: SweepDevice.mobile,
@@ -98,11 +98,11 @@ void main() {
     );
 
     expect(find.text(l10n.conversationsEmptyHeadline), findsOneWidget);
-    expect(find.text(l10n.conversationsEmptyAction), findsOneWidget);
+    expect(find.text(l10n.conversationsTalkToShadow('Sable')), findsOneWidget);
     expectAboveNavigation(
       tester,
-      'Find friends',
-      find.text(l10n.conversationsEmptyAction),
+      'Talk to Sable',
+      find.text(l10n.conversationsTalkToShadow('Sable')),
     );
     // With no thread there is nothing to search or filter, so those controls
     // yield the first view to the empty state.
@@ -110,7 +110,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Find friends keeps its place in dark mode', (tester) async {
+  testWidgets('Talk to Aster keeps its place in dark mode', (tester) async {
     await pumpConversations(
       tester,
       device: SweepDevice.mobile,
@@ -123,13 +123,13 @@ void main() {
     );
     expectAboveNavigation(
       tester,
-      'Find friends',
-      find.text(l10n.conversationsEmptyAction),
+      'Talk to Sable',
+      find.text(l10n.conversationsTalkToShadow('Sable')),
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Find friends reaches the tablet first view', (tester) async {
+  testWidgets('Talk to Aster reaches the tablet first view', (tester) async {
     await pumpConversations(
       tester,
       device: SweepDevice.tablet,
@@ -141,8 +141,8 @@ void main() {
     );
     expectAboveNavigation(
       tester,
-      'Find friends',
-      find.text(l10n.conversationsEmptyAction),
+      'Talk to Sable',
+      find.text(l10n.conversationsTalkToShadow('Sable')),
     );
     expect(tester.takeException(), isNull);
   });
@@ -169,7 +169,7 @@ void main() {
       const Offset(0, -600),
     );
     await tester.pump();
-    expect(find.text(l10n.conversationsEmptyAction), findsOneWidget);
+    expect(find.text(l10n.conversationsTalkToShadow('Sable')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
