@@ -30,7 +30,7 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-003
-x-contract-status: frozen-revision-8
+x-contract-status: frozen-revision-9
 x-contract-revisions:
   - revision: 2
     settledBy: '#295'
@@ -50,6 +50,9 @@ x-contract-revisions:
   - revision: 8
     settledBy: '#534'
     summary: 'Let a conversation turn return a thread proposal naming the friend, the friendship, the consent state the runtime read, and the draft opening message. The runtime creates no thread and sends no message; the Conversation Service persists the proposal as proposed and waits for the owner (FEAT-004, C-001 revision 21, Screen 8, Flow 12).'
+  - revision: 9
+    settledBy: '#540'
+    summary: 'State that the runtime reads the owner friend candidates from the C-005 thread context and proposes a thread only among them, so the proposal names a real friendship and recipient (FEAT-004, C-005 revision 5, Flow 12).'
 x-contract-entities: [Thread, ThreadProposal, Friendship, User, Message, Connection, ShadowMemory, Action, PolicyRule]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -64,6 +67,7 @@ x-contract-guarantees:
   - A repeated idempotency key returns the recorded result without a model call.
   - A model, safety, consent, or configuration failure returns a typed problem and never a fabricated reply.
   - A thread proposal result names the friend, the friendship, the consent state the runtime read, and the draft opening message; the runtime creates no thread, message, or proposal record, and the Conversation Service persists the proposal as proposed and sends nothing until the owner confirms it (FEAT-004, C-001 revision 21).
+  - A thread proposal names only a friend the owner-shadow thread context lists in friendCandidates, so the runtime never fabricates a friendship, recipient, consent scope, or blocked state (FEAT-004, C-005 revision 5, Flow 12).
   - A reply, action proposal, or handoff never bypasses the Policy Engine decision carried in the request context.
   - An action proposal carries one proposed ActionVersion with versionNumber 1 and source proposed; the runtime never emits an approved version, and the executor records the snapshot as Action.versions[0].
   - An action proposal carries the parameters its category defines; a purchase names Stripe, the merchant, the amount, and the currency, and a plan missing a required parameter or naming a different target service is rejected before it is persisted.
@@ -339,8 +343,9 @@ components:
         The friend thread the owner's shadow proposes to open. The result only proposes: the
         runtime creates no thread and sends no message, and the Conversation Service persists the
         proposal as proposed until the owner sends or cancels it. The consent state is what the
-        runtime read when it planned the thread; the send re-checks it live (FEAT-004, C-001
-        revision 21).
+        runtime read when it planned the thread and the friendship the context listed among the
+        owner's friend candidates; the send re-checks it live (FEAT-004, C-001 revision 21, C-005
+        revision 5).
       required: [friendshipId, recipientUserId, draftBody, shadowConsent]
       properties:
         friendshipId:

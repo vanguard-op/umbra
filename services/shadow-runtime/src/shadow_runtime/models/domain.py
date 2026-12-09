@@ -15,6 +15,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from shadow_runtime.models.entities import (
     ActionCategory,
     ActionTargetService,
+    FriendCandidate,
     MemoryKind,
     Message,
     PolicyDecision,
@@ -50,6 +51,9 @@ class ThreadContextResponse(_DomainModel):
     and group scope the runtime passes on a policy decision. ``recipientDisplayName``,
     ``shadowConsent``, and ``friendshipId`` are absent values for an
     ``owner_shadow`` thread but remain required members of the response.
+    C-005 revision 5 adds the owner's friend candidates, empty for a
+    ``shadow_shadow`` thread; they default to empty so a context that predates
+    the member still validates as having no candidate.
     """
 
     thread: Thread
@@ -60,6 +64,7 @@ class ThreadContextResponse(_DomainModel):
     shadowConsent: ShadowConsent | None
     friendshipId: str | None = Field(min_length=1)
     groupIds: list[str]
+    friendCandidates: list[FriendCandidate] = Field(default_factory=list)
     shadowId: str = Field(min_length=1)
     shadowName: str = Field(min_length=1, max_length=40)
     shadowTone: TonePreset

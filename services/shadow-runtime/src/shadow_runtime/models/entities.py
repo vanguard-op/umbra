@@ -206,14 +206,34 @@ class PolicyRule(_Entity):
     updatedAt: AwareDatetime
 
 
+class FriendCandidate(_Entity):
+    """One friend the owner's shadow may name in a thread proposal (C-005).
+
+    Transport-only view of an accepted friendship and the person it reaches,
+    read from the owner-shadow thread context so a proposal never names a
+    friendship the owner does not hold. C-005 revision 5 carries the recipient's
+    name, the consent scope, the blocked state, and the owner's groups that
+    contain the recipient.
+    """
+
+    friendshipId: str = Field(min_length=1)
+    recipientUserId: str = Field(min_length=1)
+    recipientDisplayName: str = Field(min_length=1, max_length=80)
+    shadowConsent: ShadowConsent
+    blocked: bool
+    groupIds: list[str] = Field(default_factory=list)
+
+
 class ThreadView(BaseModel):
     """The one thread, its participants, and its history a turn is assembled from.
 
     C-005 revision 2 carries the friendship consent scope, both participant
     display names, the running shadow's identity, name, and tone, the
     first-message flag, and the relationship and group scope a policy decision
-    carries back. ``ownerUserId`` is the only member derived here, from the owner
-    participant the context already includes.
+    carries back. C-005 revision 5 adds the owner's friend candidates on an
+    owner-shadow thread, which a thread proposal may name and may not invent.
+    ``ownerUserId`` is the only member derived here, from the owner participant
+    the context already includes.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -224,6 +244,7 @@ class ThreadView(BaseModel):
     shadowConsent: ShadowConsent | None
     friendshipId: str | None = None
     groupIds: list[str] = Field(default_factory=list)
+    friendCandidates: list[FriendCandidate] = Field(default_factory=list)
     ownerDisplayName: str = Field(min_length=1, max_length=80)
     recipientDisplayName: str | None = Field(default=None, min_length=1, max_length=80)
     shadowName: str = Field(min_length=1, max_length=40)

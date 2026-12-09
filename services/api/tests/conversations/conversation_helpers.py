@@ -196,6 +196,11 @@ class StubFriends:
     async def find_friendship(self, first_user_id: str, second_user_id: str):
         return self.friendship
 
+    async def list_accepted_friendships(self, *, user_id: str):
+        # The stub holds at most one pair and no identity projection, so it
+        # exposes no friend candidate; the route tests read the real modules.
+        return []
+
     async def list_group_ids(self, *, owner_id: str, other_user_id: str) -> list[str]:
         return []
 

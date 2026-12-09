@@ -106,6 +106,7 @@ def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
         shadowConsent=response.shadowConsent,
         friendshipId=response.friendshipId,
         groupIds=list(response.groupIds),
+        friendCandidates=list(response.friendCandidates),
         ownerDisplayName=response.ownerDisplayName,
         recipientDisplayName=response.recipientDisplayName,
         shadowName=response.shadowName,

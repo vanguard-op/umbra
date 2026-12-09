@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: C-005 Shadow Runtime Domain Context
-  version: 1.2.0
+  version: 1.3.0
   summary: Shadow Runtime to the API domain services.
   description: |
     Internal HTTP/JSON boundary between the Shadow Runtime and the API domain services it reads and
@@ -25,6 +25,13 @@ info:
     participant. The policy-decision request carries that scope back, so relationship- and
     group-scoped rules apply through this boundary rather than only account-wide and category rules.
 
+    An owner-shadow thread context also carries the owner's friend candidates: every accepted
+    friendship the owner participates in, including a blocked one with its blocked flag set, each
+    with the recipient's identity and display name, the friendship's consent scope, and the owner's
+    groups that contain the recipient. The list is empty for a shadow_shadow thread. The runtime
+    proposes a thread only among these candidates, so a proposal never names a friendship the owner
+    does not hold (FEAT-004, Flow 12).
+
     Transport is HTTPS over the private service network with mutual TLS; the boundary is never
     exposed through the API gateway. Requests and responses are `application/json`, failures are
     RFC 9457 `application/problem+json`, and timestamps are ISO-8601 UTC. Identifiers are opaque.
@@ -37,7 +44,11 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-005
-x-contract-status: frozen-revision-4
+x-contract-status: frozen-revision-5
+x-contract-revisions:
+  - revision: 5
+    settledBy: '#540'
+    summary: 'The owner-shadow thread context carries friendCandidates, read from the accepted friendships the owner participates in and including a blocked one with blocked true, so the runtime proposes a thread only among the owner''s real friends; the list is empty for a shadow_shadow thread (FEAT-004, C-003 revision 9, Flow 12).'
 x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, FriendGroup, FriendGroupMember, User]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -52,6 +63,7 @@ x-contract-guarantees:
   - Thread context returns only records the caller may read for the named thread.
   - Thread context carries the friendship consent scope and both participant display names for a shadow_shadow thread, the running shadow's identity, name, and tone, the first-shadow-message state, and the thread's disclosure state, so a disclosure turn never invents an owner label.
   - Thread context carries the friendship identifier and the owner's friend-group identifiers for a shadow_shadow thread, so the runtime can pass the relationship and group scope on a policy decision.
+  - Thread context carries friendCandidates for an owner_shadow thread: every accepted friendship the owner participates in, including a blocked one with blocked true, each with its friendship identifier, recipient identity and display name, consent scope, and owner group identifiers; the list is empty for a shadow_shadow thread (FEAT-004, Flow 12).
   - Memory retrieval returns only active memories for the named shadow, ranked for the turn.
   - A policy decision is evaluated against the current rule set and the scope the request names; relationship scope is more specific than group scope, group than category, and category than global, and the matched rule is carried when one applies.
   - A safety check never returns allow when its classifier is unavailable; it returns a typed failure instead.
@@ -83,7 +95,8 @@ paths:
         the identity, name, and tone of the shadow that runs the turn, the first-shadow-message
         state, and the thread's disclosure state. It also carries the friendship identifier and the
         owner's friend groups that contain the other participant, so the runtime can pass the
-        relationship and group scope on a policy decision.
+        relationship and group scope on a policy decision, and the owner's accepted friend candidates
+        on an owner_shadow thread, so a thread proposal names a real friendship and recipient.
       tags: [Thread context]
       requestBody:
         required: true
@@ -256,7 +269,7 @@ components:
         turn. The Thread record carries disclosureState; firstShadowMessage is derived from the
         thread's full message history, not the returned page. friendshipId and groupIds carry the
         scope the runtime passes on a policy decision.
-      required: [thread, participants, messages, ownerDisplayName, recipientDisplayName, shadowConsent, friendshipId, groupIds, shadowId, shadowName, shadowTone, firstShadowMessage, generatedAt]
+      required: [thread, participants, messages, ownerDisplayName, recipientDisplayName, shadowConsent, friendshipId, groupIds, friendCandidates, shadowId, shadowName, shadowTone, firstShadowMessage, generatedAt]
       properties:
         thread:
           $ref: '../schemas/Thread.json'
@@ -300,6 +313,15 @@ components:
             participant.
           items:
             $ref: '../schemas/FriendGroup.json#/properties/id'
+        friendCandidates:
+          type: array
+          description: |
+            Transport-only list of the friends the owner may name in a thread proposal. Each item is
+            an accepted friendship the owner participates in, including a blocked one with blocked
+            true. The list is empty for a shadow_shadow thread, which already has its one friend, and
+            when the owner has no accepted friendship (FEAT-004, Flow 12).
+          items:
+            $ref: '#/components/schemas/FriendCandidate'
         shadowId:
           $ref: '../schemas/Shadow.json#/properties/id'
           description: Identifier of the Shadow that runs this turn.
@@ -318,6 +340,36 @@ components:
           type: string
           format: date-time
           description: Transport-only time the context was assembled.
+    FriendCandidate:
+      type: object
+      additionalProperties: false
+      description: |
+        Transport-only pair of an accepted friendship the owner participates in and the other person
+        it reaches, so the runtime proposes a thread only among the owner's real friends and renders
+        the consent and blocked states the proposal declares (FEAT-004, Flow 12).
+      required: [friendshipId, recipientUserId, recipientDisplayName, shadowConsent, blocked, groupIds]
+      properties:
+        friendshipId:
+          $ref: '../schemas/Friendship.json#/properties/id'
+        recipientUserId:
+          $ref: '../schemas/User.json#/properties/id'
+          description: Identifier of the other person in the friendship.
+        recipientDisplayName:
+          $ref: '../schemas/User.json#/properties/displayName'
+          description: Display name of the other person in the friendship.
+        shadowConsent:
+          $ref: '../schemas/Friendship.json#/properties/shadowConsent'
+        blocked:
+          type: boolean
+          description: |
+            Transport-only flag that is true when either account has blocked the other, so the
+            runtime renders the blocked state and never proposes contact.
+        groupIds:
+          type: array
+          description: |
+            Transport-only list of the owner's FriendGroup identifiers that contain the recipient.
+          items:
+            $ref: '../schemas/FriendGroup.json#/properties/id'
     MemoryRetrievalRequest:
       type: object
       additionalProperties: false

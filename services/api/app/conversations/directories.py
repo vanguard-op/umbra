@@ -10,6 +10,7 @@ read into the shape this module consumes and never touch another module's store.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
 
@@ -117,6 +118,19 @@ class ServiceShadows:
         return shadows
 
 
+@dataclass(frozen=True)
+class FriendCandidateFacts:
+    """One accepted friendship and the other person it reaches (C-005).
+
+    The conversation projection needs the friendship row and a display name for
+    the candidate's recipient; the friends module owns both, so the adapter
+    carries them together rather than making the conversation re-read identity.
+    """
+
+    friendship: FriendshipModel
+    recipient: UserSummary
+
+
 class FriendDirectory(Protocol):
     """The friend-graph facts a conversation needs, owned by the friends module."""
 
@@ -127,6 +141,10 @@ class FriendDirectory(Protocol):
     async def find_friendship(
         self, first_user_id: str, second_user_id: str
     ) -> FriendshipModel | None: ...
+
+    async def list_accepted_friendships(
+        self, *, user_id: str
+    ) -> list[FriendCandidateFacts]: ...
 
     async def list_group_ids(
         self, *, owner_id: str, other_user_id: str
@@ -174,6 +192,39 @@ class ServiceFriends:
             cursor = page.nextCursor
             if cursor is None:
                 return None
+
+    async def list_accepted_friendships(
+        self, *, user_id: str
+    ) -> list[FriendCandidateFacts]:
+        """Return every accepted-or-blocked friendship the user participates in.
+
+        C-005 revision 5 carries these as the owner's friend candidates. A block
+        moves the pair's friendship to ``blocked`` and supersedes consent, so
+        both states are candidates; the runtime renders the blocked state and
+        proposes no contact. A closed account is dropped because there is no
+        name to show and no contact to propose. Order is newest first.
+        """
+        candidates: list[FriendCandidateFacts] = []
+        cursor: str | None = None
+        while True:
+            page = await self._friends.list_friendships(
+                user_id=user_id,
+                status=None,
+                cursor=cursor,
+                limit=_PAGE_SIZE,
+            )
+            candidates.extend(
+                FriendCandidateFacts(
+                    friendship=item.friendship,
+                    recipient=item.counterpart,
+                )
+                for item in page.items
+                if item.friendship.status
+                in (FriendshipStatus.ACCEPTED, FriendshipStatus.BLOCKED)
+            )
+            cursor = page.nextCursor
+            if cursor is None:
+                return candidates
 
     async def list_group_ids(
         self, *, owner_id: str, other_user_id: str
