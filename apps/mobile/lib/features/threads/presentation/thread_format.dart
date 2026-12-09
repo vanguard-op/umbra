@@ -47,6 +47,26 @@ String threadOwnerName(
   return l10n.threadFallbackOwner;
 }
 
+/// The shadow that speaks for the other person, for the shadow profile
+/// (Screen 8 Shadow profile; FEAT-009).
+ThreadShadow? threadCounterpartShadow(ThreadData data, String currentUserId) {
+  final counterpart = counterpartFor(data.detail, currentUserId);
+  if (counterpart == null) {
+    return null;
+  }
+  for (final shadow in data.detail.shadows) {
+    if (shadow.userId == counterpart.id) {
+      return shadow;
+    }
+  }
+  return null;
+}
+
+/// The owner's own shadow, for the owner-shadow profile (Screen 8 Shadow
+/// profile Owner shadow; FEAT-009).
+ThreadShadow? threadOwnerShadow(ThreadData data, String currentUserId) =>
+    _ownerShadow(data, currentUserId);
+
 ({String title, String body}) threadDisclosure(
   ThreadData data,
   String currentUserId,

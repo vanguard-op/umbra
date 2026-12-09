@@ -237,6 +237,7 @@ class FakeThreadApi implements ThreadApi {
     List<ThreadMessageItem>? messages,
     this.approval,
     ThreadFriendshipPage? friendships,
+    this.friendshipsError,
     this.detailError,
     this.messagesError,
     this.sendError,
@@ -260,6 +261,7 @@ class FakeThreadApi implements ThreadApi {
   List<ThreadMessageItem> messages;
   ThreadApprovalListItem? approval;
   ThreadFriendshipPage friendships;
+  ApiFailure? friendshipsError;
   ApiFailure? detailError;
   ApiFailure? messagesError;
   ApiFailure? sendError;
@@ -443,9 +445,12 @@ class FakeThreadApi implements ThreadApi {
 
   @override
   Future<ThreadFriendshipPage> listFriendships({
-    String status = 'accepted',
+    String? status,
     int limit = 100,
   }) async {
+    if (friendshipsError != null) {
+      throw ApiException(friendshipsError!);
+    }
     return friendships;
   }
 

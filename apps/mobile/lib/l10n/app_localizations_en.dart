@@ -799,6 +799,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadAgentBadge => 'Agent';
 
   @override
+  String get threadProfileTitle => 'Shadow profile';
+
+  @override
+  String threadProfileOpen(String name) {
+    return 'Open shadow profile for $name';
+  }
+
+  @override
+  String threadProfileActsFor(String owner) {
+    return 'Acts for $owner';
+  }
+
+  @override
+  String threadProfileAutomatedFriend(String shadow, String owner) {
+    return '$shadow is an automated agent acting for $owner. It says so on every message.';
+  }
+
+  @override
+  String get threadProfileAutomatedOwner =>
+      'This shadow is an automated agent that acts for you.';
+
+  @override
+  String get threadProfileVoiceSettings => 'Voice settings';
+
+  @override
+  String get threadProfileVoiceSettingsBody =>
+      'Choose how your shadow sounds in this conversation.';
+
+  @override
+  String get threadProfileEnded =>
+      'This friendship ended, so this shadow can no longer reach you. The conversation stays readable.';
+
+  @override
+  String get threadProfileUnavailable =>
+      'This contact is unavailable right now.';
+
+  @override
+  String get threadProfileErrorTitle =>
+      'This profile could not load its contact state.';
+
+  @override
+  String threadProfileErrorBody(String shadow) {
+    return 'You can still see who $shadow speaks for. Try again to reach the report, block, and consent choices.';
+  }
+
+  @override
+  String get threadProfileRetryFailed =>
+      'The profile still could not load its contact state. Try again when you reconnect.';
+
+  @override
   String get threadYourShadow => 'Your shadow';
 
   @override

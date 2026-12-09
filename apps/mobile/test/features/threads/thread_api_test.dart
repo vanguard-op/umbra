@@ -206,7 +206,8 @@ void main() {
     expect(client.requests.single.path, '/v1/threads/thread%2Fwith%20space');
   });
 
-  test('lists accepted friendships for the consent lookup', () async {
+  test('lists every friendship so the consent lookup sees blocked and '
+      'revoked rows', () async {
     final client = _RecordingClient(
       (request) => threadFriendshipPage().toJson(),
     );
@@ -215,9 +216,20 @@ void main() {
     final page = await api.listFriendships();
 
     expect(page.items.single.friendship.shadowConsent, 'persistent');
+    expect(client.requests.single.query, {'limit': '100'});
+  });
+
+  test('keeps a status filter when one is requested', () async {
+    final client = _RecordingClient(
+      (request) => threadFriendshipPage().toJson(),
+    );
+    final api = ThreadApi(client);
+
+    await api.listFriendships(status: 'accepted');
+
     expect(client.requests.single.query, {
-      'status': 'accepted',
       'limit': '100',
+      'status': 'accepted',
     });
   });
 }

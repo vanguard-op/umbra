@@ -8,6 +8,43 @@ import 'thread_models.dart';
 /// once and every surface agrees.
 enum ThreadComposerState { editable, readOnly }
 
+/// The variant the shadow profile renders (Screen 8 Shadow profile states;
+/// FEAT-009). Blocked, unavailable, consent none, ended, and the failed
+/// contact read each own a different action set.
+enum ShadowProfileState {
+  friend,
+  ownerShadow,
+  blocked,
+  consentNone,
+  ended,
+  unavailable,
+  error,
+}
+
+ShadowProfileState shadowProfileStateFor(ThreadData data) {
+  if (data.isOwnerShadow) {
+    return ShadowProfileState.ownerShadow;
+  }
+  if (data.contactStateFailed) {
+    return ShadowProfileState.error;
+  }
+  if (data.block != null) {
+    return ShadowProfileState.blocked;
+  }
+  if (data.contactUnavailable) {
+    return ShadowProfileState.unavailable;
+  }
+  if (data.consentEnded) {
+    return ShadowProfileState.consentNone;
+  }
+  // A revoked friendship leaves no row for the counterpart, and the server
+  // closes every thread it carried (schema.md Friendship revocation).
+  if (data.thread.status == 'closed' && data.friendship == null) {
+    return ShadowProfileState.ended;
+  }
+  return ShadowProfileState.friend;
+}
+
 /// What the thread menu offers for delivery state (Screen 8 Thread menu,
 /// C-001 revision 14, FEAT-004).
 enum ThreadPauseAction { none, pause, resume }

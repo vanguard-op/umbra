@@ -107,15 +107,16 @@ class ThreadApi {
     return ThreadApprovalDecision.fromJson(decoded);
   }
 
-  /// Lists accepted friendships so the screen finds the one behind this
-  /// thread (`GET /v1/friendships?status=accepted`).
+  /// Lists the caller's friendships with every status, so the screen can tell
+  /// an accepted friend from a blocked, revoked, or consent-none one
+  /// (`GET /v1/friendships`; FEAT-009, FEAT-010).
   Future<ThreadFriendshipPage> listFriendships({
-    String status = 'accepted',
+    String? status,
     int limit = 100,
   }) async {
     final decoded = await _client.getJson(
       '/v1/friendships',
-      query: {'status': status, 'limit': '$limit'},
+      query: {'limit': '$limit', 'status': ?status},
     );
     return ThreadFriendshipPage.fromJson(decoded);
   }
