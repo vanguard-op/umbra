@@ -22,7 +22,7 @@ from app.friends.counterparts import CounterpartDirectory
 from app.friends.events import FriendAnalytics
 from app.friends.invite_delivery import InviteDelivery
 from app.friends.pagination import decode_cursor, encode_cursor
-from app.friends.policy_scope import group_has_rule
+from app.friends.policy_scope import remove_group_rules
 from app.friends.schemas import (
     AddFriendGroupMemberRequest,
     BlockModel,
@@ -61,6 +61,7 @@ from app.persistence.models.social import (
     FriendshipVoice,
     Invite,
 )
+from app.policy.telemetry import emit_policy_rule_changed
 
 _INVITE_LIFETIME = timedelta(days=7)
 _TOKEN_BYTES = 32
@@ -160,6 +161,27 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
             decode_cursor(cursor)
         except ValueError as exc:
             raise ProblemException(status=400, detail="The cursor is not valid.") from exc
+
+
+async def _ensure_group_name_available(
+    session: AsyncSession,
+    *,
+    owner_id: str,
+    name: str,
+    exclude_group_id: str | None = None,
+) -> None:
+    """Reject a name another of the owner's groups already holds (FEAT-005)."""
+    duplicate = await repository.find_group_by_name(
+        session,
+        owner_id=owner_id,
+        name=name,
+        exclude_group_id=exclude_group_id,
+    )
+    if duplicate is not None:
+        raise ProblemException(
+            status=409,
+            detail="Another group already uses this name.",
+        )
 
 
 async def _voice_friendship(
@@ -828,6 +850,9 @@ class FriendGraphService:
     ) -> FriendGroupModel:
         now = datetime.now(UTC)
         async with self._database.unit_of_work() as uow:
+            await _ensure_group_name_available(
+                uow.session, owner_id=owner_id, name=payload.name
+            )
             group = await repository.add_group(
                 uow.session, owner_id=owner_id, name=payload.name, created_at=now
             )
@@ -843,6 +868,13 @@ class FriendGraphService:
             )
             if group is None:
                 raise _not_found()
+            if payload.name != group.name:
+                await _ensure_group_name_available(
+                    uow.session,
+                    owner_id=owner_id,
+                    name=payload.name,
+                    exclude_group_id=group.id,
+                )
             group.name = payload.name
             result = _group_model(group)
         return result
@@ -854,12 +886,17 @@ class FriendGraphService:
             )
             if group is None:
                 raise _not_found()
-            if await group_has_rule(uow.session, owner_id=owner_id, group_id=group_id):
-                raise ProblemException(
-                    status=409,
-                    detail="Re-scope the policy rules that use this group first.",
-                )
+            # FEAT-005 and Screen 26: the confirmed delete removes the group's
+            # memberships and every group-scoped rule in one unit of work, so a
+            # failure leaves nothing deleted and affected actions then fall back to
+            # the next matching scope because the rule no longer exists.
+            deleted_rules = await remove_group_rules(
+                uow.session, owner_id=owner_id, group_id=group_id
+            )
             await repository.delete_group(uow.session, group)
+        # EVT-027 fires for each removed rule only after the deletion commits.
+        for rule in deleted_rules:
+            emit_policy_rule_changed(rule)
 
     async def list_group_members(
         self, *, owner_id: str, group_id: str, cursor: str | None, limit: int

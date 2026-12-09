@@ -277,13 +277,14 @@ class CreateFriendGroupRequest(_RequestModel):
 
     name: str = Field(min_length=1, max_length=_GROUP_NAME_MAX_LENGTH)
 
-    @field_validator("name")
+    @field_validator("name", mode="before")
     @classmethod
-    def _strip_name(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
-            raise ValueError("name must not be blank")
-        return stripped
+    def _strip_name(cls, value: object) -> object:
+        # Trim before the length bound and the duplicate check so surrounding
+        # whitespace never reaches the stored label (FEAT-005, Screen 25).
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class UpdateFriendGroupRequest(CreateFriendGroupRequest):
