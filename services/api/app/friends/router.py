@@ -29,9 +29,11 @@ from app.friends.schemas import (
     FriendGroupPage,
     FriendshipModel,
     FriendshipPage,
+    FriendshipVoiceModel,
     InviteContext,
     InviteLink,
     InvitePage,
+    PutFriendshipVoiceRequest,
     ResolveInviteRequest,
     UpdateFriendGroupRequest,
     UpdateFriendshipRequest,
@@ -172,6 +174,63 @@ async def decide_friendship(
         friendship_id=friendshipId,
         payload=payload,
     )
+
+
+@router.get(
+    "/friendships/{friendshipId}/voice",
+    response_model=FriendshipVoiceModel,
+    operation_id="getFriendshipVoice",
+    tags=["Friendships"],
+)
+async def get_friendship_voice(
+    friendshipId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ServiceDep,
+) -> FriendshipVoiceModel:
+    """Return the caller's voice override for one friend, or 404 when none is set."""
+    return await service.get_friendship_voice(
+        user_id=principal.userId, friendship_id=friendshipId
+    )
+
+
+@router.put(
+    "/friendships/{friendshipId}/voice",
+    response_model=FriendshipVoiceModel,
+    operation_id="putFriendshipVoice",
+    tags=["Friendships"],
+    dependencies=[Depends(require_active_account)],
+)
+async def put_friendship_voice(
+    friendshipId: Annotated[str, Path(min_length=1)],
+    payload: PutFriendshipVoiceRequest,
+    principal: PrincipalDep,
+    service: ServiceDep,
+) -> FriendshipVoiceModel:
+    """Create or replace the voice the caller's shadow uses for this friend."""
+    return await service.put_friendship_voice(
+        user_id=principal.userId,
+        friendship_id=friendshipId,
+        payload=payload,
+    )
+
+
+@router.delete(
+    "/friendships/{friendshipId}/voice",
+    status_code=204,
+    operation_id="deleteFriendshipVoice",
+    tags=["Friendships"],
+    dependencies=[Depends(require_active_account)],
+)
+async def delete_friendship_voice(
+    friendshipId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ServiceDep,
+) -> Response:
+    """Remove the override and return the friend to the shadow voice."""
+    await service.delete_friendship_voice(
+        user_id=principal.userId, friendship_id=friendshipId
+    )
+    return Response(status_code=204)
 
 
 @router.get(

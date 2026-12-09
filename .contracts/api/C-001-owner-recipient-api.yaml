@@ -1,6 +1,6 @@
 x-contract-id: C-001
 x-contract-status: frozen-revision-17
-x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
+x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
     settledBy: P1-02
@@ -49,7 +49,7 @@ x-contract-revisions:
     summary: Project Message.memoryOutcome so a shadow reply reports what extraction did with the owner statement (proposed, nothing_extracted, or limited) and the client stops inferring it (FEAT-002, Screens 8 and 17, Flow 7).
   - revision: 16
     settledBy: '#427'
-    summary: Carry the Shadow voice fields and the FriendshipVoice entity so an owner can set a tone per friendship (FEAT-013, Screens 18, 9, and 8, EVT-038, NFR-041).
+    summary: Carry Shadow.formality, replyLength, and emojiUse on the shadow read and update, and add the FriendshipVoice resource so one owner can give one friend a voice of their own through GET, PUT, and DELETE /v1/friendships/{friendshipId}/voice; the override is visible only to its owner (FEAT-013, Screens 8, 9, and 18, EVT-038, NFR-041).
   - revision: 17
     settledBy: '#428'
     summary: Add Digest and DigestItem with an owner-scoped read and a retry for a failed build; a digest lists its items by category and count, each item names only its target so text is read live, and history stays readable for 90 days (FEAT-012, Screen 27, EVT-031, NFR-042).
@@ -148,6 +148,7 @@ conventions:
     - MessageHold.severity is the only classifier score a sender sees; no raw score, token, or model detail beyond the entity's 0-to-1 severity reaches a client (FEAT-011)
     - The Stripe authentication handoff URL is a transport-only capability secret, never logged, telemetered, or stored as Action.externalReference; no Stripe client secret, card data, or provider token reaches a client (NFR-039, NFR-040)
     - Action.externalReference is the provider object reference; for a purchase it is the payment reference, never a refund reference or a credential
+    - FriendshipVoice is returned only to the owner whose shadow the override applies to; the other participant's override is never visible (FEAT-013, Screen 9)
 
 guarantees:
   - Every write is validated against the declared schema before persistence (NFR-018)
@@ -188,6 +189,8 @@ guarantees:
   - Every digest read is owner-scoped; a caller never sees another owner's digest, items, or counts (FEAT-012, Screen 27)
   - A digest that failed to build is rebuilt only on an explicit retry and sends no partial digest; a retry is refused with 409 while the caller's latest digest is not failed, and a repeated retry of the same failed digest reuses one effect key so the digest is rebuilt at most once (FEAT-012, Screen 27)
   - A digest and its items stay readable for 90 days (NFR-042)
+  - A friendship voice belongs to one owner and one friend; reading it returns only the caller's override, and the other participant's override is never observable (FEAT-013, Screen 9)
+  - A shadow voice change is applied to later replies; messages already sent stay unchanged, and a friendship override never overrides disclosure or policy (FEAT-013)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:
@@ -221,6 +224,9 @@ operations:
   - {method: PATCH, path: '/v1/friendships/{friendshipId}', operationId: updateFriendship}
   - {method: DELETE, path: '/v1/friendships/{friendshipId}', operationId: revokeFriendship}
   - {method: POST, path: '/v1/friendships/{friendshipId}/decision', operationId: decideFriendship}
+  - {method: GET, path: '/v1/friendships/{friendshipId}/voice', operationId: getFriendshipVoice}
+  - {method: PUT, path: '/v1/friendships/{friendshipId}/voice', operationId: putFriendshipVoice}
+  - {method: DELETE, path: '/v1/friendships/{friendshipId}/voice', operationId: deleteFriendshipVoice}
   - {method: GET, path: '/v1/invites', operationId: listInvites}
   - {method: POST, path: '/v1/invites', operationId: createInvite}
   - {method: GET, path: '/v1/invites/{inviteToken}', operationId: getInviteContext}

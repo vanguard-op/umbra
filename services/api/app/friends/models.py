@@ -1,7 +1,7 @@
 """ORM models owned by the friend graph (``docs/Umbra/schema.md``; C-001).
 
-The Phase 1 schema spine maps Friendship, Invite, FriendGroup, FriendGroupMember,
-and Block in ``app.persistence.models.social``. Importing the names here keeps
+The Phase 1 schema spine maps Friendship, FriendshipVoice, Invite, FriendGroup,
+FriendGroupMember, and Block in ``app.persistence.models.social``. Importing the names here keeps
 the module's repository pointed at one mapping instead of declaring a second one.
 """
 
@@ -12,6 +12,7 @@ from app.persistence.models.social import (
     FriendGroup,
     FriendGroupMember,
     Friendship,
+    FriendshipVoice,
     Invite,
 )
 
@@ -20,5 +21,6 @@ __all__ = [
     "FriendGroup",
     "FriendGroupMember",
     "Friendship",
+    "FriendshipVoice",
     "Invite",
 ]

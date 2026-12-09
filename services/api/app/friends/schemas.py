@@ -20,7 +20,15 @@ from pydantic import (
     model_validator,
 )
 
-from app.persistence.models.enums import FriendshipStatus, InviteStatus, ShadowConsent
+from app.persistence.models.enums import (
+    EmojiUse,
+    FriendshipStatus,
+    InviteStatus,
+    ReplyLength,
+    ShadowConsent,
+    ShadowFormality,
+    ShadowTone,
+)
 
 _EMAIL_MAX_LENGTH = 320
 _GROUP_NAME_MAX_LENGTH = 60
@@ -67,6 +75,20 @@ class FriendshipModel(_ResponseModel):
     shadowConsent: ShadowConsent
     createdAt: datetime
     respondedAt: datetime | None = None
+
+
+class FriendshipVoiceModel(_ResponseModel):
+    """One owner's voice override for one friendship (FEAT-013; Screen 9)."""
+
+    id: str
+    userId: str
+    friendshipId: str
+    tone: ShadowTone
+    formality: ShadowFormality
+    replyLength: ReplyLength
+    emojiUse: EmojiUse
+    createdAt: datetime
+    updatedAt: datetime
 
 
 class FriendshipListItem(_ResponseModel):
@@ -193,6 +215,15 @@ class UpdateFriendshipRequest(_RequestModel):
     """Change the shadow-consent scope of an accepted friendship."""
 
     shadowConsent: ShadowConsent
+
+
+class PutFriendshipVoiceRequest(_RequestModel):
+    """The four voice fields a friendship override carries, all required."""
+
+    tone: ShadowTone
+    formality: ShadowFormality
+    replyLength: ReplyLength
+    emojiUse: EmojiUse
 
 
 class DecideFriendshipRequest(_RequestModel):

@@ -21,6 +21,9 @@ from app.main import create_app  # noqa: E402
 from app.persistence.models import Shadow  # noqa: E402
 from app.persistence.models._common import new_identifier, utcnow  # noqa: E402
 from app.persistence.models.enums import (  # noqa: E402
+    EmojiUse,
+    ReplyLength,
+    ShadowFormality,
     ShadowStatus,
     ShadowTone,
     UserLocale,
@@ -64,6 +67,9 @@ class ShadowHarness:
         with_shadow: bool = True,
         name: str = "Your shadow",
         tone: ShadowTone = ShadowTone.PLAIN,
+        formality: ShadowFormality = ShadowFormality.NEUTRAL,
+        reply_length: ReplyLength = ReplyLength.BALANCED,
+        emoji_use: EmojiUse = EmojiUse.SPARING,
     ) -> Any:
         user = new_user(
             email=f"{new_identifier()}@example.com",
@@ -80,6 +86,9 @@ class ShadowHarness:
                 user_id=user.id,
                 name=name,
                 tone=tone,
+                formality=formality,
+                reply_length=reply_length,
+                emoji_use=emoji_use,
                 status=ShadowStatus.ACTIVE,
                 model_version="test-model",
                 created_at=utcnow(),

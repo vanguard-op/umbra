@@ -265,6 +265,12 @@ UpdateCurrentShadowRequest:
       $ref: '../../schemas/Shadow.json#/properties/name'
     tone:
       $ref: '../../schemas/Shadow.json#/properties/tone'
+    formality:
+      $ref: '../../schemas/Shadow.json#/properties/formality'
+    replyLength:
+      $ref: '../../schemas/Shadow.json#/properties/replyLength'
+    emojiUse:
+      $ref: '../../schemas/Shadow.json#/properties/emojiUse'
 
 PreviewShadowRequest:
   type: object
@@ -323,6 +329,21 @@ UpdateFriendshipRequest:
   properties:
     shadowConsent:
       $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
+
+PutFriendshipVoiceRequest:
+  type: object
+  additionalProperties: false
+  required: [tone, formality, replyLength, emojiUse]
+  description: The four voice fields one owner's override for one friend carries; every field is required because PUT replaces the override.
+  properties:
+    tone:
+      $ref: '../../schemas/FriendshipVoice.json#/properties/tone'
+    formality:
+      $ref: '../../schemas/FriendshipVoice.json#/properties/formality'
+    replyLength:
+      $ref: '../../schemas/FriendshipVoice.json#/properties/replyLength'
+    emojiUse:
+      $ref: '../../schemas/FriendshipVoice.json#/properties/emojiUse'
 
 DecideFriendshipRequest:
   type: object
