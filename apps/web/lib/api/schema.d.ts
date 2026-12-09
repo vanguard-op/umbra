@@ -199,8 +199,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Request deletion of the owner's account. Derived from NFR-026, NFR-031, and User.status.
-         * @description Accepts the deletion request and moves the account out of active use. Retention and the 30-day deletion window are owned by NFR-031.
+         * Request deletion of the owner's account. Derived from NFR-026, NFR-031, User.status, and User.deletionScheduledFor.
+         * @description Accepts the deletion request and moves the account out of active use. It records User.deletionScheduledFor as the request time plus the 30-day removal window in the same transaction, closes every open thread the owner participates in, lapses pending approvals without executing, removes every registered passkey, and revokes the refresh credential when the unit of work commits. The response is the owner projection so the pending-deletion notice reads the scheduled date; the address cannot create a new account until that time passes (FEAT-001, FEAT-015, NFR-031, Screen 24).
          */
         delete: operations["deleteCurrentUser"];
         options?: never;
@@ -318,8 +318,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Preview one reply in a chosen tone. Derived from Shadow.tone, FEAT-013, and Screen 5.
-         * @description Returns a sample reply for the selected tone. When the model is unavailable the response is a static example with generated set to false.
+         * Preview one reply in a chosen voice. Derived from Shadow, FEAT-013, and Screens 5, 9, and 18.
+         * @description Returns a sample reply for the selected tone and the supplied adjustments. An omitted
+         *     formality, replyLength, or emojiUse uses the saved Shadow's value. A generated preview
+         *     reports the tone capability's modelVersion. When the model is unavailable the response is
+         *     a static example with generated set to false and no modelVersion.
          */
         post: operations["previewShadowReply"];
         delete?: never;
@@ -835,6 +838,66 @@ export interface paths {
          * @description Sends a human message from the bearer session. The Idempotency-Key makes an offline replay safe; the same key returns the first result. The response pairs the created Message with its safety hold when the delivery gate withheld it (FEAT-011, Screen 8).
          */
         post: operations["createMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/thread-proposals/{threadProposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit the draft a thread proposal would send. Derived from ThreadProposal, FEAT-004, and Screen 8.
+         * @description Replaces the draft opening message while the proposal is still proposed. Once the owner sends or cancels it the edit is refused with 409; 4,000 characters is the maximum, matching Message.body.
+         */
+        patch: operations["updateThreadProposal"];
+        trace?: never;
+    };
+    "/v1/thread-proposals/{threadProposalId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the proposed friend thread and send its draft. Derived from ThreadProposal, Thread, Message, FEAT-004, and Screen 8.
+         * @description Checks that the friendship is accepted, shadow consent is not none, neither owner has blocked the other, and policy does not block contact; then opens the shadow-to-shadow thread with both participants, sends the draft as the first agent-labelled shadow message, and confirms the proposal. A refused send opens nothing and leaves the proposal proposed. A second send is refused with 409.
+         */
+        post: operations["sendThreadProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/thread-proposals/{threadProposalId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a waiting thread proposal. Derived from ThreadProposal, FEAT-004, and Screen 8.
+         * @description Marks the proposal cancelled and records when, without opening a thread or sending a message. A second decision is refused with 409.
+         */
+        post: operations["cancelThreadProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1541,6 +1604,11 @@ export interface components {
         status: "active" | "suspended" | "pending" | "deleted";
         /**
          * Format: date-time
+         * @description Time the account's data removal completes, set when the owner requests deletion to the request time plus the 30-day removal window; null when no deletion is pending. Visible to the owner alone, and only while the account remains in active use; no other person sees it. Personal data.
+         */
+        deletionScheduledFor: string | null;
+        /**
+         * Format: date-time
          * @description Creation time in UTC.
          */
         createdAt: string;
@@ -1557,6 +1625,8 @@ export interface components {
             role: components["schemas"]["role"];
             ageAttestedAt?: components["schemas"]["ageAttestedAt"];
             status: components["schemas"]["status"];
+            /** @description When the owner requests deletion, the request time plus the 30-day removal window; absent when no deletion is pending. Owner-visible only: no other projection carries it (FEAT-001, FEAT-015, NFR-031). */
+            deletionScheduledFor?: components["schemas"]["deletionScheduledFor"];
             createdAt: components["schemas"]["createdAt"];
         };
         /** @description Bearer session issued after passkey, one-time-code, or staff second-factor verification. */
@@ -1709,8 +1779,19 @@ export interface components {
             replyLength?: components["schemas"]["replyLength"];
             emojiUse?: components["schemas"]["emojiUse"];
         };
+        /**
+         * @description One preview request. The tone preset is required; an omitted formality, replyLength, or
+         *     emojiUse uses the saved Shadow's value, so the preview always follows all four choices
+         *     (FEAT-013, Screens 5, 9, and 18).
+         */
         PreviewShadowRequest: {
             tone: components["schemas"]["tone"];
+            /** @description Formality to preview; absent means the saved Shadow's formality. */
+            formality?: components["schemas"]["formality"];
+            /** @description Reply length to preview; absent means the saved Shadow's replyLength. */
+            replyLength?: components["schemas"]["replyLength"];
+            /** @description Emoji use to preview; absent means the saved Shadow's emojiUse. */
+            emojiUse?: components["schemas"]["emojiUse"];
         };
         /** @description Pinned model version used for the last reply. */
         modelVersion: string;
@@ -2231,6 +2312,11 @@ export interface components {
              * @description Time of the latest message, denormalized for the list.
              */
             lastMessageAt: string;
+            /**
+             * Format: date-time
+             * @description Time the thread entered closed, set once on the close transition and unchanged afterward; null while the thread is active or paused.
+             */
+            closedAt?: string | null;
         };
         /**
          * Message
@@ -2375,11 +2461,58 @@ export interface components {
              */
             joinedAt: string;
         };
+        /**
+         * ThreadProposal
+         * @description One thread the owner's shadow proposes to open with a friend, awaiting the owner's decision before the first message is sent.
+         */
+        ThreadProposal: {
+            /** @description Stable identifier. */
+            id: string;
+            /** @description References the User who decides on the proposal. */
+            ownerUserId: string;
+            /** @description References the Friendship the thread would open under; its consent state gates the send. */
+            friendshipId: string;
+            /** @description References the User the proposed thread would contact. */
+            recipientUserId: string;
+            /** @description Draft opening message the shadow would send as its first message. Sensitive personal data. */
+            draftBody: string;
+            /**
+             * @description Decision state: proposed until the owner sends or cancels it, confirmed when the thread opens, and cancelled when the owner declines it.
+             * @enum {string}
+             */
+            status: "proposed" | "confirmed" | "cancelled";
+            /** @description References the Thread the confirmed proposal opened; null until the owner sends it. */
+            threadId?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation time in UTC.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Time the owner sent or cancelled the proposal; null until then.
+             */
+            decidedAt?: string | null;
+        };
+        /** @description Transport-only projection of one ThreadProposal with the friend, live consent, and policy state Screen 8 renders. It carries no rule text beyond the plain reason a blocking rule produces. */
+        ThreadProposalCard: {
+            proposal: components["schemas"]["ThreadProposal"];
+            recipient: components["schemas"]["UserSummary"];
+            shadowConsent: components["schemas"]["shadowConsent"];
+            /** @description Transport-only; true when the owner's messaging policy blocks contact with this friend, so Send proposal is disabled and only Cancel is offered (FEAT-004, Screen 8). */
+            policyBlocked: boolean;
+            /** @description Transport-only plain reason a blocking policy rule produces; absent when policy does not block contact. It names the rule class and never exposes rule text or owner content. */
+            policyReason?: string;
+            /** @description The thread a confirmed proposal opened; absent while the proposal is proposed or cancelled. */
+            thread?: components["schemas"]["Thread"];
+        };
         ThreadDetail: {
             thread: components["schemas"]["Thread"];
             participants: components["schemas"]["ThreadParticipant"][];
             users: components["schemas"]["UserSummary"][];
             shadows: components["schemas"]["Shadow"][];
+            /** @description The owner's thread proposals, newest first; present only on the owner's shadow conversation and absent on a friend thread (FEAT-004, Screen 8, C-001 revision 21). */
+            proposals?: components["schemas"]["ThreadProposalCard"][];
         };
         /**
          * @description Whether the agent disclosure has been shown and read.
@@ -2400,6 +2533,17 @@ export interface components {
         body: string;
         CreateMessageRequest: {
             body: components["schemas"]["body"];
+        };
+        /** @description Draft opening message the shadow would send as its first message. Sensitive personal data. */
+        draftBody: string;
+        UpdateThreadProposalRequest: {
+            draftBody: components["schemas"]["draftBody"];
+        };
+        /** @description The confirmation response; the proposal and the thread it opened, with the draft as the thread's first agent-labelled message (FEAT-004, C-001 revision 21). */
+        ThreadProposalSendResult: {
+            proposal: components["schemas"]["ThreadProposal"];
+            thread: components["schemas"]["Thread"];
+            message: components["schemas"]["Message"];
         };
         /**
          * @description Action lifecycle state; authenticating holds a purchase while Stripe waits for the owner to complete strong customer authentication.
@@ -2939,7 +3083,7 @@ export interface components {
             /** @description References the Digest that lists the item. */
             digestId: string;
             /**
-             * @description What the item reports: a thread resolved in the period, an action executed in it, an approval still waiting, or work the shadow did not finish. Unfinished covers a failed action and a thread a pause still holds.
+             * @description What the item reports: a thread that closed in the period, an action executed in it, an approval still waiting, or work the shadow did not finish. Unfinished covers a failed action and a thread a pause still holds.
              * @enum {string}
              */
             category: "resolved_thread" | "executed_action" | "pending_approval" | "unfinished";
@@ -2952,7 +3096,7 @@ export interface components {
             targetId: string;
             /**
              * Format: date-time
-             * @description Time the reported activity happened; for a pending approval, the time the approval was requested.
+             * @description Time the reported activity happened; for a resolved thread, the time the thread closed; for a pending approval, the time the approval was requested.
              */
             occurredAt: string;
         };
@@ -3118,6 +3262,11 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "suspended" | "pending" | "deleted";
+            /**
+             * Format: date-time
+             * @description Time the account's data removal completes, set when the owner requests deletion to the request time plus the 30-day removal window; null when no deletion is pending. Visible to the owner alone, and only while the account remains in active use; no other person sees it. Personal data.
+             */
+            deletionScheduledFor?: string | null;
             /**
              * Format: date-time
              * @description Creation time in UTC.
@@ -3308,6 +3457,8 @@ export interface components {
         RuleId: string;
         /** @description Opaque Thread identifier. */
         ThreadId: string;
+        /** @description Opaque ThreadProposal identifier; only its owner may read or decide it. */
+        ThreadProposalId: string;
         /** @description Opaque Action identifier. */
         ActionId: string;
         /** @description Opaque Approval identifier. */
@@ -3420,7 +3571,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            /** @description The email already belongs to an account; resume sign-in instead. */
+            /** @description The email already belongs to an account; resume sign-in instead. While that account's User.deletionScheduledFor is in the future, the address cannot create a new account and the visit is refused as the deletion-pending state; once the time passes, the old account is removed and the address starts a fresh account with no history (FEAT-001, NFR-031, Screen 3). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3561,7 +3712,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The email already belongs to an account; resume sign-in instead. */
+            /** @description The email already belongs to an account; resume sign-in instead. While that account's User.deletionScheduledFor is in the future, the address cannot create a new account and the visit is refused as the deletion-pending state; once the time passes, the old account is removed and the address starts a fresh account with no history (FEAT-001, NFR-031, Screen 3). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3668,12 +3819,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The deletion request was accepted. */
+            /** @description The deletion request was accepted; the body is the owner projection with User.deletionScheduledFor set. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["UserView"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -5428,6 +5581,124 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateThreadProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque ThreadProposal identifier; only its owner may read or decide it. */
+                threadProposalId: components["parameters"]["ThreadProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateThreadProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated ThreadProposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadProposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The proposal was already confirmed or cancelled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    sendThreadProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque ThreadProposal identifier; only its owner may read or decide it. */
+                threadProposalId: components["parameters"]["ThreadProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmed proposal, the thread it opened, and the first message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadProposalSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Consent ended, a block is in place, policy blocks contact, an open thread already exists with the friend, or the proposal was already decided. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    cancelThreadProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque ThreadProposal identifier; only its owner may read or decide it. */
+                threadProposalId: components["parameters"]["ThreadProposalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled ThreadProposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadProposal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The proposal was already confirmed or cancelled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
         };
     };
     listActions: {

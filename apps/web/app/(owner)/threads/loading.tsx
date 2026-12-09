@@ -26,7 +26,20 @@ export default function ConversationsLoading() {
 
       <ul className="flex flex-col border-t border-border">
         {[0, 1, 2, 3, 4].map((row) => (
-          <li key={row} className="flex flex-col gap-2 border-b border-border py-4">
+          <li
+            key={row}
+            className={
+              row === 0
+                ? "flex flex-col gap-2 border-b border-border bg-dusk-100 px-3 py-4"
+                : "flex flex-col gap-2 border-b border-border py-4"
+            }
+          >
+            {row === 0 ? (
+              <div className="flex items-center gap-2">
+                <Skeleton shape="text" className="w-20" />
+                <Skeleton shape="text" className="w-16" />
+              </div>
+            ) : null}
             <Skeleton shape="text" className="w-44" />
             <Skeleton shape="text" className="w-full max-w-md" />
             <Skeleton shape="text" className="w-24" />

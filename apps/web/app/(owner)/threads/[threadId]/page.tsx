@@ -13,6 +13,10 @@ import { threadCopy } from "./thread-copy";
 import { formatMessageTime } from "./thread-format";
 import type { MemoryProposalItem } from "./thread-memory-model";
 import { memoryRegionFor } from "./thread-memory-model";
+import {
+  proposalViews,
+  spawnedApprovalViews,
+} from "./thread-proposals-model";
 import { readThreadHistory } from "./thread-projection";
 import type { ThreadFriendship, ThreadVoice } from "./thread-types";
 
@@ -22,6 +26,8 @@ export const metadata: Metadata = {
 
 interface ThreadPageProps {
   readonly params: Promise<{ threadId: string }>;
+  /** `focus=intent` opens the owner-shadow conversation at its intent composer (Screen 8). */
+  readonly searchParams: Promise<{ focus?: string }>;
 }
 
 function ThreadUnavailable() {
@@ -43,8 +49,9 @@ function ThreadUnavailable() {
  * controls consent are read together; a failed side read composes its own inline state instead of
  * hiding the conversation.
  */
-export default async function ThreadPage({ params }: ThreadPageProps) {
+export default async function ThreadPage({ params, searchParams }: ThreadPageProps) {
   const { threadId } = await params;
+  const { focus } = await searchParams;
   const api = await getSessionApi();
   if (api === null) redirect("/welcome");
 
@@ -55,7 +62,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       api.client.call("getCurrentShadow"),
       api.client.call("getThread", { path: { threadId } }),
       api.client.call("listMessages", { path: { threadId }, query: { limit: 100 } }),
-      api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
+      api.client.call("listApprovals", { query: { limit: 100 } }),
       api.client.call("listFriendships", { query: { limit: 100 } }),
       api.client.call("listReports", { query: { limit: 100 } }),
       api.client.call("listBlocks", { query: { limit: 100 } }),
@@ -150,6 +157,16 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   const waiting = approvals.ok ? pendingApprovals(approvals.data.items, now) : [];
   const approval =
     waiting.find((item) => item.action.threadId === threadId) ?? null;
+  // The hub belongs to the owner's shadow conversation: a confirmed proposal opens a friend
+  // thread, and the approval that thread raises is surfaced back here (Screen 8 → Owner shadow).
+  const isOwnerShadow = detail.thread.kind === "owner_shadow";
+  const threadProposals = isOwnerShadow
+    ? proposalViews(detail.proposals)
+    : [];
+  const spawnedApprovals =
+    isOwnerShadow && approvals.ok
+      ? spawnedApprovalViews(threadProposals, approvals.data.items)
+      : [];
 
   const locale = user.ok ? user.data.locale : "en-US";
   const timeZone = user.ok ? user.data.timeZone : "UTC";
@@ -158,13 +175,12 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
   // content never leaves the owner-scoped read for any other thread (FEAT-002, Screen 8). The
   // memory list supplies the proposal's content; the reply's memoryOutcome decides whether that
   // card or either note is rendered (C-001 revision 15).
-  const memories =
-    detail.thread.kind === "owner_shadow"
-      ? await api.client.call("listShadowMemories", { query: { limit: 100 } })
-      : null;
+  const memories = isOwnerShadow
+    ? await api.client.call("listShadowMemories", { query: { limit: 100 } })
+    : null;
   const allMemories = memories !== null && memories.ok ? memories.data.items : [];
   const memoryRegion = memoryRegionFor({
-    isOwnerShadow: detail.thread.kind === "owner_shadow",
+    isOwnerShadow,
     messages: historyMessages,
     memories: allMemories,
     threadId,
@@ -203,6 +219,10 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       initialNow={now.toISOString()}
       proposals={proposalItems}
       memoryNotice={memoryRegion.notice}
+      threadProposals={threadProposals}
+      spawnedApprovals={spawnedApprovals}
+      proposalsError={!approvals.ok}
+      focusIntent={focus === "intent"}
       messagesError={!messages.ok}
       approvalsError={!approvals.ok}
       friendshipError={!friendships.ok && counterpart !== undefined}

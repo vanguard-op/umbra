@@ -11,6 +11,7 @@ import { memoryKindLabel } from "../settings/format";
 
 import { conversationsCopy, homeCopy } from "./copy";
 import type { ShadowCardView } from "./shadow-card";
+import type { ShadowRowState, ShadowRowView } from "./shadow-row";
 import type { ThreadRowData, ThreadRowDecision } from "./thread-row";
 
 /**
@@ -158,7 +159,11 @@ export function shadowCardFor(input: {
   readonly proposals: readonly ShadowMemory[];
 }): ShadowCardView {
   const threadId = input.thread?.thread.id;
-  const threadHref = threadId === undefined ? null : `/threads/${threadId}`;
+  // The card is one of the two entries into the hub, so it lands on the intent composer
+  // (Flow 12 step 2). The proposal state anchors the proposal itself instead.
+  const threadHref =
+    threadId === undefined ? null : `/threads/${threadId}?focus=intent`;
+  const conversationHref = threadId === undefined ? null : `/threads/${threadId}`;
   // The card opens the conversation at the proposal, so only a proposal sourced from that
   // conversation can be the one it names.
   const proposal =
@@ -170,13 +175,13 @@ export function shadowCardFor(input: {
     shadowName: input.shadowName,
     threadHref,
     proposal:
-      proposal === undefined || threadHref === null
+      proposal === undefined || conversationHref === null
         ? null
         : {
             id: proposal.id,
             kindLabel: memoryKindLabel(proposal.kind),
             statement: proposal.content,
-            href: `${threadHref}#memory-proposal-${proposal.id}`,
+            href: `${conversationHref}#memory-proposal-${proposal.id}`,
           },
   };
 }
@@ -196,6 +201,65 @@ export function conversationThreads<
       Date.parse(second.thread.lastMessageAt) - Date.parse(first.thread.lastMessageAt)
     );
   });
+}
+
+/**
+ * The pinned shadow row's state (Screen 7 → Shadow row). A waiting proposal outranks a waiting
+ * reply or approval because it is the decision that starts the next conversation; quiet is the
+ * absence of all three. The row always opens the intent composer when the conversation exists.
+ */
+export function shadowRowFor(input: {
+  readonly shadowName: string;
+  readonly shadowError: boolean;
+  readonly thread: { readonly thread: { readonly id: string; readonly lastMessageAt: string } } | undefined;
+  readonly shadowReplyWaiting: boolean;
+  readonly proposedFriend: string | null;
+  readonly approvalFriend: string | null;
+  readonly now: Date;
+  readonly locale: string;
+}): ShadowRowView {
+  const state: ShadowRowState =
+    input.proposedFriend !== null
+      ? "proposal"
+      : input.approvalFriend !== null || input.shadowReplyWaiting
+        ? "waiting"
+        : "quiet";
+
+  const stateLabel =
+    state === "proposal"
+      ? conversationsCopy.shadowRow.proposal
+      : state === "waiting"
+        ? conversationsCopy.shadowRow.waiting
+        : conversationsCopy.shadowRow.quiet;
+
+  const detail =
+    state === "proposal"
+      ? conversationsCopy.shadowRow.proposalDetail(input.proposedFriend ?? input.shadowName)
+      : state === "waiting"
+        ? input.approvalFriend !== null
+          ? conversationsCopy.shadowRow.waitingApproval(input.approvalFriend)
+          : conversationsCopy.shadowRow.waitingReply(input.shadowName)
+        : conversationsCopy.shadowRow.quietDetail;
+
+  const threadId = input.thread?.thread.id;
+  return {
+    shadowName: input.shadowName,
+    href: threadId === undefined ? null : `/threads/${threadId}?focus=intent`,
+    state,
+    stateLabel,
+    detail,
+    timeLabel:
+      input.thread === undefined
+        ? ""
+        : formatRelative(
+            input.thread.thread.lastMessageAt,
+            input.now,
+            input.locale,
+            conversationsCopy.rows.unknownTime,
+          ),
+    ...(input.thread === undefined ? {} : { timeIso: input.thread.thread.lastMessageAt }),
+    error: input.shadowError,
+  };
 }
 
 /** Pending approvals that can still be decided, soonest expiry first. */
@@ -384,6 +448,8 @@ export function revokedCounterparts(
 export interface ThreadRowOptions {
   /** The friendship was revoked, so the row reads as closed and opens the ended thread. */
   readonly ended?: boolean;
+  /** The shadow opened the thread from a proposal, so the row marks it as spawned. */
+  readonly spawnedLabel?: string;
 }
 
 /** One contract row projected into the presentation props both lists share. */
@@ -423,6 +489,7 @@ export function threadRowFor(
     statusTone: status.tone,
     waiting: decision !== null,
     decision,
+    spawnedLabel: options.spawnedLabel ?? null,
     ariaLabel:
       decision === null
         ? conversationsCopy.rows.open(name, status.label)

@@ -25,6 +25,8 @@ export interface ThreadRowData {
   readonly statusTone: BadgeTone | null;
   readonly waiting: boolean;
   readonly decision: ThreadRowDecision | null;
+  /** Names the shadow that opened this thread from a proposal (Screen 7 → Thread row, Spawned). */
+  readonly spawnedLabel: string | null;
   readonly ariaLabel: string;
 }
 
@@ -56,6 +58,9 @@ export function ThreadRow({ row }: ThreadRowProps) {
             <span className="truncate text-label text-text-primary">{row.name}</span>
             {row.statusTone === null ? null : (
               <Badge tone={row.statusTone}>{row.statusLabel}</Badge>
+            )}
+            {row.spawnedLabel === null ? null : (
+              <Badge>{row.spawnedLabel}</Badge>
             )}
           </div>
 

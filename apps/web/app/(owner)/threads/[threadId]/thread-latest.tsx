@@ -9,10 +9,25 @@ import { useEffect } from "react";
  * exchange above it would otherwise push that pair below the fold. The move is instant, so it does
  * not violate the reduced-motion rule.
  */
-export function ThreadLatest({ enabled }: { readonly enabled: boolean }) {
+export function ThreadLatest({
+  enabled,
+  anchorId,
+}: {
+  readonly enabled: boolean;
+  /** The region the screen names as its focus; the latest message otherwise. */
+  readonly anchorId?: string;
+}) {
   useEffect(() => {
     if (!enabled) return;
+    // A link that names an element on this page already moved the reader there; leave it.
+    if (window.location.hash.length > 1) {
+      const named = document.getElementById(
+        decodeURIComponent(window.location.hash.slice(1)),
+      );
+      if (named !== null) return;
+    }
     const anchor =
+      (anchorId === undefined ? null : document.getElementById(anchorId)) ??
       document.getElementById("thread-latest") ??
       document.getElementById("thread-approval");
     if (anchor === null) return;
@@ -33,7 +48,7 @@ export function ThreadLatest({ enabled }: { readonly enabled: boolean }) {
       return;
     }
     window.scrollTo({ top: window.scrollY + rect.top - 16 });
-  }, [enabled]);
+  }, [anchorId, enabled]);
 
   return null;
 }

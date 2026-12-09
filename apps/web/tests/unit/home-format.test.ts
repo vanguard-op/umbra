@@ -259,7 +259,7 @@ describe("the Your shadow card (Screen 6 → Your shadow card)", () => {
       proposals: [],
     });
 
-    expect(card.threadHref).toBe("/threads/thread-shadow");
+    expect(card.threadHref).toBe("/threads/thread-shadow?focus=intent");
     expect(card.proposal).toBeNull();
   });
 
