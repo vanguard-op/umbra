@@ -44,6 +44,11 @@ _DISCLOSURE_LABEL_MAX_LENGTH = 120
 _SEARCH_MAX_LENGTH = 200
 _CURSOR_MAX_LENGTH = 512
 
+# What the shadow did with the owner statement the reply answers (C-003 revision
+# 5, FEAT-002). ``None`` means the turn ran no extraction, which is the wire
+# shape for a reply that is not an owner-shadow answer.
+MemoryOutcome = Literal["proposed", "nothing_extracted", "limited"]
+
 
 class _ResponseModel(BaseModel):
     """A response projection that drops unset optional entity properties."""
@@ -326,6 +331,9 @@ class TurnReply(BaseModel):
     body: str = Field(min_length=1, max_length=_MESSAGE_MAX_LENGTH)
     intent: Literal["question", "proposal", "confirmation", "handoff"]
     disclosureLabel: str = Field(min_length=1, max_length=_DISCLOSURE_LABEL_MAX_LENGTH)
+    # C-003 revision 5 makes the outcome optional on the wire: a turn that ran
+    # no extraction replays without the member, and its absence means null.
+    memoryOutcome: MemoryOutcome | None = None
 
 
 class TurnHandoff(BaseModel):
@@ -461,6 +469,7 @@ __all__ = [
     "CreateMessageRequest",
     "CreateThreadRequest",
     "DomainProblem",
+    "MemoryOutcome",
     "MessageHoldModel",
     "MessageHoldView",
     "MessageModel",
