@@ -5,7 +5,11 @@ import { getSessionApi } from "../../../lib/api/server";
 
 import { conversationsCopy } from "../home/copy";
 import { ConversationsView } from "../home/conversations-view";
-import { conversationThreads, threadRowFor } from "../home/format";
+import {
+  conversationThreads,
+  revokedCounterparts,
+  threadRowFor,
+} from "../home/format";
 
 export const metadata: Metadata = {
   title: conversationsCopy.title,
@@ -20,16 +24,26 @@ export default async function ConversationsPage() {
   if (api === null) redirect("/welcome");
 
   const now = new Date();
-  const [user, threads] = await Promise.all([
+  const [user, threads, friendships] = await Promise.all([
     api.client.call("getCurrentUser"),
     api.client.call("listThreads", { query: { limit: 100 } }),
+    api.client.call("listFriendships", { query: { limit: 100 } }),
   ]);
 
   const locale = user.ok ? user.data.locale : "en-US";
   const viewerId = user.ok ? user.data.id : undefined;
+  // The revocation lives on the friendship; the row reads a former thread as closed (Screen 7).
+  const revoked = friendships.ok
+    ? revokedCounterparts(friendships.data.items)
+    : new Set<string>();
   const rows = threads.ok
     ? conversationThreads(threads.data.items).map((item) =>
-        threadRowFor(item, now, locale, viewerId),
+        threadRowFor(item, now, locale, viewerId, {
+          ended:
+            item.thread.kind === "shadow_shadow" &&
+            item.counterpart !== undefined &&
+            revoked.has(item.counterpart.id),
+        }),
       )
     : [];
 

@@ -76,6 +76,8 @@ export interface ThreadOptionsProps {
   readonly block?: Block | null;
   /** The other person blocked the viewer: no block or consent controls are offered. */
   readonly contactUnavailable?: boolean;
+  /** The friendship was revoked: the menu offers Report only (Screen 8 → Ended). */
+  readonly ended?: boolean;
 }
 
 export function ThreadOptions({
@@ -91,6 +93,7 @@ export function ThreadOptions({
   counterpartName = threadCopy.header.unknownFriend,
   block = null,
   contactUnavailable = false,
+  ended = false,
 }: ThreadOptionsProps) {
   const router = useRouter();
   const telemetry = useTelemetry();
@@ -246,8 +249,9 @@ export function ThreadOptions({
   }
 
   const offlineReason = online ? null : threadCopy.header.connectToChange;
-  // A block on either side makes the thread read-only: no pause, takeover, or consent changes.
-  const locked = contactUnavailable || block !== null;
+  // A revoked friendship or a block on either side makes the thread read-only: no pause,
+  // takeover, or consent changes.
+  const locked = ended || contactUnavailable || block !== null;
   // Only an active thread accepts a pause, and only the pausing owner resumes it while no safety
   // or provider cause also holds it (Screen 8; FEAT-004).
   const pauseSettingAllowed = !isOwnerShadow && !locked && !consentEnded;
@@ -316,7 +320,7 @@ export function ThreadOptions({
             </Button>
           )}
 
-          {counterpartUserId === null || contactUnavailable ? null : block === null ? (
+          {ended || counterpartUserId === null || contactUnavailable ? null : block === null ? (
             <Button
               role="menuitem"
               variant="ghost"
@@ -385,13 +389,15 @@ export function ThreadOptions({
             </Button>
           )}
 
-          <Link
-            role="menuitem"
-            href="/activity"
-            className={cx(buttonClassName("ghost"), "w-full justify-start")}
-          >
-            {threadCopy.header.actionLog}
-          </Link>
+          {ended ? null : (
+            <Link
+              role="menuitem"
+              href="/activity"
+              className={cx(buttonClassName("ghost"), "w-full justify-start")}
+            >
+              {threadCopy.header.actionLog}
+            </Link>
+          )}
 
           {offlineReason === null ? null : (
             <p className="px-2 pt-2 text-caption text-text-secondary">{offlineReason}</p>

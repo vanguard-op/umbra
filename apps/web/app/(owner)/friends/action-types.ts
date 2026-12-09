@@ -29,3 +29,9 @@ export type BlockFriendResult =
   | { ok: false; code: ActionFailureCode };
 
 export type UnblockFriendResult = { ok: true } | { ok: false; code: ActionFailureCode };
+
+export type UpdateConsentResult =
+  | { ok: true; friendship: components["schemas"]["Friendship"] }
+  | { ok: false; code: ActionFailureCode };
+
+export type RemoveFriendResult = { ok: true } | { ok: false; code: ActionFailureCode };

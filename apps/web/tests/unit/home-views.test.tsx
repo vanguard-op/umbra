@@ -34,6 +34,8 @@ import {
 } from "../../app/(owner)/home/home-view";
 import type { ShadowCardView } from "../../app/(owner)/home/shadow-card";
 import { ConversationsView } from "../../app/(owner)/home/conversations-view";
+import { threadRowFor } from "../../app/(owner)/home/format";
+import { threadItem } from "./fixtures";
 import type {
   ThreadRowData,
   ThreadRowDecision,
@@ -274,6 +276,25 @@ describe("ConversationsView (Screen 7)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByText("Ravi Menon")).toBeInTheDocument();
+  });
+
+  it("files an ended thread under Closed and opens the read-only thread", () => {
+    const ended = threadRowFor(
+      threadItem("ended", "2026-12-05T10:00:00.000Z", { name: "Sam Ortiz" }),
+      new Date("2026-12-05T12:00:00.000Z"),
+      "en-US",
+      "me",
+      { ended: true },
+    );
+    render(<ConversationsView rows={[ended]} loadError={false} />);
+
+    // A former thread is not an active one.
+    expect(screen.queryByText("Sam Ortiz")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
+    const link = screen.getByRole("link", { name: /Sam Ortiz/ });
+    expect(link).toHaveAttribute("href", "/threads/ended");
+    expect(link).toHaveTextContent(/Closed/);
   });
 
   it("shows the declared empty thread illustration and friends action", () => {

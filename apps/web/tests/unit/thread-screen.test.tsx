@@ -218,6 +218,7 @@ function renderScreen(options: {
   consent?: "none" | "one_time" | "persistent";
   initialNow?: string;
   ownerShadow?: boolean;
+  friendshipStatus?: "accepted" | "revoked";
   proposals?: readonly MemoryProposalItem[];
   memoryNotice?: MemoryThreadNotice;
 }) {
@@ -236,6 +237,7 @@ function renderScreen(options: {
           ? null
           : {
               id: "friendship-1",
+              status: options.friendshipStatus ?? "accepted",
               shadowConsent: options.consent ?? "persistent",
             }
       }
@@ -460,6 +462,38 @@ describe("ThreadScreen (Screen 8)", () => {
 
     expect(screen.getByRole("heading", { name: "This request expired" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ask for a new plan" })).toBeInTheDocument();
+  });
+});
+
+describe("ThreadScreen ended state (Screen 8 → Ended; FEAT-003)", () => {
+  it("shows the ended notice and keeps the thread readable", () => {
+    renderScreen({ friendshipStatus: "revoked" });
+
+    expect(screen.getByText("The friendship ended")).toBeInTheDocument();
+    expect(
+      screen.getByText(/This conversation is read-only now\. The messages stay here/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Saturday at ten works for both of us.")).toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+  });
+
+  it("drops the composer, approval, and every contact control, and leaves Report", () => {
+    renderScreen({ friendshipStatus: "revoked", approval: approval() });
+
+    expect(screen.queryByRole("textbox", { name: "Write as yourself" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "A decision needs you" })).toBeNull();
+    expect(screen.queryByText("This thread is paused")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+
+    expect(screen.getByRole("menuitem", { name: "Report" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Pause thread" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Resume thread" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Take over" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Block/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Withdraw consent" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Manage consent in Friends" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Action log" })).toBeNull();
   });
 });
 

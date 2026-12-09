@@ -59,9 +59,11 @@ export function ThreadScreen({
   const friendName = header.counterpart?.displayName ?? threadCopy.header.unknownFriend;
   const shadowName = thread.shadows[0]?.name ?? threadCopy.header.yourShadow;
   const isOwnerShadow = thread.thread.kind === "owner_shadow";
-  // A block on either side is the stronger read-only state; the consent-ended notice would repeat it.
-  const locked = contactUnavailable || block !== null;
-  const consentEnded = friendship?.shadowConsent === "none" && !locked;
+  const ended = friendship?.status === "revoked";
+  // A revoked friendship or a block on either side is the stronger read-only state; the
+  // consent-ended notice would repeat it (Screen 8 → Ended, Blocked, Consent ended).
+  const locked = ended || contactUnavailable || block !== null;
+  const consentEnded = !ended && friendship?.shadowConsent === "none" && !locked;
   const pauseCauses = pauseCausesFor(thread.thread);
   const paused = pauseCauses.length > 0;
   const closed = thread.thread.status === "closed";
@@ -142,7 +144,8 @@ export function ThreadScreen({
 
       <ThreadHeader
         title={header.title}
-        status={thread.thread.status}
+        // A revoked friendship reads as closed even before the thread record catches up.
+        status={ended ? "closed" : thread.thread.status}
         options={
           <ThreadOptions
             threadId={thread.thread.id}
@@ -157,6 +160,7 @@ export function ThreadScreen({
             counterpartName={friendName}
             block={block}
             contactUnavailable={contactUnavailable}
+            ended={ended}
           />
         }
       />
@@ -174,12 +178,20 @@ export function ThreadScreen({
         </div>
       </section>
 
-      <ThreadBlockNotice
-        threadId={thread.thread.id}
-        counterpartName={friendName}
-        block={block}
-        unavailable={contactUnavailable}
-      />
+      {ended ? null : (
+        <ThreadBlockNotice
+          threadId={thread.thread.id}
+          counterpartName={friendName}
+          block={block}
+          unavailable={contactUnavailable}
+        />
+      )}
+
+      {ended ? (
+        <Alert tone="info" title={threadCopy.friendshipEnded.title}>
+          {threadCopy.friendshipEnded.body}
+        </Alert>
+      ) : null}
 
       {paused && !locked
         ? pauseCauses.map((cause) =>

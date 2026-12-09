@@ -53,6 +53,10 @@ export const threadCopy = {
     title: "Shadow contact has ended",
     body: "Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.",
   },
+  friendshipEnded: {
+    title: "The friendship ended",
+    body: "This conversation is read-only now. The messages stay here, and neither shadow can send anything new.",
+  },
   takenOver: {
     title: "You are speaking for yourself",
     body: "Your shadow has stopped sending in this conversation.",

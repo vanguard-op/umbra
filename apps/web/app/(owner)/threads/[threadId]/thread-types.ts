@@ -115,11 +115,19 @@ export type ActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; failure: SafeFailure };
 
+/** The friendship behind a shadow-to-shadow thread, as Screen 8 reads it. */
+export interface ThreadFriendship {
+  id: string;
+  /** A revoked friendship leaves the thread readable and read-only (Screen 8 → Ended). */
+  status: Friendship["status"];
+  shadowConsent: FriendshipConsent;
+}
+
 export interface ThreadScreenProps {
   thread: ThreadDetail;
   messages: Message[];
   approval: ApprovalListItem | null;
-  friendship: { id: string; shadowConsent: FriendshipConsent } | null;
+  friendship: ThreadFriendship | null;
   currentUserId: string;
   locale: string;
   /** IANA zone from the C-001 User projection; timestamps format in it on both sides. */

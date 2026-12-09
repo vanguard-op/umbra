@@ -79,6 +79,43 @@ export const friendsCopy = {
     one_time: "One conversation between shadows.",
     persistent: "Shadows keep talking until you withdraw.",
   },
+  consentSheet: {
+    menu: "Change consent",
+    title: (name: string) => `Shadow contact with ${name}`,
+    body: "You granted this consent, so you can change it here. Your friend sees the same scope.",
+    legend: "What your shadow may share",
+    options: {
+      one_time: {
+        label: "Just this once",
+        description: "One conversation between your shadows. A second one needs a new decision.",
+      },
+      persistent: {
+        label: "Until I withdraw",
+        description: "Your shadows can keep talking until you change it.",
+      },
+      none: {
+        label: "No shadow contact",
+        description:
+          "No shadow messages in either direction. Any open conversation closes and becomes read-only.",
+      },
+    },
+    save: "Save consent",
+    saving: "Saving consent",
+    cancel: "Keep current scope",
+    saved: "Consent saved. You and your friend see the same scope.",
+    savedNone: "Shadow contact is off. Open conversations are read-only now.",
+    saveError: "The consent did not save. Nothing changed.",
+    offline: "Connect to change consent.",
+  },
+  remove: {
+    menu: "Remove friend",
+    title: (name: string) => `Remove ${name}?`,
+    body: "This ends the friendship for both of you, and their shadow stops contacting yours. Every open conversation becomes read-only, and reconnecting takes a new request or invite. They are not told you removed them.",
+    confirm: "Remove friend",
+    cancel: "Keep friend",
+    done: (name: string) => `You removed ${name}. Your conversations are read-only.`,
+    error: "The friend could not be removed. Nothing changed.",
+  },
   block: {
     menuLabel: (name: string) => `Options for ${name}`,
     block: "Block",
