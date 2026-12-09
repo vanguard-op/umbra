@@ -1,6 +1,7 @@
 import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/core/telemetry/telemetry_client.dart';
 import 'package:umbra/core/telemetry/telemetry_event.dart';
+import 'package:umbra/features/home/data/digest_models.dart';
 import 'package:umbra/features/home/data/home_api.dart';
 import 'package:umbra/features/home/data/home_cache.dart';
 import 'package:umbra/features/home/data/home_models.dart';
@@ -46,12 +47,20 @@ class FakeHomeApi implements HomeApi {
     this.shadowError = false,
     this.createThreadError,
     this.digestHour = 9,
+    this.quietStart,
+    this.quietEnd,
+    this.digests = const [],
+    this.threadDetails = const {},
+    this.actionDetails = const {},
     this.digestNotFound = false,
     this.digestError = false,
   });
 
   List<ThreadListItem> threads;
   List<ApprovalListItem> approvals;
+
+  /// Kept for the iOS sweep's Home fixture; Home no longer reads actions since
+  /// the digest contract exposes its own counts.
   List<ActionEntity> actions;
   List<ShadowMemory> memories;
   HomeShadow? shadow;
@@ -62,12 +71,18 @@ class FakeHomeApi implements HomeApi {
   bool shadowError;
   ApiFailure? createThreadError;
   int? digestHour;
+  String? quietStart;
+  String? quietEnd;
+  List<DigestView> digests;
+  Map<String, DigestThreadDetail> threadDetails;
+  Map<String, DigestActionDetail> actionDetails;
   bool digestNotFound;
   bool digestError;
   int threadCalls = 0;
   int approvalCalls = 0;
   int actionCalls = 0;
   int digestCalls = 0;
+  int digestRetryCalls = 0;
   int memoryCalls = 0;
   int shadowCalls = 0;
   int createThreadCalls = 0;
@@ -94,7 +109,56 @@ class FakeHomeApi implements HomeApi {
   }
 
   @override
-  Future<int?> getDigestHour() async {
+  Future<DigestPage> listDigests({String? cursor, int limit = 10}) async {
+    digestCalls++;
+    if (digestError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return DigestPage(items: digests, nextCursor: null);
+  }
+
+  @override
+  Future<DigestView> getDigest(String digestId) async {
+    digestCalls++;
+    if (digestError) {
+      throw const ApiException(NetworkFailure());
+    }
+    for (final digest in digests) {
+      if (digest.id == digestId) {
+        return digest;
+      }
+    }
+    throw const ApiException(NotFoundFailure());
+  }
+
+  @override
+  Future<void> retryDigest() async {
+    digestRetryCalls++;
+    if (digestError) {
+      throw const ApiException(NetworkFailure());
+    }
+  }
+
+  @override
+  Future<DigestThreadDetail> getDigestThread(String threadId) async {
+    final detail = threadDetails[threadId];
+    if (detail == null) {
+      throw const ApiException(NotFoundFailure());
+    }
+    return detail;
+  }
+
+  @override
+  Future<DigestActionDetail> getDigestAction(String actionId) async {
+    final detail = actionDetails[actionId];
+    if (detail == null) {
+      throw const ApiException(NotFoundFailure());
+    }
+    return detail;
+  }
+
+  @override
+  Future<DigestPreference?> getDigestPreference() async {
     digestCalls++;
     if (digestError) {
       throw const ApiException(NetworkFailure());
@@ -102,20 +166,11 @@ class FakeHomeApi implements HomeApi {
     if (digestNotFound) {
       return null;
     }
-    return digestHour;
-  }
-
-  @override
-  Future<ActionPage> listActions({
-    DateTime? from,
-    DateTime? to,
-    int limit = 100,
-  }) async {
-    actionCalls++;
-    if (actionsError) {
-      throw const ApiException(NetworkFailure());
-    }
-    return ActionPage(items: actions, nextCursor: null);
+    return DigestPreference(
+      digestHour: digestHour,
+      quietStart: quietStart,
+      quietEnd: quietEnd,
+    );
   }
 
   @override
@@ -173,22 +228,22 @@ class FakeHomeCache implements HomeCache {
   FakeHomeCache({
     this.threads,
     this.approvals,
-    this.actions,
-    this.digest,
+    this.latestDigest,
+    this.digestScreen,
     this.shadow,
     this.memories,
   });
 
   ThreadPage? threads;
   ApprovalPage? approvals;
-  ActionPage? actions;
-  HomeDigestPreference? digest;
+  LatestDigestSnapshot? latestDigest;
+  DigestScreenSnapshot? digestScreen;
   HomeShadow? shadow;
   ShadowMemoryPage? memories;
   int threadWrites = 0;
   int approvalWrites = 0;
-  int actionWrites = 0;
-  int digestWrites = 0;
+  int latestDigestWrites = 0;
+  int digestScreenWrites = 0;
   int shadowWrites = 0;
   int memoryWrites = 0;
 
@@ -211,21 +266,21 @@ class FakeHomeCache implements HomeCache {
   }
 
   @override
-  Future<ActionPage?> readActions() async => actions;
+  Future<LatestDigestSnapshot?> readLatestDigest() async => latestDigest;
 
   @override
-  Future<void> writeActions(ActionPage page) async {
-    actions = page;
-    actionWrites++;
+  Future<void> writeLatestDigest(LatestDigestSnapshot snapshot) async {
+    latestDigest = snapshot;
+    latestDigestWrites++;
   }
 
   @override
-  Future<HomeDigestPreference?> readDigest() async => digest;
+  Future<DigestScreenSnapshot?> readDigestScreen() async => digestScreen;
 
   @override
-  Future<void> writeDigest(HomeDigestPreference preference) async {
-    digest = preference;
-    digestWrites++;
+  Future<void> writeDigestScreen(DigestScreenSnapshot snapshot) async {
+    digestScreen = snapshot;
+    digestScreenWrites++;
   }
 
   @override
@@ -429,6 +484,96 @@ ActionEntity homeAction(
     reversible: true,
     costCents: 0,
     createdAt: created,
+    executedAt: executedAt ?? (status == 'executed' ? created : null),
+  );
+}
+
+/// One digest for the Home card and Screen 27 tests.
+DigestView digestView(
+  String id, {
+  String state = 'delivered',
+  DateTime? periodStart,
+  DateTime? periodEnd,
+  DateTime? generatedAt,
+  List<DigestItem> items = const [],
+  DigestCounts counts = DigestCounts.empty,
+  DateTime? deliveredAt,
+}) {
+  final end = periodEnd ?? DateTime.utc(2026, 12, 5, 9);
+  return DigestView(
+    id: id,
+    userId: 'user-1',
+    periodStart: periodStart ?? end.subtract(const Duration(days: 1)),
+    periodEnd: end,
+    generatedAt: generatedAt ?? end.add(const Duration(minutes: 2)),
+    state: state,
+    deliveredAt: deliveredAt ?? (state == 'delivered' ? end : null),
+    items: items,
+    counts: counts,
+  );
+}
+
+/// One digest item for a thread or action target.
+DigestItem digestItem(
+  String id, {
+  String digestId = 'digest-1',
+  String category = 'resolved_thread',
+  String targetType = 'thread',
+  String targetId = 'thread-1',
+  DateTime? occurredAt,
+}) {
+  return DigestItem(
+    id: id,
+    digestId: digestId,
+    category: category,
+    targetType: targetType,
+    targetId: targetId,
+    occurredAt: occurredAt ?? DateTime.utc(2026, 12, 5, 8),
+  );
+}
+
+/// One thread detail a digest row reads live.
+DigestThreadDetail digestThread(
+  String id, {
+  String kind = 'shadow_shadow',
+  String status = 'closed',
+  List<String> pauseCauses = const [],
+  String name = 'Ravi Menon',
+  String? shadowName = 'Sable',
+  DateTime? lastMessageAt,
+}) {
+  return DigestThreadDetail(
+    id: id,
+    kind: kind,
+    status: status,
+    pauseCauses: pauseCauses,
+    lastMessageAt: lastMessageAt ?? DateTime.utc(2026, 12, 5, 8),
+    users: [
+      const UserSummary(id: 'user-1', displayName: 'Dana Whitfield'),
+      UserSummary(id: 'user-2', displayName: name),
+    ],
+    shadowNames: [?shadowName],
+  );
+}
+
+/// One action detail a digest row reads live.
+DigestActionDetail digestAction(
+  String id, {
+  String description = 'Move the planning call to ten',
+  String targetService = 'calendar',
+  String status = 'executed',
+  String? failureReason,
+  DateTime? createdAt,
+  DateTime? executedAt,
+}) {
+  final created = createdAt ?? DateTime.utc(2026, 12, 5, 8);
+  return DigestActionDetail(
+    id: id,
+    description: description,
+    targetService: targetService,
+    status: status,
+    createdAt: created,
+    failureReason: failureReason,
     executedAt: executedAt ?? (status == 'executed' ? created : null),
   );
 }

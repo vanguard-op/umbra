@@ -5040,5 +5040,339 @@
   "ruleEditorSummaryEmptyGroup": "This group has no members yet, so the rule governs no one.",
   "@ruleEditorSummaryEmptyGroup": {
     "description": "Screen 13 rule summary when the chosen group has no member."
+  },
+  "digestTitle": "Daily digest",
+  "@digestTitle": {
+    "description": "Screen 27 app bar title."
+  },
+  "digestPeriod": "{start} – {end}",
+  "@digestPeriod": {
+    "description": "Screen 27 period heading; both ends are formatted in the owner's time zone.",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "digestBuilt": "Built {time}",
+  "@digestBuilt": {
+    "description": "Screen 27 period heading line naming when the digest was built.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "digestEarlierPeriod": "{day}",
+  "@digestEarlierPeriod": {
+    "description": "Screen 27 earlier-digest selector label naming that digest's day.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "digestNextDue": "Next digest is due around {time}.",
+  "@digestNextDue": {
+    "description": "Screen 27 Empty state naming when the next digest is due.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "digestNextDueOff": "Digest delivery is off. Notification settings can turn it on.",
+  "@digestNextDueOff": {
+    "description": "Screen 27 Empty state when the owner has no digest hour saved."
+  },
+  "digestCategoryPendingApproval": "Waiting for you",
+  "@digestCategoryPendingApproval": {
+    "description": "Screen 27 category group for pending approvals."
+  },
+  "digestCategoryResolvedThread": "Resolved conversations",
+  "@digestCategoryResolvedThread": {
+    "description": "Screen 27 category group for resolved threads."
+  },
+  "digestCategoryExecutedAction": "Actions taken",
+  "@digestCategoryExecutedAction": {
+    "description": "Screen 27 category group for executed actions."
+  },
+  "digestCategoryUnfinished": "Couldn't finish",
+  "@digestCategoryUnfinished": {
+    "description": "Screen 27 category group for failed actions and paused threads."
+  },
+  "digestItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@digestItemCount": {
+    "description": "Screen 27 category count label.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestGroupedHint": "Tap a category to see every item.",
+  "@digestGroupedHint": {
+    "description": "Screen 27 Grouped state hint when a category collapses to its count."
+  },
+  "digestOpenDigest": "Open digest",
+  "@digestOpenDigest": {
+    "description": "Screen 6 digest card action that opens Screen 27."
+  },
+  "digestHeldNotice": "Held until quiet hours end at {time}. Every item is readable now, and delivery resumes then.",
+  "@digestHeldNotice": {
+    "description": "Screen 27 Held notice naming when the quiet window ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "digestFailedNotice": "This digest could not be built, and nothing was sent.",
+  "@digestFailedNotice": {
+    "description": "Screen 27 Failed notice."
+  },
+  "digestRetry": "Retry digest",
+  "@digestRetry": {
+    "description": "Screen 27 Failed action that rebuilds the digest."
+  },
+  "digestRetryHint": "Retry the digest to try this item again.",
+  "@digestRetryHint": {
+    "description": "Screen 27 row supporting line when its target could not load."
+  },
+  "digestErrorHeadline": "The digest could not load",
+  "@digestErrorHeadline": {
+    "description": "Screen 27 Error state headline."
+  },
+  "digestErrorBody": "Check your connection and try again.",
+  "@digestErrorBody": {
+    "description": "Screen 27 Error state supporting line."
+  },
+  "digestOfflineNotice": "You're offline. Showing the last saved digest, which may be out of date.",
+  "@digestOfflineNotice": {
+    "description": "Screen 27 Offline state stale notice."
+  },
+  "digestEmptyHeadline": "No digest has arrived yet",
+  "@digestEmptyHeadline": {
+    "description": "Screen 27 Empty state headline."
+  },
+  "digestEmptyAction": "Notification settings",
+  "@digestEmptyAction": {
+    "description": "Screen 27 Empty state action that opens notification settings."
+  },
+  "digestEmptyDayHeadline": "Nothing needed your shadow",
+  "@digestEmptyDayHeadline": {
+    "description": "Screen 27 Empty day headline."
+  },
+  "digestEmptyDayBody": "The period held no activity, so no digest was built.",
+  "@digestEmptyDayBody": {
+    "description": "Screen 27 Empty day supporting line."
+  },
+  "digestLastDigest": "Last digest",
+  "@digestLastDigest": {
+    "description": "Screen 27 Empty day heading over the last digest when one exists."
+  },
+  "digestEarlierHeading": "Earlier digests",
+  "@digestEarlierHeading": {
+    "description": "Screen 27 earlier-digest selector heading."
+  },
+  "digestFullLog": "Full action log",
+  "@digestFullLog": {
+    "description": "Screen 27 link that opens Screen 15 in the digest's range."
+  },
+  "digestRowYourShadow": "Your shadow",
+  "@digestRowYourShadow": {
+    "description": "Screen 27 thread row title for the owner's own shadow."
+  },
+  "digestThreadFallback": "A conversation",
+  "@digestThreadFallback": {
+    "description": "Screen 27 thread row title when the participant name is absent."
+  },
+  "digestActionFallback": "An action",
+  "@digestActionFallback": {
+    "description": "Screen 27 action row title when the description is absent."
+  },
+  "digestThreadWithShadow": "{category} with your shadow",
+  "@digestThreadWithShadow": {
+    "description": "Screen 27 thread row supporting line for an owner-shadow thread.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "digestActionResult": "{service} · {status}",
+  "@digestActionResult": {
+    "description": "Screen 27 action row supporting line naming the service and result.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "digestActionFailure": "{result} — {reason}",
+  "@digestActionFailure": {
+    "description": "Screen 27 action row supporting line adding the failure reason.",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "digestRowGone": "No longer available",
+  "@digestRowGone": {
+    "description": "Screen 27 item row title when its thread or action is gone."
+  },
+  "digestRowLoadFailed": "Couldn't load this item",
+  "@digestRowLoadFailed": {
+    "description": "Screen 27 item row title when its target read failed."
+  },
+  "digestWaited": "Waited {duration}",
+  "@digestWaited": {
+    "description": "Screen 27 pending approval row metadata naming how long it has waited.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "digestStaleBadge": "Over a day",
+  "@digestStaleBadge": {
+    "description": "Screen 27 stale approval badge."
+  },
+  "digestStatusExecuted": "Executed",
+  "@digestStatusExecuted": {
+    "description": "Screen 27 action status: executed."
+  },
+  "digestStatusFailed": "Failed",
+  "@digestStatusFailed": {
+    "description": "Screen 27 action status: failed."
+  },
+  "digestStatusUndone": "Undone",
+  "@digestStatusUndone": {
+    "description": "Screen 27 action status: undone."
+  },
+  "digestStatusCancelled": "Cancelled",
+  "@digestStatusCancelled": {
+    "description": "Screen 27 action status: cancelled."
+  },
+  "digestStatusDenied": "Denied",
+  "@digestStatusDenied": {
+    "description": "Screen 27 action status: denied."
+  },
+  "digestStatusAuthenticating": "Awaiting confirmation",
+  "@digestStatusAuthenticating": {
+    "description": "Screen 27 action status: authenticating."
+  },
+  "digestStatusApproved": "Approved",
+  "@digestStatusApproved": {
+    "description": "Screen 27 action status: approved."
+  },
+  "digestStatusProposed": "Proposed",
+  "@digestStatusProposed": {
+    "description": "Screen 27 action status: proposed."
+  },
+  "digestOneDay": "1 day",
+  "@digestOneDay": {
+    "description": "Screen 27 waited duration of one day."
+  },
+  "digestDays": "{count} days",
+  "@digestDays": {
+    "description": "Screen 27 waited duration in days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestHours": "{count} h",
+  "@digestHours": {
+    "description": "Screen 27 waited duration in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestMinutes": "{count} min",
+  "@digestMinutes": {
+    "description": "Screen 27 waited duration in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestLoading": "Loading the digest",
+  "@digestLoading": {
+    "description": "Screen 27 loading announcement."
+  },
+  "homeDigestNoDigest": "No digest yet. {next}",
+  "@homeDigestNoDigest": {
+    "description": "Screen 6 Digest card Empty state body.",
+    "placeholders": {
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDigestBuilt": "Built {time}.",
+  "@homeDigestBuilt": {
+    "description": "Screen 6 Digest card Newest state naming when it was built.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDigestHeld": "Held until quiet hours end at {time}.",
+  "@homeDigestHeld": {
+    "description": "Screen 6 Digest card Held state.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeDigestFailed": "The last digest could not be built.",
+  "@homeDigestFailed": {
+    "description": "Screen 6 Digest card Failed state."
+  },
+  "homeDigestOpenRetry": "Open digest to retry",
+  "@homeDigestOpenRetry": {
+    "description": "Screen 6 Digest card Failed state action."
+  },
+  "digestHeldNoticeGeneric": "Held for quiet hours. Delivery resumes when the window ends.",
+  "@digestHeldNoticeGeneric": {
+    "description": "Screen 27 Held notice when no quiet-window end is saved."
+  },
+  "digestShortDays": "{count}d",
+  "@digestShortDays": {
+    "description": "Screen 27 compact waited duration in days.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "digestShortHours": "{count}h",
+  "@digestShortHours": {
+    "description": "Screen 27 compact waited duration in hours.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "digestShortMinutes": "{count}m",
+  "@digestShortMinutes": {
+    "description": "Screen 27 compact waited duration in minutes.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
   }
 }

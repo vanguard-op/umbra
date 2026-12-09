@@ -6741,6 +6741,360 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This group has no members yet, so the rule governs no one.'**
   String get ruleEditorSummaryEmptyGroup;
+
+  /// Screen 27 app bar title.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily digest'**
+  String get digestTitle;
+
+  /// Screen 27 period heading; both ends are formatted in the owner's time zone.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end}'**
+  String digestPeriod(String start, String end);
+
+  /// Screen 27 period heading line naming when the digest was built.
+  ///
+  /// In en, this message translates to:
+  /// **'Built {time}'**
+  String digestBuilt(String time);
+
+  /// Screen 27 earlier-digest selector label naming that digest's day.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}'**
+  String digestEarlierPeriod(String day);
+
+  /// Screen 27 Empty state naming when the next digest is due.
+  ///
+  /// In en, this message translates to:
+  /// **'Next digest is due around {time}.'**
+  String digestNextDue(String time);
+
+  /// Screen 27 Empty state when the owner has no digest hour saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Digest delivery is off. Notification settings can turn it on.'**
+  String get digestNextDueOff;
+
+  /// Screen 27 category group for pending approvals.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get digestCategoryPendingApproval;
+
+  /// Screen 27 category group for resolved threads.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved conversations'**
+  String get digestCategoryResolvedThread;
+
+  /// Screen 27 category group for executed actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions taken'**
+  String get digestCategoryExecutedAction;
+
+  /// Screen 27 category group for failed actions and paused threads.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t finish'**
+  String get digestCategoryUnfinished;
+
+  /// Screen 27 category count label.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String digestItemCount(int count);
+
+  /// Screen 27 Grouped state hint when a category collapses to its count.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a category to see every item.'**
+  String get digestGroupedHint;
+
+  /// Screen 6 digest card action that opens Screen 27.
+  ///
+  /// In en, this message translates to:
+  /// **'Open digest'**
+  String get digestOpenDigest;
+
+  /// Screen 27 Held notice naming when the quiet window ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Held until quiet hours end at {time}. Every item is readable now, and delivery resumes then.'**
+  String digestHeldNotice(String time);
+
+  /// Screen 27 Failed notice.
+  ///
+  /// In en, this message translates to:
+  /// **'This digest could not be built, and nothing was sent.'**
+  String get digestFailedNotice;
+
+  /// Screen 27 Failed action that rebuilds the digest.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry digest'**
+  String get digestRetry;
+
+  /// Screen 27 row supporting line when its target could not load.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry the digest to try this item again.'**
+  String get digestRetryHint;
+
+  /// Screen 27 Error state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'The digest could not load'**
+  String get digestErrorHeadline;
+
+  /// Screen 27 Error state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get digestErrorBody;
+
+  /// Screen 27 Offline state stale notice.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the last saved digest, which may be out of date.'**
+  String get digestOfflineNotice;
+
+  /// Screen 27 Empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'No digest has arrived yet'**
+  String get digestEmptyHeadline;
+
+  /// Screen 27 Empty state action that opens notification settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings'**
+  String get digestEmptyAction;
+
+  /// Screen 27 Empty day headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing needed your shadow'**
+  String get digestEmptyDayHeadline;
+
+  /// Screen 27 Empty day supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'The period held no activity, so no digest was built.'**
+  String get digestEmptyDayBody;
+
+  /// Screen 27 Empty day heading over the last digest when one exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Last digest'**
+  String get digestLastDigest;
+
+  /// Screen 27 earlier-digest selector heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier digests'**
+  String get digestEarlierHeading;
+
+  /// Screen 27 link that opens Screen 15 in the digest's range.
+  ///
+  /// In en, this message translates to:
+  /// **'Full action log'**
+  String get digestFullLog;
+
+  /// Screen 27 thread row title for the owner's own shadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow'**
+  String get digestRowYourShadow;
+
+  /// Screen 27 thread row title when the participant name is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'A conversation'**
+  String get digestThreadFallback;
+
+  /// Screen 27 action row title when the description is absent.
+  ///
+  /// In en, this message translates to:
+  /// **'An action'**
+  String get digestActionFallback;
+
+  /// Screen 27 thread row supporting line for an owner-shadow thread.
+  ///
+  /// In en, this message translates to:
+  /// **'{category} with your shadow'**
+  String digestThreadWithShadow(String category);
+
+  /// Screen 27 action row supporting line naming the service and result.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} · {status}'**
+  String digestActionResult(String service, String status);
+
+  /// Screen 27 action row supporting line adding the failure reason.
+  ///
+  /// In en, this message translates to:
+  /// **'{result} — {reason}'**
+  String digestActionFailure(String result, String reason);
+
+  /// Screen 27 item row title when its thread or action is gone.
+  ///
+  /// In en, this message translates to:
+  /// **'No longer available'**
+  String get digestRowGone;
+
+  /// Screen 27 item row title when its target read failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this item'**
+  String get digestRowLoadFailed;
+
+  /// Screen 27 pending approval row metadata naming how long it has waited.
+  ///
+  /// In en, this message translates to:
+  /// **'Waited {duration}'**
+  String digestWaited(String duration);
+
+  /// Screen 27 stale approval badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Over a day'**
+  String get digestStaleBadge;
+
+  /// Screen 27 action status: executed.
+  ///
+  /// In en, this message translates to:
+  /// **'Executed'**
+  String get digestStatusExecuted;
+
+  /// Screen 27 action status: failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get digestStatusFailed;
+
+  /// Screen 27 action status: undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get digestStatusUndone;
+
+  /// Screen 27 action status: cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get digestStatusCancelled;
+
+  /// Screen 27 action status: denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get digestStatusDenied;
+
+  /// Screen 27 action status: authenticating.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get digestStatusAuthenticating;
+
+  /// Screen 27 action status: approved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get digestStatusApproved;
+
+  /// Screen 27 action status: proposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed'**
+  String get digestStatusProposed;
+
+  /// Screen 27 waited duration of one day.
+  ///
+  /// In en, this message translates to:
+  /// **'1 day'**
+  String get digestOneDay;
+
+  /// Screen 27 waited duration in days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days'**
+  String digestDays(int count);
+
+  /// Screen 27 waited duration in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h'**
+  String digestHours(int count);
+
+  /// Screen 27 waited duration in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String digestMinutes(int count);
+
+  /// Screen 27 loading announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the digest'**
+  String get digestLoading;
+
+  /// Screen 6 Digest card Empty state body.
+  ///
+  /// In en, this message translates to:
+  /// **'No digest yet. {next}'**
+  String homeDigestNoDigest(String next);
+
+  /// Screen 6 Digest card Newest state naming when it was built.
+  ///
+  /// In en, this message translates to:
+  /// **'Built {time}.'**
+  String homeDigestBuilt(String time);
+
+  /// Screen 6 Digest card Held state.
+  ///
+  /// In en, this message translates to:
+  /// **'Held until quiet hours end at {time}.'**
+  String homeDigestHeld(String time);
+
+  /// Screen 6 Digest card Failed state.
+  ///
+  /// In en, this message translates to:
+  /// **'The last digest could not be built.'**
+  String get homeDigestFailed;
+
+  /// Screen 6 Digest card Failed state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Open digest to retry'**
+  String get homeDigestOpenRetry;
+
+  /// Screen 27 Held notice when no quiet-window end is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Held for quiet hours. Delivery resumes when the window ends.'**
+  String get digestHeldNoticeGeneric;
+
+  /// Screen 27 compact waited duration in days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}d'**
+  String digestShortDays(int count);
+
+  /// Screen 27 compact waited duration in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h'**
+  String digestShortHours(int count);
+
+  /// Screen 27 compact waited duration in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}m'**
+  String digestShortMinutes(int count);
 }
 
 class _AppLocalizationsDelegate

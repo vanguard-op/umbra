@@ -3,36 +3,37 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/umbra_theme.dart';
 import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../data/home_digest.dart';
-import '../home_format.dart';
+import '../../data/digest_models.dart';
+import '../digest_format.dart';
 
 /// The secondary digest card on Home (Screen 6 Digest card, FEAT-012).
 ///
-/// The decision card above owns the first view; this card stays quiet: three
-/// counts for the day, the saved delivery time, and one link to the full
-/// activity log. It never repeats a thread or action entity, only the counts
-/// Home can compute from the reads it already performs.
+/// The decision card above owns the first view; this card stays quiet. It
+/// names the newest digest with its category counts and when it was built,
+/// states when it is held by quiet hours or failed to build, and opens the
+/// digest. Before the first digest it names when the next one is due and opens
+/// notification settings.
 class HomeDigestCard extends StatelessWidget {
   const HomeDigestCard({
     super.key,
-    required this.summary,
-    required this.digestHour,
-    required this.digestFailed,
-    required this.actionsFailed,
+    required this.digest,
+    required this.preference,
+    required this.digestError,
+    required this.timeZone,
+    required this.now,
     required this.onRetryDigest,
-    required this.onRetryActions,
+    required this.onOpenDigest,
     required this.onOpenSettings,
-    required this.onOpenActivity,
   });
 
-  final HomeDigestSummary summary;
-  final int? digestHour;
-  final bool digestFailed;
-  final bool actionsFailed;
+  final DigestView? digest;
+  final DigestPreference? preference;
+  final bool digestError;
+  final String timeZone;
+  final DateTime now;
   final VoidCallback onRetryDigest;
-  final VoidCallback onRetryActions;
+  final VoidCallback onOpenDigest;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +45,7 @@ class HomeDigestCard extends StatelessWidget {
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
       padding: EdgeInsets.all(spacing.space5),
+      onTap: digest == null ? null : onOpenDigest,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -63,53 +65,106 @@ class HomeDigestCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: spacing.space1),
-          if (digestFailed)
+          if (digestError && digest != null) ...[
             UmbraInlineNotice(
-              message: l10n.homeDigestError,
+              message: l10n.digestErrorHeadline,
               tone: UmbraNoticeTone.warning,
               actionLabel: l10n.retryLabel,
               onAction: onRetryDigest,
-            )
-          else
-            Text(
-              digestHour == null
-                  ? l10n.homeDigestOff
-                  : l10n.homeDigestArrives(digestTimeLabel(l10n, digestHour!)),
-              style: type.body.copyWith(color: colors.textSecondary),
             ),
-          SizedBox(height: spacing.space4),
-          if (actionsFailed)
-            UmbraInlineNotice(
-              message: l10n.homeDigestActionsError,
-              tone: UmbraNoticeTone.warning,
-              actionLabel: l10n.retryLabel,
-              onAction: onRetryActions,
-            )
-          else if (summary.hasActivity)
-            _DigestCounts(summary: summary)
-          else
-            Text(
-              l10n.homeDigestNothingToday,
-              style: type.body.copyWith(color: colors.textSecondary),
-            ),
-          SizedBox(height: spacing.space3),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: onOpenActivity,
-              child: Text(l10n.homeDigestOpenActivity),
-            ),
-          ),
+            SizedBox(height: spacing.space3),
+          ],
+          ..._body(context),
         ],
       ),
     );
   }
+
+  List<Widget> _body(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final latest = digest;
+
+    if (digestError && latest == null) {
+      return [
+        UmbraInlineNotice(
+          message: l10n.digestErrorHeadline,
+          tone: UmbraNoticeTone.warning,
+          actionLabel: l10n.retryLabel,
+          onAction: onRetryDigest,
+        ),
+      ];
+    }
+
+    if (latest == null) {
+      final enabled = preference?.enabled ?? false;
+      return [
+        Text(
+          enabled
+              ? l10n.homeDigestNoDigest(
+                  digestNextDueLabel(l10n, preference!, timeZone, now),
+                )
+              : l10n.homeDigestOff,
+          style: type.body.copyWith(color: colors.textSecondary),
+        ),
+      ];
+    }
+
+    if (latest.failed) {
+      return [
+        UmbraInlineNotice(
+          message: l10n.homeDigestFailed,
+          tone: UmbraNoticeTone.warning,
+          actionLabel: l10n.homeDigestOpenRetry,
+          onAction: onOpenDigest,
+        ),
+      ];
+    }
+
+    final children = <Widget>[];
+    if (latest.held) {
+      final quietEnd = preference?.quietEnd;
+      children.add(
+        UmbraInlineNotice(
+          message: quietEnd == null
+              ? l10n.digestHeldNoticeGeneric
+              : l10n.homeDigestHeld(quietEnd),
+          tone: UmbraNoticeTone.info,
+          icon: Icons.bedtime_outlined,
+        ),
+      );
+      children.add(SizedBox(height: spacing.space4));
+    }
+    children.add(_DigestCounts(counts: latest.counts));
+    children.add(SizedBox(height: spacing.space3));
+    children.add(
+      Text(
+        l10n.homeDigestBuilt(
+          formatInZone(latest.generatedAt, l10n.localeName, timeZone),
+        ),
+        style: type.caption.copyWith(color: colors.textSecondary),
+      ),
+    );
+    children.add(SizedBox(height: spacing.space2));
+    children.add(
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: onOpenDigest,
+          child: Text(l10n.digestOpenDigest),
+        ),
+      ),
+    );
+    return children;
+  }
 }
 
 class _DigestCounts extends StatelessWidget {
-  const _DigestCounts({required this.summary});
+  const _DigestCounts({required this.counts});
 
-  final HomeDigestSummary summary;
+  final DigestCounts counts;
 
   @override
   Widget build(BuildContext context) {
@@ -121,17 +176,17 @@ class _DigestCounts extends StatelessWidget {
       runSpacing: spacing.space4,
       children: [
         _DigestCount(
-          value: summary.executedActions,
+          value: counts.executedAction,
           label: l10n.homeDigestActionsLabel,
           icon: Icons.task_alt,
         ),
         _DigestCount(
-          value: summary.resolvedThreads,
+          value: counts.resolvedThread,
           label: l10n.homeDigestResolvedLabel,
           icon: Icons.forum_outlined,
         ),
         _DigestCount(
-          value: summary.pendingApprovals,
+          value: counts.pendingApproval,
           label: l10n.homeDigestApprovalsLabel,
           icon: Icons.gavel_outlined,
         ),
