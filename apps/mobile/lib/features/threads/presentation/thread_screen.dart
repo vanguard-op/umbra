@@ -189,7 +189,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     // own pinned bar below it.
     final footer = <Widget>[
       if (data.isOwnerShadow) ..._memory(data, l10n),
-      ..._notices(context, data, currentUserId, l10n),
+      ..._notices(context, data, currentUserId, l10n, now),
       if (selfHarm != null)
         ThreadCrisisNotice(
           onOpenLink: _openCrisisLink,
@@ -287,6 +287,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     ThreadData data,
     String currentUserId,
     AppLocalizations l10n,
+    DateTime now,
   ) {
     final notices = <Widget>[];
 
@@ -329,15 +330,44 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
       );
     }
     if (data.thread.status == 'paused') {
-      notices.add(
-        ThreadBanner(
-          title: l10n.threadPausedTitle,
-          body: l10n.threadPausedBody,
-          detail: hasOpenHold(data.messages) ? l10n.threadPausedSafety : null,
-          tone: UmbraNoticeTone.warning,
-          icon: Icons.pause_circle_outline,
-        ),
-      );
+      // One notice per cause: an owner pause names the owner and the time, and
+      // stays separate from a safety review or a provider outage that holds
+      // the same thread (Screen 8 Paused states, C-001 revision 14).
+      final causes = data.thread.effectivePauseCauses;
+      if (causes.contains('owner')) {
+        notices.add(
+          ThreadBanner(
+            title: threadPausedByTitle(data, currentUserId, l10n),
+            body: l10n.threadPausedByOwnerBody,
+            detail: threadPausedAtLabel(data, now, l10n),
+            tone: UmbraNoticeTone.warning,
+            icon: Icons.pause_circle_outline,
+            liveRegion: true,
+          ),
+        );
+      }
+      if (causes.contains('safety')) {
+        notices.add(
+          ThreadBanner(
+            title: l10n.threadPausedTitle,
+            body: l10n.threadPausedSafety,
+            tone: UmbraNoticeTone.warning,
+            icon: Icons.shield_outlined,
+            liveRegion: true,
+          ),
+        );
+      }
+      if (causes.contains('provider')) {
+        notices.add(
+          ThreadBanner(
+            title: l10n.threadPausedTitle,
+            body: l10n.threadPausedProvider,
+            tone: UmbraNoticeTone.warning,
+            icon: Icons.cloud_off_outlined,
+            liveRegion: true,
+          ),
+        );
+      }
     }
     if (data.takenOver) {
       notices.add(
@@ -490,6 +520,31 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     });
   }
 
+  /// Pauses or resumes delivery and surfaces a rejected write inline, leaving
+  /// the thread as it was (Screen 8 Pause thread Error, Resume thread Error).
+  Future<void> _setPause({
+    required bool pause,
+    required AppLocalizations l10n,
+  }) async {
+    final controller = ref.read(
+      threadControllerProvider(widget.threadId).notifier,
+    );
+    final result = pause
+        ? await controller.pauseThread()
+        : await controller.resumeThread();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _notice = result.failure == null
+          ? null
+          : _ActionNotice(
+              message: failureMessage(l10n, result.failure!),
+              tone: UmbraNoticeTone.danger,
+            );
+    });
+  }
+
   Future<void> _onMenu(_ThreadMenuAction action, ThreadData? data) async {
     if (data == null) {
       return;
@@ -497,27 +552,10 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     final l10n = AppLocalizations.of(context);
     switch (action) {
       case _ThreadMenuAction.pause:
-        final result = await ref
-            .read(threadControllerProvider(widget.threadId).notifier)
-            .togglePause();
-        if (!mounted) {
-          return;
-        }
-        if (result.failure != null) {
-          setState(
-            () => _notice = _ActionNotice(
-              message: failureMessage(l10n, result.failure!),
-              tone: UmbraNoticeTone.danger,
-            ),
-          );
-        } else if (result.isQueued) {
-          setState(
-            () => _notice = _ActionNotice(
-              message: l10n.pendingNotice,
-              tone: UmbraNoticeTone.warning,
-            ),
-          );
-        }
+        await _setPause(pause: true, l10n: l10n);
+        break;
+      case _ThreadMenuAction.resume:
+        await _setPause(pause: false, l10n: l10n);
         break;
       case _ThreadMenuAction.report:
         await ThreadReportDialog.show(context, threadId: widget.threadId);
@@ -662,7 +700,15 @@ void _go(BuildContext context, String location) {
   GoRouter.maybeOf(context)?.go(location);
 }
 
-enum _ThreadMenuAction { pause, report, block, withdraw, takeOver, actionLog }
+enum _ThreadMenuAction {
+  pause,
+  resume,
+  report,
+  block,
+  withdraw,
+  takeOver,
+  actionLog,
+}
 
 class _ThreadMenu extends StatelessWidget {
   const _ThreadMenu({
@@ -682,7 +728,6 @@ class _ThreadMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final current = data;
-    final paused = current?.thread.status == 'paused';
     final closed = current?.thread.status == 'closed';
     final consentEnded = current?.consentEnded ?? false;
     final locked =
@@ -693,17 +738,28 @@ class _ThreadMenu extends StatelessWidget {
         current != null &&
         current.thread.kind != 'owner_shadow' &&
         !current.contactUnavailable;
+    // A forbidden thread has no pause control at all, not a disabled one
+    // (Screen 8: owner-shadow, blocked, unavailable, consent-ended, closed).
+    final pauseAction = current == null
+        ? ThreadPauseAction.none
+        : threadPauseActionFor(current, currentUserId);
 
     return PopupMenuButton<_ThreadMenuAction>(
       tooltip: l10n.threadOptions,
       icon: const Icon(Icons.more_vert),
       onSelected: onSelected,
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _ThreadMenuAction.pause,
-          enabled: current != null && !closed && !consentEnded && !locked,
-          child: Text(paused ? l10n.threadResume : l10n.threadPause),
-        ),
+        if (pauseAction != ThreadPauseAction.none)
+          PopupMenuItem(
+            value: pauseAction == ThreadPauseAction.resume
+                ? _ThreadMenuAction.resume
+                : _ThreadMenuAction.pause,
+            child: Text(
+              pauseAction == ThreadPauseAction.resume
+                  ? l10n.threadResume
+                  : l10n.threadPause,
+            ),
+          ),
         PopupMenuItem(
           value: _ThreadMenuAction.report,
           enabled: current != null,

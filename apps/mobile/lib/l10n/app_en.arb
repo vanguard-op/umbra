@@ -778,6 +778,27 @@
   "@conversationsStateClosed": {
     "description": "Screen 7 filter explanation for the closed state."
   },
+  "conversationsPausedByYou": "Paused by you",
+  "@conversationsPausedByYou": {
+    "description": "Screen 7 paused row label when the viewer set the owner pause (C-001 revision 14)."
+  },
+  "conversationsPausedByOwner": "Paused by {name}",
+  "@conversationsPausedByOwner": {
+    "description": "Screen 7 paused row label naming the other owner who set the pause.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "conversationsPausedSafety": "Paused for a safety review",
+  "@conversationsPausedSafety": {
+    "description": "Screen 7 paused row label for a safety review cause."
+  },
+  "conversationsPausedProvider": "Paused by a provider outage",
+  "@conversationsPausedProvider": {
+    "description": "Screen 7 paused row label for an unavailable model provider."
+  },
   "conversationsFilterSemantics": "{tab}, {count, plural, =1{1 conversation} other{{count} conversations}}",
   "@conversationsFilterSemantics": {
     "description": "Screen 7 filter tab label for assistive technology, with its count.",
@@ -1064,13 +1085,39 @@
   "@threadPausedTitle": {
     "description": "Paused notice title (Screen 8 Paused)."
   },
-  "threadPausedBody": "New messages are held until the thread resumes.",
-  "@threadPausedBody": {
-    "description": "Paused notice body (Screen 8 Paused)."
-  },
   "threadPausedSafety": "A safety review is checking a message before this thread can continue.",
   "@threadPausedSafety": {
     "description": "Extra paused-notice line when a safety hold is open (FEAT-011)."
+  },
+  "threadPausedByYouTitle": "You paused this thread",
+  "@threadPausedByYouTitle": {
+    "description": "Paused notice title when the signed-in owner set the owner pause (Screen 8)."
+  },
+  "threadPausedByOwnerTitle": "{name} paused this thread",
+  "@threadPausedByOwnerTitle": {
+    "description": "Paused notice title naming the other owner who set the pause (Screen 8).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadPausedByOwnerBody": "Shadow replies are on hold in both directions. You can still write to each other.",
+  "@threadPausedByOwnerBody": {
+    "description": "Paused notice body for an owner pause (Screen 8 Paused by owner)."
+  },
+  "threadPausedWhen": "Paused {when}.",
+  "@threadPausedWhen": {
+    "description": "Paused notice detail naming when the owner pause began (Screen 8).",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "threadPausedProvider": "Your shadow's model provider is unavailable right now, so replies are on hold.",
+  "@threadPausedProvider": {
+    "description": "Paused notice body for an unavailable model provider (Screen 8)."
   },
   "threadConsentEndedTitle": "Shadow contact has ended",
   "@threadConsentEndedTitle": {
@@ -1472,10 +1519,6 @@
   "threadComposerReadOnly": "This thread is read-only.",
   "@threadComposerReadOnly": {
     "description": "Composer note when the thread is closed or consent ended."
-  },
-  "threadComposerPaused": "Paused until the thread resumes.",
-  "@threadComposerPaused": {
-    "description": "Composer note while the thread is paused."
   },
   "threadComposerOfflineNote": "Your message will send when the connection returns.",
   "@threadComposerOfflineNote": {

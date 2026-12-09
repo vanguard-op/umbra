@@ -531,44 +531,59 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     }
   }
 
-  /// Pauses or resumes delivery (FEAT-004). A pause made offline is queued so
-  /// the composer locks immediately and the server sees the write on replay.
-  Future<ThreadActionResult<ThreadEntity>> togglePause() async {
-    final current = state.value;
-    if (current == null) {
+  /// Adds the viewer's owner pause (FEAT-004, EVT-035).
+  ///
+  /// The response is the authority on every pause cause, so the thread renders
+  /// exactly what the server holds. A failed write leaves the thread unchanged
+  /// (Screen 8 Pause thread Error).
+  Future<ThreadActionResult<ThreadEntity>> pauseThread() => _setThreadStatus(
+    'paused',
+    cause: 'owner',
+    event: TelemetryEvents.threadPaused,
+  );
+
+  /// Clears the viewer's owner pause without touching a safety or provider
+  /// cause (FEAT-004, EVT-036). The server may still return a paused thread
+  /// when another cause holds it, and that is the state rendered.
+  Future<ThreadActionResult<ThreadEntity>> resumeThread() => _setThreadStatus(
+    'active',
+    cause: 'owner',
+    event: TelemetryEvents.threadResumed,
+  );
+
+  Future<ThreadActionResult<ThreadEntity>> _setThreadStatus(
+    String status, {
+    required String cause,
+    required String event,
+  }) async {
+    if (state.value == null) {
       return ThreadActionResult.failure(
         const ServerFailure(detail: 'The thread is still loading.'),
       );
     }
-    final nextStatus = current.thread.status == 'paused' ? 'active' : 'paused';
-    final path = '/v1/threads/${Uri.encodeComponent(threadId)}';
-
     if (ref.read(isOnlineProvider) == false) {
-      await ref
-          .read(outboxControllerProvider.notifier)
-          .enqueue(method: 'PATCH', path: path, body: {'status': nextStatus});
-      final latest = state.value;
-      if (latest != null) {
-        state = AsyncData(
-          latest.copyWith(
-            detail: latest.detail.copyWith(
-              thread: latest.thread.copyWith(status: nextStatus),
-            ),
-          ),
-        );
-      }
-      return ThreadActionResult.queuedResult();
+      // A pause is a delivery decision, not a queued message: claiming it
+      // before the server accepts it would stop the shadows on a device that
+      // has not told the server.
+      return ThreadActionResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
     }
-
     try {
       final updated = await ref
           .read(threadApiProvider)
-          .updateThread(threadId, status: nextStatus);
+          .updateThread(threadId, status: status);
       final latest = state.value;
+      ThreadData? next;
       if (latest != null) {
-        state = AsyncData(
-          latest.copyWith(detail: latest.detail.copyWith(thread: updated)),
-        );
+        next = latest.copyWith(detail: latest.detail.copyWith(thread: updated));
+        state = AsyncData(next);
+      }
+      ref
+          .read(telemetryClientProvider)
+          .track(event, properties: {'cause': cause});
+      if (next != null) {
+        await _writeSnapshot(next);
       }
       return ThreadActionResult.success(updated);
     } on ApiException catch (error) {

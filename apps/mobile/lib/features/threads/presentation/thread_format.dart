@@ -71,6 +71,46 @@ String threadOwnerName(
   );
 }
 
+/// The pause notice title for an owner cause: it names the owner who set it,
+/// or the signed-in owner when they did (Screen 8 Thread pause notice).
+String threadPausedByTitle(
+  ThreadData data,
+  String currentUserId,
+  AppLocalizations l10n,
+) {
+  final pausedBy = data.thread.pausedByUserId;
+  if (pausedBy == currentUserId) {
+    return l10n.threadPausedByYouTitle;
+  }
+  if (pausedBy == null) {
+    // The contract always names the pauser; if it does not, the other
+    // participant is the only owner who could have set it.
+    return l10n.threadPausedByOwnerTitle(
+      threadFriendName(data, currentUserId, l10n),
+    );
+  }
+  for (final user in data.detail.users) {
+    if (user.id == pausedBy) {
+      return l10n.threadPausedByOwnerTitle(user.displayName);
+    }
+  }
+  return l10n.threadPausedByOwnerTitle(l10n.threadFallbackOwner);
+}
+
+/// When the current owner pause began, relative to the screen's clock
+/// (Screen 8 Thread pause notice).
+String? threadPausedAtLabel(
+  ThreadData data,
+  DateTime now,
+  AppLocalizations l10n,
+) {
+  final pausedAt = data.thread.pausedAt;
+  if (pausedAt == null) {
+    return null;
+  }
+  return l10n.threadPausedWhen(relativePast(l10n, pausedAt, now));
+}
+
 String threadSenderLabel(
   ThreadMessageItem item,
   ThreadData data,

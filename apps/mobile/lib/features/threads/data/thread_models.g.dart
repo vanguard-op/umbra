@@ -11,6 +11,15 @@ _ThreadEntity _$ThreadEntityFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       kind: json['kind'] as String,
       status: json['status'] as String,
+      pauseCauses:
+          (json['pauseCauses'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      pausedByUserId: json['pausedByUserId'] as String?,
+      pausedAt: json['pausedAt'] == null
+          ? null
+          : DateTime.parse(json['pausedAt'] as String),
       disclosureState: json['disclosureState'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
       lastMessageAt: DateTime.parse(json['lastMessageAt'] as String),
@@ -21,6 +30,9 @@ Map<String, dynamic> _$ThreadEntityToJson(_ThreadEntity instance) =>
       'id': instance.id,
       'kind': instance.kind,
       'status': instance.status,
+      'pauseCauses': instance.pauseCauses,
+      'pausedByUserId': instance.pausedByUserId,
+      'pausedAt': instance.pausedAt?.toIso8601String(),
       'disclosureState': instance.disclosureState,
       'createdAt': instance.createdAt.toIso8601String(),
       'lastMessageAt': instance.lastMessageAt.toIso8601String(),

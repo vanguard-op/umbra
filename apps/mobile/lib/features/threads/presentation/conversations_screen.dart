@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/umbra_theme.dart';
+import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
@@ -197,6 +198,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
   ) {
     final spacing = context.umbraSpace;
     final now = ref.watch(homeNowProvider);
+    final currentUserId = ref.watch(sessionStateProvider).value?.user?.id ?? '';
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(
         gutter,
@@ -211,6 +213,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         return ConversationsThreadRow(
           item: item,
           now: now,
+          currentUserId: currentUserId,
           focused: index == 0,
           onOpen: () =>
               GoRouter.maybeOf(context)?.push('/threads/${item.thread.id}'),

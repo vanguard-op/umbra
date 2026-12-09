@@ -42,6 +42,33 @@ String conversationRowPreview(AppLocalizations l10n, ThreadListItem item) {
       : l10n.threadNoMessage;
 }
 
+/// The pause causes a Screen 7 row names above the latest message
+/// (C-001 revision 14, FEAT-004). An owner cause names the owner who set it,
+/// or the signed-in owner; safety and provider causes say what is holding the
+/// thread. A paused row with no cause list still reads as a safety review,
+/// matching the contract's rule for threads recorded before the property.
+List<String> conversationRowPauseLabels(
+  AppLocalizations l10n,
+  ThreadListItem item,
+  String currentUserId,
+) {
+  if (item.thread.status != 'paused') {
+    return const [];
+  }
+  final causes = item.thread.effectivePauseCauses;
+  final name = item.counterpart?.displayName.trim() ?? '';
+  return [
+    if (causes.contains('owner'))
+      item.thread.pausedByUserId == currentUserId
+          ? l10n.conversationsPausedByYou
+          : l10n.conversationsPausedByOwner(
+              name.isEmpty ? l10n.threadFallbackOwner : name,
+            ),
+    if (causes.contains('safety')) l10n.conversationsPausedSafety,
+    if (causes.contains('provider')) l10n.conversationsPausedProvider,
+  ];
+}
+
 /// "Waiting on you", "Paused", "Closed", or "In progress" for the row.
 String conversationRowNextAction(AppLocalizations l10n, ThreadListItem item) {
   if (item.waitingForOwner) {

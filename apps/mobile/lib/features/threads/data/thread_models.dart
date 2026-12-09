@@ -14,6 +14,12 @@ abstract class ThreadEntity with _$ThreadEntity {
     required String id,
     required String kind,
     required String status,
+    // C-001 revision 14. The server always sends the list; the default keeps
+    // a snapshot written before the property existed readable, where the
+    // status is the only pause signal left.
+    @Default(<String>[]) List<String> pauseCauses,
+    String? pausedByUserId,
+    DateTime? pausedAt,
     required String disclosureState,
     required DateTime createdAt,
     required DateTime lastMessageAt,
@@ -21,6 +27,18 @@ abstract class ThreadEntity with _$ThreadEntity {
 
   factory ThreadEntity.fromJson(Map<String, Object?> json) =>
       _$ThreadEntityFromJson(json);
+}
+
+/// Every cause holding the thread (C-001 revision 14). A thread recorded as
+/// paused before the property existed reads as carrying the safety cause, so
+/// Screen 8's notice and Screen 7's row still explain the pause.
+extension ThreadPauseCauses on ThreadEntity {
+  Set<String> get effectivePauseCauses {
+    if (pauseCauses.isNotEmpty) {
+      return pauseCauses.toSet();
+    }
+    return status == 'paused' ? const {'safety'} : const {};
+  }
 }
 
 /// A participant row that says why a person is in the thread (C-001
