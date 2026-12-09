@@ -22,7 +22,11 @@ class GroupMemberView {
   /// Null when no friendship row names the person any more.
   final FriendshipListItem? friendship;
 
-  String? get displayName => friendship?.counterpart.displayName;
+  /// The person's display name, revealed only while their friendship is
+  /// accepted (Screen 26 Member row). A former friend stays unnamed, so their
+  /// name and user identifier never show in the group editor.
+  String? get displayName =>
+      connected ? friendship?.counterpart.displayName : null;
 
   /// True while the person is still an accepted friend.
   bool get connected => friendship?.friendship.status == 'accepted';
