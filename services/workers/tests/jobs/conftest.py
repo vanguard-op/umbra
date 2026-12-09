@@ -411,6 +411,8 @@ def make_consumer(
 
 NOTIFICATION_USERS = NOTIFICATION_METADATA.tables["users"]
 NOTIFICATION_PREFERENCES = NOTIFICATION_METADATA.tables["notification_preferences"]
+NOTIFICATION_DIGESTS = NOTIFICATION_METADATA.tables["digests"]
+NOTIFICATION_DIGEST_ITEMS = NOTIFICATION_METADATA.tables["digest_items"]
 
 
 class MutableClock:
@@ -535,6 +537,41 @@ class NotificationSeeder:
             quiet_end=quiet_end,
         )
         return user_id
+
+    async def digest(
+        self,
+        user_id: str,
+        *,
+        state: str = "delivered",
+        items: int = 1,
+        delivered_at: datetime | None = None,
+    ) -> str:
+        """Persist one digest and its item rows (FEAT-012, Screen 27)."""
+        digest_id = self._identifier("digest")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(NOTIFICATION_DIGESTS).values(
+                    id=digest_id,
+                    user_id=user_id,
+                    period_start=NOW - timedelta(days=1),
+                    period_end=NOW,
+                    generated_at=NOW,
+                    state=state,
+                    delivered_at=delivered_at,
+                )
+            )
+            for _ in range(items):
+                await session.execute(
+                    insert(NOTIFICATION_DIGEST_ITEMS).values(
+                        id=self._identifier("item"),
+                        digest_id=digest_id,
+                        category="resolved_thread",
+                        target_type="thread",
+                        target_id=self._identifier("thread"),
+                        occurred_at=NOW,
+                    )
+                )
+        return digest_id
 
 
 @pytest.fixture

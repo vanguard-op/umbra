@@ -15,8 +15,10 @@ or the complete digest, never a partial one. The failed marker is what
 
 A digest whose period held no activity builds nothing. A digest hour inside the
 owner's quiet window is built and held; a release job moves it to delivered when
-the window ends. History older than the configured retention window (90 days,
-NFR-042) is pruned with its items.
+the window ends. Every digest that reaches delivered publishes one notification
+job carrying its identifier and the /digest link, so the notification handler
+applies the owner's channels and quiet hours (FEAT-012, Screen 27). History older
+than the configured retention window (90 days, NFR-042) is pruned with its items.
 """
 
 from __future__ import annotations
@@ -50,7 +52,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from workers.db import Database
 from workers.envelope import Envelope
 from workers.idempotency import EffectKeyGuard
-from workers.jobs.notifications import JobScheduler, quiet_window
+from workers.jobs.notifications import (
+    NOTIFICATION_DELIVERY_TOPIC,
+    JobScheduler,
+    NotificationKind,
+    quiet_window,
+)
 from workers.retry import RetryableJobError, TerminalJobError
 
 DIGEST_SCHEDULE_TOPIC = "digests.schedule"
@@ -591,6 +598,14 @@ class DigestJobs:
         try:
             existing = await self._find_digest(user_id, period_end, digest_id)
             if existing is not None and existing["state"] == DigestState.DELIVERED.value:
+                # A replay re-publishes the delivery job under the same effect
+                # key, so a queue outage during the first build is recovered
+                # without sending a second push or email.
+                context = await self._owner_context(user_id)
+                if context is None or context.channels != "none":
+                    await self._enqueue_delivery(
+                        digest_id=str(existing["id"]), user_id=user_id
+                    )
                 await self._guard.complete(effect_key, "delivered")
                 return
             if existing is not None and existing["state"] == DigestState.HELD.value:
@@ -644,6 +659,8 @@ class DigestJobs:
                     period_end=period_end,
                     window=window,
                 )
+            elif context is None or context.channels != "none":
+                await self._enqueue_delivery(digest_id=marker_id, user_id=user_id)
             await self._guard.complete(effect_key, state.value)
             self._logger.info(
                 "digest built",
@@ -1073,6 +1090,38 @@ class DigestJobs:
                     delivered_at=delivered_at,
                 )
             )
+        if context is None or context.channels != "none":
+            await self._enqueue_delivery(digest_id=digest_id, user_id=user_id)
+
+    async def _enqueue_delivery(self, *, digest_id: str, user_id: str) -> None:
+        """Publish one notification delivery for a digest that reached delivered.
+
+        The digest is already readable in the app; the delivery job carries only
+        identifiers, and the notification handler applies the owner's channels
+        and quiet hours and sends the /digest link (FEAT-012, Screen 27).
+        """
+        now = _as_utc(self._clock())
+        job_id = f"digest-delivery:{digest_id}"
+        envelope = Envelope(
+            job_id=job_id,
+            topic=NOTIFICATION_DELIVERY_TOPIC,
+            attempt=1,
+            correlation_id=job_id,
+            occurred_at=now,
+            payload={
+                "notificationId": f"digest:{digest_id}",
+                "kind": NotificationKind.DIGEST.value,
+                "userId": user_id,
+                "digestId": digest_id,
+                "data": {"digestId": digest_id, "route": "/digest"},
+            },
+        )
+        try:
+            await self._scheduler.enqueue(NOTIFICATION_DELIVERY_TOPIC, envelope)
+        except Exception as exc:
+            # The digest is committed; retry the job so delivery is not silently
+            # lost. The replay re-publishes under the same effect key.
+            raise RetryableJobError("the digest delivery was not queued") from exc
 
     # -- Retention --------------------------------------------------------
 

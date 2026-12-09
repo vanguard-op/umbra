@@ -36,6 +36,7 @@ class NotificationJob:
     notification_id: str
     kind: NotificationKind
     user_id: str
+    digest_id: str | None = None
     email_to: str | None = None
     variables: Mapping[str, str] = field(default_factory=dict)
     data: Mapping[str, str] = field(default_factory=dict)
@@ -43,7 +44,7 @@ class NotificationJob:
 
     def payload(self) -> dict[str, object]:
         """Render the worker's camelCase payload."""
-        return {
+        payload: dict[str, object] = {
             "notificationId": self.notification_id,
             "kind": self.kind.value,
             "userId": self.user_id,
@@ -52,6 +53,9 @@ class NotificationJob:
             "data": dict(self.data),
             "urgent": self.urgent,
         }
+        if self.digest_id is not None:
+            payload["digestId"] = self.digest_id
+        return payload
 
 
 class NotificationJobQueue(Protocol):

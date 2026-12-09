@@ -21,7 +21,9 @@ rendered raises :class:`TerminalJobError`. Each attempt records a delivery
 receipt carrying only pseudonymous identifiers, the channel, the status, and a
 fixed reason code.
 
-No digest is built here: FEAT-012 is outside this task.
+A digest notification is delivered here too: the builder persists the digest and
+publishes one job, and this handler applies the owner's channels and quiet hours
+and sends the /digest link. No digest is built here (FEAT-012, Screen 27).
 """
 
 from __future__ import annotations
@@ -40,16 +42,19 @@ from typing import Any, Protocol
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy import (
     Column,
+    DateTime,
     ForeignKey,
     Integer,
     MetaData,
     String,
     Table,
+    func,
     select,
+    update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,6 +84,7 @@ class NotificationKind(StrEnum):
     SECURITY_NOTICE = "security_notice"
     ACTION_FAILED = "action_failed"
     ACTION_AUTHENTICATION = "action_authentication"
+    DIGEST = "digest"
 
 
 class NotificationChannel(StrEnum):
@@ -116,6 +122,8 @@ class DeliveryReason(StrEnum):
     DELIVERY_REJECTED = "delivery_rejected"
     DELIVERY_FAILED = "delivery_failed"
     TIMEOUT = "timeout"
+    DIGEST_EMPTY = "digest_empty"
+    DIGEST_FAILED = "digest_failed"
 
 
 # NFR-004 and architecture.md: an approval prompt, an account-security notice,
@@ -147,10 +155,17 @@ class NotificationDeliveryPayload(BaseModel):
     notification_id: str = Field(min_length=1, max_length=128)
     kind: NotificationKind
     user_id: str = Field(min_length=1, max_length=36)
+    digest_id: str | None = Field(default=None, max_length=36)
     email_to: str | None = Field(default=None, max_length=320)
     variables: dict[str, str] = Field(default_factory=dict)
     data: dict[str, str] = Field(default_factory=dict)
     urgent: bool = False
+
+    @model_validator(mode="after")
+    def _digest_needs_an_identifier(self) -> NotificationDeliveryPayload:
+        if self.kind is NotificationKind.DIGEST and not self.digest_id:
+            raise ValueError("a digest notification needs its digestId")
+        return self
 
     @field_validator("email_to")
     @classmethod
@@ -235,6 +250,10 @@ class NotificationJobSettings:
     push_timeout_seconds: float = 1.0
     email_timeout_seconds: float = 5.0
     default_channels: NotificationChannel = NotificationChannel.PUSH
+    # Screen 27 opens at /digest; the email carries the same origin-qualified
+    # link and the push data carries the route. A deployment overrides the origin
+    # without changing the route the digest always uses.
+    digest_link: str = "https://app.umbra.app/digest"
 
 
 # -- Copy ---------------------------------------------------------------------
@@ -435,6 +454,32 @@ _NOTIFICATION_PREFERENCES = Table(
     Column("quiet_end", String(8), nullable=True),
 )
 
+# A digest notification reads the digest the builder already persisted; the
+# delivery job sends a link, never the items themselves. The declarations mirror
+# docs/Umbra/schema.md like the two tables above (FEAT-012, Screen 27).
+_DIGESTS = Table(
+    "digests",
+    NOTIFICATION_METADATA,
+    Column("id", String(36), primary_key=True),
+    Column("user_id", String(36), nullable=False),
+    Column("period_start", DateTime(timezone=True), nullable=False),
+    Column("period_end", DateTime(timezone=True), nullable=False),
+    Column("generated_at", DateTime(timezone=True), nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("delivered_at", DateTime(timezone=True), nullable=True),
+)
+
+_DIGEST_ITEMS = Table(
+    "digest_items",
+    NOTIFICATION_METADATA,
+    Column("id", String(36), primary_key=True),
+    Column("digest_id", String(36), ForeignKey("digests.id"), nullable=False),
+    Column("category", String(24), nullable=False),
+    Column("target_type", String(16), nullable=False),
+    Column("target_id", String(36), nullable=False),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+)
+
 
 @dataclass(frozen=True, slots=True)
 class NotificationContext:
@@ -467,6 +512,41 @@ class NotificationRepository:
             )
         )
         return result.mappings().first()
+
+    async def get_digest(
+        self, *, user_id: str, digest_id: str
+    ) -> Mapping[str, Any] | None:
+        """Read one owner-scoped digest; another owner's digest is not visible."""
+        result = await self._session.execute(
+            select(_DIGESTS.c.id, _DIGESTS.c.user_id, _DIGESTS.c.state).where(
+                _DIGESTS.c.id == digest_id,
+                _DIGESTS.c.user_id == user_id,
+            )
+        )
+        return result.mappings().first()
+
+    async def count_digest_items(self, digest_id: str) -> int:
+        """Count the items a digest lists; an itemless digest is never sent."""
+        result = await self._session.execute(
+            select(func.count()).select_from(_DIGEST_ITEMS).where(
+                _DIGEST_ITEMS.c.digest_id == digest_id
+            )
+        )
+        return int(result.scalar_one())
+
+    async def mark_digest_delivered(
+        self, *, digest_id: str, user_id: str, delivered_at: datetime
+    ) -> None:
+        """Record the channel delivery, never flipping a failed build to failed."""
+        await self._session.execute(
+            update(_DIGESTS)
+            .where(
+                _DIGESTS.c.id == digest_id,
+                _DIGESTS.c.user_id == user_id,
+                _DIGESTS.c.state != "failed",
+            )
+            .values(state="delivered", delivered_at=delivered_at)
+        )
 
 
 # -- Receipts -----------------------------------------------------------------
@@ -576,6 +656,10 @@ class NotificationJobs:
             await self._deliver_invite(envelope, payload)
             return
 
+        if payload.kind is NotificationKind.DIGEST:
+            if not await self._digest_is_deliverable(payload):
+                return
+
         context = await self._read_context(payload.user_id)
         channels = self._channels(context.channels)
         if not channels:
@@ -623,14 +707,24 @@ class NotificationJobs:
             )
             return
 
+        variables = dict(payload.variables)
+        if payload.kind is NotificationKind.DIGEST:
+            # The digest always opens Screen 27; the copy carries no item text.
+            variables.setdefault("link", self._settings.digest_link)
+            payload.data.setdefault("digestId", payload.digest_id or "")
+            payload.data.setdefault("route", "/digest")
+            payload.data.setdefault("link", self._settings.digest_link)
+
         try:
-            await self._deliver(envelope, payload, context, channels)
+            await self._deliver(envelope, payload, context, channels, variables)
         except RetryableJobError:
             await self._guard.release(effect_key)
             raise
         except TerminalJobError as exc:
             await self._guard.complete(effect_key, "failed:terminal")
             raise exc
+        if payload.kind is NotificationKind.DIGEST:
+            await self._mark_digest_delivered(payload)
         await self._guard.complete(effect_key, "sent")
 
     async def _deliver_invite(
@@ -713,6 +807,93 @@ class NotificationJobs:
             quiet_end=quiet_end,
         )
 
+    async def _digest_is_deliverable(
+        self, payload: NotificationDeliveryPayload
+    ) -> bool:
+        """Confirm the digest exists, belongs to the owner, and lists an item.
+
+        A failed build and a period with no activity both send nothing
+        (FEAT-012); the digest stays readable in the app either way, and a failed
+        build is never flipped to delivered by a notification attempt.
+        """
+        if payload.digest_id is None:
+            raise TerminalJobError("the digest notification names no digest")
+        async with self._database.session_scope() as session:
+            repository = NotificationRepository(session)
+            digest = await repository.get_digest(
+                user_id=payload.user_id, digest_id=payload.digest_id
+            )
+            if digest is None:
+                raise TerminalJobError("the digest notification names no digest")
+            if str(digest["state"]) == "failed":
+                self._suppress_digest(
+                    payload,
+                    DeliveryReason.DIGEST_FAILED,
+                    "a failed digest is never delivered",
+                )
+                return False
+            items = await repository.count_digest_items(payload.digest_id)
+        if items == 0:
+            self._suppress_digest(
+                payload,
+                DeliveryReason.DIGEST_EMPTY,
+                "an empty digest is never delivered",
+            )
+            return False
+        return True
+
+    def _suppress_digest(
+        self,
+        payload: NotificationDeliveryPayload,
+        reason: DeliveryReason,
+        message: str,
+    ) -> None:
+        self._record(
+            payload,
+            channel=None,
+            status=DeliveryStatus.SUPPRESSED,
+            reason=reason,
+        )
+        self._logger.info(
+            message,
+            extra={
+                "notificationId": payload.notification_id,
+                "notificationKind": payload.kind.value,
+                "userId": payload.user_id,
+                "digestId": payload.digest_id,
+                "reason": reason.value,
+            },
+        )
+
+    async def _mark_digest_delivered(
+        self, payload: NotificationDeliveryPayload
+    ) -> None:
+        """Stamp the delivery time after a channel accepts the digest.
+
+        A delivery failure raises before this point, so the digest is never
+        marked delivered for an attempt the provider refused. The stamp is
+        best-effort: the push or email has already left, and a database hiccup
+        must not re-send it.
+        """
+        if payload.digest_id is None:
+            return
+        try:
+            async with self._database.session_scope() as session:
+                await NotificationRepository(session).mark_digest_delivered(
+                    digest_id=payload.digest_id,
+                    user_id=payload.user_id,
+                    delivered_at=self._clock(),
+                )
+        except Exception as exc:
+            self._logger.warning(
+                "digest delivery time was not recorded",
+                extra={
+                    "notificationId": payload.notification_id,
+                    "digestId": payload.digest_id,
+                    "errorType": type(exc).__name__,
+                },
+            )
+
     async def _defer(
         self,
         envelope: Envelope,
@@ -757,12 +938,13 @@ class NotificationJobs:
         payload: NotificationDeliveryPayload,
         context: NotificationContext,
         channels: list[DeliveryChannel],
+        variables: Mapping[str, str],
     ) -> None:
         if channels == [DeliveryChannel.PUSH, DeliveryChannel.EMAIL]:
             push_failure = await self._try_channel(
                 payload,
                 DeliveryChannel.PUSH,
-                variables=payload.variables,
+                variables=variables,
                 destination=context.user_id,
                 timeout_seconds=self._settings.push_timeout_seconds,
             )
@@ -772,7 +954,7 @@ class NotificationJobs:
             email_failure = await self._try_channel(
                 payload,
                 DeliveryChannel.EMAIL,
-                variables=payload.variables,
+                variables=variables,
                 destination=context.email,
                 timeout_seconds=self._settings.email_timeout_seconds,
             )
@@ -799,7 +981,7 @@ class NotificationJobs:
         failure = await self._try_channel(
             payload,
             channel,
-            variables=payload.variables,
+            variables=variables,
             destination=destination,
             timeout_seconds=timeout,
         )

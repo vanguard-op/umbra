@@ -28,6 +28,7 @@ from workers.jobs.digests import (
     DigestState,
     enqueue_digest_tick,
 )
+from workers.jobs.notifications import NOTIFICATION_DELIVERY_TOPIC, NotificationKind
 from workers.retry import RetryableJobError
 
 PERIOD_START = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
@@ -361,3 +362,102 @@ async def test_replaying_the_same_build_writes_one_digest(
 
     assert len(await _digests(digest_database)) == 1
     assert len(await _items(digest_database)) == 1
+
+
+def _delivery_jobs(scheduler: FakeScheduler) -> list[tuple[str, object, float]]:
+    return [entry for entry in scheduler.scheduled if entry[0] == NOTIFICATION_DELIVERY_TOPIC]
+
+
+async def test_a_built_digest_queues_one_owner_delivery(
+    digest_jobs: DigestJobs,
+    digest_database,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> None:
+    """FEAT-012: the digest is readable in the app, then delivered by channel."""
+    owner = await digest_seeder.owner(channels="both")
+    await digest_seeder.thread(owner, last_message_at=_at(4, 10))
+    notification_clock.now = PERIOD_END
+
+    await digest_jobs.handle_build(make_envelope(DIGEST_BUILD_TOPIC, _build_payload(owner)))
+
+    digest = (await _digests(digest_database))[0]
+    deliveries = _delivery_jobs(scheduler)
+    assert len(deliveries) == 1
+    topic, envelope, _delay = deliveries[0]
+    assert topic == NOTIFICATION_DELIVERY_TOPIC
+    assert envelope.payload == {
+        "notificationId": f"digest:{digest['id']}",
+        "kind": NotificationKind.DIGEST.value,
+        "userId": owner,
+        "digestId": digest["id"],
+        "data": {"digestId": digest["id"], "route": "/digest"},
+    }
+
+
+async def test_a_held_digest_queues_delivery_only_after_release(
+    digest_jobs: DigestJobs,
+    digest_database,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> None:
+    owner = await digest_seeder.owner(
+        quiet_start="22:00", quiet_end="07:00", time_zone="Etc/UTC"
+    )
+    await digest_seeder.thread(owner, last_message_at=_at(4, 10))
+    notification_clock.now = _at(5, 6)
+
+    await digest_jobs.handle_build(
+        make_envelope(
+            DIGEST_BUILD_TOPIC,
+            {
+                "userId": owner,
+                "periodStart": _at(4, 6).isoformat(),
+                "periodEnd": _at(5, 6).isoformat(),
+            },
+        )
+    )
+
+    assert _delivery_jobs(scheduler) == []
+    release = next(
+        entry for entry in scheduler.scheduled if entry[0] == DIGEST_RELEASE_TOPIC
+    )
+
+    notification_clock.now = _at(5, 7)
+    await digest_jobs.handle_release(release[1])
+
+    digest = (await _digests(digest_database))[0]
+    deliveries = _delivery_jobs(scheduler)
+    assert len(deliveries) == 1
+    assert deliveries[0][1].payload["digestId"] == digest["id"]
+
+
+async def test_no_channels_queues_no_delivery(
+    digest_jobs: DigestJobs,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> None:
+    owner = await digest_seeder.owner(channels="none")
+    await digest_seeder.thread(owner, last_message_at=_at(4, 10))
+    notification_clock.now = PERIOD_END
+
+    await digest_jobs.handle_build(make_envelope(DIGEST_BUILD_TOPIC, _build_payload(owner)))
+
+    assert _delivery_jobs(scheduler) == []
+
+
+async def test_an_empty_period_queues_no_delivery(
+    digest_jobs: DigestJobs,
+    digest_seeder: DigestSeeder,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> None:
+    owner = await digest_seeder.owner()
+    notification_clock.now = PERIOD_END
+
+    await digest_jobs.handle_build(make_envelope(DIGEST_BUILD_TOPIC, _build_payload(owner)))
+
+    assert _delivery_jobs(scheduler) == []
