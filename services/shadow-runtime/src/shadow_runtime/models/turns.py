@@ -17,6 +17,7 @@ from shadow_runtime.models.entities import (
     EmojiUse,
     ReplyLength,
     SenderType,
+    ShadowConsent,
     ShadowFormality,
     TonePreset,
 )
@@ -138,6 +139,21 @@ class ActionProposal(_ContractModel):
     proposedVersion: ActionVersion
 
 
+class ThreadProposal(_ContractModel):
+    """The friend thread a conversation turn asks the owner to approve.
+
+    The runtime only proposes: it creates no thread and sends no message. The
+    friendship and recipient are one C-005 friend candidate, and the consent is
+    what the runtime read when it planned the thread (C-003 revision 9,
+    C-005 revision 5, FEAT-004, Screen 8).
+    """
+
+    friendshipId: str = Field(min_length=1)
+    recipientUserId: str = Field(min_length=1)
+    draftBody: str = Field(min_length=1, max_length=4000)
+    shadowConsent: ShadowConsent
+
+
 class Handoff(_ContractModel):
     """A decision to return the conversation to the owner."""
 
@@ -165,10 +181,13 @@ class TurnResult(_ContractModel):
     """One typed result; ``resultType`` selects the populated field."""
 
     turnId: str = Field(min_length=1)
-    resultType: Literal["reply", "memory_candidates", "action_proposal", "handoff"]
+    resultType: Literal[
+        "reply", "memory_candidates", "action_proposal", "thread_proposal", "handoff"
+    ]
     reply: Reply | None = None
     memoryCandidates: list[MemoryCandidate] | None = Field(default=None, max_length=20)
     actionProposal: ActionProposal | None = None
+    threadProposal: ThreadProposal | None = None
     handoff: Handoff | None = None
     confidence: float = Field(ge=0, le=1)
     versionStamps: VersionStamps
@@ -179,12 +198,14 @@ class TurnResult(_ContractModel):
 
         A conversation reply also carries the candidate memories its own
         same-turn extraction produced (FEAT-002), so ``memoryCandidates`` may
-        accompany a reply and nothing else may accompany anything.
+        accompany a reply and nothing else may accompany anything. A thread
+        proposal carries its friend and draft and nothing else (C-003 revision 9).
         """
         selected = {
             "reply": self.reply,
             "memory_candidates": self.memoryCandidates,
             "action_proposal": self.actionProposal,
+            "thread_proposal": self.threadProposal,
             "handoff": self.handoff,
         }
         if selected[self.resultType] is None:

@@ -123,6 +123,31 @@ async def apply_output_gates(
     return GatedReply(body=body, disclosureLabel=label)
 
 
+def prepare_proposal_draft(
+    body: str,
+    thread: ThreadView,
+    *,
+    templates: TemplateStore,
+    settings: Settings,
+) -> str:
+    """Apply the disclosure and claim rules to a thread proposal's draft.
+
+    The draft is not delivered yet: the Conversation Service safety-checks it
+    when the owner sends it. It still opens a new thread, so it carries the
+    first-message disclosure and the agent label the send path applies, and a
+    claim to be the owner or a human is replaced before the owner sees it
+    (FEAT-009, Screen 8).
+    """
+    values = {"shadowName": thread.shadowName, "ownerName": thread.ownerDisplayName}
+    prepared = body.strip()
+    if detect_identity_claim(prepared, owner_name=thread.ownerDisplayName):
+        prepared = templates.render("safe_replacement", values)
+    disclosure = templates.render("first_message_disclosure", values)
+    if not prepared.startswith(disclosure):
+        prepared = f"{disclosure}\n\n{prepared}"
+    return shorten_reply(prepared, settings.reply_max_length)
+
+
 def detect_identity_claim(body: str, *, owner_name: str) -> bool:
     """Return whether a reply claims to be the owner or a human (FEAT-009).
 

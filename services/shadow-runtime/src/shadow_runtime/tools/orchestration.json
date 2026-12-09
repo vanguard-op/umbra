@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "v1",
+  "tools": [
+    {
+      "name": "thread.create",
+      "schemaVersion": "v1",
+      "targetService": "conversation",
+      "requiresOwnerConfirmation": true,
+      "sendsMessage": false,
+      "description": "Open the shadow-to-shadow thread a confirmed thread proposal names."
+    },
+    {
+      "name": "thread.send_shadow_message",
+      "schemaVersion": "v1",
+      "targetService": "conversation",
+      "requiresOwnerConfirmation": true,
+      "sendsMessage": true,
+      "description": "Send the confirmed draft as the first agent-labelled shadow message."
+    },
+    {
+      "name": "thread.read_status",
+      "schemaVersion": "v1",
+      "targetService": "conversation",
+      "requiresOwnerConfirmation": false,
+      "sendsMessage": false,
+      "description": "Read the status of a thread the owner participates in."
+    },
+    {
+      "name": "owner.escalate",
+      "schemaVersion": "v1",
+      "targetService": "conversation",
+      "requiresOwnerConfirmation": false,
+      "sendsMessage": false,
+      "description": "Notify the owner and send no message."
+    }
+  ]
+}

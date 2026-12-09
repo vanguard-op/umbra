@@ -19,6 +19,7 @@ from shadow_runtime.models.turns import (
     MemoryCandidate,
     ProblemCode,
     Reply,
+    ThreadProposal,
     TurnContext,
     TurnProblem,
     TurnRequest,
@@ -136,6 +137,7 @@ def test_turn_result_required_fields_and_discriminator_enums_match_the_contract(
         "reply",
         "memoryCandidates",
         "actionProposal",
+        "threadProposal",
         "handoff",
         "confidence",
         "versionStamps",
@@ -150,6 +152,7 @@ def test_turn_result_required_fields_and_discriminator_enums_match_the_contract(
         "reply",
         "memory_candidates",
         "action_proposal",
+        "thread_proposal",
         "handoff",
     }
 
@@ -328,6 +331,55 @@ def test_a_purchase_proposal_names_stripe_merchant_amount_and_currency():
     assert proposal.proposedVersion.parameters.merchant == "Ticketmaster"
     assert proposal.proposedVersion.parameters.amountCents == 6500
     assert proposal.proposedVersion.parameters.currency == "USD"
+
+
+def test_thread_proposal_carries_the_friend_the_consent_and_the_draft():
+    """C-003 revision 9: the runtime proposes only among listed candidates."""
+    stamps = VersionStamps(
+        runtimeVersion="0.0.0",
+        adkVersion="2.15.1",
+        promptVersion="v4",
+        templateVersion="v1",
+        toolSchemaVersion="v3",
+        modelVersion="gemini-2.5-pro-001",
+    )
+    proposal = ThreadProposal(
+        friendshipId="friendship_1",
+        recipientUserId="user_2",
+        draftBody="Dana would like to find a time for coffee this week.",
+        shadowConsent="none",
+    )
+    result = TurnResult(
+        turnId="t1",
+        resultType="thread_proposal",
+        threadProposal=proposal,
+        confidence=0.9,
+        versionStamps=stamps,
+    )
+
+    assert set(ThreadProposal.model_fields) == {
+        "friendshipId",
+        "recipientUserId",
+        "draftBody",
+        "shadowConsent",
+    }
+    assert result.threadProposal == proposal
+    with pytest.raises(ValidationError):
+        ThreadProposal(
+            friendshipId="friendship_1",
+            recipientUserId="user_2",
+            draftBody="x" * 4001,
+            shadowConsent="persistent",
+        )
+    with pytest.raises(ValidationError):
+        TurnResult(
+            turnId="t1",
+            resultType="thread_proposal",
+            threadProposal=proposal,
+            reply=Reply(body="No.", intent="question", disclosureLabel="Agent"),
+            confidence=0.9,
+            versionStamps=stamps,
+        )
 
 
 def test_memory_candidate_and_handoff_shapes():

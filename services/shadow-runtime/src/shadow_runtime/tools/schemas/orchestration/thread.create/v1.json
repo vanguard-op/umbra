@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "proposalId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The confirmed ThreadProposal identifier."
+    },
+    "friendshipId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recipientUserId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "proposalId",
+    "friendshipId",
+    "recipientUserId"
+  ]
+}

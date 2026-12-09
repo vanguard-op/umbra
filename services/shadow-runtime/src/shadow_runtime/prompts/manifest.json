@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "capabilities": {
     "conversation": {
-      "activeVersion": "v3",
-      "file": "conversation/v3.md",
+      "activeVersion": "v4",
+      "file": "conversation/v4.md",
       "responseModel": "ConversationDraft",
       "feature": "FEAT-004"
     },

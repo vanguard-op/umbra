@@ -54,6 +54,7 @@ from shadow_runtime.models.turns import (
     Handoff,
     MemoryCandidate,
     Reply,
+    ThreadProposal,
     TonePreviewVoice,
     TurnRequest,
     TurnResult,
@@ -79,10 +80,15 @@ from shadow_runtime.turns.context import (
     preview_context,
     resolve_capability,
 )
-from shadow_runtime.turns.gates import apply_output_gates, shorten_reply
+from shadow_runtime.turns.gates import (
+    apply_output_gates,
+    prepare_proposal_draft,
+    shorten_reply,
+)
 from shadow_runtime.turns.generation import Generation, generate
 from shadow_runtime.turns.intake import check_intake
 from shadow_runtime.turns.memory_outcome import extract_for_reply
+from shadow_runtime.turns.proposals import plan_thread_proposal
 from shadow_runtime.turns.validation import response_model_for, validate_generation
 
 logger = logging.getLogger("shadow_runtime.turns")
@@ -92,11 +98,14 @@ logger = logging.getLogger("shadow_runtime.turns")
 class _Outcome:
     """The populated field of one typed result before stamps are attached."""
 
-    result_type: Literal["reply", "memory_candidates", "action_proposal", "handoff"]
+    result_type: Literal[
+        "reply", "memory_candidates", "action_proposal", "thread_proposal", "handoff"
+    ]
     confidence: float
     reply: Reply | None = None
     memory_candidates: list[MemoryCandidate] | None = None
     action_proposal: ActionProposal | None = None
+    thread_proposal: ThreadProposal | None = None
     handoff: Handoff | None = None
     policy_decision_id: str | None = None
 
@@ -223,6 +232,7 @@ class TurnPipeline:
             reply=outcome.reply,
             memoryCandidates=outcome.memory_candidates,
             actionProposal=outcome.action_proposal,
+            threadProposal=outcome.thread_proposal,
             handoff=outcome.handoff,
             confidence=outcome.confidence,
             versionStamps=stamps,
@@ -332,12 +342,63 @@ class TurnPipeline:
             )
         if not isinstance(draft, ConversationDraft):
             raise ConfigurationError("The conversation prompt resolved another response model.")
+        if draft.threadProposal is not None:
+            return await self._thread_proposal_outcome(context, draft)
         return await self._reply_outcome(request, context, draft)
+
+    async def _thread_proposal_outcome(
+        self, context: AssembledContext, draft: ConversationDraft
+    ) -> _Outcome:
+        """Return the friend thread the owner's shadow proposes (FEAT-004).
+
+        The runtime reads the friend candidate and the contact policy decision,
+        then proposes; it creates no thread and sends no message. A blocked
+        policy still returns the proposal because Screen 8 shows the rule on the
+        card and the Conversation Service re-checks the decision at send
+        (C-003 revision 9, C-001 revision 21).
+        """
+        handoff = conversation_handoff(
+            confidence=draft.confidence,
+            threshold=self.settings.confidence_threshold,
+        )
+        if handoff is not None:
+            return self._handoff_outcome(handoff)
+        outcome = await plan_thread_proposal(
+            draft=draft,
+            context=context,
+            policy=self.policy,
+            confidence_threshold=self.settings.confidence_threshold,
+        )
+        if outcome.handoff is not None:
+            return self._handoff_outcome(outcome.handoff)
+        if outcome.proposal is None:
+            raise ConfigurationError("The conversation turn produced no proposal.")
+        selected = draft.threadProposal
+        if selected is None:
+            raise ConfigurationError("The conversation turn carried no proposal draft.")
+        proposal = outcome.proposal.model_copy(
+            update={
+                "draftBody": prepare_proposal_draft(
+                    selected.draftBody,
+                    context.thread,
+                    templates=self.templates,
+                    settings=self.settings,
+                )
+            }
+        )
+        return _Outcome(
+            result_type="thread_proposal",
+            confidence=outcome.confidence,
+            thread_proposal=proposal,
+            policy_decision_id=outcome.policy_decision_id,
+        )
 
     async def _reply_outcome(
         self, request: TurnRequest, context: AssembledContext, draft: ConversationDraft
     ) -> _Outcome:
         """Apply the gates, then report what the turn did with the owner statement."""
+        if draft.body is None:
+            raise ConfigurationError("The conversation reply carried no body.")
         handoff = conversation_handoff(
             confidence=draft.confidence,
             threshold=self.settings.confidence_threshold,
