@@ -49,6 +49,7 @@ class NotificationKind(StrEnum):
     ACTION_AUTHENTICATION = "action_authentication"
     FRIEND_REQUEST = "friend_request"
     INVITE = "invite"
+    DIGEST = "digest"
 
 
 # NFR-004 and architecture.md: the approval prompt, account-security notices,

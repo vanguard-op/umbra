@@ -82,3 +82,20 @@ body = """Hello,
 A purchase your shadow prepared is waiting for your bank's confirmation step. Open Umbra to finish it. Nothing is charged until the payment is confirmed.
 
 — Umbra"""
+
+# FEAT-012, Screen 27: the digest notification opens /digest and never carries
+# the item text, which stays in the app behind the owner's session.
+[kinds.digest.push]
+title = "Your digest is ready"
+body = "Open Umbra to catch up on the threads your shadow resolved, the actions it took, and anything waiting for you."
+
+[kinds.digest.email]
+subject = "Your Umbra digest is ready"
+body = """Hello,
+
+Your digest is ready. It covers the threads your shadow resolved, the actions it carried out, and anything waiting for your decision.
+
+Open your digest:
+${link}
+
+— Umbra"""
