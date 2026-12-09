@@ -14,6 +14,7 @@ from workers.consumer import RedisQueue
 from workers.db import Database
 from workers.idempotency import EffectKeyGuard
 from workers.jobs.analytics import ANALYTICS_INGEST_TOPIC
+from workers.jobs.deletion import DELETION_PURGE_TOPIC, DELETION_SCHEDULE_TOPIC
 from workers.jobs.digests import (
     DIGEST_BUILD_TOPIC,
     DIGEST_REBUILD_TOPIC,
@@ -79,6 +80,8 @@ def test_boot_registers_every_configured_topic() -> None:
         DIGEST_BUILD_TOPIC,
         DIGEST_REBUILD_TOPIC,
         DIGEST_RELEASE_TOPIC,
+        DELETION_SCHEDULE_TOPIC,
+        DELETION_PURGE_TOPIC,
     }
     for topic in settings.queues:
         assert topic in registry.topics

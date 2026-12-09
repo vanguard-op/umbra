@@ -31,6 +31,7 @@ from workers.jobs.notifications import (
     EmailMessage,
     PushMessage,
 )
+from workers.storage import S3PhotoStore
 
 
 def _settings(**overrides: object) -> Settings:
@@ -48,6 +49,15 @@ def _fcm_settings() -> dict[str, object]:
         "fcm_client_id": "client-id.apps.googleusercontent.com",
         "fcm_client_secret": "client-secret",
         "fcm_refresh_token": "refresh-token",
+    }
+
+
+def _s3_settings() -> dict[str, object]:
+    return {
+        "s3_endpoint_url": "https://objects.test",
+        "s3_bucket": "umbra-test",
+        "s3_access_key_id": "access-key",
+        "s3_secret_access_key": "secret-key",
     }
 
 
@@ -346,6 +356,7 @@ def test_a_development_process_runs_without_provider_adapters() -> None:
     assert adapters.push is None
     assert adapters.email is None
     assert adapters.warehouse is None
+    assert adapters.photos is None
 
 
 def test_a_deployed_profile_fails_boot_without_required_settings() -> None:
@@ -374,12 +385,14 @@ def test_a_deployed_profile_builds_the_configured_adapters() -> None:
             smtp_url="smtps://umbra:secret@mailer.test:465",
             analytics_warehouse_url="https://warehouse.test",
             **_fcm_settings(),
+            **_s3_settings(),
         )
     )
 
     assert isinstance(adapters.push, FcmPushClient)
     assert isinstance(adapters.email, SmtpEmailClient)
     assert isinstance(adapters.warehouse, HttpWarehouseSink)
+    assert isinstance(adapters.photos, S3PhotoStore)
 
 
 def test_a_blank_secret_counts_as_missing() -> None:

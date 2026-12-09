@@ -24,6 +24,14 @@ from workers.jobs.analytics import (
     AnalyticsJobSettings,
     WarehouseSink,
 )
+from workers.jobs.deletion import (
+    DeletionJobs,
+    DeletionJobSettings,
+    PhotoStore,
+    RedisRefreshSessions,
+    RefreshSessions,
+    enqueue_deletion_tick,
+)
 from workers.jobs.digests import DigestJobs, DigestJobSettings, enqueue_digest_tick
 from workers.jobs.notifications import (
     EmailClient,
@@ -50,6 +58,8 @@ def build_registry(
     push: PushClient | None = None,
     email: EmailClient | None = None,
     warehouse: WarehouseSink | None = None,
+    photos: PhotoStore | None = None,
+    sessions: RefreshSessions | None = None,
 ) -> HandlerRegistry:
     """Register every configured topic, failing boot when one has no handler.
 
@@ -89,6 +99,17 @@ def build_registry(
         guard=guard,
         scheduler=scheduler,
     )
+    deletion = DeletionJobs(
+        settings=DeletionJobSettings(
+            account_batch_size=settings.deletion_batch_size,
+            schedule_interval_seconds=settings.deletion_schedule_interval_seconds,
+        ),
+        database=database,
+        guard=guard,
+        scheduler=scheduler,
+        photos=photos,
+        sessions=sessions,
+    )
     registry = HandlerRegistry(
         {
             SAFETY_CHECK_TOPIC: safety.handle_check,
@@ -96,6 +117,7 @@ def build_registry(
             **notifications.handlers(),
             **analytics.handlers(),
             **digests.handlers(),
+            **deletion.handlers(),
         }
     )
     registry.validate(settings.queues)
@@ -135,10 +157,13 @@ async def run() -> None:
         push=adapters.push,
         email=adapters.email,
         warehouse=adapters.warehouse,
+        photos=adapters.photos,
+        sessions=RedisRefreshSessions(redis),
     )
     consumers = build_consumers(settings, registry, queue)
-    # Seed the hourly digest trigger; the tick queues its own successor.
+    # Seed the hourly triggers; each tick queues its own successor.
     await enqueue_digest_tick(queue)
+    await enqueue_deletion_tick(queue)
 
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):

@@ -49,7 +49,8 @@ class Settings(BaseSettings):
     worker_queues: str = Field(
         default=(
             "safety.check,safety.release,notifications.deliver,analytics.ingest,"
-            "digests.schedule,digests.build,digests.rebuild,digests.release"
+            "digests.schedule,digests.build,digests.rebuild,digests.release,"
+            "deletion.schedule,deletion.purge"
         ),
         validation_alias="WORKER_QUEUES",
     )
@@ -117,6 +118,38 @@ class Settings(BaseSettings):
     # for 90 days and are then deleted by the retention sweep.
     digest_retention_days: int = Field(
         default=90, ge=1, le=3650, validation_alias="DIGEST_RETENTION_DAYS"
+    )
+
+    # Account deletion (FEAT-015, NFR-031). The sweep queues at most this many
+    # accounts per tick and each account is purged as its own job, so one
+    # failure neither blocks the rest nor makes the run unbounded.
+    deletion_batch_size: int = Field(
+        default=100, ge=1, le=1000, validation_alias="DELETION_BATCH_SIZE"
+    )
+    deletion_schedule_interval_seconds: int = Field(
+        default=3600,
+        ge=60,
+        le=86_400,
+        validation_alias="DELETION_SCHEDULE_INTERVAL_SECONDS",
+    )
+
+    # S3-compatible profile-photo store (NFR-031, NFR-038). The purge deletes the
+    # photo object before it deletes the account row; a deployed process that
+    # runs the deletion topics needs the store configured. Credentials have no
+    # default and never appear in a log line.
+    s3_endpoint_url: str | None = Field(
+        default=None, validation_alias="S3_ENDPOINT_URL"
+    )
+    s3_region: str = Field(default="us-east-1", validation_alias="S3_REGION")
+    s3_bucket: str | None = Field(default=None, validation_alias="S3_BUCKET")
+    s3_access_key_id: SecretStr | None = Field(
+        default=None, validation_alias="S3_ACCESS_KEY_ID"
+    )
+    s3_secret_access_key: SecretStr | None = Field(
+        default=None, validation_alias="S3_SECRET_ACCESS_KEY"
+    )
+    s3_force_path_style: bool = Field(
+        default=True, validation_alias="S3_FORCE_PATH_STYLE"
     )
 
     # Analytics ingestion (analytics.md governance). The warehouse endpoint is
