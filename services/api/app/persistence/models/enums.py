@@ -150,6 +150,12 @@ class MessageStatus(StrEnum):
     BLOCKED = "blocked"
 
 
+class ThreadProposalStatus(StrEnum):
+    PROPOSED = "proposed"
+    CONFIRMED = "confirmed"
+    CANCELLED = "cancelled"
+
+
 class MessageHoldCategory(StrEnum):
     SELF_HARM = "self_harm"
     VIOLENCE = "violence"

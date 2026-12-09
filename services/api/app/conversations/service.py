@@ -26,6 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.conversations import repository
 from app.conversations.approvals import NoPendingApprovals, PendingApprovalReader
+from app.conversations.contact_policy import (
+    AllowContactPolicy,
+    ContactDecision,
+    ContactPolicy,
+)
 from app.conversations.directories import (
     CounterpartDirectory,
     FriendDirectory,
@@ -34,7 +39,13 @@ from app.conversations.directories import (
 )
 from app.conversations.events import ConversationAnalytics
 from app.conversations.memories import MemoryProposalWriter, NoMemoryProposalWriter
-from app.conversations.models import Message, MessageHold, Thread, ThreadParticipant
+from app.conversations.models import (
+    Message,
+    MessageHold,
+    Thread,
+    ThreadParticipant,
+    ThreadProposal,
+)
 from app.conversations.pagination import decode_cursor, encode_cursor
 from app.conversations.problem import ConversationProblem
 from app.conversations.proposals import ActionProposalWriter
@@ -67,10 +78,15 @@ from app.conversations.schemas import (
     ThreadModel,
     ThreadPage,
     ThreadParticipantModel,
+    ThreadProposalCard,
+    ThreadProposalModel,
+    ThreadProposalSendResult,
     TurnActionProposal,
     TurnContext,
     TurnRequest,
     TurnResult,
+    TurnThreadProposal,
+    UpdateThreadProposalRequest,
     UpdateThreadRequest,
     UserSummary,
     thread_pause_causes,
@@ -86,6 +102,7 @@ from app.persistence.models.enums import (
     SenderType,
     ShadowConsent,
     ThreadKind,
+    ThreadProposalStatus,
     ThreadStatus,
 )
 
@@ -117,6 +134,7 @@ _SAFETY_REPLY_UNAVAILABLE = (
 )
 _SYSTEM_LABEL = "System notice"
 _REPEAT_LABEL = "Repeat question"
+_DISCLOSURE_LABEL_MAX_LENGTH = 120
 
 logger = logging.getLogger("app.conversations")
 
@@ -165,6 +183,7 @@ class ConversationService:
         safety: SafetyJobQueue,
         memories: MemoryProposalWriter | None = None,
         approvals: PendingApprovalReader | None = None,
+        contact_policy: ContactPolicy | None = None,
         analytics: ConversationAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
@@ -177,6 +196,7 @@ class ConversationService:
         self._safety = safety
         self._memories = memories or NoMemoryProposalWriter()
         self._approvals = approvals or NoPendingApprovals()
+        self._contact_policy = contact_policy or AllowContactPolicy()
         self._analytics = analytics or ConversationAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
 
@@ -587,6 +607,196 @@ class ConversationService:
             )
         return result
 
+    # -- Thread proposals --------------------------------------------------
+
+    async def update_thread_proposal(
+        self,
+        *,
+        user_id: str,
+        proposal_id: str,
+        payload: UpdateThreadProposalRequest,
+    ) -> ThreadProposalModel:
+        """Edit a proposal's draft while it is still waiting for the owner."""
+        async with self._database.unit_of_work() as uow:
+            proposal = await repository.get_thread_proposal_for_update(
+                uow.session, proposal_id=proposal_id, owner_user_id=user_id
+            )
+            if proposal is None:
+                raise _not_found()
+            if proposal.status is not ThreadProposalStatus.PROPOSED:
+                raise ProblemException(
+                    status=409, detail="This proposal has already been decided."
+                )
+            proposal.draft_body = payload.draftBody
+            return _thread_proposal_model(proposal)
+
+    async def send_thread_proposal(
+        self, *, user_id: str, proposal_id: str
+    ) -> ThreadProposalSendResult:
+        """Open the proposed friend thread and send the draft as its first message.
+
+        The send is refused while the friendship is not accepted, consent is
+        none, either owner has blocked the other, policy blocks contact, or the
+        proposal was already decided. A refused send opens nothing (FEAT-004,
+        C-001 revision 21).
+        """
+        now = self._clock()
+        async with self._database.unit_of_work() as uow:
+            proposal = await repository.get_thread_proposal_for_update(
+                uow.session, proposal_id=proposal_id, owner_user_id=user_id
+            )
+            if proposal is None:
+                raise _not_found()
+            if proposal.status is not ThreadProposalStatus.PROPOSED:
+                raise ProblemException(
+                    status=409, detail="This proposal has already been decided."
+                )
+            friendship = await self._friends.get_for_participant(
+                friendship_id=proposal.friendship_id, user_id=user_id
+            )
+            if friendship is None:
+                raise ProblemException(
+                    status=409, detail="Shadow contact for this friend has ended."
+                )
+            recipient_id = (
+                friendship.addresseeId
+                if friendship.requesterId == user_id
+                else friendship.requesterId
+            )
+            if recipient_id != proposal.recipient_user_id:
+                raise _not_found()
+            if (
+                friendship.status is not FriendshipStatus.ACCEPTED
+                or friendship.shadowConsent is ShadowConsent.NONE
+            ):
+                raise ProblemException(
+                    status=409, detail="Shadow contact for this friend has ended."
+                )
+            if await self._friends.blocks_between(user_id, recipient_id):
+                raise ProblemException(
+                    status=409, detail="Contact with this friend has ended."
+                )
+            group_ids = await self._friends.list_group_ids(
+                owner_id=user_id, other_user_id=recipient_id
+            )
+            decision = await self._contact_policy.evaluate(
+                owner_user_id=user_id,
+                friendship_id=proposal.friendship_id,
+                group_ids=group_ids,
+            )
+            if decision.blocked:
+                raise ProblemException(
+                    status=409,
+                    detail=decision.reason or "A policy rule blocks contact with this friend.",
+                )
+            shadow = await self._shadows.get(user_id)
+            if shadow is None:
+                raise ProblemException(
+                    status=409, detail="The shadow is not available to open this thread."
+                )
+            existing = await repository.find_open_thread_for_pair(
+                uow.session, first_user_id=user_id, second_user_id=recipient_id
+            )
+            if existing is not None:
+                raise ProblemException(
+                    status=409, detail="An open thread already exists with this friend."
+                )
+            # Sending one proposal cancels the others the owner left open for
+            # the same friend, so one intent never opens two threads (FEAT-004).
+            for other in await repository.list_open_proposals_for_friendship(
+                uow.session,
+                owner_user_id=user_id,
+                friendship_id=proposal.friendship_id,
+                exclude_id=proposal.id,
+            ):
+                other.status = ThreadProposalStatus.CANCELLED
+                other.decided_at = now
+            thread = await repository.add_thread(
+                uow.session,
+                kind=ThreadKind.SHADOW_SHADOW,
+                status=ThreadStatus.ACTIVE,
+                created_at=now,
+            )
+            await repository.add_participant(
+                uow.session,
+                thread_id=thread.id,
+                user_id=user_id,
+                role=ParticipantRole.OWNER,
+                joined_at=now,
+            )
+            await repository.add_participant(
+                uow.session,
+                thread_id=thread.id,
+                user_id=recipient_id,
+                role=ParticipantRole.RECIPIENT,
+                joined_at=now,
+            )
+            message = await repository.add_message(
+                uow.session,
+                thread_id=thread.id,
+                sender_type=SenderType.SHADOW,
+                body=proposal.draft_body,
+                disclosure_label=_proposal_disclosure_label(shadow.name),
+                status=MessageStatus.SENT,
+                created_at=now,
+                sender_shadow_id=shadow.id,
+            )
+            # FEAT-011: a first shadow message is not delivered until the safety
+            # worker decides. A queue outage rolls the thread and proposal back.
+            try:
+                await self._safety.enqueue_check(
+                    SafetyCheckContext(
+                        message_id=message.id,
+                        thread_id=thread.id,
+                        sender_type=SenderType.SHADOW.value,
+                        direction=SafetyDirection.OUTGOING,
+                        participant_age_status=PARTICIPANT_AGE_ADULT,
+                    ),
+                    occurred_at=_as_utc(message.created_at),
+                )
+            except SafetyJobsUnavailable as exc:
+                raise ProblemException(
+                    status=503, detail=_SAFETY_CHECK_UNAVAILABLE
+                ) from exc
+            proposal.status = ThreadProposalStatus.CONFIRMED
+            proposal.thread_id = thread.id
+            proposal.decided_at = now
+            result = ThreadProposalSendResult(
+                proposal=_thread_proposal_model(proposal),
+                thread=_thread_model(thread),
+                message=_message_model(message),
+            )
+        self._analytics.thread_proposal_confirmed(
+            user_id=user_id, status=ThreadProposalStatus.CONFIRMED.value
+        )
+        self._analytics.thread_spawned(
+            user_id=user_id, kind=ThreadKind.SHADOW_SHADOW.value
+        )
+        return result
+
+    async def cancel_thread_proposal(
+        self, *, user_id: str, proposal_id: str
+    ) -> ThreadProposalModel:
+        """Cancel a waiting proposal without opening a thread or sending."""
+        now = self._clock()
+        async with self._database.unit_of_work() as uow:
+            proposal = await repository.get_thread_proposal_for_update(
+                uow.session, proposal_id=proposal_id, owner_user_id=user_id
+            )
+            if proposal is None:
+                raise _not_found()
+            if proposal.status is not ThreadProposalStatus.PROPOSED:
+                raise ProblemException(
+                    status=409, detail="This proposal has already been decided."
+                )
+            proposal.status = ThreadProposalStatus.CANCELLED
+            proposal.decided_at = now
+            result = _thread_proposal_model(proposal)
+        self._analytics.thread_proposal_cancelled(
+            user_id=user_id, status=ThreadProposalStatus.CANCELLED.value
+        )
+        return result
+
     # -- C-005 thread context ---------------------------------------------
 
     async def fetch_thread_context(
@@ -883,6 +1093,15 @@ class ConversationService:
                             user_id=participant_id, kind=kind
                         )
             return
+        if result.resultType == "thread_proposal":
+            # FEAT-004: the shadow proposes a friend thread; the owner decides.
+            # Nothing is created here but the proposal itself.
+            await self._record_thread_proposal(
+                thread_id,
+                proposal=result.threadProposal,
+                owner_user_id=owner_user_id,
+            )
+            return
         if result.resultType == "action_proposal":
             # FEAT-004: policy asks for a decision, so the thread pauses. The
             # actions module owns the Action and Approval rows and applies its
@@ -940,6 +1159,58 @@ class ConversationService:
         # A proposed outcome is only truthful when a proposed memory exists;
         # every duplicate or filtered candidate therefore reports nothing.
         return "proposed" if recorded else "nothing_extracted"
+
+    async def _record_thread_proposal(
+        self,
+        thread_id: str,
+        *,
+        proposal: TurnThreadProposal | None,
+        owner_user_id: str,
+    ) -> None:
+        """Persist the proposal a turn returned, never a thread or a message.
+
+        The proposal is shown in the owner's shadow conversation and waits for
+        the owner. Consent state is checked at send, not here, so a consent-none
+        proposal still reaches the owner with the state the card declares
+        (FEAT-004, C-003 revision 8, C-001 revision 21).
+        """
+        if proposal is None:
+            return
+        created = False
+        async with self._database.unit_of_work() as uow:
+            thread = await repository.get_thread(uow.session, thread_id)
+            if thread is None or thread.status is not ThreadStatus.ACTIVE:
+                return
+            if thread.kind is not ThreadKind.OWNER_SHADOW:
+                return
+            if await repository.has_takeover(uow.session, thread_id):
+                return
+            friendship = await self._friends.get_for_participant(
+                friendship_id=proposal.friendshipId, user_id=owner_user_id
+            )
+            if friendship is None:
+                return
+            recipient_id = (
+                friendship.addresseeId
+                if friendship.requesterId == owner_user_id
+                else friendship.requesterId
+            )
+            if recipient_id != proposal.recipientUserId:
+                return
+            await repository.add_thread_proposal(
+                uow.session,
+                owner_user_id=owner_user_id,
+                friendship_id=proposal.friendshipId,
+                recipient_user_id=proposal.recipientUserId,
+                draft_body=proposal.draftBody,
+                status=ThreadProposalStatus.PROPOSED,
+                created_at=self._clock(),
+            )
+            created = True
+        if created:
+            self._analytics.thread_proposal_shown(
+                user_id=owner_user_id, status=ThreadProposalStatus.PROPOSED.value
+            )
 
     async def _record_proposal(
         self,
@@ -1083,18 +1354,105 @@ class ConversationService:
             for participant in participants
             if participant.user_id in shadows
         ]
+        proposals = None
+        if thread.kind is ThreadKind.OWNER_SHADOW:
+            owner = _participant_with_role(participants, ParticipantRole.OWNER)
+            if owner is not None:
+                proposals = await self._proposal_cards(
+                    session, owner_user_id=owner.user_id
+                )
         return ThreadDetail(
             thread=_thread_model(thread),
             participants=[_participant_model(row) for row in participants],
             users=ordered_users,
             shadows=ordered_shadows,
+            proposals=proposals,
         )
+
+    async def _proposal_cards(
+        self, session: AsyncSession, *, owner_user_id: str
+    ) -> list[ThreadProposalCard]:
+        """Project the owner's proposals with the friend, consent, and status.
+
+        The view is assembled from the modules that own each fact: identity for
+        the friend summary, the friend graph for live consent and groups, policy
+        for the contact decision, and this module for the spawned thread.
+        """
+        rows = await repository.list_thread_proposals_for_owner(
+            session, owner_user_id=owner_user_id
+        )
+        if not rows:
+            return []
+        recipients = await self._counterparts.get_many(
+            {row.recipient_user_id for row in rows}
+        )
+        cards: list[ThreadProposalCard] = []
+        for row in rows:
+            recipient = recipients.get(row.recipient_user_id)
+            if recipient is None:
+                # A deleted recipient can no longer be contacted; the proposal
+                # is not shown rather than rendered without a friend.
+                continue
+            friendship = await self._friends.get_for_participant(
+                friendship_id=row.friendship_id, user_id=owner_user_id
+            )
+            consent = (
+                friendship.shadowConsent
+                if friendship is not None
+                and friendship.status is FriendshipStatus.ACCEPTED
+                else ShadowConsent.NONE
+            )
+            decision = ContactDecision(blocked=False)
+            if row.status is ThreadProposalStatus.PROPOSED and friendship is not None:
+                group_ids = await self._friends.list_group_ids(
+                    owner_id=owner_user_id, other_user_id=row.recipient_user_id
+                )
+                decision = await self._contact_policy.evaluate(
+                    owner_user_id=owner_user_id,
+                    friendship_id=row.friendship_id,
+                    group_ids=group_ids,
+                )
+            spawned = None
+            if row.thread_id is not None:
+                spawned_thread = await repository.get_thread(session, row.thread_id)
+                if spawned_thread is not None:
+                    spawned = _thread_model(spawned_thread)
+            cards.append(
+                ThreadProposalCard(
+                    proposal=_thread_proposal_model(row),
+                    recipient=recipient,
+                    shadowConsent=consent,
+                    policyBlocked=decision.blocked,
+                    policyReason=decision.reason,
+                    thread=spawned,
+                )
+            )
+        return cards
 
 
 def _participant_with_role(
     participants: list[ThreadParticipant], role: ParticipantRole
 ) -> ThreadParticipant | None:
     return next((row for row in participants if row.role == role), None)
+
+
+def _thread_proposal_model(row: ThreadProposal) -> ThreadProposalModel:
+    return ThreadProposalModel(
+        id=row.id,
+        ownerUserId=row.owner_user_id,
+        friendshipId=row.friendship_id,
+        recipientUserId=row.recipient_user_id,
+        draftBody=row.draft_body,
+        status=row.status,
+        threadId=row.thread_id,
+        createdAt=_as_utc(row.created_at),
+        decidedAt=None if row.decided_at is None else _as_utc(row.decided_at),
+    )
+
+
+def _proposal_disclosure_label(shadow_name: str) -> str:
+    """The agent label the first spawned message carries (FEAT-009, Screen 8)."""
+    return f"{shadow_name}, an AI agent"[:_DISCLOSURE_LABEL_MAX_LENGTH]
 
 
 def _thread_model(thread: Thread) -> ThreadModel:

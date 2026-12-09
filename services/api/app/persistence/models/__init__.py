@@ -15,6 +15,7 @@ from app.persistence.models.conversations import (
     MessageHold,
     Thread,
     ThreadParticipant,
+    ThreadProposal,
 )
 from app.persistence.models.identity import PasskeyCredential, Shadow, User
 from app.persistence.models.memory import ShadowMemory
@@ -53,5 +54,6 @@ __all__ = [
     "ShadowMemory",
     "Thread",
     "ThreadParticipant",
+    "ThreadProposal",
     "User",
 ]

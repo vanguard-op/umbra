@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.app/schemas/thread-proposal.schema.json",
+  "title": "ThreadProposal",
+  "description": "One thread the owner's shadow proposes to open with a friend, awaiting the owner's decision before the first message is sent.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier."
+    },
+    "ownerUserId": {
+      "type": "string",
+      "description": "References the User who decides on the proposal."
+    },
+    "friendshipId": {
+      "type": "string",
+      "description": "References the Friendship the thread would open under; its consent state gates the send."
+    },
+    "recipientUserId": {
+      "type": "string",
+      "description": "References the User the proposed thread would contact."
+    },
+    "draftBody": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Draft opening message the shadow would send as its first message. Sensitive personal data."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "confirmed",
+        "cancelled"
+      ],
+      "description": "Decision state: proposed until the owner sends or cancels it, confirmed when the thread opens, and cancelled when the owner declines it."
+    },
+    "threadId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "References the Thread the confirmed proposal opened; null until the owner sends it."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time in UTC."
+    },
+    "decidedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time the owner sent or cancelled the proposal; null until then."
+    }
+  },
+  "required": [
+    "id",
+    "ownerUserId",
+    "friendshipId",
+    "recipientUserId",
+    "draftBody",
+    "status",
+    "createdAt"
+  ]
+}

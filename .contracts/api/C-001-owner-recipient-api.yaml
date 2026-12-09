@@ -1,6 +1,6 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-20
-x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
+x-contract-status: frozen-revision-21
+x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, ThreadProposal, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
     settledBy: P1-02
@@ -62,6 +62,9 @@ x-contract-revisions:
   - revision: 20
     settledBy: '#519'
     summary: Add the nullable User.deletionScheduledFor, set to the request time plus the 30-day removal window when the owner requests deletion and returned only to the owner; refuse a registration for an address inside its window, allow a fresh account after it, and close every open thread the deleted owner participates in with one closedAt and lapse its pending approvals (FEAT-001, FEAT-015, NFR-031, Screens 3 and 24).
+  - revision: 21
+    settledBy: '#534'
+    summary: Add ThreadProposal and the owner's edit, send, and cancel actions; ThreadDetail.proposals projects the owner's proposals on the owner-shadow conversation with the friend, live consent, policy state, and any spawned thread, while a send opens the friend thread only after consent, block, and policy checks and a turn that returns a proposal creates no thread and sends nothing (FEAT-004, Screen 8, Flow 12, EVT-040-EVT-043).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -201,6 +204,12 @@ guarantees:
   - A friendship voice belongs to one owner and one friend; reading it returns only the caller's override, and the other participant's override is never observable (FEAT-013, Screen 9)
   - A shadow voice change is applied to later replies; messages already sent stay unchanged, and a friendship override never overrides disclosure or policy (FEAT-013)
   - A preview follows all four voice values; an omitted adjustment uses the saved Shadow value, a generated sample reports the tone capability's modelVersion, and a model failure returns the static sample with generated false and no modelVersion (FEAT-013, Screens 5, 9, and 18)
+  - A thread proposal is created only in the owner's shadow conversation and carries the friend, the friendship, and the draft opening message; a turn that returns one persists it as proposed and creates no thread and no message (FEAT-004, C-001 revision 21)
+  - A proposal's draft is editable only while the proposal is proposed; a confirmed or cancelled proposal refuses the edit with 409 (FEAT-004, Screen 8)
+  - Sending a proposal requires an accepted friendship, consent other than none, no block in either direction, and a messaging policy that does not block; otherwise nothing opens and the send is refused with 409 (FEAT-004, Screen 8)
+  - A confirmed proposal opens one shadow-to-shadow thread with both participants and the draft as its first agent-labelled shadow message, and its response carries the proposal, the thread, and the message (FEAT-004, Screen 8)
+  - Cancelling a proposal records the decision and opens nothing (FEAT-004, Screen 8)
+  - Thread proposals and spawned threads are owner-scoped; a caller who does not own the proposal or participate in the thread receives 404 (FEAT-004)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:
@@ -264,6 +273,9 @@ operations:
   - {method: POST, path: '/v1/threads/{threadId}/takeover', operationId: takeOverThread}
   - {method: GET, path: '/v1/threads/{threadId}/messages', operationId: listMessages}
   - {method: POST, path: '/v1/threads/{threadId}/messages', operationId: createMessage}
+  - {method: PATCH, path: '/v1/thread-proposals/{threadProposalId}', operationId: updateThreadProposal}
+  - {method: POST, path: '/v1/thread-proposals/{threadProposalId}/send', operationId: sendThreadProposal}
+  - {method: POST, path: '/v1/thread-proposals/{threadProposalId}/cancel', operationId: cancelThreadProposal}
   - {method: GET, path: '/v1/actions', operationId: listActions}
   - {method: GET, path: '/v1/actions/{actionId}', operationId: getAction}
   - {method: POST, path: '/v1/actions/{actionId}/execution', operationId: executeAction}

@@ -47,6 +47,8 @@ tags:
     description: Conversations, pause, resume, and owner takeover.
   - name: Messages
     description: Thread history and owner-authored messages.
+  - name: Thread proposals
+    description: The friend thread an owner's shadow proposes, and its send or cancel decision.
   - name: Approvals
     description: Owner decisions on actions that policy marks ask.
   - name: Actions
@@ -154,6 +156,12 @@ paths:
     $ref: './paths/threads-threadId-takeover.yaml'
   /v1/threads/{threadId}/messages:
     $ref: './paths/threads-threadId-messages.yaml'
+  /v1/thread-proposals/{threadProposalId}:
+    $ref: './paths/thread-proposals-threadProposalId.yaml'
+  /v1/thread-proposals/{threadProposalId}/send:
+    $ref: './paths/thread-proposals-threadProposalId-send.yaml'
+  /v1/thread-proposals/{threadProposalId}/cancel:
+    $ref: './paths/thread-proposals-threadProposalId-cancel.yaml'
   /v1/actions:
     $ref: './paths/actions.yaml'
   /v1/actions/{actionId}:

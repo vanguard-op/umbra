@@ -1,0 +1,32 @@
+post:
+  operationId: sendThreadProposal
+  summary: Open the proposed friend thread and send its draft. Derived from ThreadProposal, Thread, Message, FEAT-004, and Screen 8.
+  description: Checks that the friendship is accepted, shadow consent is not none, neither owner has blocked the other, and policy does not block contact; then opens the shadow-to-shadow thread with both participants, sends the draft as the first agent-labelled shadow message, and confirms the proposal. A refused send opens nothing and leaves the proposal proposed. A second send is refused with 409.
+  tags: [Thread proposals]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadProposalId'
+  responses:
+    '200':
+      description: The confirmed proposal, the thread it opened, and the first message.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ThreadProposalSendResult'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: Consent ended, a block is in place, policy blocks contact, an open thread already exists with the friend, or the proposal was already decided.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'
+    '503':
+      $ref: '../components/common.yaml#/responses/ServiceUnavailable'

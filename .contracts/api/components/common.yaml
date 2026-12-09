@@ -90,6 +90,13 @@ parameters:
     description: Opaque Thread identifier.
     schema:
       type: string
+  ThreadProposalId:
+    name: threadProposalId
+    in: path
+    required: true
+    description: Opaque ThreadProposal identifier; only its owner may read or decide it.
+    schema:
+      type: string
   ActionId:
     name: actionId
     in: path
