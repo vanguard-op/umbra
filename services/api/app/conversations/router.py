@@ -29,6 +29,9 @@ from app.conversations.schemas import (
     ThreadMessage,
     ThreadModel,
     ThreadPage,
+    ThreadProposalModel,
+    ThreadProposalSendResult,
+    UpdateThreadProposalRequest,
     UpdateThreadRequest,
 )
 from app.gateway.dependencies import (
@@ -226,6 +229,61 @@ async def create_message(
         body=result.model_dump(mode="json"),
     )
     return result
+
+
+@router.patch(
+    "/thread-proposals/{threadProposalId}",
+    response_model=ThreadProposalModel,
+    operation_id="updateThreadProposal",
+    tags=["Thread proposals"],
+    dependencies=[Depends(_write_limit), Depends(require_active_account)],
+)
+async def update_thread_proposal(
+    threadProposalId: Annotated[str, Path(min_length=1)],
+    payload: UpdateThreadProposalRequest,
+    principal: PrincipalDep,
+    service: ConversationServiceDep,
+) -> ThreadProposalModel:
+    """Edit the draft a waiting proposal would send."""
+    return await service.update_thread_proposal(
+        user_id=principal.userId, proposal_id=threadProposalId, payload=payload
+    )
+
+
+@router.post(
+    "/thread-proposals/{threadProposalId}/send",
+    response_model=ThreadProposalSendResult,
+    operation_id="sendThreadProposal",
+    tags=["Thread proposals"],
+    dependencies=[Depends(_write_limit), Depends(require_active_account)],
+)
+async def send_thread_proposal(
+    threadProposalId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ConversationServiceDep,
+) -> ThreadProposalSendResult:
+    """Open the proposed friend thread and send its draft as the first message."""
+    return await service.send_thread_proposal(
+        user_id=principal.userId, proposal_id=threadProposalId
+    )
+
+
+@router.post(
+    "/thread-proposals/{threadProposalId}/cancel",
+    response_model=ThreadProposalModel,
+    operation_id="cancelThreadProposal",
+    tags=["Thread proposals"],
+    dependencies=[Depends(_write_limit), Depends(require_active_account)],
+)
+async def cancel_thread_proposal(
+    threadProposalId: Annotated[str, Path(min_length=1)],
+    principal: PrincipalDep,
+    service: ConversationServiceDep,
+) -> ThreadProposalModel:
+    """Cancel a waiting proposal without opening a thread."""
+    return await service.cancel_thread_proposal(
+        user_id=principal.userId, proposal_id=threadProposalId
+    )
 
 
 async def _context_rate_limit(

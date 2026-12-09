@@ -17,11 +17,17 @@ from app.conversations.schemas import (
     TurnReply,
     TurnRequest,
     TurnResult,
+    TurnThreadProposal,
     TurnVersionStamps,
 )
 from app.conversations.service import ConversationService
 from app.persistence.database import Database
-from app.persistence.models.conversations import Message, Thread, ThreadParticipant
+from app.persistence.models.conversations import (
+    Message,
+    Thread,
+    ThreadParticipant,
+    ThreadProposal,
+)
 from app.persistence.models.enums import (
     ActionClass,
     ActionStatus,
@@ -37,6 +43,7 @@ from app.persistence.models.enums import (
     ShadowTone,
     TargetService,
     ThreadKind,
+    ThreadProposalStatus,
     ThreadStatus,
     UserLocale,
     UserRole,
@@ -112,6 +119,28 @@ def action_result(
             approvalRequired=approval_required,
         ),
         confidence=0.92,
+        versionStamps=STAMPS,
+    )
+
+
+def thread_proposal_result(
+    *,
+    friendship_id: str,
+    recipient_user_id: str,
+    draft_body: str = "Hi Jonas, shall we get dinner this week?",
+    shadow_consent: str = "persistent",
+    confidence: float = 0.9,
+) -> TurnResult:
+    return TurnResult(
+        turnId=str(uuid4()),
+        resultType="thread_proposal",
+        threadProposal=TurnThreadProposal(
+            friendshipId=friendship_id,
+            recipientUserId=recipient_user_id,
+            draftBody=draft_body,
+            shadowConsent=shadow_consent,
+        ),
+        confidence=confidence,
         versionStamps=STAMPS,
     )
 
@@ -346,6 +375,35 @@ async def create_thread(
             )
         await session.commit()
     return thread
+
+
+async def create_thread_proposal(
+    database: Database,
+    *,
+    owner_id: str,
+    recipient_id: str,
+    friendship_id: str,
+    draft_body: str = "Hi Jonas, shall we get dinner this week?",
+    status: ThreadProposalStatus = ThreadProposalStatus.PROPOSED,
+    thread_id: str | None = None,
+    created_at: datetime | None = None,
+    decided_at: datetime | None = None,
+) -> ThreadProposal:
+    proposal = ThreadProposal(
+        id=str(uuid4()),
+        owner_user_id=owner_id,
+        friendship_id=friendship_id,
+        recipient_user_id=recipient_id,
+        draft_body=draft_body,
+        status=status,
+        thread_id=thread_id,
+        created_at=created_at or NOW,
+        decided_at=decided_at,
+    )
+    async with database.session() as session:
+        session.add(proposal)
+        await session.commit()
+    return proposal
 
 
 async def create_pending_approval(

@@ -1,0 +1,40 @@
+patch:
+  operationId: updateThreadProposal
+  summary: Edit the draft a thread proposal would send. Derived from ThreadProposal, FEAT-004, and Screen 8.
+  description: Replaces the draft opening message while the proposal is still proposed. Once the owner sends or cancels it the edit is refused with 409; 4,000 characters is the maximum, matching Message.body.
+  tags: [Thread proposals]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadProposalId'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas.yaml#/UpdateThreadProposalRequest'
+  responses:
+    '200':
+      description: The updated ThreadProposal.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/ThreadProposal.json'
+    '400':
+      $ref: '../components/common.yaml#/responses/BadRequest'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The proposal was already confirmed or cancelled.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '422':
+      $ref: '../components/common.yaml#/responses/UnprocessableEntity'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

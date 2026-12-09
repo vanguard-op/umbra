@@ -31,6 +31,7 @@ from app.persistence.models.enums import (
     ParticipantRole,
     SenderType,
     ThreadKind,
+    ThreadProposalStatus,
     ThreadStatus,
 )
 
@@ -141,6 +142,46 @@ class Message(Base):
     memory_outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class ThreadProposal(Base):
+    """One thread the owner's shadow proposes to open with a friend (FEAT-004).
+
+    The owner decides before anything leaves the owner's side; a confirmed
+    proposal names the thread it opened, while a cancelled one opened nothing
+    (C-001 revision 21, Screen 8).
+    """
+
+    __tablename__ = "thread_proposals"
+    __table_args__ = (
+        Index("ix_thread_proposals_owner_created", "owner_user_id", "created_at"),
+        Index("ix_thread_proposals_friendship_id", "friendship_id"),
+        Index("ix_thread_proposals_status", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_identifier)
+    owner_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    friendship_id: Mapped[str] = mapped_column(
+        ForeignKey("friendships.id", ondelete="CASCADE"), nullable=False
+    )
+    recipient_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    draft_body: Mapped[str] = mapped_column(String(4000), nullable=False)
+    status: Mapped[ThreadProposalStatus] = mapped_column(
+        enum_type(ThreadProposalStatus, "thread_proposal_status"), nullable=False
+    )
+    thread_id: Mapped[str | None] = mapped_column(
+        ForeignKey("threads.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
 

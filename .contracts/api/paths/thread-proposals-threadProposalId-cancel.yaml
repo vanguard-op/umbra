@@ -1,0 +1,30 @@
+post:
+  operationId: cancelThreadProposal
+  summary: Cancel a waiting thread proposal. Derived from ThreadProposal, FEAT-004, and Screen 8.
+  description: Marks the proposal cancelled and records when, without opening a thread or sending a message. A second decision is refused with 409.
+  tags: [Thread proposals]
+  parameters:
+    - $ref: '../components/common.yaml#/parameters/ThreadProposalId'
+  responses:
+    '200':
+      description: The cancelled ThreadProposal.
+      content:
+        application/json:
+          schema:
+            $ref: '../../schemas/ThreadProposal.json'
+    '401':
+      $ref: '../components/common.yaml#/responses/Unauthorized'
+    '403':
+      $ref: '../components/common.yaml#/responses/Forbidden'
+    '404':
+      $ref: '../components/common.yaml#/responses/NotFound'
+    '409':
+      description: The proposal was already confirmed or cancelled.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/common.yaml#/schemas/Problem'
+    '429':
+      $ref: '../components/common.yaml#/responses/TooManyRequests'
+    '500':
+      $ref: '../components/common.yaml#/responses/InternalError'

@@ -13,6 +13,7 @@ from app.persistence.models.conversations import (
     MessageHold,
     Thread,
     ThreadParticipant,
+    ThreadProposal,
 )
 
-__all__ = ["Message", "MessageHold", "Thread", "ThreadParticipant"]
+__all__ = ["Message", "MessageHold", "Thread", "ThreadParticipant", "ThreadProposal"]

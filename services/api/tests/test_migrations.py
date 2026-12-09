@@ -27,7 +27,7 @@ from app.persistence.models import Action
 
 API_ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS_DIR = API_ROOT.parents[1] / ".contracts" / "schemas"
-HEAD_REVISION = "0025_user_deletion_scheduled_for"
+HEAD_REVISION = "0026_thread_proposals"
 
 EXPECTED_TABLES = {
     "actions",
@@ -52,6 +52,7 @@ EXPECTED_TABLES = {
     "shadow_memories",
     "shadows",
     "thread_participants",
+    "thread_proposals",
     "threads",
     "users",
 }
@@ -69,6 +70,7 @@ SCHEMA_TABLES = {
     "PolicyRule": "policy_rules",
     "Thread": "threads",
     "ThreadParticipant": "thread_participants",
+    "ThreadProposal": "thread_proposals",
     "Message": "messages",
     "Action": "actions",
     "Approval": "approvals",

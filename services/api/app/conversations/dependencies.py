@@ -23,6 +23,7 @@ from app.actions.service import (
     ActionService,
 )
 from app.conversations.approvals import ActionPendingDecisions, PendingApprovalReader
+from app.conversations.contact_policy import ContactPolicy, DatabaseContactPolicy
 from app.conversations.directories import (
     IdentityCounterparts,
     ServiceFriends,
@@ -106,6 +107,16 @@ def get_memory_proposal_writer(
     )
 
 
+def get_contact_policy(
+    request: Request, database: Annotated[Database, Depends(get_database)]
+) -> ContactPolicy:
+    """Return the injected policy port or bind the policy module's evaluated rule."""
+    injected = getattr(request.app.state, "contact_policy", None)
+    if injected is not None:
+        return injected
+    return DatabaseContactPolicy(database)
+
+
 def get_safety_jobs(
     request: Request, redis: Annotated[Redis, Depends(get_redis)]
 ) -> SafetyJobQueue:
@@ -122,6 +133,7 @@ def get_conversation_service(
     approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
     proposals: Annotated[ActionProposalWriter, Depends(get_action_proposal_writer)],
     memories: Annotated[MemoryProposalWriter, Depends(get_memory_proposal_writer)],
+    contact_policy: Annotated[ContactPolicy, Depends(get_contact_policy)],
     safety: Annotated[SafetyJobQueue, Depends(get_safety_jobs)],
     identity: IdentityServiceDep,
     shadows: ShadowServiceDep,
@@ -134,6 +146,7 @@ def get_conversation_service(
         approvals=approvals,
         proposals=proposals,
         memories=memories,
+        contact_policy=contact_policy,
         safety=safety,
         counterparts=IdentityCounterparts(identity),
         shadows=ServiceShadows(shadows),

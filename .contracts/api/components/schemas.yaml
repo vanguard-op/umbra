@@ -976,6 +976,55 @@ ThreadDetail:
       type: array
       items:
         $ref: '../../schemas/Shadow.json'
+    proposals:
+      type: array
+      description: The owner's thread proposals, newest first; present only on the owner's shadow conversation and absent on a friend thread (FEAT-004, Screen 8, C-001 revision 21).
+      items:
+        $ref: '#/ThreadProposalCard'
+
+ThreadProposalCard:
+  type: object
+  additionalProperties: false
+  description: Transport-only projection of one ThreadProposal with the friend, live consent, and policy state Screen 8 renders. It carries no rule text beyond the plain reason a blocking rule produces.
+  required: [proposal, recipient, shadowConsent, policyBlocked]
+  properties:
+    proposal:
+      $ref: '../../schemas/ThreadProposal.json'
+    recipient:
+      $ref: '#/UserSummary'
+    shadowConsent:
+      $ref: '../../schemas/Friendship.json#/properties/shadowConsent'
+    policyBlocked:
+      type: boolean
+      description: Transport-only; true when the owner's messaging policy blocks contact with this friend, so Send proposal is disabled and only Cancel is offered (FEAT-004, Screen 8).
+    policyReason:
+      type: string
+      description: Transport-only plain reason a blocking policy rule produces; absent when policy does not block contact. It names the rule class and never exposes rule text or owner content.
+    thread:
+      allOf:
+        - $ref: '../../schemas/Thread.json'
+      description: The thread a confirmed proposal opened; absent while the proposal is proposed or cancelled.
+
+ThreadProposalSendResult:
+  type: object
+  additionalProperties: false
+  description: The confirmation response; the proposal and the thread it opened, with the draft as the thread's first agent-labelled message (FEAT-004, C-001 revision 21).
+  required: [proposal, thread, message]
+  properties:
+    proposal:
+      $ref: '../../schemas/ThreadProposal.json'
+    thread:
+      $ref: '../../schemas/Thread.json'
+    message:
+      $ref: '../../schemas/Message.json'
+
+UpdateThreadProposalRequest:
+  type: object
+  additionalProperties: false
+  required: [draftBody]
+  properties:
+    draftBody:
+      $ref: '../../schemas/ThreadProposal.json#/properties/draftBody'
 
 MessageHoldView:
   type: object

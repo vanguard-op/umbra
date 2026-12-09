@@ -30,7 +30,7 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-003
-x-contract-status: frozen-revision-6
+x-contract-status: frozen-revision-8
 x-contract-revisions:
   - revision: 2
     settledBy: '#295'
@@ -47,7 +47,10 @@ x-contract-revisions:
   - revision: 6
     settledBy: '#509'
     summary: 'Add a tone-preview turn that carries the four Shadow voice values instead of a thread; it reads no thread context and records no session, idempotency, or turn, and its reply body is a generated sample the caller never delivers (FEAT-013, C-001 revision 18, Screens 5, 9, and 18).'
-x-contract-entities: [Thread, Message, Connection, ShadowMemory, Action, PolicyRule]
+  - revision: 8
+    settledBy: '#534'
+    summary: 'Let a conversation turn return a thread proposal naming the friend, the friendship, the consent state the runtime read, and the draft opening message. The runtime creates no thread and sends no message; the Conversation Service persists the proposal as proposed and waits for the owner (FEAT-004, C-001 revision 21, Screen 8, Flow 12).'
+x-contract-entities: [Thread, ThreadProposal, Friendship, User, Message, Connection, ShadowMemory, Action, PolicyRule]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
   requestMediaType: application/json
@@ -60,6 +63,7 @@ x-contract-guarantees:
   - Every completed result carries runtimeVersion, adkVersion, the prompt, template, and tool-schema versions, and the model pin, plus the policy decision id when the turn context carries one.
   - A repeated idempotency key returns the recorded result without a model call.
   - A model, safety, consent, or configuration failure returns a typed problem and never a fabricated reply.
+  - A thread proposal result names the friend, the friendship, the consent state the runtime read, and the draft opening message; the runtime creates no thread, message, or proposal record, and the Conversation Service persists the proposal as proposed and sends nothing until the owner confirms it (FEAT-004, C-001 revision 21).
   - A reply, action proposal, or handoff never bypasses the Policy Engine decision carried in the request context.
   - An action proposal carries one proposed ActionVersion with versionNumber 1 and source proposed; the runtime never emits an approved version, and the executor records the snapshot as Action.versions[0].
   - An action proposal carries the parameters its category defines; a purchase names Stripe, the merchant, the amount, and the currency, and a plan missing a required parameter or naming a different target service is rejected before it is persisted.
@@ -262,9 +266,10 @@ components:
       description: |
         One typed result. `resultType` selects the populated field: `reply` for a conversation or
         tone-preview turn, `memoryCandidates` for an extraction turn, `actionProposal` for a
-        planning turn, and `handoff` when the shadow hands the thread back to the owner. A `reply`
-        result from a conversation turn may also carry `memoryCandidates` when that turn ran
-        extraction, so the reply and its proposals are one recorded result.
+        planning turn, `threadProposal` when the owner's shadow proposes to open a friend thread,
+        and `handoff` when the shadow hands the thread back to the owner. A `reply` result from a
+        conversation turn may also carry `memoryCandidates` when that turn ran extraction, so the
+        reply and its proposals are one recorded result.
       required: [turnId, resultType, confidence, versionStamps]
       properties:
         turnId:
@@ -272,7 +277,7 @@ components:
           description: Transport-only identifier for this turn.
         resultType:
           type: string
-          enum: [reply, memory_candidates, action_proposal, handoff]
+          enum: [reply, memory_candidates, action_proposal, thread_proposal, handoff]
           description: Transport-only discriminator naming the populated result field.
         reply:
           $ref: '#/components/schemas/Reply'
@@ -284,6 +289,8 @@ components:
             $ref: '#/components/schemas/MemoryCandidate'
         actionProposal:
           $ref: '#/components/schemas/ActionProposal'
+        threadProposal:
+          $ref: '#/components/schemas/ThreadProposal'
         handoff:
           $ref: '#/components/schemas/Handoff'
         confidence:
@@ -325,6 +332,25 @@ components:
           $ref: '../schemas/ShadowMemory.json#/properties/sourceThreadId'
         sourceMessageId:
           $ref: '../schemas/Message.json#/properties/id'
+    ThreadProposal:
+      type: object
+      additionalProperties: false
+      description: |
+        The friend thread the owner's shadow proposes to open. The result only proposes: the
+        runtime creates no thread and sends no message, and the Conversation Service persists the
+        proposal as proposed until the owner sends or cancels it. The consent state is what the
+        runtime read when it planned the thread; the send re-checks it live (FEAT-004, C-001
+        revision 21).
+      required: [friendshipId, recipientUserId, draftBody, shadowConsent]
+      properties:
+        friendshipId:
+          $ref: '../schemas/Friendship.json#/properties/id'
+        recipientUserId:
+          $ref: '../schemas/User.json#/properties/id'
+        draftBody:
+          $ref: '../schemas/ThreadProposal.json#/properties/draftBody'
+        shadowConsent:
+          $ref: '../schemas/Friendship.json#/properties/shadowConsent'
     ActionProposal:
       type: object
       additionalProperties: false

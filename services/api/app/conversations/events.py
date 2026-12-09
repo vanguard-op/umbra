@@ -20,6 +20,10 @@ EVT_THREAD_RESOLVED = "EVT-011"
 EVT_TAKEOVER_STARTED = "EVT-012"
 EVT_THREAD_PAUSED = "EVT-035"
 EVT_THREAD_RESUMED = "EVT-036"
+EVT_THREAD_PROPOSAL_SHOWN = "EVT-040"
+EVT_THREAD_PROPOSAL_CONFIRMED = "EVT-041"
+EVT_THREAD_PROPOSAL_CANCELLED = "EVT-042"
+EVT_THREAD_SPAWNED = "EVT-043"
 
 
 class ConversationAnalytics:
@@ -64,3 +68,34 @@ class ConversationAnalytics:
     def thread_resumed(self, *, user_id: str, cause: str) -> None:
         """EVT-036: a pause cause is cleared from a thread."""
         self._emit("thread_resumed", EVT_THREAD_RESUMED, user_id, {"cause": cause})
+
+    def thread_proposal_shown(self, *, user_id: str, status: str) -> None:
+        """EVT-040: the owner's shadow conversation renders a proposal."""
+        self._emit(
+            "thread_proposal_shown",
+            EVT_THREAD_PROPOSAL_SHOWN,
+            user_id,
+            {"status": status},
+        )
+
+    def thread_proposal_confirmed(self, *, user_id: str, status: str) -> None:
+        """EVT-041: the owner sends a thread proposal."""
+        self._emit(
+            "thread_proposal_confirmed",
+            EVT_THREAD_PROPOSAL_CONFIRMED,
+            user_id,
+            {"status": status},
+        )
+
+    def thread_proposal_cancelled(self, *, user_id: str, status: str) -> None:
+        """EVT-042: the owner cancels a thread proposal."""
+        self._emit(
+            "thread_proposal_cancelled",
+            EVT_THREAD_PROPOSAL_CANCELLED,
+            user_id,
+            {"status": status},
+        )
+
+    def thread_spawned(self, *, user_id: str, kind: str) -> None:
+        """EVT-043: a confirmed proposal opens a shadow thread."""
+        self._emit("thread_spawned", EVT_THREAD_SPAWNED, user_id, {"kind": kind})

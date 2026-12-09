@@ -39,6 +39,7 @@ from app.persistence.models.enums import (
     ShadowTone,
     TargetService,
     ThreadKind,
+    ThreadProposalStatus,
     ThreadStatus,
 )
 
@@ -252,6 +253,49 @@ class ThreadPage(BaseModel):
     nextCursor: str | None
 
 
+class ThreadProposalModel(_ResponseModel):
+    """One thread the owner's shadow proposes to open with a friend (FEAT-004).
+
+    ``threadId`` and ``decidedAt`` stay null while the proposal waits, so the
+    response omits them until the owner sends or cancels it (C-001 revision 21).
+    """
+
+    id: str
+    ownerUserId: str
+    friendshipId: str
+    recipientUserId: str
+    draftBody: str = Field(max_length=_MESSAGE_MAX_LENGTH)
+    status: ThreadProposalStatus
+    threadId: str | None = None
+    createdAt: datetime
+    decidedAt: datetime | None = None
+
+
+class ThreadProposalCard(_ResponseModel):
+    """A proposal with the friend and consent state the card shows.
+
+    Transport-only: the recipient summary, live consent, policy decision, and
+    the spawned thread are read beside the ThreadProposal so Screen 8 renders
+    Send, Edit, Cancel, or the policy-blocked state without a second request
+    (FEAT-004, Screen 8, C-001 revision 21).
+    """
+
+    proposal: ThreadProposalModel
+    recipient: UserSummary
+    shadowConsent: ShadowConsent
+    policyBlocked: bool
+    policyReason: str | None = None
+    thread: ThreadModel | None = None
+
+
+class ThreadProposalSendResult(_ResponseModel):
+    """The confirmed proposal, the thread it opened, and its first message."""
+
+    proposal: ThreadProposalModel
+    thread: ThreadModel
+    message: MessageModel
+
+
 class ThreadDetail(_ResponseModel):
     """The thread, its participant rows, and the projections the header needs."""
 
@@ -259,6 +303,9 @@ class ThreadDetail(_ResponseModel):
     participants: list[ThreadParticipantModel]
     users: list[UserSummary]
     shadows: list[ShadowModel]
+    # The owner's proposals, newest first; present only on the owner's shadow
+    # conversation and absent on a friend thread (C-001 revision 21, Screen 8).
+    proposals: list[ThreadProposalCard] | None = None
 
 
 class MessagePage(BaseModel):
@@ -308,6 +355,19 @@ class CreateMessageRequest(_RequestModel):
     def _reject_blank(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("body must not be blank")
+        return value
+
+
+class UpdateThreadProposalRequest(_RequestModel):
+    """Edit the draft a proposal would send; only while it is proposed."""
+
+    draftBody: str = Field(min_length=1, max_length=_MESSAGE_MAX_LENGTH)
+
+    @field_validator("draftBody")
+    @classmethod
+    def _reject_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("draftBody must not be blank")
         return value
 
 
@@ -379,6 +439,21 @@ class TurnActionProposal(BaseModel):
     approvalRequired: bool
 
 
+class TurnThreadProposal(BaseModel):
+    """The friend thread a conversation turn asks the owner to approve.
+
+    The result only proposes; the Conversation Service persists it and sends
+    nothing until the owner confirms it (C-003 revision 8, FEAT-004).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    friendshipId: str = Field(min_length=1)
+    recipientUserId: str = Field(min_length=1)
+    draftBody: str = Field(min_length=1, max_length=_MESSAGE_MAX_LENGTH)
+    shadowConsent: ShadowConsent
+
+
 class TurnVersionStamps(BaseModel):
     """Reproduction stamps carried on every completed turn."""
 
@@ -399,10 +474,17 @@ class TurnResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     turnId: str = Field(min_length=1)
-    resultType: Literal["reply", "memory_candidates", "action_proposal", "handoff"]
+    resultType: Literal[
+        "reply",
+        "memory_candidates",
+        "action_proposal",
+        "thread_proposal",
+        "handoff",
+    ]
     reply: TurnReply | None = None
     memoryCandidates: list[dict[str, object]] | None = Field(default=None, max_length=20)
     actionProposal: TurnActionProposal | None = None
+    threadProposal: TurnThreadProposal | None = None
     handoff: TurnHandoff | None = None
     confidence: float = Field(ge=0, le=1)
     versionStamps: TurnVersionStamps
@@ -499,6 +581,9 @@ __all__ = [
     "ThreadModel",
     "ThreadPage",
     "ThreadParticipantModel",
+    "ThreadProposalCard",
+    "ThreadProposalModel",
+    "ThreadProposalSendResult",
     "TurnActionProposal",
     "TurnContext",
     "TurnHandoff",
@@ -506,7 +591,9 @@ __all__ = [
     "TurnReply",
     "TurnRequest",
     "TurnResult",
+    "TurnThreadProposal",
     "TurnVersionStamps",
+    "UpdateThreadProposalRequest",
     "UpdateThreadRequest",
     "UserSummary",
 ]

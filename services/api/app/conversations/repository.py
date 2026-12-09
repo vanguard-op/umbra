@@ -15,7 +15,13 @@ from datetime import UTC, datetime
 from sqlalchemy import and_, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.conversations.models import Message, MessageHold, Thread, ThreadParticipant
+from app.conversations.models import (
+    Message,
+    MessageHold,
+    Thread,
+    ThreadParticipant,
+    ThreadProposal,
+)
 from app.conversations.pagination import decode_cursor
 from app.persistence.models.enums import (
     DisclosureState,
@@ -23,6 +29,7 @@ from app.persistence.models.enums import (
     ParticipantRole,
     SenderType,
     ThreadKind,
+    ThreadProposalStatus,
     ThreadStatus,
 )
 
@@ -508,6 +515,81 @@ async def has_takeover(session: AsyncSession, thread_id: str) -> bool:
         .limit(1)
     )
     return await session.scalar(statement) is not None
+
+
+async def add_thread_proposal(
+    session: AsyncSession,
+    *,
+    owner_user_id: str,
+    friendship_id: str,
+    recipient_user_id: str,
+    draft_body: str,
+    status: ThreadProposalStatus,
+    created_at: datetime,
+) -> ThreadProposal:
+    proposal = ThreadProposal(
+        owner_user_id=owner_user_id,
+        friendship_id=friendship_id,
+        recipient_user_id=recipient_user_id,
+        draft_body=draft_body,
+        status=status,
+        created_at=created_at,
+    )
+    session.add(proposal)
+    await session.flush()
+    return proposal
+
+
+async def get_thread_proposal_for_update(
+    session: AsyncSession, *, proposal_id: str, owner_user_id: str
+) -> ThreadProposal | None:
+    """Lock one owner-scoped proposal; another owner's row is never returned."""
+    return await session.scalar(
+        select(ThreadProposal)
+        .where(
+            ThreadProposal.id == proposal_id,
+            ThreadProposal.owner_user_id == owner_user_id,
+        )
+        .with_for_update()
+    )
+
+
+async def list_thread_proposals_for_owner(
+    session: AsyncSession, *, owner_user_id: str
+) -> list[ThreadProposal]:
+    statement = (
+        select(ThreadProposal)
+        .where(ThreadProposal.owner_user_id == owner_user_id)
+        .order_by(ThreadProposal.created_at.desc(), ThreadProposal.id.desc())
+    )
+    return list((await session.scalars(statement)).all())
+
+
+async def list_open_proposals_for_friendship(
+    session: AsyncSession,
+    *,
+    owner_user_id: str,
+    friendship_id: str,
+    exclude_id: str | None = None,
+) -> list[ThreadProposal]:
+    """Return the owner's still-open proposals for one friendship, locked.
+
+    Sending one proposal cancels the others for the same friend, so the owner
+    never ends up with two spawned threads from the same intent (FEAT-004).
+    """
+    statement = (
+        select(ThreadProposal)
+        .where(
+            ThreadProposal.owner_user_id == owner_user_id,
+            ThreadProposal.friendship_id == friendship_id,
+            ThreadProposal.status == ThreadProposalStatus.PROPOSED,
+        )
+        .order_by(ThreadProposal.created_at.asc(), ThreadProposal.id.asc())
+        .with_for_update()
+    )
+    if exclude_id is not None:
+        statement = statement.where(ThreadProposal.id != exclude_id)
+    return list((await session.scalars(statement)).all())
 
 
 async def list_shadow_bodies(
