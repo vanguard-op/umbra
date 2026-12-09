@@ -67,7 +67,11 @@ export const friendsCopy = {
   groups: {
     heading: "Groups",
     hint: "One policy for several friends at a time.",
-    empty: "No groups yet. You can group friends when you set a policy.",
+    empty: "No groups yet. A group lets one policy rule cover several friends.",
+    create: "Create group",
+    manage: "Manage groups",
+    count: (count: number) => (count === 0 ? "No members" : count === 1 ? "1 member" : `${count} members`),
+    open: (name: string) => `Open ${name}`,
   },
   consent: {
     none: "No shadow contact",
@@ -280,5 +284,126 @@ export const inviteCopy = {
     invalid: "The invite details were not valid.",
     unavailable: "The service is busy. Try again in a moment.",
     error: "The invitation could not be created. Try again.",
+  },
+} as const;
+
+
+export const groupsCopy = {
+  title: "Groups",
+  back: "Back to friends",
+  intro: "Groups let one policy rule cover several friends at once.",
+  create: "Create group",
+  manage: "Manage groups",
+  listHeading: "Your groups",
+  open: (name: string) => `Open ${name}`,
+  count: (count: number) => (count === 0 ? "No members" : count === 1 ? "1 member" : `${count} members`),
+  empty: {
+    title: "No groups yet.",
+    body: "A group lets one policy rule cover several friends. Create one, then add the friends it should govern.",
+    action: "Create group",
+  },
+  errors: {
+    title: "Your groups could not load.",
+    body: "Check your connection and try again.",
+    retry: "Try again",
+  },
+  loading: "Loading your groups",
+  offline: {
+    title: "You're offline",
+    body: "Showing the groups from your last visit. Creating a group waits until you reconnect.",
+  },
+  nameSheet: {
+    title: "Name the group",
+    intro: "You can rename it later and add friends from the group's editor.",
+    field: "Group name",
+    hint: "Up to 60 characters, different from your other groups.",
+    count: (length: number) => `${length} of 60 characters`,
+    empty: "Enter a name for the group.",
+    tooLong: "Use 60 characters or fewer.",
+    duplicate: (name: string) => `You already have a group named ${name}.`,
+    save: "Save group",
+    saving: "Saving group",
+    cancel: "Cancel",
+    error: "The group could not be created. Your name is still here.",
+    offline: "You're offline. Reconnect to create the group.",
+    retry: "Try again",
+  },
+} as const;
+
+export const groupEditorCopy = {
+  titleFallback: "Group",
+  back: "Back to groups",
+  intro: "Name the group, choose its members, and decide whether to keep it.",
+  name: {
+    label: "Group name",
+    hint: "Up to 60 characters, different from your other groups.",
+    save: "Save name",
+    saving: "Saving name",
+    saved: "Group name saved.",
+    empty: "Enter a name for the group.",
+    tooLong: "Use 60 characters or fewer.",
+    duplicate: (name: string) => `You already have a group named ${name}.`,
+    error: "The name could not be saved. Your change is still here.",
+  },
+  members: {
+    heading: "Members",
+    count: (count: number) => (count === 0 ? "No members" : count === 1 ? "1 member" : `${count} members`),
+    connected: "Accepted friend",
+    notConnected: "Not connected",
+    notConnectedNote: "Their rules wait for a new friendship.",
+    unknownName: "Former friend",
+    removeAction: "Remove",
+    remove: (name: string) => `Remove ${name}`,
+    removed: (name: string) => `${name} was removed from the group.`,
+    removeError: "The member could not be removed. Nothing changed.",
+    empty: {
+      title: "No one in this group yet.",
+      body: "Its rules govern no one until you add an accepted friend.",
+      action: "Add member",
+    },
+  },
+  addSheet: {
+    title: "Add a member",
+    intro: "Choose an accepted friend who is not already in this group.",
+    add: (name: string) => `Add ${name}`,
+    adding: "Adding",
+    added: (name: string) => `${name} was added to the group.`,
+    empty: {
+      title: "Everyone you know is already here.",
+      body: "Every accepted friend is already in this group.",
+    },
+    dismiss: "Close",
+    error: "The friend could not be added. The sheet stayed open.",
+  },
+  delete: {
+    action: "Delete group",
+    dialogTitle: (name: string) => `Delete ${name}?`,
+    body: (name: string, members: number, rules: number) => {
+      const membership =
+        members === 1 ? "1 membership" : `${members} memberships`;
+      const ruleSentence =
+        rules === 0
+          ? "No policy rule uses this group yet."
+          : rules === 1
+            ? "1 group-scoped rule is removed with it."
+            : `${rules} group-scoped rules are removed with it.`;
+      return `Deleting ${name} removes ${membership} and the group itself. ${ruleSentence} Those rules stop applying to the people in the group.`;
+    },
+    confirm: "Delete group",
+    cancel: "Keep group",
+    deleting: "Deleting group",
+    error: "The group could not be deleted. Nothing changed.",
+  },
+  errors: {
+    loadTitle: "This group could not load.",
+    loadBody: "Check your connection and try again.",
+    retry: "Try again",
+    missingTitle: "This group no longer exists.",
+    missingBody: "It may have been deleted from another tab.",
+  },
+  loading: "Loading the group",
+  offline: {
+    title: "You're offline",
+    body: "Showing the group from your last visit. Changes save when you reconnect.",
   },
 } as const;

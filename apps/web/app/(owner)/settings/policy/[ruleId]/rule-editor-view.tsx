@@ -12,8 +12,12 @@ import { Input } from "@/components/primitives/input";
 import { Select } from "@/components/primitives/select";
 import { cx } from "@/lib/cn";
 
+import { GroupNameDialog } from "../../../friends/group-name-dialog";
+import type { CreateGroupResult } from "../../../friends/action-types";
+
 import { ScreenHeader } from "../../screen-header";
 import { ruleEditorCopy } from "../../copy";
+import { groupScopeCopy } from "../group-scope-copy";
 import {
   POLICY_CATEGORIES,
   categoryLabel,
@@ -38,6 +42,8 @@ export interface RuleEditorViewProps {
   readonly rule: PolicyRule | null;
   readonly rules: readonly PolicyRule[];
   readonly scopes: ScopeNames;
+  /** Member count per group id; a zero count lets the summary say the rule governs no one. */
+  readonly groupMemberCounts: Readonly<Record<string, number>>;
   readonly timeZone: string;
   readonly locale: string;
   readonly missing: boolean;
@@ -45,6 +51,7 @@ export interface RuleEditorViewProps {
   readonly retryHref: string;
   readonly onSave: (input: RuleInput) => Promise<ActionResult>;
   readonly onDelete: (ruleId: string) => Promise<ActionResult>;
+  readonly onCreateGroup: (input: { name: string }) => Promise<CreateGroupResult>;
 }
 
 const DECISIONS: readonly PolicyDecision[] = ["allow", "ask", "block"];
@@ -116,7 +123,8 @@ function parseScope(value: string): { scopeType: PolicyScopeType; scopeId: strin
 export function RuleEditorView({
   rule,
   rules,
-  scopes,
+  scopes: baseScopes,
+  groupMemberCounts,
   timeZone,
   locale,
   missing,
@@ -124,6 +132,7 @@ export function RuleEditorView({
   retryHref,
   onSave,
   onDelete,
+  onCreateGroup,
 }: RuleEditorViewProps) {
   const router = useRouter();
   const online = useOnline();
@@ -157,6 +166,20 @@ export function RuleEditorView({
   const [saveConflict, setSaveConflict] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [createdGroups, setCreatedGroups] = useState<
+    readonly { id: string; name: string }[]
+  >([]);
+  const [groupSheetOpen, setGroupSheetOpen] = useState(false);
+
+  // A group created from this screen joins the options immediately, so the scope can be saved
+  // without leaving the rule editor (Screen 13 → Group name sheet).
+  const scopes: ScopeNames = {
+    friendships: baseScopes.friendships,
+    groups: {
+      ...baseScopes.groups,
+      ...Object.fromEntries(createdGroups.map((group) => [group.id, group.name])),
+    },
+  };
 
   const quiet = quietWindow(quietStart, quietEnd);
   const hasWindow = quiet.state === "overnight" || quiet.state === "daytime";
@@ -343,6 +366,13 @@ export function RuleEditorView({
                 : ruleEditorCopy.summary.decision(decisionLabel(decision), categoryLabelValue)}
             </p>
             <p className="text-body">{scopeSummary}</p>
+            {scopeType === "group" &&
+            (groupMemberCounts[scopeRef] ??
+              (createdGroups.some((group) => group.id === scopeRef) ? 0 : -1)) === 0 ? (
+              <p className="text-caption text-dusk-700">
+                {groupScopeCopy.scopeGroupEmpty}
+              </p>
+            ) : null}
             <ul className="flex flex-wrap gap-x-3 text-caption">
               {spend !== "" && spendValid ? (
                 <li>{ruleEditorCopy.summary.spend(formatSpend(Number.parseInt(spend, 10), locale))}</li>
@@ -461,6 +491,22 @@ export function RuleEditorView({
                 </p>
               ) : null}
             </fieldset>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={pending || deleting}
+              onClick={() => setGroupSheetOpen(true)}
+            >
+              {groupScopeCopy.newGroup}
+            </Button>
+            {Object.keys(scopes.groups).length === 0 ? (
+              <p className="text-caption text-text-secondary">
+                {groupScopeCopy.noGroups}
+              </p>
+            ) : null}
           </div>
 
           <Field
@@ -608,6 +654,21 @@ export function RuleEditorView({
           </div>
         </form>
       </div>
+
+      <GroupNameDialog
+        open={groupSheetOpen}
+        onClose={() => setGroupSheetOpen(false)}
+        existing={Object.entries(scopes.groups).map(([id, name]) => ({ id, name }))}
+        onCreate={onCreateGroup}
+        online={online}
+        onCreated={(group) => {
+          setCreatedGroups((current) => [...current, { id: group.id, name: group.name }]);
+          setScopeType("group");
+          setScopeRef(group.id);
+          setGroupSheetOpen(false);
+          markDirty();
+        }}
+      />
 
       <Dialog
         open={deleteOpen}

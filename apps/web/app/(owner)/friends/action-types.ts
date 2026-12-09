@@ -35,3 +35,21 @@ export type UpdateConsentResult =
   | { ok: false; code: ActionFailureCode };
 
 export type RemoveFriendResult = { ok: true } | { ok: false; code: ActionFailureCode };
+
+/**
+ * Group codes add the two states the name sheet and editor declare beyond the shared failures:
+ * a duplicate name (FEAT-005) and a group that no longer exists (Screen 26 → Error).
+ */
+export type GroupFailureCode = ActionFailureCode | "duplicate" | "missing";
+
+export type CreateGroupResult =
+  | { ok: true; group: components["schemas"]["FriendGroup"] }
+  | { ok: false; code: GroupFailureCode; duplicateName?: string };
+
+export type RenameGroupResult =
+  | { ok: true; group: components["schemas"]["FriendGroup"] }
+  | { ok: false; code: GroupFailureCode; duplicateName?: string };
+
+export type GroupMemberResult = { ok: true } | { ok: false; code: GroupFailureCode };
+
+export type DeleteGroupResult = { ok: true } | { ok: false; code: GroupFailureCode };

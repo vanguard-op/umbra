@@ -42,6 +42,22 @@ export default function FriendsLoading() {
           ))}
         </ul>
       </div>
+
+      {/* The Group section's own loading shape (Screen 9 → Group section: Loading). */}
+      <div className="flex flex-col gap-2" aria-hidden="true">
+        <Skeleton shape="text" className="w-28" />
+        <ul className="flex flex-col border-t border-border">
+          {[0, 1].map((row) => (
+            <li
+              key={row}
+              className="flex items-center justify-between gap-4 border-b border-border py-4"
+            >
+              <Skeleton shape="text" className="w-40" />
+              <Skeleton shape="text" className="w-24" />
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

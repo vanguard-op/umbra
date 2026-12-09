@@ -82,10 +82,11 @@ function renderFriends(
   return render(
     <FriendsView
       friends={friends}
-      groups={["Close friends"]}
+      groups={[{ id: "group-1", name: "Close friends", memberCount: 2 }]}
       pendingCount={2}
       friendsError={false}
       groupsError={false}
+      onCreateGroup={vi.fn()}
     />,
   );
 }
@@ -119,10 +120,11 @@ describe("FriendsView (Screen 9)", () => {
             canChangeConsent: false,
           }),
         ]}
-        groups={["Close friends"]}
+        groups={[{ id: "group-1", name: "Close friends", memberCount: 2 }]}
         pendingCount={2}
         friendsError={false}
         groupsError={false}
+        onCreateGroup={vi.fn()}
       />,
     );
 
@@ -144,6 +146,7 @@ describe("FriendsView (Screen 9)", () => {
         pendingCount={0}
         friendsError={false}
         groupsError={false}
+        onCreateGroup={vi.fn()}
       />,
     );
 

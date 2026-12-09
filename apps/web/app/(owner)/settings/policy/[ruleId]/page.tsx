@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { getSessionApi } from "@/lib/api/server";
 import { getMessages } from "@/lib/messages";
 
+import { createGroupAction } from "../../../friends/group-actions";
+
 import { ruleEditorCopy } from "../../copy";
 import type { ScopeNames } from "../../format";
 import { deleteRuleAction, saveRuleAction } from "../rule-actions";
@@ -67,6 +69,22 @@ export default async function PolicyRulePage({
       : {},
   };
 
+  const groupMemberCounts: Record<string, number> = {};
+  if (groupsResult.ok) {
+    const memberPages = await Promise.all(
+      groupsResult.data.items.map((group) =>
+        session.client.call("listFriendGroupMembers", {
+          path: { groupId: group.id },
+          query: { limit: 100 },
+        }),
+      ),
+    );
+    groupsResult.data.items.forEach((group, index) => {
+      const page = memberPages[index];
+      if (page !== undefined && page.ok) groupMemberCounts[group.id] = page.data.items.length;
+    });
+  }
+
   const missing =
     ruleResult !== null &&
     !ruleResult.ok &&
@@ -79,6 +97,7 @@ export default async function PolicyRulePage({
       rule={ruleResult !== null && ruleResult.ok ? ruleResult.data : null}
       rules={rulesResult.ok ? rulesResult.data.items : []}
       scopes={scopes}
+      groupMemberCounts={groupMemberCounts}
       timeZone={userResult.ok ? userResult.data.timeZone : "Etc/UTC"}
       locale={userResult.ok ? userResult.data.locale : "en-US"}
       missing={missing}
@@ -86,6 +105,7 @@ export default async function PolicyRulePage({
       retryHref={`/settings/policy/${encodeURIComponent(ruleId)}`}
       onSave={saveRuleAction}
       onDelete={deleteRuleAction}
+      onCreateGroup={createGroupAction}
     />
   );
 }

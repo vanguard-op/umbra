@@ -8,6 +8,7 @@
  * blocked badge and offers Unblock; a friend who blocked the viewer shows the consent-none badge and
  * a contact-unavailable note with no block label (Screen 9 → Friend row states).
  */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -21,6 +22,7 @@ import {
   IconButton,
   type BadgeTone,
 } from "../../../components/primitives";
+import { focusRing } from "../../../components/primitives/focus";
 import { cx } from "../../../lib/cn";
 import { useTelemetry } from "../../../lib/telemetry";
 
@@ -29,9 +31,10 @@ import {
   revokeFriendshipAction,
   unblockFriendAction,
 } from "./actions";
-import type { ActionFailureCode } from "./action-types";
+import type { ActionFailureCode, CreateGroupResult } from "./action-types";
 import { ChangeConsentSheet } from "./change-consent-sheet";
 import { friendsCopy, requestsCopy, type ConsentChoice } from "./copy";
+import { GroupNameDialog } from "./group-name-dialog";
 import { OfflineNotice, RetryButton } from "../home/notices";
 import { useOnline } from "./use-online";
 
@@ -55,12 +58,19 @@ export interface FriendRowView {
   readonly unavailable?: boolean;
 }
 
+export interface GroupSummaryView {
+  readonly id: string;
+  readonly name: string;
+  readonly memberCount: number;
+}
+
 export interface FriendsViewProps {
   readonly friends: readonly FriendRowView[];
-  readonly groups: readonly string[];
+  readonly groups: readonly GroupSummaryView[];
   readonly pendingCount: number;
   readonly friendsError: boolean;
   readonly groupsError: boolean;
+  readonly onCreateGroup: (input: { name: string }) => Promise<CreateGroupResult>;
 }
 
 const CONSENT_TONE: Readonly<Record<FriendRowView["consent"], BadgeTone>> = {
@@ -82,6 +92,7 @@ export function FriendsView({
   pendingCount,
   friendsError,
   groupsError,
+  onCreateGroup,
 }: FriendsViewProps) {
   const router = useRouter();
   const online = useOnline();
@@ -96,6 +107,7 @@ export function FriendsView({
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [groupSheetOpen, setGroupSheetOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -387,36 +399,85 @@ export function FriendsView({
         </section>
       )}
 
-      {friends.length === 0 ? null : (
-        <section aria-labelledby="friends-groups-heading" className="flex flex-col gap-3">
+      <section aria-labelledby="friends-groups-heading" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="friends-groups-heading" className="text-heading-2 text-text-primary">
               {friendsCopy.groups.heading}
             </h2>
             <p className="text-body text-text-secondary">{friendsCopy.groups.hint}</p>
           </div>
-
-          {groupsError ? (
-            <Alert
-              tone="error"
-              title={friendsCopy.errors.groupsTitle}
-              action={<RetryButton label={friendsCopy.errors.retry} />}
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/friends/groups" variant="ghost">
+              {friendsCopy.groups.manage}
+            </ButtonLink>
+            <Button
+              variant="secondary"
+              disabled={!online}
+              onClick={() => setGroupSheetOpen(true)}
             >
-              {friendsCopy.errors.body}
-            </Alert>
-          ) : groups.length === 0 ? (
+              {friendsCopy.groups.create}
+            </Button>
+          </div>
+        </div>
+
+        {groupsError ? (
+          <Alert
+            tone="error"
+            title={friendsCopy.errors.groupsTitle}
+            action={<RetryButton label={friendsCopy.errors.retry} />}
+          >
+            {friendsCopy.errors.body}
+          </Alert>
+        ) : groups.length === 0 ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-secondary p-5">
             <p className="text-body text-text-secondary">{friendsCopy.groups.empty}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {groups.map((group) => (
-                <li key={group}>
-                  <Badge tone="neutral">{group}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                disabled={!online}
+                onClick={() => setGroupSheetOpen(true)}
+              >
+                {friendsCopy.groups.create}
+              </Button>
+              <ButtonLink href="/friends/groups" variant="ghost">
+                {friendsCopy.groups.manage}
+              </ButtonLink>
+            </div>
+          </div>
+        ) : (
+          <ul className="flex flex-col border-t border-border">
+            {groups.map((group) => (
+              <li key={group.id}>
+                <Link
+                  href={`/friends/groups/${group.id}`}
+                  className={`flex min-h-button-height items-center justify-between gap-4 border-b border-border py-4 transition-colors duration-150 motion-reduce:transition-none hover:bg-surface-secondary ${focusRing}`}
+                  aria-label={`${friendsCopy.groups.open(group.name)} · ${friendsCopy.groups.count(group.memberCount)}`}
+                >
+                  <span className="min-w-0 truncate text-label text-text-primary">
+                    {group.name}
+                  </span>
+                  <Badge tone={group.memberCount === 0 ? "neutral" : "accent"}>
+                    {friendsCopy.groups.count(group.memberCount)}
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <GroupNameDialog
+        open={groupSheetOpen}
+        onClose={() => setGroupSheetOpen(false)}
+        existing={groups}
+        onCreate={onCreateGroup}
+        online={online}
+        onCreated={(group) => {
+          setGroupSheetOpen(false);
+          router.push(`/friends/groups/${group.id}`);
+        }}
+      />
 
       <Dialog
         open={blockFor !== null}

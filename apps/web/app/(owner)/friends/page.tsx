@@ -5,7 +5,8 @@ import { getSessionApi } from "../../../lib/api/server";
 
 import { friendsCopy } from "./copy";
 import { formatDate, initials } from "./format";
-import { FriendsView, type FriendRowView } from "./friends-view";
+import { createGroupAction } from "./group-actions";
+import { FriendsView, type FriendRowView, type GroupSummaryView } from "./friends-view";
 
 export const metadata: Metadata = {
   title: friendsCopy.title,
@@ -86,13 +87,38 @@ export default async function FriendsPage() {
       ).length
     : 0;
 
+  // The group section owns the member count beside each group, so each row needs its membership
+  // page. A failed count is part of the section's declared error state rather than a silent zero.
+  let groupRows: GroupSummaryView[] = [];
+  let groupCountsFailed = false;
+  if (groups.ok) {
+    const memberPages = await Promise.all(
+      groups.data.items.map((group) =>
+        api.client.call("listFriendGroupMembers", {
+          path: { groupId: group.id },
+          query: { limit: 100 },
+        }),
+      ),
+    );
+    groupCountsFailed = memberPages.some((page) => !page.ok);
+    groupRows = groups.data.items.map((group, index) => {
+      const page = memberPages[index];
+      return {
+        id: group.id,
+        name: group.name,
+        memberCount: page !== undefined && page.ok ? page.data.items.length : 0,
+      };
+    });
+  }
+
   return (
     <FriendsView
       friends={rows}
-      groups={groups.ok ? groups.data.items.map((group) => group.name) : []}
+      groups={groupRows}
       pendingCount={pendingCount}
       friendsError={!accepted.ok}
-      groupsError={!groups.ok}
+      groupsError={!groups.ok || groupCountsFailed}
+      onCreateGroup={createGroupAction}
     />
   );
 }
