@@ -319,6 +319,7 @@ async def add_message(
     created_at: datetime,
     sender_user_id: str | None = None,
     sender_shadow_id: str | None = None,
+    memory_outcome: str | None = None,
 ) -> Message:
     message = Message(
         thread_id=thread_id,
@@ -328,6 +329,7 @@ async def add_message(
         body=body,
         disclosure_label=disclosure_label,
         status=status,
+        memory_outcome=memory_outcome,
         created_at=created_at,
     )
     session.add(message)

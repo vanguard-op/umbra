@@ -62,11 +62,19 @@ def reply_result(
     intent: str = "question",
     confidence: float = 0.9,
     label: str = "Dana's shadow, an AI agent",
+    memory_outcome: str | None = None,
+    memory_candidates: list[dict[str, object]] | None = None,
 ) -> TurnResult:
     return TurnResult(
         turnId=str(uuid4()),
         resultType="reply",
-        reply=TurnReply(body=body, intent=intent, disclosureLabel=label),
+        reply=TurnReply(
+            body=body,
+            intent=intent,
+            disclosureLabel=label,
+            memoryOutcome=memory_outcome,
+        ),
+        memoryCandidates=memory_candidates,
         confidence=confidence,
         versionStamps=STAMPS,
     )

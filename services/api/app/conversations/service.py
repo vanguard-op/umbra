@@ -714,6 +714,7 @@ class ConversationService:
                 owner_shadow_id=owner_shadow_id,
                 owner_user_id=owner_user_id,
                 turn_key=request.idempotencyKey,
+                sender_type=request.senderType,
             )
         except SafetyJobsUnavailable:
             # The reply transaction rolled back; nothing unchecked is stored.
@@ -727,6 +728,7 @@ class ConversationService:
         owner_shadow_id: str,
         owner_user_id: str,
         turn_key: str,
+        sender_type: SenderType,
     ) -> None:
         if result.resultType == "reply":
             reply = result.reply
@@ -764,6 +766,16 @@ class ConversationService:
                             # when a turn was already in flight (C-001 guarantee).
                             thread.status = ThreadStatus.PAUSED
                             return
+                # C-003 revision 5, FEAT-002: only an owner-shadow reply to
+                # an owner statement reports an outcome. A shadow-to-shadow
+                # reply and a turn with no owner statement keep null even if a
+                # runtime sent a value.
+                memory_outcome = (
+                    reply.memoryOutcome
+                    if thread.kind is ThreadKind.OWNER_SHADOW
+                    and sender_type is SenderType.HUMAN
+                    else None
+                )
                 repeat = False
                 if reply.intent == "question":
                     prior = await repository.list_shadow_bodies(uow.session, thread_id)
@@ -782,6 +794,7 @@ class ConversationService:
                     status=MessageStatus.SENT,
                     created_at=now,
                     sender_shadow_id=owner_shadow_id,
+                    memory_outcome=memory_outcome,
                 )
                 # A queue failure aborts this transaction, so no unchecked
                 # shadow message is stored and the caller pauses the thread.
