@@ -19,6 +19,7 @@ import 'widgets/hour_picker.dart';
 import 'widgets/locale_picker.dart';
 import 'widgets/notification_section.dart';
 import 'widgets/reports_section.dart';
+import 'widgets/shadow_voice_section.dart';
 import 'widgets/settings_value_field.dart';
 import 'widgets/time_zone_picker.dart';
 
@@ -361,6 +362,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ref.read(settingsControllerProvider.notifier).retryNotification(),
     );
 
+    final voice = ShadowVoiceSection(
+      voice: data.voice,
+      loading: data.voiceLoading,
+      failed: data.voiceFailed,
+      offline: data.offline,
+    );
+
     final devices = DeviceSection(
       passkeys: data.passkeys,
       loading: data.passkeysLoading,
@@ -422,6 +430,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
                 SizedBox(height: spacing.space6),
+                voice,
+                SizedBox(height: spacing.space6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -440,6 +450,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 profile,
                 SizedBox(height: spacing.space4),
                 notification,
+                SizedBox(height: spacing.space6),
+                voice,
                 SizedBox(height: spacing.space6),
                 devices,
                 SizedBox(height: spacing.space6),

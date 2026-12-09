@@ -6,9 +6,11 @@ import '../../../core/api/api_failure.dart';
 import '../../../core/api/api_models.dart';
 import '../../../core/connectivity/connectivity_monitor.dart';
 import '../../../core/session/session_providers.dart';
+import '../../../core/telemetry/telemetry_event.dart';
 import '../../../core/telemetry/telemetry_providers.dart';
 import '../data/settings_models.dart';
 import '../data/settings_providers.dart';
+import '../data/voice_models.dart';
 
 /// The composed Settings read (Screen 18).
 ///
@@ -24,6 +26,9 @@ class SettingsData {
     this.notificationMissing = false,
     this.notificationFailed = false,
     this.notificationLoading = false,
+    this.voice,
+    this.voiceFailed = false,
+    this.voiceLoading = false,
     this.passkeys,
     this.passkeysFailed = false,
     this.passkeysLoading = false,
@@ -48,6 +53,13 @@ class SettingsData {
 
   final bool notificationFailed;
   final bool notificationLoading;
+
+  /// The owner's shadow voice, or the last known one while offline. Null only
+  /// before the first read resolves (FEAT-013, Screen 18 Shadow voice).
+  final VoiceSettings? voice;
+
+  final bool voiceFailed;
+  final bool voiceLoading;
 
   /// Registered passkeys. Null means the list has not resolved yet; an empty
   /// list is the declared Empty state.
@@ -75,6 +87,9 @@ class SettingsData {
     bool? notificationMissing,
     bool? notificationFailed,
     bool? notificationLoading,
+    VoiceSettings? voice,
+    bool? voiceFailed,
+    bool? voiceLoading,
     List<PasskeyCredentialView>? passkeys,
     bool? passkeysFailed,
     bool? passkeysLoading,
@@ -93,6 +108,9 @@ class SettingsData {
       notificationMissing: notificationMissing ?? this.notificationMissing,
       notificationFailed: notificationFailed ?? this.notificationFailed,
       notificationLoading: notificationLoading ?? this.notificationLoading,
+      voice: voice ?? this.voice,
+      voiceFailed: voiceFailed ?? this.voiceFailed,
+      voiceLoading: voiceLoading ?? this.voiceLoading,
       passkeys: passkeys ?? this.passkeys,
       passkeysFailed: passkeysFailed ?? this.passkeysFailed,
       passkeysLoading: passkeysLoading ?? this.passkeysLoading,
@@ -137,6 +155,7 @@ class SettingsController extends AsyncNotifier<SettingsData> {
     ref.read(telemetryClientProvider).setConsent(consent);
     final cachedProfile = await cache.readProfile();
     final cachedNotification = await cache.readNotificationPreference();
+    final cachedVoice = await cache.readVoice();
     final cachedPasskeys = await cache.readPasskeys();
     final cachedReports = await cache.readReports();
     final cachedThreadNames = await cache.readThreadNames();
@@ -148,6 +167,7 @@ class SettingsController extends AsyncNotifier<SettingsData> {
         offline: true,
         analyticsConsent: consent,
         notification: cachedNotification ?? NotificationPreference.defaults(),
+        voice: cachedVoice,
         passkeys: cachedPasskeys,
         reports: cachedReports,
         threadNames: {
@@ -173,6 +193,8 @@ class SettingsController extends AsyncNotifier<SettingsData> {
       analyticsConsent: consent,
       notification: cachedNotification,
       notificationLoading: true,
+      voice: cachedVoice,
+      voiceLoading: true,
       passkeys: cachedPasskeys,
       passkeysLoading: true,
       reports: cachedReports,
@@ -194,7 +216,12 @@ class SettingsController extends AsyncNotifier<SettingsData> {
     if (!ref.mounted) {
       return;
     }
-    await Future.wait([_loadNotification(), _loadPasskeys(), _loadReports()]);
+    await Future.wait([
+      _loadNotification(),
+      _loadVoice(),
+      _loadPasskeys(),
+      _loadReports(),
+    ]);
   }
 
   void _update(SettingsData Function(SettingsData data) transform) {
@@ -240,6 +267,24 @@ class SettingsController extends AsyncNotifier<SettingsData> {
         (data) =>
             data.copyWith(notificationFailed: true, notificationLoading: false),
       );
+    }
+  }
+
+  Future<void> _loadVoice() async {
+    final api = ref.read(settingsApiProvider);
+    final cache = ref.read(settingsCacheProvider);
+    try {
+      final voice = await api.getShadowVoice();
+      await cache.writeVoice(voice);
+      _update(
+        (data) => data.copyWith(
+          voice: voice,
+          voiceFailed: false,
+          voiceLoading: false,
+        ),
+      );
+    } on ApiException {
+      _update((data) => data.copyWith(voiceFailed: true, voiceLoading: false));
     }
   }
 
@@ -322,6 +367,13 @@ class SettingsController extends AsyncNotifier<SettingsData> {
     await _loadNotification();
   }
 
+  /// Retries only the shadow voice read, leaving the rest of the screen intact
+  /// (Screen 18 Shadow voice section Error).
+  Future<void> retryVoice() async {
+    _update((data) => data.copyWith(voiceLoading: true, voiceFailed: false));
+    await _loadVoice();
+  }
+
   /// Retries only the passkey read, leaving the rest of the screen intact.
   Future<void> retryPasskeys() async {
     _update(
@@ -377,6 +429,49 @@ class SettingsController extends AsyncNotifier<SettingsData> {
       return SettingsWriteResult.success();
     } on ApiException catch (error) {
       return SettingsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Saves all four voice fields together (Screen 18 Save voice, FEAT-013).
+  ///
+  /// The saved values replace the section's choices so a later read and a
+  /// later reply agree; a failed save leaves the owner's unsaved selection on
+  /// screen. EVT-038 records the scope and the resulting preset, never the
+  /// other three values.
+  Future<SettingsWriteResult> saveVoice(VoiceSettings voice) async {
+    try {
+      final saved = await ref
+          .read(settingsApiProvider)
+          .updateShadowVoice(voice);
+      await ref.read(settingsCacheProvider).writeVoice(saved);
+      _update(
+        (data) => data.copyWith(
+          voice: saved,
+          voiceFailed: false,
+          voiceLoading: false,
+        ),
+      );
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            TelemetryEvents.voiceUpdated,
+            properties: {'scope': 'shadow', 'tone': saved.tone},
+          );
+      return SettingsWriteResult.success();
+    } on ApiException catch (error) {
+      return SettingsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Asks for one sample reply in the selected voice (FEAT-013).
+  ///
+  /// A failed or unavailable generation returns null; the section then shows
+  /// the written example FEAT-013 declares for that state.
+  Future<VoicePreview?> previewVoice(VoiceSettings voice) async {
+    try {
+      return await ref.read(settingsApiProvider).previewVoice(voice);
+    } on ApiException {
+      return null;
     }
   }
 

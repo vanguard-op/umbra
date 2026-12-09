@@ -2,6 +2,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/api/api_models.dart';
 import 'settings_models.dart';
+import 'voice_models.dart';
 
 /// The Screen 18 slice of C-001: the owner profile, the notification
 /// preference, and the owner's registered passkeys (FEAT-001, FEAT-012).
@@ -32,6 +33,45 @@ class SettingsApi {
       },
     );
     return User.fromJson(decoded);
+  }
+
+  /// Reads the owner's shadow voice (`GET /v1/shadows/me`, Screen 18).
+  ///
+  /// The shadow read carries the four voice fields C-001 revision 16 added, so
+  /// the section seeds its choices from the owner's saved voice (FEAT-013).
+  Future<VoiceSettings> getShadowVoice() async {
+    final decoded = await _client.getJson('/v1/shadows/me');
+    return _parseVoice(decoded);
+  }
+
+  /// Saves the four voice fields together (`PATCH /v1/shadows/me`, Screen 18).
+  ///
+  /// A saved change applies to later replies; messages already sent stay
+  /// unchanged (FEAT-013).
+  Future<VoiceSettings> updateShadowVoice(VoiceSettings voice) async {
+    final decoded = await _client.patchJson(
+      '/v1/shadows/me',
+      body: voice.toJson(),
+    );
+    return _parseVoice(decoded);
+  }
+
+  /// Asks for one generated sample reply in the selected voice
+  /// (`POST /v1/shadows/me/preview`, FEAT-013).
+  ///
+  /// C-001 revision 18 carries all four choices, so a generated preview follows
+  /// the owner's unsaved selection. When nothing was generated the screen shows
+  /// its own written sample and says so.
+  Future<VoicePreview> previewVoice(VoiceSettings voice) async {
+    final decoded = await _client.postJson(
+      '/v1/shadows/me/preview',
+      body: voice.toJson(),
+    );
+    try {
+      return VoicePreview.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
   }
 
   /// Reads the owner's digest and quiet-hours preference
@@ -130,6 +170,14 @@ class SettingsApi {
     );
     try {
       return ThreadNamePage.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
+  VoiceSettings _parseVoice(Map<String, Object?> decoded) {
+    try {
+      return VoiceSettings.fromJson(decoded);
     } on FormatException catch (error) {
       throw ApiException(MalformedResponseFailure(detail: error.message));
     }

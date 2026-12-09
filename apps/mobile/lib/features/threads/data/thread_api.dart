@@ -1,4 +1,6 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_failure.dart';
+import '../../settings/data/voice_models.dart';
 import 'thread_models.dart';
 
 /// The Screen 8 slice of C-001: the thread header, its paged history, the
@@ -120,6 +122,29 @@ class ThreadApi {
       query: {'limit': '$limit', 'status': ?status},
     );
     return ThreadFriendshipPage.fromJson(decoded);
+  }
+
+  /// Reads the caller's voice override for the friendship behind this thread
+  /// (`GET /v1/friendships/{friendshipId}/voice`, Screen 8 Voice indicator).
+  ///
+  /// C-001 answers 404 when the friend follows the shadow voice, which is the
+  /// ordinary case; the screen then names the shadow voice alone.
+  Future<VoiceSettings?> getFriendshipVoice(String friendshipId) async {
+    try {
+      final decoded = await _client.getJson(
+        '/v1/friendships/${Uri.encodeComponent(friendshipId)}/voice',
+      );
+      try {
+        return VoiceSettings.fromJson(decoded);
+      } on FormatException catch (error) {
+        throw ApiException(MalformedResponseFailure(detail: error.message));
+      }
+    } on ApiException catch (error) {
+      if (error.failure is NotFoundFailure) {
+        return null;
+      }
+      rethrow;
+    }
   }
 
   /// Withdraws shadow consent for a friendship (`PATCH /v1/friendships/{id}`

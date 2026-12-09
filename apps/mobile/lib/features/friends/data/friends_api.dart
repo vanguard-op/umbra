@@ -1,4 +1,6 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_failure.dart';
+import '../../settings/data/voice_models.dart';
 import 'friends_models.dart';
 
 /// The Screen 9-11 slice of C-001: friendship rows, the consent and removal
@@ -185,6 +187,75 @@ class FriendsApi {
   Future<void> revokeFriendship(String friendshipId) =>
       _client.delete(_friendshipPath(friendshipId));
 
+  /// Reads the owner's shadow voice (`GET /v1/shadows/me`, FEAT-013).
+  ///
+  /// The Friend voice sheet's Inherit state shows these values before any
+  /// override exists, so the owner compares against the saved shadow voice.
+  Future<VoiceSettings> getShadowVoice() async {
+    final decoded = await _client.getJson('/v1/shadows/me');
+    try {
+      return VoiceSettings.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
+  /// Asks for one generated sample reply in the selected voice
+  /// (`POST /v1/shadows/me/preview`, FEAT-013).
+  ///
+  /// C-001 revision 18 carries all four choices, so the preview follows the
+  /// unsaved selection in the friend sheet.
+  Future<VoicePreview> previewVoice(VoiceSettings voice) async {
+    final decoded = await _client.postJson(
+      '/v1/shadows/me/preview',
+      body: voice.toJson(),
+    );
+    try {
+      return VoicePreview.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
+  /// Reads the caller's override for one friendship
+  /// (`GET /v1/friendships/{friendshipId}/voice`, Screen 9).
+  ///
+  /// C-001 answers 404 when the caller has no override, which is the sheet's
+  /// Inherit state; every other failure is rethrown as its typed failure.
+  Future<FriendshipVoiceEntity?> getFriendshipVoice(String friendshipId) async {
+    try {
+      final decoded = await _client.getJson(_voicePath(friendshipId));
+      return _parseVoice(decoded);
+    } on ApiException catch (error) {
+      if (error.failure is NotFoundFailure) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// Creates or replaces the caller's override
+  /// (`PUT /v1/friendships/{friendshipId}/voice`, Screen 9).
+  ///
+  /// All four fields travel together, so the override either applies every
+  /// choice or changes nothing.
+  Future<FriendshipVoiceEntity> putFriendshipVoice(
+    String friendshipId,
+    VoiceSettings voice,
+  ) async {
+    final decoded = await _client.send(
+      method: 'PUT',
+      path: _voicePath(friendshipId),
+      body: voice.toPutJson(),
+    );
+    return _parseVoice(asObjectMap(decoded));
+  }
+
+  /// Removes the caller's override so later replies use the shadow voice
+  /// (`DELETE /v1/friendships/{friendshipId}/voice`, Screen 9).
+  Future<void> deleteFriendshipVoice(String friendshipId) =>
+      _client.delete(_voicePath(friendshipId));
+
   /// Lists the owner's invitations newest first (`GET /v1/invites`, Screen 11).
   Future<InvitePage> listInvites({
     String? status,
@@ -243,6 +314,17 @@ class FriendsApi {
   /// (`DELETE /v1/blocks/{blockId}`; FEAT-010).
   Future<void> deleteBlock(String blockId) =>
       _client.delete('/v1/blocks/${Uri.encodeComponent(blockId)}');
+
+  FriendshipVoiceEntity _parseVoice(Map<String, Object?> decoded) {
+    try {
+      return FriendshipVoiceEntity.fromJson(decoded);
+    } on FormatException catch (error) {
+      throw ApiException(MalformedResponseFailure(detail: error.message));
+    }
+  }
+
+  String _voicePath(String friendshipId) =>
+      '${_friendshipPath(friendshipId)}/voice';
 
   String _friendshipPath(String friendshipId) =>
       '/v1/friendships/${Uri.encodeComponent(friendshipId)}';

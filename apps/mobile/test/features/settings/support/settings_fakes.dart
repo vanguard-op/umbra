@@ -3,6 +3,7 @@ import 'package:umbra/core/api/api_models.dart';
 import 'package:umbra/features/settings/data/settings_api.dart';
 import 'package:umbra/features/settings/data/settings_cache.dart';
 import 'package:umbra/features/settings/data/settings_models.dart';
+import 'package:umbra/features/settings/data/voice_models.dart';
 
 final settingsTestNow = DateTime.utc(2026, 12, 5, 12);
 
@@ -39,6 +40,18 @@ NotificationPreference settingsPreference({
     quietEnd: quietEnd,
   );
 }
+
+VoiceSettings settingsVoice({
+  String tone = 'plain',
+  String formality = 'neutral',
+  String replyLength = 'balanced',
+  String emojiUse = 'sparing',
+}) => VoiceSettings(
+  tone: tone,
+  formality: formality,
+  replyLength: replyLength,
+  emojiUse: emojiUse,
+);
 
 ReportView settingsReport({
   String id = 'report-1',
@@ -87,6 +100,11 @@ class FakeSettingsApi implements SettingsApi {
     this.notification,
     this.notificationReadFailure,
     this.notificationWriteFailure,
+    VoiceSettings? voice,
+    this.voiceReadFailure,
+    this.voiceWriteFailure,
+    this.preview,
+    this.previewFailure,
     List<PasskeyCredentialView>? passkeys,
     this.passkeysReadFailure,
     this.passkeysRemoveFailure,
@@ -96,6 +114,7 @@ class FakeSettingsApi implements SettingsApi {
     this.threadNamesReadFailure,
     this.deleteFailure,
   }) : user = user ?? settingsUser(),
+       voice = voice ?? settingsVoice(),
        reports = reports ?? const [],
        threadNames = threadNames ?? const [],
        passkeys = passkeys ?? const [];
@@ -107,6 +126,17 @@ class FakeSettingsApi implements SettingsApi {
   NotificationPreference? notification;
   ApiFailure? notificationReadFailure;
   ApiFailure? notificationWriteFailure;
+
+  VoiceSettings voice;
+  ApiFailure? voiceReadFailure;
+  ApiFailure? voiceWriteFailure;
+  VoicePreview? preview;
+  ApiFailure? previewFailure;
+  int voiceReadCalls = 0;
+  int voiceWriteCalls = 0;
+  int previewCalls = 0;
+  VoiceSettings? lastSavedVoice;
+  VoiceSettings? lastPreviewVoice;
 
   List<PasskeyCredentialView> passkeys;
   ApiFailure? passkeysReadFailure;
@@ -196,6 +226,37 @@ class FakeSettingsApi implements SettingsApi {
   }
 
   @override
+  Future<VoiceSettings> getShadowVoice() async {
+    voiceReadCalls++;
+    if (voiceReadFailure != null) {
+      throw ApiException(voiceReadFailure!);
+    }
+    return voice;
+  }
+
+  @override
+  Future<VoiceSettings> updateShadowVoice(VoiceSettings next) async {
+    voiceWriteCalls++;
+    lastSavedVoice = next;
+    if (voiceWriteFailure != null) {
+      throw ApiException(voiceWriteFailure!);
+    }
+    voice = next;
+    return voice;
+  }
+
+  @override
+  Future<VoicePreview> previewVoice(VoiceSettings voice) async {
+    previewCalls++;
+    lastPreviewVoice = voice;
+    if (previewFailure != null) {
+      throw ApiException(previewFailure!);
+    }
+    return preview ??
+        const VoicePreview(text: 'Generated sample reply.', generated: true);
+  }
+
+  @override
   Future<PasskeyCredentialPage> listPasskeys({
     String? cursor,
     int? limit,
@@ -253,6 +314,7 @@ class FakeSettingsCache implements SettingsCache {
     this.profile,
     this.consent,
     this.notification,
+    this.voice,
     this.passkeys,
     this.reports,
     this.threadNames,
@@ -261,6 +323,7 @@ class FakeSettingsCache implements SettingsCache {
   User? profile;
   bool? consent;
   NotificationPreference? notification;
+  VoiceSettings? voice;
   List<PasskeyCredentialView>? passkeys;
   List<ReportView>? reports;
   List<ThreadNameView>? threadNames;
@@ -277,6 +340,14 @@ class FakeSettingsCache implements SettingsCache {
   @override
   Future<void> writeProfile(User user) async {
     profile = user;
+  }
+
+  @override
+  Future<VoiceSettings?> readVoice() async => voice;
+
+  @override
+  Future<void> writeVoice(VoiceSettings next) async {
+    voice = next;
   }
 
   @override
@@ -331,6 +402,7 @@ class FakeSettingsCache implements SettingsCache {
   Future<void> clearAccountData() async {
     profile = null;
     notification = null;
+    voice = null;
     passkeys = null;
     reports = null;
     threadNames = null;

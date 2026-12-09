@@ -17,6 +17,7 @@ import '../../../core/telemetry/telemetry_providers.dart';
 import '../../memory/controllers/memory_controller.dart';
 import '../../memory/data/memory_models.dart';
 import '../../memory/data/memory_providers.dart';
+import '../../settings/data/voice_models.dart';
 import '../data/thread_models.dart';
 import '../data/thread_providers.dart';
 import '../data/thread_selection.dart';
@@ -132,6 +133,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         approval: snapshot.approval,
         decision: null,
         friendship: snapshot.friendship,
+        voiceOverride: snapshot.voiceOverride,
         offline: true,
         consentEnded: snapshot.friendship?.shadowConsent == 'none',
         friendshipEnded: snapshot.friendship?.status == 'revoked',
@@ -197,6 +199,13 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       );
     }
 
+    // The indicator names the voice actually used for this friend. A missing
+    // override is the normal Inherit case; a failed read keeps the shadow voice
+    // and never claims an override the screen cannot see.
+    var voiceOverride = friendship?.id == null
+        ? null
+        : await _readVoiceOverride(friendship!.id);
+
     final counterpart = counterpartFor(detail, _currentUserId);
     final block = blockForCounterpart(detail, _currentUserId, blocks);
     final contactUnavailable = contactUnavailableFor(
@@ -215,6 +224,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       approval: approval,
       decision: null,
       friendship: friendship,
+      voiceOverride: voiceOverride,
       offline: false,
       consentEnded: friendship?.shadowConsent == 'none',
       friendshipEnded: friendship?.status == 'revoked',
@@ -234,6 +244,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         messages: messages.items,
         approval: approval,
         friendship: friendship,
+        voiceOverride: voiceOverride,
         block: block,
         report: report,
       ),
@@ -244,6 +255,16 @@ class ThreadController extends AsyncNotifier<ThreadData> {
 
   String get _currentUserId =>
       ref.read(sessionStateProvider).value?.user?.id ?? '';
+
+  /// Reads the friendship voice without failing the thread; a failed read
+  /// leaves the indicator on the shadow voice (Screen 8 Voice indicator).
+  Future<VoiceSettings?> _readVoiceOverride(String friendshipId) async {
+    try {
+      return await ref.read(threadApiProvider).getFriendshipVoice(friendshipId);
+    } on ApiException {
+      return null;
+    }
+  }
 
   Future<_Read<T>> _read<T>(Future<T> Function() call) async {
     try {
@@ -291,8 +312,12 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       _currentUserId,
       blocks.value?.items ?? const <ThreadBlockEntity>[],
     );
+    final voiceOverride = friendship == null
+        ? null
+        : await _readVoiceOverride(friendship.id);
     final next = latest.copyWith(
       friendship: friendship,
+      voiceOverride: voiceOverride,
       block: block,
       contactStateFailed: false,
       consentEnded: friendship?.shadowConsent == 'none',
@@ -319,6 +344,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
             messages: data.messages,
             approval: data.approval,
             friendship: data.friendship,
+            voiceOverride: data.voiceOverride,
             block: data.block,
             report: data.report,
           ),

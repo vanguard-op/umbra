@@ -5,6 +5,8 @@ import 'package:umbra/app/theme/umbra_theme.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
+import 'package:umbra/core/telemetry/telemetry_client.dart';
+import 'package:umbra/core/telemetry/telemetry_providers.dart';
 import 'package:umbra/features/settings/data/settings_providers.dart';
 import 'package:umbra/features/settings/presentation/settings_screen.dart';
 import 'package:umbra/l10n/app_localizations.dart';
@@ -24,6 +26,7 @@ Future<void> pumpSettingsScreen(
   Size? size,
   double textScale = 1,
   EdgeInsets safeArea = EdgeInsets.zero,
+  TelemetryClient? telemetry,
 }) async {
   if (size != null) {
     tester.view.physicalSize = size;
@@ -47,6 +50,8 @@ Future<void> pumpSettingsScreen(
           'Etc/UTC',
           'Europe/London',
         ]),
+        if (telemetry != null)
+          telemetryClientProvider.overrideWithValue(telemetry),
         isOnlineProvider.overrideWithValue(online),
         sessionStateProvider.overrideWithValue(
           AsyncData<SessionState>(SignedIn(testUser())),

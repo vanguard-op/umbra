@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../settings/data/voice_models.dart';
+
 part 'friends_models.freezed.dart';
 part 'friends_models.g.dart';
 
@@ -23,6 +25,103 @@ abstract class FriendshipEntity with _$FriendshipEntity {
 
   factory FriendshipEntity.fromJson(Map<String, Object?> json) =>
       _$FriendshipEntityFromJson(json);
+}
+
+/// One owner's voice override for one friend (C-001 FriendshipVoice,
+/// FEAT-013, Screen 9).
+///
+/// The override belongs to the owner whose shadow applies it, so a friend
+/// never sees the other side's row. Its four values match Shadow's voice fields
+/// and are selected through the same control.
+@immutable
+class FriendshipVoiceEntity {
+  const FriendshipVoiceEntity({
+    required this.id,
+    required this.userId,
+    required this.friendshipId,
+    required this.tone,
+    required this.formality,
+    required this.replyLength,
+    required this.emojiUse,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String userId;
+  final String friendshipId;
+  final String tone;
+  final String formality;
+  final String replyLength;
+  final String emojiUse;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// The four fields as the shared voice control reads them.
+  VoiceSettings get voice => VoiceSettings(
+    tone: tone,
+    formality: formality,
+    replyLength: replyLength,
+    emojiUse: emojiUse,
+  );
+
+  factory FriendshipVoiceEntity.fromJson(Map<String, Object?> json) {
+    final createdAt = json['createdAt'];
+    final updatedAt = json['updatedAt'];
+    if (createdAt is! String || updatedAt is! String) {
+      throw const FormatException('A friendship voice is missing its times.');
+    }
+    final created = DateTime.tryParse(createdAt);
+    final updated = DateTime.tryParse(updatedAt);
+    if (created == null || updated == null) {
+      throw const FormatException(
+        'A friendship voice carries an invalid date-time.',
+      );
+    }
+    final voice = VoiceSettings.fromJson(json);
+    final id = json['id'];
+    final userId = json['userId'];
+    final friendshipId = json['friendshipId'];
+    if (id is! String || userId is! String || friendshipId is! String) {
+      throw const FormatException(
+        'A friendship voice is missing a required identifier.',
+      );
+    }
+    return FriendshipVoiceEntity(
+      id: id,
+      userId: userId,
+      friendshipId: friendshipId,
+      tone: voice.tone,
+      formality: voice.formality,
+      replyLength: voice.replyLength,
+      emojiUse: voice.emojiUse,
+      createdAt: created,
+      updatedAt: updated,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'userId': userId,
+    'friendshipId': friendshipId,
+    ...voice.toJson(),
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is FriendshipVoiceEntity &&
+      other.id == id &&
+      other.userId == userId &&
+      other.friendshipId == friendshipId &&
+      other.voice == voice &&
+      other.createdAt == createdAt &&
+      other.updatedAt == updatedAt;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, userId, friendshipId, voice, createdAt, updatedAt);
 }
 
 /// The other party in a social-graph view (C-001 UserSummary).

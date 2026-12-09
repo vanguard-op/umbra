@@ -8,6 +8,7 @@ import '../../../../theme/generated/umbra_tokens.dart';
 import '../../data/friend_group_format.dart';
 import '../../data/friends_format.dart';
 import '../../data/friends_models.dart';
+import '../../../settings/data/voice_format.dart';
 
 /// The consent state that anchors one friend row (Screen 9, FEAT-003).
 ///
@@ -58,6 +59,58 @@ class FriendConsentBadge extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: type.bodyLg.copyWith(color: foreground),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The quiet badge naming a friend's voice override (Screen 9, FEAT-013).
+///
+/// It sits under the consent badge so the consent state keeps the row's focus,
+/// and it names the preset in words rather than relying on the tint alone.
+class FriendVoiceBadge extends StatelessWidget {
+  const FriendVoiceBadge({super.key, required this.tone});
+
+  final String tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceSecondary,
+        borderRadius: BorderRadius.circular(UmbraRadii.sm),
+        border: Border.all(color: colors.border),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: spacing.space2,
+          vertical: spacing.space1,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.record_voice_over_outlined,
+              size: sizing.iconSm,
+              color: colors.textSecondary,
+            ),
+            SizedBox(width: spacing.space1),
+            Flexible(
+              child: Text(
+                l10n.friendsVoiceBadge(voiceToneLabel(l10n, tone)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(color: colors.textSecondary),
               ),
             ),
           ],
@@ -163,12 +216,14 @@ class FriendRow extends StatelessWidget {
     required this.item,
     required this.currentUserId,
     this.block,
+    this.voice,
     this.unavailable = false,
     this.blockedAtLabel,
     this.busy = false,
     this.onBlock,
     this.onUnblock,
     this.onChangeConsent,
+    this.onVoice,
     this.onRemove,
     this.showDivider = false,
   });
@@ -179,12 +234,17 @@ class FriendRow extends StatelessWidget {
   /// granted it, which is the addressee (FEAT-003).
   final String currentUserId;
   final BlockEntity? block;
+
+  /// The caller's voice override for this friend, when one is set
+  /// (FEAT-013, Screen 9 Voice badge).
+  final FriendshipVoiceEntity? voice;
   final bool unavailable;
   final String? blockedAtLabel;
   final bool busy;
   final VoidCallback? onBlock;
   final VoidCallback? onUnblock;
   final VoidCallback? onChangeConsent;
+  final VoidCallback? onVoice;
   final VoidCallback? onRemove;
   final bool showDivider;
 
@@ -204,6 +264,7 @@ class FriendRow extends StatelessWidget {
         item.friendship.addresseeId == currentUserId;
     final canRemove =
         !blocked && !unavailable && item.friendship.status == 'accepted';
+    final canChangeVoice = canRemove;
 
     final detail = blocked
         ? (blockedAtLabel ?? '')
@@ -246,6 +307,13 @@ class FriendRow extends StatelessWidget {
                                   consent: item.friendship.shadowConsent,
                                 ),
                         ),
+                        if (!blocked && voice != null) ...[
+                          SizedBox(height: spacing.space1),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: FriendVoiceBadge(tone: voice!.tone),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -274,6 +342,9 @@ class FriendRow extends StatelessWidget {
                     case 'consent':
                       onChangeConsent?.call();
                       break;
+                    case 'voice':
+                      onVoice?.call();
+                      break;
                     case 'remove':
                       onRemove?.call();
                       break;
@@ -296,6 +367,11 @@ class FriendRow extends StatelessWidget {
                       PopupMenuItem(
                         value: 'consent',
                         child: Text(l10n.friendsChangeConsent),
+                      ),
+                    if (canChangeVoice)
+                      PopupMenuItem(
+                        value: 'voice',
+                        child: Text(l10n.friendsVoiceMenu),
                       ),
                     if (canRemove)
                       PopupMenuItem(

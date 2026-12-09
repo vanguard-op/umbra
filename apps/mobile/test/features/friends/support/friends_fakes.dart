@@ -5,6 +5,7 @@ import 'package:umbra/features/friends/data/friends_api.dart';
 import 'package:umbra/features/friends/data/friends_cache.dart';
 import 'package:umbra/features/friends/data/friends_format.dart';
 import 'package:umbra/features/friends/data/friends_models.dart';
+import 'package:umbra/features/settings/data/voice_models.dart';
 
 final friendsTestNow = DateTime.utc(2026, 12, 5, 12);
 final friendsTestCreatedAt = DateTime.utc(2026, 12, 5, 10);
@@ -30,6 +31,39 @@ FriendshipListItem friendshipItem(
       createdAt: createdAt ?? friendsTestCreatedAt,
     ),
     counterpart: FriendUserSummary(id: counterpartId, displayName: name),
+  );
+}
+
+VoiceSettings friendVoice({
+  String tone = 'warm',
+  String formality = 'casual',
+  String replyLength = 'brief',
+  String emojiUse = 'never',
+}) => VoiceSettings(
+  tone: tone,
+  formality: formality,
+  replyLength: replyLength,
+  emojiUse: emojiUse,
+);
+
+FriendshipVoiceEntity friendVoiceEntity(
+  String friendshipId, {
+  String id = 'friendship-voice-1',
+  VoiceSettings? voice,
+  DateTime? createdAt,
+}) {
+  final values = voice ?? friendVoice();
+  final created = createdAt ?? friendsTestCreatedAt;
+  return FriendshipVoiceEntity(
+    id: id,
+    userId: 'user-1',
+    friendshipId: friendshipId,
+    tone: values.tone,
+    formality: values.formality,
+    replyLength: values.replyLength,
+    emojiUse: values.emojiUse,
+    createdAt: created,
+    updatedAt: created,
   );
 }
 
@@ -120,12 +154,29 @@ class FakeFriendsApi implements FriendsApi {
     this.groupDeleteConflict = false,
     this.memberWriteError = false,
     this.invitesError = false,
+    VoiceSettings? shadowVoice,
+    Map<String, FriendshipVoiceEntity>? voices,
+    this.voiceReadError = false,
+    this.shadowVoiceError = false,
+    this.voiceWriteError = false,
+    this.voiceDeleteError = false,
+    this.voicePreviewError = false,
+    this.voicePreview,
     this.createError,
     this.decideError,
     this.createdInvite,
     this.hold,
   }) : blocks = blocks ?? const [],
-       groupMembers = groupMembers ?? {};
+       groupMembers = groupMembers ?? {},
+       shadowVoice =
+           shadowVoice ??
+           friendVoice(
+             tone: 'plain',
+             formality: 'neutral',
+             replyLength: 'balanced',
+             emojiUse: 'sparing',
+           ),
+       voices = voices ?? {};
 
   List<FriendshipListItem> accepted;
   List<FriendshipListItem> blocked;
@@ -134,6 +185,22 @@ class FakeFriendsApi implements FriendsApi {
   List<FriendGroupEntity> groups;
   Map<String, List<FriendGroupMemberEntity>> groupMembers;
   List<InviteEntity> invites;
+  VoiceSettings shadowVoice;
+  Map<String, FriendshipVoiceEntity> voices;
+  bool voiceReadError;
+  bool shadowVoiceError;
+  bool voiceWriteError;
+  bool voiceDeleteError;
+  bool voicePreviewError;
+  VoicePreview? voicePreview;
+  int voiceReadCalls = 0;
+  int shadowVoiceCalls = 0;
+  int voiceWriteCalls = 0;
+  int voiceDeleteCalls = 0;
+  int voicePreviewCalls = 0;
+  String? lastVoiceFriendshipId;
+  VoiceSettings? lastSavedVoice;
+  VoiceSettings? lastPreviewVoice;
   bool acceptedError;
   bool blockedError;
   bool blocksError;
@@ -419,6 +486,74 @@ class FakeFriendsApi implements FriendsApi {
       for (final block in blocks)
         if (block.id != blockId) block,
     ];
+  }
+
+  @override
+  Future<VoiceSettings> getShadowVoice() async {
+    shadowVoiceCalls++;
+    if (shadowVoiceError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return shadowVoice;
+  }
+
+  @override
+  Future<VoicePreview> previewVoice(VoiceSettings voice) async {
+    voicePreviewCalls++;
+    lastPreviewVoice = voice;
+    if (voicePreviewError) {
+      throw const ApiException(ServerFailure());
+    }
+    return voicePreview ??
+        const VoicePreview(text: 'Generated sample reply.', generated: true);
+  }
+
+  @override
+  Future<FriendshipVoiceEntity?> getFriendshipVoice(String friendshipId) async {
+    voiceReadCalls++;
+    if (voiceReadError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return voices[friendshipId];
+  }
+
+  @override
+  Future<FriendshipVoiceEntity> putFriendshipVoice(
+    String friendshipId,
+    VoiceSettings voice,
+  ) async {
+    voiceWriteCalls++;
+    lastVoiceFriendshipId = friendshipId;
+    lastSavedVoice = voice;
+    if (voiceWriteError) {
+      throw const ApiException(ServerFailure());
+    }
+    final existing = voices[friendshipId];
+    final entity = existing == null
+        ? friendVoiceEntity(friendshipId, voice: voice)
+        : FriendshipVoiceEntity(
+            id: existing.id,
+            userId: existing.userId,
+            friendshipId: existing.friendshipId,
+            tone: voice.tone,
+            formality: voice.formality,
+            replyLength: voice.replyLength,
+            emojiUse: voice.emojiUse,
+            createdAt: existing.createdAt,
+            updatedAt: friendsTestNow,
+          );
+    voices[friendshipId] = entity;
+    return entity;
+  }
+
+  @override
+  Future<void> deleteFriendshipVoice(String friendshipId) async {
+    voiceDeleteCalls++;
+    lastVoiceFriendshipId = friendshipId;
+    if (voiceDeleteError) {
+      throw const ApiException(ServerFailure());
+    }
+    voices.remove(friendshipId);
   }
 
   @override

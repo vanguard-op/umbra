@@ -11,6 +11,7 @@ import '../data/friends_cache.dart';
 import '../../home/controllers/conversations_controller.dart';
 import '../data/friends_models.dart';
 import '../data/friends_providers.dart';
+import '../../settings/data/voice_models.dart';
 
 /// The composed Screen 9 read: accepted friends, pending request count, and
 /// the groups policy scopes use.
@@ -25,6 +26,7 @@ class FriendsData {
     required this.groups,
     required this.groupMembers,
     required this.blocks,
+    this.voices = const {},
     required this.friendsError,
     required this.groupsError,
     required this.blocksError,
@@ -44,6 +46,11 @@ class FriendsData {
   /// counts (FEAT-005).
   final Map<String, List<FriendGroupMemberEntity>> groupMembers;
   final List<BlockEntity> blocks;
+
+  /// Each friendship's voice override as its owner may see it, keyed by
+  /// friendship id. A friend without an entry inherits the shadow voice
+  /// (Screen 9 Voice badge, FEAT-013).
+  final Map<String, FriendshipVoiceEntity> voices;
   final bool friendsError;
   final bool groupsError;
   final bool blocksError;
@@ -78,6 +85,7 @@ class FriendsData {
     List<FriendGroupEntity>? groups,
     Map<String, List<FriendGroupMemberEntity>>? groupMembers,
     List<BlockEntity>? blocks,
+    Map<String, FriendshipVoiceEntity>? voices,
     bool? friendsError,
     bool? groupsError,
     bool? blocksError,
@@ -91,6 +99,7 @@ class FriendsData {
       groups: groups ?? this.groups,
       groupMembers: groupMembers ?? this.groupMembers,
       blocks: blocks ?? this.blocks,
+      voices: voices ?? this.voices,
       friendsError: friendsError ?? this.friendsError,
       groupsError: groupsError ?? this.groupsError,
       blocksError: blocksError ?? this.blocksError,
@@ -149,6 +158,10 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     final blocks = await blocksFuture;
     final groupItems = groups.value?.items ?? const <FriendGroupEntity>[];
     final members = await _readGroupMembers(api, cache, groupItems);
+    final voices = await _readVoices(api, [
+      ...?accepted.value?.items,
+      ...?blocked.value?.items,
+    ]);
 
     return FriendsData(
       accepted: accepted.value?.items ?? const [],
@@ -157,6 +170,7 @@ class FriendsController extends AsyncNotifier<FriendsData> {
       groups: groupItems,
       groupMembers: members.value ?? const {},
       blocks: blocks.value?.items ?? const [],
+      voices: voices,
       friendsError: accepted.failed || blocked.failed,
       groupsError: groups.failed || members.failed,
       blocksError: blocks.failed,
@@ -218,6 +232,33 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     } on ApiException {
       return _Section(value: await cache.readFriendships(status), failed: true);
     }
+  }
+
+  /// Reads each friend's voice override so the row can carry its badge.
+  ///
+  /// C-001 exposes the override per friendship and answers 404 when the friend
+  /// inherits the shadow voice, so an absent entry is the normal Inherit case.
+  /// A failed read only drops that row's badge; it never fails the friend list.
+  Future<Map<String, FriendshipVoiceEntity>> _readVoices(
+    FriendsApi api,
+    List<FriendshipListItem> items,
+  ) async {
+    final voices = <String, FriendshipVoiceEntity>{};
+    await Future.wait([
+      for (final item in items)
+        () async {
+          try {
+            final voice = await api.getFriendshipVoice(item.friendship.id);
+            if (voice != null) {
+              voices[item.friendship.id] = voice;
+            }
+          } on ApiException {
+            // The badge is supporting information; a failed read leaves the
+            // row in its declared consent focus without a voice label.
+          }
+        }(),
+    ]);
+    return voices;
   }
 
   Future<_Section<BlockPage>> _readBlocks(
@@ -509,6 +550,81 @@ class FriendsController extends AsyncNotifier<FriendsData> {
         // None closes every open thread, so the Conversations list may hold a
         // stale active row until it reads again (Screen 7 Thread row Ended).
         ref.invalidate(conversationsControllerProvider);
+      }
+      return FriendsWriteResult.success();
+    } on ApiException catch (error) {
+      return FriendsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Saves a voice override for one friend (Screen 9 Save voice, FEAT-013).
+  ///
+  /// The override applies to replies to this friend only and never changes the
+  /// shadow voice or the other participant's override. EVT-038 carries the
+  /// scope and the resulting preset.
+  Future<FriendsWriteResult> saveFriendshipVoice({
+    required String friendshipId,
+    required VoiceSettings voice,
+  }) async {
+    final current = state.value;
+    if (current == null) {
+      return FriendsWriteResult.failure(
+        const ServerFailure(detail: 'Friends are still loading.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return FriendsWriteResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      final saved = await ref
+          .read(friendsApiProvider)
+          .putFriendshipVoice(friendshipId, voice);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          voices: {...latest.voices, friendshipId: saved},
+        );
+        state = AsyncData(next);
+      }
+      ref
+          .read(telemetryClientProvider)
+          .track(
+            TelemetryEvents.voiceUpdated,
+            properties: {'scope': 'friendship', 'tone': saved.tone},
+          );
+      return FriendsWriteResult.success();
+    } on ApiException catch (error) {
+      return FriendsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Removes one friend's voice override so later replies use the shadow voice
+  /// (Screen 9 Use my default, FEAT-013).
+  Future<FriendsWriteResult> removeFriendshipVoice(String friendshipId) async {
+    final current = state.value;
+    if (current == null) {
+      return FriendsWriteResult.failure(
+        const ServerFailure(detail: 'Friends are still loading.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return FriendsWriteResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      await ref.read(friendsApiProvider).deleteFriendshipVoice(friendshipId);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          voices: {
+            for (final entry in latest.voices.entries)
+              if (entry.key != friendshipId) entry.key: entry.value,
+          },
+        );
+        state = AsyncData(next);
       }
       return FriendsWriteResult.success();
     } on ApiException catch (error) {
