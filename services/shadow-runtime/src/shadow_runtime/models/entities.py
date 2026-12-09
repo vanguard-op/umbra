@@ -60,6 +60,9 @@ class Thread(_Entity):
     id: str
     kind: ThreadKind
     status: ThreadStatus
+    pauseCauses: list[str] = Field(default_factory=list)
+    pausedByUserId: str | None = None
+    pausedAt: AwareDatetime | None = None
     disclosureState: DisclosureState
     createdAt: AwareDatetime
     lastMessageAt: AwareDatetime
@@ -76,6 +79,9 @@ class Message(_Entity):
     body: str = Field(max_length=4000)
     disclosureLabel: str = Field(max_length=120)
     status: Literal["sent", "delivered", "failed"]
+    memoryOutcome: (
+        Literal["proposed", "nothing_extracted", "limited"] | None
+    ) = None
     createdAt: AwareDatetime
 
 
