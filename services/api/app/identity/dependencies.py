@@ -23,6 +23,7 @@ from app.gateway.dependencies import (
 from app.gateway.principal import Principal, SessionStore, bearer_scheme
 from app.gateway.redis import get_redis
 from app.identity.config import get_identity_settings
+from app.identity.deletion import SqlAccountRecords
 from app.identity.email import SmtpEmailSender
 from app.identity.passkeys import WebAuthnPasskeyService
 from app.identity.repository import IdentityStores, SqlPasskeyStore, SqlUserStore
@@ -84,6 +85,7 @@ async def get_identity_service(
             commit=session.commit,
             access_token_ttl_seconds=settings.access_token_ttl_seconds,
             email_code_ttl_seconds=identity_settings.email_code_ttl_seconds,
+            account_records=SqlAccountRecords(session),
         )
         yield service
 

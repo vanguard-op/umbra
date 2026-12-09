@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-19
+x-contract-status: frozen-revision-20
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
@@ -59,6 +59,9 @@ x-contract-revisions:
   - revision: 19
     settledBy: '#514'
     summary: Project the nullable Thread.closedAt on the thread read, list, and detail projections; the conversation service records it once on every close transition and never moves it, and the digest reads it as the resolved-thread time (FEAT-004, FEAT-012, Screen 27).
+  - revision: 20
+    settledBy: '#519'
+    summary: Add the nullable User.deletionScheduledFor, set to the request time plus the 30-day removal window when the owner requests deletion and returned only to the owner; refuse a registration for an address inside its window, allow a fresh account after it, and close every open thread the deleted owner participates in with one closedAt and lapse its pending approvals (FEAT-001, FEAT-015, NFR-031, Screens 3 and 24).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, exists, func, or_, select
+from sqlalchemy import and_, delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.conversations.models import Message, MessageHold, Thread, ThreadParticipant
@@ -159,6 +159,31 @@ async def get_participant(
     )
 
 
+async def delete_messages_sent_by(
+    session: AsyncSession, *, user_id: str, shadow_id: str | None
+) -> None:
+    """Remove messages an account or its shadow sent inside the caller's unit of work.
+
+    FEAT-015 removes the account's messages within the 30-day window, and the
+    stored sender must keep matching its declared type, so the rows go instead of
+    leaving a human message without its sender. Messages the counterpart sent stay.
+    """
+    senders = Message.sender_user_id == user_id
+    if shadow_id is not None:
+        senders = or_(senders, Message.sender_shadow_id == shadow_id)
+    await session.execute(delete(Message).where(senders))
+
+
+async def list_thread_ids_for_user(session: AsyncSession, *, user_id: str) -> list[str]:
+    """Return every thread the caller participates in, open or closed."""
+    statement = (
+        select(ThreadParticipant.thread_id)
+        .where(ThreadParticipant.user_id == user_id)
+        .distinct()
+    )
+    return list((await session.scalars(statement)).all())
+
+
 async def list_counterpart_user_ids(session: AsyncSession, *, user_id: str) -> set[str]:
     """Return every account that shares a thread with the caller."""
     own_threads = select(ThreadParticipant.thread_id).where(
@@ -243,6 +268,28 @@ async def list_open_threads_for_pair(
             Thread.status.in_(_OPEN_STATUSES),
             first,
             second,
+        )
+        .order_by(Thread.created_at.asc(), Thread.id.asc())
+        .with_for_update()
+    )
+    return list((await session.scalars(statement)).all())
+
+
+async def list_open_threads_for_user(
+    session: AsyncSession, *, user_id: str
+) -> list[Thread]:
+    """Return every open thread the caller participates in, locked for a close."""
+    participant = exists(
+        select(ThreadParticipant.id).where(
+            ThreadParticipant.thread_id == Thread.id,
+            ThreadParticipant.user_id == user_id,
+        )
+    )
+    statement = (
+        select(Thread)
+        .where(
+            Thread.status.in_(_OPEN_STATUSES),
+            participant,
         )
         .order_by(Thread.created_at.asc(), Thread.id.asc())
         .with_for_update()

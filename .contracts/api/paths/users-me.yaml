@@ -50,12 +50,16 @@ patch:
       $ref: '../components/common.yaml#/responses/InternalError'
 delete:
   operationId: deleteCurrentUser
-  summary: Request deletion of the owner's account. Derived from NFR-026, NFR-031, and User.status.
-  description: Accepts the deletion request and moves the account out of active use. Retention and the 30-day deletion window are owned by NFR-031.
+  summary: Request deletion of the owner's account. Derived from NFR-026, NFR-031, User.status, and User.deletionScheduledFor.
+  description: Accepts the deletion request and moves the account out of active use. It records User.deletionScheduledFor as the request time plus the 30-day removal window in the same transaction, closes every open thread the owner participates in, lapses pending approvals without executing, removes every registered passkey, and revokes the refresh credential when the unit of work commits. The response is the owner projection so the pending-deletion notice reads the scheduled date; the address cannot create a new account until that time passes (FEAT-001, FEAT-015, NFR-031, Screen 24).
   tags: [Account]
   responses:
     '202':
-      description: The deletion request was accepted.
+      description: The deletion request was accepted; the body is the owner projection with User.deletionScheduledFor set.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/UserView'
     '401':
       $ref: '../components/common.yaml#/responses/Unauthorized'
     '403':

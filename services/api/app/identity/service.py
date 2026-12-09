@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 from uuid import uuid4
@@ -64,6 +64,8 @@ logger = logging.getLogger("app.identity")
 
 DEFAULT_DISPLAY_NAME = "New owner"
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
+# NFR-031: a deletion request records when its 30-day removal window closes.
+DELETION_WINDOW = timedelta(days=30)
 
 _IMAGE_TYPES = {
     "jpg": "image/jpeg",
@@ -90,6 +92,18 @@ class SuspensionOutcome(StrEnum):
     ALREADY_SUSPENDED = "already_suspended"
     NOT_FOUND = "not_found"
     DELETED = "deleted"
+
+
+class AccountRecords(Protocol):
+    """The conversation and action transitions an accepted deletion performs."""
+
+    async def close(self, *, user_id: str, at: datetime) -> None:
+        """Close every open thread and lapse every pending approval in the caller's unit of work."""
+        ...
+
+    async def remove(self, *, user: User) -> None:
+        """Remove the account's messages and row once its removal window has passed."""
+        ...
 
 
 class SuspensionAudit(Protocol):
@@ -244,6 +258,7 @@ class IdentityService:
         commit: Callable[[], Awaitable[None]],
         access_token_ttl_seconds: int,
         email_code_ttl_seconds: int,
+        account_records: AccountRecords | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._stores = stores
@@ -260,6 +275,7 @@ class IdentityService:
         self._commit = commit
         self._access_ttl = access_token_ttl_seconds
         self._email_code_ttl = email_code_ttl_seconds
+        self._account_records = account_records
         self._clock = clock or (lambda: datetime.now(UTC))
 
     # -- Age attestation ---------------------------------------------------
@@ -294,8 +310,8 @@ class IdentityService:
         credential: dict,
         time_zone: str | None = None,
     ) -> Session:
-        if await self._stores.users.get_by_email(email) is not None:
-            raise _duplicate_account()
+        existing = await self._stores.users.get_by_email(email)
+        await self._prepare_registration_address(existing)
         # C-001 revision 4, FEAT-001 path C: a registration without an
         # attestation starts pending instead of failing; a supplied token that
         # cannot be recorded is still rejected so an expired proof never passes.
@@ -366,8 +382,7 @@ class IdentityService:
         if purpose is None:
             raise ProblemException(status=401, detail="The code is incorrect or has expired.")
         if purpose == "registration":
-            if existing is not None:
-                raise _duplicate_account()
+            await self._prepare_registration_address(existing)
             # C-001 revision 4: the email-code registration follows the same
             # pending fallback as the passkey path (FEAT-001 path C).
             if attestation_token is not None and not await self._attestations.consume(
@@ -477,20 +492,35 @@ class IdentityService:
             )
         return user
 
-    async def delete_me(self, *, user_id: str) -> None:
+    async def delete_me(self, *, user_id: str) -> User:
+        """Accept the deletion request and record the 30-day removal window.
+
+        FEAT-001, FEAT-015, and NFR-031 make one transaction: the deletion time,
+        the out-of-use state, the passkey removal, every open thread close, and
+        every pending approval lapse commit together. The refresh credential is
+        revoked once the request is durable. The returned projection carries the
+        scheduled date so the pending-deletion notice can read it.
+        """
         user = await self._stores.users.get_by_id(user_id)
         if user is None:
             raise ProblemException(status=401, detail="The session is no longer valid.")
-        if user.status is UserStatus.DELETED:
+        if user.deletion_scheduled_for is not None or user.status is UserStatus.DELETED:
             raise ProblemException(
                 status=409, detail="This account is already scheduled for deletion."
             )
+        now = self._clock()
         # FEAT-001, NFR-013: the credentials go with the account in the same unit
         # of work, so no registered passkey can sign in after deletion.
         await self._stores.passkeys.delete_for_user(user_id)
+        if self._account_records is not None:
+            # FEAT-015: every open thread closes once and an unanswered approval
+            # lapses without executing; both join this unit of work.
+            await self._account_records.close(user_id=user_id, at=now)
         user.status = UserStatus.DELETED
+        user.deletion_scheduled_for = now + DELETION_WINDOW
         await self._commit()
         await self._refresh_tokens.revoke_all_for_user(user_id)
+        return user
 
     # -- Profile photo ------------------------------------------------------
 
@@ -581,6 +611,29 @@ class IdentityService:
             logger.warning("profile photo object was not removed")
 
     # -- Internals ----------------------------------------------------------
+
+    async def _prepare_registration_address(self, existing: User | None) -> None:
+        """Refuse a pending-deletion address or clear the account past its window.
+
+        FEAT-001 and NFR-031: while ``User.deletionScheduledFor`` is in the
+        future the address cannot create an account. Once it has passed, removal
+        completes in this unit of work so the fresh account starts with no
+        profile, shadow, memories, messages, actions, connections, invites,
+        blocks, friendships, or reports from the deleted account.
+        """
+        if existing is None:
+            return
+        scheduled = existing.deletion_scheduled_for
+        if scheduled is None:
+            raise _duplicate_account()
+        if _as_utc(scheduled) > self._clock():
+            raise _deletion_pending()
+        if self._account_records is not None:
+            await self._account_records.remove(user=existing)
+        else:
+            # A service built without the cross-module port (unit fakes) still
+            # frees the address; production always supplies the port.
+            await self._stores.users.delete(existing)
 
     async def _create_account(
         self,
@@ -704,10 +757,29 @@ class _IssuedSession:
         self.session_id = session_id
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Normalize a database timestamp to UTC (SQLite returns naive values)."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 def _duplicate_account() -> ProblemException:
     return ProblemException(
         status=409,
         detail="This email already has an account. Sign in instead.",
+    )
+
+
+def _deletion_pending() -> ProblemException:
+    # FEAT-001 alternate path D, Screen 3: the address cannot be reused until
+    # the 30-day removal window closes.
+    return ProblemException(
+        status=409,
+        detail=(
+            "This address cannot be used to create an account until its deletion "
+            "completes. Try again after the 30-day removal window."
+        ),
     )
 
 

@@ -20,7 +20,7 @@ post:
     '400':
       $ref: '../components/common.yaml#/responses/BadRequest'
     '409':
-      description: The email already belongs to an account; resume sign-in instead.
+      description: The email already belongs to an account; resume sign-in instead. While that account's User.deletionScheduledFor is in the future, the address cannot create a new account and the visit is refused as the deletion-pending state; once the time passes, the old account is removed and the address starts a fresh account with no history (FEAT-001, NFR-031, Screen 3).
       content:
         application/problem+json:
           schema:
