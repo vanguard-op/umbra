@@ -6,7 +6,9 @@ import type { components } from "../../../lib/api/schema";
 import type {
   Block,
   Message,
+  PauseCause,
   Report,
+  ThreadDetail,
 } from "../../../app/(owner)/threads/[threadId]/thread-types";
 
 const actions = vi.hoisted(() => ({
@@ -51,17 +53,27 @@ vi.mock("../../../app/(owner)/threads/[threadId]/actions", () => actions);
 
 import { ThreadScreen } from "../../../app/(owner)/threads/[threadId]/thread-screen";
 
-type ThreadDetail = components["schemas"]["ThreadDetail"];
 type ApprovalListItem = components["schemas"]["ApprovalListItem"];
 
 const AT = "2026-12-05T10:00:00.000Z";
 
-function threadDetail(): ThreadDetail {
+interface ThreadPause {
+  status?: "active" | "paused" | "closed";
+  pauseCauses?: readonly PauseCause[];
+  pausedByUserId?: string | null;
+  pausedAt?: string | null;
+}
+
+function threadDetail(pause: ThreadPause = {}): ThreadDetail {
+  const status = pause.status ?? "active";
   return {
     thread: {
       id: "thread-1",
       kind: "shadow_shadow",
-      status: "active",
+      status,
+      pauseCauses: pause.pauseCauses ?? (status === "paused" ? ["safety"] : []),
+      pausedByUserId: pause.pausedByUserId ?? null,
+      pausedAt: pause.pausedAt ?? null,
       disclosureState: "acknowledged",
       createdAt: "2026-12-01T10:00:00.000Z",
       lastMessageAt: AT,
@@ -181,12 +193,13 @@ interface RenderOptions {
   contactUnavailable?: boolean;
   approval?: ApprovalListItem | null;
   consent?: "none" | "one_time" | "persistent";
+  pause?: ThreadPause;
 }
 
 function renderThread(options: RenderOptions = {}) {
   return render(
     <ThreadScreen
-      thread={threadDetail()}
+      thread={threadDetail(options.pause)}
       messages={[MESSAGE]}
       heldMessages={[]}
       approval={options.approval ?? null}
@@ -317,9 +330,121 @@ describe("Thread recipient controls (Screen 8, FEAT-010)", () => {
       }),
     );
     expect(
-      await screen.findByText("The connection dropped. Your action was not sent."),
-    ).toBeInTheDocument();
+      (await screen.findAllByText("The connection dropped. Your action was not sent.")).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText("You blocked Mira Chen")).toBeInTheDocument();
+  });
+
+  it("pauses an active thread from the menu", async () => {
+    actions.setThreadPaused.mockResolvedValue({
+      ok: true,
+      data: { id: "thread-1", status: "paused" },
+    });
+
+    renderThread({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pause thread" }));
+
+    await waitFor(() =>
+      expect(actions.setThreadPaused).toHaveBeenCalledWith({
+        threadId: "thread-1",
+        paused: true,
+      }),
+    );
+    expect(
+      await screen.findByText("Thread paused. New messages are held."),
+    ).toBeInTheDocument();
+  });
+
+  it("resumes a thread the viewer paused", async () => {
+    actions.setThreadPaused.mockResolvedValue({
+      ok: true,
+      data: {
+        id: "thread-1",
+        status: "active",
+        pauseCauses: [],
+      },
+    });
+
+    renderThread({
+      pause: {
+        status: "paused",
+        pauseCauses: ["owner"],
+        pausedByUserId: "me",
+        pausedAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resume thread" }));
+
+    await waitFor(() =>
+      expect(actions.setThreadPaused).toHaveBeenCalledWith({
+        threadId: "thread-1",
+        paused: false,
+      }),
+    );
+    expect(await screen.findByText("Thread resumed.")).toBeInTheDocument();
+  });
+
+  it("keeps an active thread unchanged when the pause fails", async () => {
+    actions.setThreadPaused.mockResolvedValue({
+      ok: false,
+      failure: { code: "conflict", status: 409 },
+    });
+
+    renderThread({});
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pause thread" }));
+
+    await waitFor(() =>
+      expect(actions.setThreadPaused).toHaveBeenCalledWith({
+        threadId: "thread-1",
+        paused: true,
+      }),
+    );
+    expect(
+      (await screen.findAllByText(
+        "The thread changed before your action arrived. Reload to see the latest state.",
+      )).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("menuitem", { name: "Pause thread" })).toBeInTheDocument();
+    expect(screen.queryByText(/Paused by/)).toBeNull();
+  });
+
+  it("keeps a paused thread unchanged when Resume fails", async () => {
+    actions.setThreadPaused.mockResolvedValue({
+      ok: false,
+      failure: { code: "network", status: 0 },
+    });
+
+    renderThread({
+      pause: {
+        status: "paused",
+        pauseCauses: ["owner"],
+        pausedByUserId: "me",
+        pausedAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Thread options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resume thread" }));
+
+    await waitFor(() =>
+      expect(actions.setThreadPaused).toHaveBeenCalledWith({
+        threadId: "thread-1",
+        paused: false,
+      }),
+    );
+    expect(
+      (await screen.findAllByText("The connection dropped. Your action was not sent.")).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Paused by Dana Whitfield")).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Resume thread" }),
+    ).toBeInTheDocument();
   });
 
   it("confirms a block and keeps the dialog open when the write fails", async () => {

@@ -124,6 +124,45 @@ describe("threadRowFor (Screen 7 → Thread row)", () => {
     });
   });
 
+  it("names the pausing owner in a paused row", () => {
+    const item = threadItem("paused", "2026-12-05T10:00:00.000Z", {
+      status: "paused",
+      pauseCauses: ["owner"],
+      pausedByUserId: "user-paused",
+    });
+
+    const row = threadRowFor(item, NOW, "en-US", "me");
+
+    expect(row.status).toBe("paused");
+    expect(row.statusLabel).toBe("Paused by Ravi Menon");
+    expect(row.ariaLabel).toContain("Paused by Ravi Menon");
+  });
+
+  it("reads the viewer's own pause as theirs and keeps every cause in the row", () => {
+    const mine = threadItem("paused-by-me", "2026-12-05T10:00:00.000Z", {
+      status: "paused",
+      pauseCauses: ["owner"],
+      pausedByUserId: "me",
+    });
+    const mixed = threadItem("mixed", "2026-12-05T10:00:00.000Z", {
+      status: "paused",
+      pauseCauses: ["owner", "safety"],
+      pausedByUserId: "user-mixed",
+    });
+    const provider = threadItem("provider", "2026-12-05T10:00:00.000Z", {
+      status: "paused",
+      pauseCauses: ["provider"],
+    });
+
+    expect(threadRowFor(mine, NOW, "en-US", "me").statusLabel).toBe("Paused by you");
+    expect(threadRowFor(mixed, NOW, "en-US", "me").statusLabel).toBe(
+      "Paused by Ravi Menon · Safety review",
+    );
+    expect(threadRowFor(provider, NOW, "en-US", "me").statusLabel).toBe(
+      "Replies on hold",
+    );
+  });
+
   it("falls back to the latest message and time once the approval has lapsed", () => {
     const item = threadItem("lapsed", "2026-12-05T10:00:00.000Z", {
       waitingForOwner: true,

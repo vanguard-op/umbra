@@ -7,8 +7,11 @@
  * the contract away.
  */
 import type { components, ApiFailureCode } from "../../../../lib/api";
+import type { PauseCause } from "../../../../lib/threads/pause";
 
 import type { MemoryProposalItem, MemoryThreadNotice } from "./thread-memory-model";
+
+export type { PauseCause };
 
 /** Message delivery states declared by the schema, including the states the generated types omit. */
 export type DeliveryStatus = "sent" | "delivered" | "failed" | "held" | "blocked";
@@ -21,8 +24,22 @@ export type DeliveryStatus = "sent" | "delivered" | "failed" | "held" | "blocked
 export type Message = Omit<components["schemas"]["Message"], "status"> & {
   status: DeliveryStatus;
 };
-export type Thread = components["schemas"]["Thread"];
-export type ThreadDetail = components["schemas"]["ThreadDetail"];
+
+/**
+ * The schema and C-001 revision 14 project pauseCauses, pausedByUserId, and pausedAt, but the
+ * committed generated client predates that revision. Re-state only those three properties so the
+ * screen reads the pause state without casting the contract away. pauseCauses stays optional
+ * because a payload recorded before the property existed reads as a safety pause.
+ */
+export type Thread = components["schemas"]["Thread"] & {
+  pauseCauses?: readonly PauseCause[];
+  pausedByUserId?: string | null;
+  pausedAt?: string | null;
+};
+
+export type ThreadDetail = Omit<components["schemas"]["ThreadDetail"], "thread"> & {
+  thread: Thread;
+};
 export type ThreadParticipant = components["schemas"]["ThreadParticipant"];
 export type UserSummary = components["schemas"]["UserSummary"];
 export type Shadow = components["schemas"]["Shadow"];

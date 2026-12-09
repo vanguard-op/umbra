@@ -37,9 +37,17 @@ export const threadCopy = {
     acknowledged: "The shadows are still speaking for {owner} and {friend}.",
   },
   paused: {
-    title: "This thread is paused",
-    body: "New messages are held until the thread resumes.",
+    ownerTitle: "Paused by {name}",
+    ownerBody:
+      "{name} paused this thread on {when}. Shadow replies are held in both directions, and you can still write to each other.",
+    ownerBodyNoTime:
+      "{name} paused this thread. Shadow replies are held in both directions, and you can still write to each other.",
+    ownerUnknown: "An owner",
+    safetyTitle: "Paused for safety review",
     safety: "A safety review is checking a message before this thread can continue.",
+    providerTitle: "Replies are on hold",
+    provider:
+      "The model provider was unavailable, so shadow replies are held. Nothing was invented while it was down.",
   },
   consentEnded: {
     title: "Shadow contact has ended",
@@ -184,7 +192,6 @@ export const threadCopy = {
     empty: "Write a message before sending.",
     tooLong: "Keep the message under 4,000 characters.",
     readOnly: "This thread is read-only.",
-    paused: "Messages are on hold while this thread is paused.",
     offlineNote: "Your message will send when the connection returns.",
     sent: "Message sent.",
     queued: "Message queued. It sends when the connection returns.",

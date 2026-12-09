@@ -26,9 +26,10 @@ export default async function ConversationsPage() {
   ]);
 
   const locale = user.ok ? user.data.locale : "en-US";
+  const viewerId = user.ok ? user.data.id : undefined;
   const rows = threads.ok
     ? conversationThreads(threads.data.items).map((item) =>
-        threadRowFor(item, now, locale),
+        threadRowFor(item, now, locale, viewerId),
       )
     : [];
 

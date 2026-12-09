@@ -90,11 +90,12 @@ export default async function HomePage() {
   const locale = user.ok ? user.data.locale : "en-US";
   const timeZone = user.ok ? user.data.timeZone : "Etc/UTC";
   const displayName = user.ok ? user.data.displayName : undefined;
+  const viewerId = user.ok ? user.data.id : undefined;
 
   const rows = threads.ok
     ? activeThreads(threads.data.items, now)
         .slice(0, 5)
-        .map((item) => threadRowFor(item, now, locale))
+        .map((item) => threadRowFor(item, now, locale, viewerId))
     : [];
   const waiting = approvals.ok ? pendingApprovals(approvals.data.items, now) : [];
   const decision = waiting[0] === undefined ? null : decisionFor(waiting[0], waiting.length, now, locale);
@@ -111,7 +112,7 @@ export default async function HomePage() {
   }));
 
   const resolvedItems: HomeDigestItemView[] = resolved.map((item) => {
-    const row = threadRowFor(item, now, locale);
+    const row = threadRowFor(item, now, locale, viewerId);
     return {
       id: item.thread.id,
       href: row.href,

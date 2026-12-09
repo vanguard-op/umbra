@@ -22,6 +22,11 @@ import {
 } from "../../../../components/primitives";
 import { cx } from "../../../../lib/cn";
 import { useTelemetry } from "../../../../lib/telemetry";
+import {
+  canPauseThread,
+  canResumeThread,
+  type PauseCause,
+} from "../../../../lib/threads/pause";
 
 import {
   blockThreadPerson,
@@ -57,6 +62,11 @@ const REPORT_CATEGORIES: readonly UserReportCategory[] = [
 export interface ThreadOptionsProps {
   readonly threadId: string;
   readonly status: ThreadStatus;
+  readonly pauseCauses: readonly PauseCause[];
+  readonly pausedByUserId: string | null;
+  readonly currentUserId: string;
+  /** Consent ended makes the thread read-only, so no pause or resume control is offered. */
+  readonly consentEnded?: boolean;
   readonly friendshipId: string | null;
   readonly isOwnerShadow: boolean;
   /** The other person's account, absent on an owner-shadow thread where blocking cannot apply. */
@@ -71,6 +81,10 @@ export interface ThreadOptionsProps {
 export function ThreadOptions({
   threadId,
   status,
+  pauseCauses,
+  pausedByUserId,
+  currentUserId,
+  consentEnded = false,
   friendshipId,
   isOwnerShadow,
   counterpartUserId = null,
@@ -129,17 +143,18 @@ export function ThreadOptions({
     }, 0);
   }
 
-  async function togglePause() {
+  async function changePause(paused: boolean) {
     setBusy(true);
     setError(null);
-    const result = await setThreadPaused({ threadId, paused: status !== "paused" });
+    const result = await setThreadPaused({ threadId, paused });
     setBusy(false);
     if (!result.ok) {
+      // The thread stays as it was; no refresh applies a state the server never accepted.
       setError(failureMessage(result.failure));
       return;
     }
     setAnnouncement(
-      status === "paused" ? threadCopy.header.pauseStarted : threadCopy.header.resumeStarted,
+      paused ? threadCopy.header.pauseStarted : threadCopy.header.resumeStarted,
     );
     closeMenu();
     refresh();
@@ -233,6 +248,14 @@ export function ThreadOptions({
   const offlineReason = online ? null : threadCopy.header.connectToChange;
   // A block on either side makes the thread read-only: no pause, takeover, or consent changes.
   const locked = contactUnavailable || block !== null;
+  // Only an active thread accepts a pause, and only the pausing owner resumes it while no safety
+  // or provider cause also holds it (Screen 8; FEAT-004).
+  const pauseSettingAllowed = !isOwnerShadow && !locked && !consentEnded;
+  const pauseAvailable =
+    pauseSettingAllowed &&
+    canPauseThread({ status, pauseCauses, pausedByUserId });
+  const resumeAvailable =
+    pauseSettingAllowed && canResumeThread({ status, pauseCauses, pausedByUserId }, currentUserId);
   const blockLabel = fill(
     block === null ? threadCopy.block.blockMenu : threadCopy.block.unblockMenu,
     { name: counterpartName },
@@ -255,17 +278,27 @@ export function ThreadOptions({
           aria-label={threadCopy.header.options}
           className="absolute top-full right-0 z-10 mt-2 flex w-64 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-2"
         >
-          {isOwnerShadow || locked || status === "closed" ? null : (
+          {pauseAvailable ? (
             <Button
               role="menuitem"
               variant="ghost"
               className="w-full justify-start"
               disabled={!online || busy}
-              onClick={togglePause}
+              onClick={() => void changePause(true)}
             >
-              {status === "paused" ? threadCopy.header.resume : threadCopy.header.pause}
+              {threadCopy.header.pause}
             </Button>
-          )}
+          ) : resumeAvailable ? (
+            <Button
+              role="menuitem"
+              variant="ghost"
+              className="w-full justify-start"
+              disabled={!online || busy}
+              onClick={() => void changePause(false)}
+            >
+              {threadCopy.header.resume}
+            </Button>
+          ) : null}
 
           {isOwnerShadow || locked ? null : (
             <Button
