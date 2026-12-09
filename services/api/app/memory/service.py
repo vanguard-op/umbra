@@ -474,7 +474,9 @@ class MemoryService:
         """Persist extracted candidates as proposed memories (C-003, FEAT-002).
 
         An empty extraction stores nothing; a duplicate of a memory that still
-        exists is not proposed twice. The candidates commit as one unit.
+        exists is not proposed twice. The candidates are written as one unit
+        through the service's bound commit, which is the caller's transaction
+        when a conversation turn records the reply and its proposals together.
         """
         created: list[ShadowMemory] = []
         now = self._clock()
