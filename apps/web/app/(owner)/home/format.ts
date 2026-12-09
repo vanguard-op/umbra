@@ -26,67 +26,6 @@ type ThreadListItem = Omit<components["schemas"]["ThreadListItem"], "thread"> & 
 };
 type ShadowMemory = components["schemas"]["ShadowMemory"];
 type PendingDecision = components["schemas"]["PendingDecision"];
-type ActionRecord = components["schemas"]["Action"];
-
-/** A stable calendar-day key in the owner's zone, so "today" means the owner's today. */
-export function dayKey(iso: string, timeZone: string): string | null {
-  const time = Date.parse(iso);
-  if (!Number.isFinite(time)) return null;
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      timeZone,
-    }).format(new Date(time));
-  } catch {
-    return new Date(time).toISOString().slice(0, 10);
-  }
-}
-
-/** Actions that completed today in the owner's zone, most recent first (FEAT-012). */
-export function executedToday(
-  actions: readonly ActionRecord[],
-  now: Date,
-  timeZone: string,
-): ActionRecord[] {
-  const today = dayKey(now.toISOString(), timeZone);
-  if (today === null) return [];
-  return actions
-    .filter(
-      (action) =>
-        action.status === "executed" &&
-        action.executedAt !== undefined &&
-        dayKey(action.executedAt, timeZone) === today,
-    )
-    .sort(
-      (first, second) =>
-        Date.parse(second.executedAt ?? second.createdAt) -
-        Date.parse(first.executedAt ?? first.createdAt),
-    );
-}
-
-/** Threads closed today in the owner's zone; the schema has no separate resolved time. */
-export function resolvedToday(
-  items: readonly ThreadListItem[],
-  now: Date,
-  timeZone: string,
-): ThreadListItem[] {
-  const today = dayKey(now.toISOString(), timeZone);
-  if (today === null) return [];
-  return items
-    .filter(
-      (item) =>
-        item.thread.status === "closed" &&
-        dayKey(item.thread.lastMessageAt, timeZone) === today,
-    )
-    .sort(
-      (first, second) =>
-        Date.parse(second.thread.lastMessageAt) -
-        Date.parse(first.thread.lastMessageAt),
-    );
-}
-
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;

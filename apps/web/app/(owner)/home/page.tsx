@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import {
+  formatDigestBuiltAt,
+  formatQuietEnd,
+  type DigestRecord,
+} from "../../../lib/digest";
 import { getSessionApi } from "../../../lib/api/server";
 import type { components } from "../../../lib/api/schema";
 
@@ -9,14 +14,12 @@ import {
   activeThreads,
   approvalCategoryLabel,
   approvalRiskLabel,
-  executedToday,
   formatCost,
   formatDigestHour,
   formatRelative,
   ownerShadowThread,
   pendingApprovals,
   proposedMemories,
-  resolvedToday,
   shadowCardFor,
   threadRowFor,
 } from "./format";
@@ -24,7 +27,6 @@ import { openOwnerShadowThread } from "./shadow-thread-actions";
 import {
   HomeView,
   type HomeDecisionView,
-  type HomeDigestItemView,
   type HomeDigestView,
 } from "./home-view";
 
@@ -33,9 +35,6 @@ export const metadata: Metadata = {
 };
 
 type ApprovalListItem = components["schemas"]["ApprovalListItem"];
-type ActionStatus = components["schemas"]["Action_properties-status"];
-
-const EXECUTED: ActionStatus[] = ["executed"];
 
 function decisionFor(
   item: ApprovalListItem,
@@ -63,28 +62,60 @@ function decisionFor(
 }
 
 /**
- * Screen 6, Home. Reads the owner, the recent threads, the decidable approvals, today's completed
- * actions, and the digest schedule in parallel so one slow section never blocks the others
- * (Screen 6 → States, FEAT-012).
+ * Home's digest card state (Screen 6 → Digest card, FEAT-012). A digest that exists opens on
+ * Screen 27; when none has been built the card names when the next one is due and opens the
+ * notification settings instead.
+ */
+function digestCardFor(input: {
+  readonly digest: DigestRecord | undefined;
+  readonly digestHour: number | null;
+  readonly enabled: boolean;
+  readonly quietEnd: string | undefined;
+  readonly locale: string;
+  readonly timeZone: string;
+}): HomeDigestView {
+  const { digest } = input;
+  const nextHourLabel =
+    input.digestHour === null ? null : formatDigestHour(input.digestHour, input.locale);
+
+  if (digest === undefined) {
+    return { kind: "empty", nextHourLabel, enabled: input.enabled };
+  }
+  if (digest.state === "failed") {
+    return { kind: "failed" };
+  }
+  const builtLabel = formatDigestBuiltAt(digest, input.locale, input.timeZone);
+  if (digest.state === "held") {
+    return {
+      kind: "held",
+      counts: digest.counts,
+      resumeLabel: formatQuietEnd(input.quietEnd, input.locale),
+    };
+  }
+  return { kind: "newest", counts: digest.counts, builtLabel };
+}
+
+/**
+ * Screen 6, Home. Reads the owner, the recent threads, the decidable approvals, the digest, and
+ * the shadow in parallel so one slow section never blocks the others (Screen 6 → States,
+ * FEAT-012).
  */
 export default async function HomePage() {
   const api = await getSessionApi();
   if (api === null) redirect("/welcome");
 
   const now = new Date();
-  const [user, threads, approvals, preference, actions, shadow, memories] =
+  const [user, threads, approvals, preference, shadow, memories, digests] =
     await Promise.all([
       api.client.call("getCurrentUser"),
       api.client.call("listThreads", { query: { limit: 100 } }),
       api.client.call("listApprovals", { query: { status: "pending", limit: 100 } }),
       api.client.call("getNotificationPreference"),
-      api.client.call("listActions", {
-        query: { status: EXECUTED, limit: 100 },
-      }),
       api.client.call("getCurrentShadow"),
       api.client.call("listShadowMemories", {
         query: { status: "proposed", limit: 100 },
       }),
+      api.client.call("listDigests", { query: { limit: 1 } }),
     ]);
 
   const locale = user.ok ? user.data.locale : "en-US";
@@ -100,50 +131,16 @@ export default async function HomePage() {
   const waiting = approvals.ok ? pendingApprovals(approvals.data.items, now) : [];
   const decision = waiting[0] === undefined ? null : decisionFor(waiting[0], waiting.length, now, locale);
 
-  const completed = actions.ok ? executedToday(actions.data.items, now, timeZone) : [];
-  const resolved = threads.ok ? resolvedToday(threads.data.items, now, timeZone) : [];
-  const firstWaitingThread = waiting[0]?.action.threadId;
-
-  const completedItems: HomeDigestItemView[] = completed.map((action) => ({
-    id: action.id,
-    href: `/activity/${action.id}`,
-    label: action.description,
-    meta: `${approvalCategoryLabel(action.category)} · ${formatCost(action.costCents, locale)}`,
-  }));
-
-  const resolvedItems: HomeDigestItemView[] = resolved.map((item) => {
-    const row = threadRowFor(item, now, locale, viewerId);
-    return {
-      id: item.thread.id,
-      href: row.href,
-      label: row.name,
-      meta: row.preview,
-    };
+  const digest = digestCardFor({
+    digest: digests.ok ? digests.data.items[0] : undefined,
+    digestHour: preference.ok ? preference.data.digestHour : null,
+    enabled: preference.ok ? preference.data.channels !== "none" : true,
+    quietEnd: preference.ok ? preference.data.quietEnd : undefined,
+    locale,
+    timeZone,
   });
 
-  const digest: HomeDigestView = {
-    timeLabel: preference.ok ? formatDigestHour(preference.data.digestHour, locale) : null,
-    digestHour: preference.ok ? preference.data.digestHour : null,
-    actions: completedItems,
-    threads: resolvedItems,
-    waiting: {
-      count: waiting.length,
-      href:
-        firstWaitingThread === undefined
-          ? null
-          : `/threads/${firstWaitingThread}`,
-    },
-    hasActivity:
-      !actions.ok ||
-      completedItems.length > 0 ||
-      resolvedItems.length > 0 ||
-      waiting.length > 0,
-    moreHref: "/activity",
-    actionsError: !actions.ok,
-  };
-
-  const digestError =
-    !preference.ok && preference.failure.code !== "not_found";
+  const digestError = !digests.ok;
 
   const proposals = memories.ok ? proposedMemories(memories.data.items) : [];
   const shadowCard = shadowCardFor({

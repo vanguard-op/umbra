@@ -46,26 +46,27 @@ export const homeCopy = {
   digest: {
     label: "Daily digest",
     title: "The day, summarised",
-    body: (time: string) => `Your digest arrives around ${time}.`,
+    newestBody: (when: string) => `Built ${when}`,
+    heldTitle: "Your digest is waiting for your quiet hours to end.",
+    heldBody: (time: string) =>
+      `Delivery resumes at ${time}. Its items are ready to read now.`,
+    heldBodyNoTime:
+      "Delivery resumes when your quiet hours end. Its items are ready to read now.",
+    failedTitle: "Your last digest could not be built.",
+    failedBody: "Open the digest to try again. No partial digest was sent.",
+    emptyBody: (time: string) => `Your first digest arrives around ${time}.`,
+    emptyBodyNoTime: "Your first digest arrives at your chosen hour.",
     disabled: "Your digest is off. Notification settings can turn it back on.",
-    scheduleUnknown: "Your digest schedule could not load.",
+    open: "Open your digest",
+    retry: "Open your digest to retry",
     settings: "Notification settings",
-    actionLog: "View action log",
-    completed: "Completed actions",
-    completedEmpty: "Nothing has completed yet today.",
-    completedError: "Completed actions could not load.",
-    completedMore: (count: number) =>
-      count === 1 ? "View the action" : `View all ${count} actions`,
-    resolved: "Resolved conversations",
-    resolvedEmpty: "No conversation was resolved today.",
-    waiting: "Waiting on you",
-    waitingEmpty: "No decision is waiting.",
-    waitingLink: (count: number) =>
-      count === 1 ? "One approval is waiting" : `${count} approvals are waiting`,
-    nothingYet:
-      "Nothing has happened yet today. Your shadow will add anything it completes here.",
-    grouped: (count: number) =>
-      `${count} actions today. Open the action log for the full list.`,
+    nothingYet: "Nothing has happened yet today.",
+    groups: {
+      pending_approval: "Waiting on you",
+      resolved_thread: "Resolved conversations",
+      executed_action: "Completed actions",
+      unfinished: "Unfinished",
+    },
   },
   empty: {
     title: "Nothing needs you yet.",

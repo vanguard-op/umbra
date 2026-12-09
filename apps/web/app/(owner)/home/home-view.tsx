@@ -1,18 +1,14 @@
-import Link from "next/link";
-
 import {
   Alert,
   Badge,
   ButtonLink,
   Card,
   EmptyState,
-  focusRing,
   type BadgeTone,
 } from "../../../components/primitives";
-import { cx } from "../../../lib/cn";
+import type { DigestCounts } from "../../../lib/digest";
 
 import { homeCopy } from "./copy";
-import { DigestTelemetry } from "./digest-telemetry";
 import { OfflineNotice, RetryButton } from "./notices";
 import { ShadowCard, type ShadowCardView } from "./shadow-card";
 import type { ShadowStartState } from "./shadow-thread-actions";
@@ -29,26 +25,19 @@ export interface HomeDecisionView {
   readonly count: number;
 }
 
-export interface HomeDigestItemView {
-  readonly id: string;
-  readonly label: string;
-  readonly href: string;
-  readonly meta?: string;
-}
-
-export interface HomeDigestView {
-  readonly timeLabel: string | null;
-  readonly digestHour: number | null;
-  readonly actions: readonly HomeDigestItemView[];
-  readonly threads: readonly HomeDigestItemView[];
-  readonly waiting: {
-    readonly count: number;
-    readonly href: string | null;
-  };
-  readonly hasActivity: boolean;
-  readonly moreHref: string;
-  readonly actionsError: boolean;
-}
+export type HomeDigestView =
+  | { readonly kind: "newest"; readonly counts: DigestCounts; readonly builtLabel: string }
+  | {
+      readonly kind: "held";
+      readonly counts: DigestCounts;
+      readonly resumeLabel: string | null;
+    }
+  | { readonly kind: "failed" }
+  | {
+      readonly kind: "empty";
+      readonly nextHourLabel: string | null;
+      readonly enabled: boolean;
+    };
 
 export interface HomeViewProps {
   readonly displayName: string | undefined;
@@ -64,38 +53,33 @@ export interface HomeViewProps {
   readonly empty: boolean;
 }
 
-const DIGEST_PREVIEW = 3;
+const DIGEST_COUNTS = [
+  ["pending_approval", "pendingApproval"],
+  ["resolved_thread", "resolvedThread"],
+  ["executed_action", "executedAction"],
+  ["unfinished", "unfinished"],
+] as const;
 
-function DigestItem({ item }: { readonly item: HomeDigestItemView }) {
-  return (
-    <li>
-      <Link
-        href={item.href}
-        className={cx("flex flex-col gap-1 rounded-sm py-1", focusRing)}
-      >
-        <span className="line-clamp-2 text-body text-text-primary">{item.label}</span>
-        {item.meta === undefined ? null : (
-          <span className="font-mono text-caption text-text-secondary">{item.meta}</span>
-        )}
-      </Link>
-    </li>
-  );
-}
+function DigestCounts({ counts }: { readonly counts: DigestCounts }) {
+  const rows = DIGEST_COUNTS.map(([category, key]) => ({
+    category,
+    label: homeCopy.digest.groups[category],
+    value: counts[key],
+  })).filter((row) => row.value > 0);
 
-function DigestMore({
-  href,
-  label,
-}: {
-  readonly href: string;
-  readonly label: string;
-}) {
+  if (rows.length === 0) {
+    return <p className="text-body text-text-secondary">{homeCopy.digest.nothingYet}</p>;
+  }
+
   return (
-    <Link
-      href={href}
-      className={cx("w-fit text-label text-dusk-500 underline-offset-2 rounded-sm hover:underline", focusRing)}
-    >
-      {label}
-    </Link>
+    <dl className="grid grid-cols-2 gap-4 phablet:grid-cols-4">
+      {rows.map((row) => (
+        <div key={row.category} className="flex flex-col-reverse gap-1">
+          <dt className="text-caption text-text-secondary">{row.label}</dt>
+          <dd className="font-display text-heading-1 text-text-primary">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -117,9 +101,6 @@ export function HomeView({
   onStartShadow,
   empty,
 }: HomeViewProps) {
-  const completedPreview = digest.actions.slice(0, DIGEST_PREVIEW);
-  const resolvedPreview = digest.threads.slice(0, DIGEST_PREVIEW);
-
   const shadowSection = shadowError ? (
     <Alert
       tone="error"
@@ -261,123 +242,63 @@ export function HomeView({
               >
                 {homeCopy.errors.body}
               </Alert>
-            ) : null}
-
-            <Card tone="secondary" className="flex flex-col gap-4">
-              {digest.digestHour === null ? null : (
-                <DigestTelemetry
-                  digestHour={digest.digestHour}
-                  enabled={digest.hasActivity}
-                />
-              )}
-              <div className="flex flex-col gap-1">
-                <p className="font-mono text-caption text-text-secondary">
-                  {homeCopy.digest.label}
-                </p>
-                <h3 className="text-heading-2 text-text-primary">{homeCopy.digest.title}</h3>
-                <p className="text-body text-text-secondary">
-                  {digestError
-                    ? homeCopy.digest.scheduleUnknown
-                    : digest.timeLabel === null
-                      ? homeCopy.digest.disabled
-                      : homeCopy.digest.body(digest.timeLabel)}
-                </p>
-              </div>
-
-              {digest.hasActivity ? (
-                <div className="grid gap-5 phablet:grid-cols-3">
-                  <section
-                    aria-labelledby="home-digest-waiting"
-                    className="flex min-w-0 flex-col gap-2"
-                  >
-                    <h4 id="home-digest-waiting" className="text-label text-text-primary">
-                      {homeCopy.digest.waiting}
-                    </h4>
-                    {digest.waiting.count === 0 || digest.waiting.href === null ? (
-                      <p className="text-body text-text-secondary">
-                        {homeCopy.digest.waitingEmpty}
-                      </p>
-                    ) : (
-                      <DigestMore
-                        href={digest.waiting.href}
-                        label={homeCopy.digest.waitingLink(digest.waiting.count)}
-                      />
-                    )}
-                  </section>
-
-                  <section
-                    aria-labelledby="home-digest-completed"
-                    className="flex min-w-0 flex-col gap-2"
-                  >
-                    <h4 id="home-digest-completed" className="text-label text-text-primary">
-                      {homeCopy.digest.completed}
-                    </h4>
-                    {digest.actionsError ? (
-                      <Alert
-                        tone="error"
-                        title={homeCopy.digest.completedError}
-                        action={<RetryButton label={homeCopy.errors.retry} />}
-                      >
-                        {homeCopy.errors.body}
-                      </Alert>
-                    ) : digest.actions.length === 0 ? (
-                      <p className="text-body text-text-secondary">
-                        {homeCopy.digest.completedEmpty}
-                      </p>
-                    ) : digest.actions.length > 20 ? (
-                      <p className="text-body text-text-secondary">
-                        {homeCopy.digest.grouped(digest.actions.length)}
-                      </p>
-                    ) : (
-                      <>
-                        <ul className="flex flex-col gap-1">
-                          {completedPreview.map((item) => (
-                            <DigestItem key={item.id} item={item} />
-                          ))}
-                        </ul>
-                        {digest.actions.length > DIGEST_PREVIEW ? (
-                          <DigestMore
-                            href={digest.moreHref}
-                            label={homeCopy.digest.completedMore(digest.actions.length)}
-                          />
-                        ) : null}
-                      </>
-                    )}
-                  </section>
-
-                  <section
-                    aria-labelledby="home-digest-resolved"
-                    className="flex min-w-0 flex-col gap-2"
-                  >
-                    <h4 id="home-digest-resolved" className="text-label text-text-primary">
-                      {homeCopy.digest.resolved}
-                    </h4>
-                    {digest.threads.length === 0 ? (
-                      <p className="text-body text-text-secondary">
-                        {homeCopy.digest.resolvedEmpty}
-                      </p>
-                    ) : (
-                      <ul className="flex flex-col gap-1">
-                        {resolvedPreview.map((item) => (
-                          <DigestItem key={item.id} item={item} />
-                        ))}
-                      </ul>
-                    )}
-                  </section>
+            ) : (
+              <Card tone="secondary" className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <p className="font-mono text-caption text-text-secondary">
+                    {homeCopy.digest.label}
+                  </p>
+                  <h3 className="text-heading-2 text-text-primary">
+                    {homeCopy.digest.title}
+                  </h3>
+                  {digest.kind === "empty" ? null : digest.kind === "newest" ? (
+                    <p className="font-mono text-caption text-text-secondary">
+                      {homeCopy.digest.newestBody(digest.builtLabel)}
+                    </p>
+                  ) : null}
                 </div>
-              ) : (
-                <p className="text-body text-text-secondary">{homeCopy.digest.nothingYet}</p>
-              )}
 
-              <div className="flex flex-wrap gap-2">
-                <ButtonLink variant="ghost" href={digest.moreHref} className="px-0">
-                  {homeCopy.digest.actionLog}
-                </ButtonLink>
-                <ButtonLink variant="ghost" href="/settings" className="px-0">
-                  {homeCopy.digest.settings}
-                </ButtonLink>
-              </div>
-            </Card>
+                {digest.kind === "empty" ? (
+                  <>
+                    <p className="text-body text-text-secondary">
+                      {digest.enabled
+                        ? digest.nextHourLabel === null
+                          ? homeCopy.digest.emptyBodyNoTime
+                          : homeCopy.digest.emptyBody(digest.nextHourLabel)
+                        : homeCopy.digest.disabled}
+                    </p>
+                    <div>
+                      <ButtonLink variant="outline" href="/settings">
+                        {homeCopy.digest.settings}
+                      </ButtonLink>
+                    </div>
+                  </>
+                ) : digest.kind === "failed" ? (
+                  <>
+                    <Alert tone="error" title={homeCopy.digest.failedTitle}>
+                      {homeCopy.digest.failedBody}
+                    </Alert>
+                    <div>
+                      <ButtonLink href="/digest">{homeCopy.digest.retry}</ButtonLink>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {digest.kind === "held" ? (
+                      <Alert tone="warning" title={homeCopy.digest.heldTitle}>
+                        {digest.resumeLabel === null
+                          ? homeCopy.digest.heldBodyNoTime
+                          : homeCopy.digest.heldBody(digest.resumeLabel)}
+                      </Alert>
+                    ) : null}
+                    <DigestCounts counts={digest.counts} />
+                    <div>
+                      <ButtonLink href="/digest">{homeCopy.digest.open}</ButtonLink>
+                    </div>
+                  </>
+                )}
+              </Card>
+            )}
           </section>
         </>
       )}

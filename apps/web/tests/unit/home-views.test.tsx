@@ -41,17 +41,24 @@ import type {
   ThreadRowDecision,
 } from "../../app/(owner)/home/thread-row";
 
-function digest(overrides: Partial<HomeDigestView> = {}): HomeDigestView {
+function newestDigest(
+  counts: Partial<{
+    pendingApproval: number;
+    resolvedThread: number;
+    executedAction: number;
+    unfinished: number;
+  }> = {},
+): HomeDigestView {
   return {
-    timeLabel: "6:00 PM",
-    digestHour: 18,
-    actions: [],
-    threads: [],
-    waiting: { count: 0, href: null },
-    hasActivity: false,
-    moreHref: "/activity",
-    actionsError: false,
-    ...overrides,
+    kind: "newest",
+    counts: {
+      pendingApproval: 0,
+      resolvedThread: 0,
+      executedAction: 0,
+      unfinished: 0,
+      ...counts,
+    },
+    builtLabel: "Dec 9, 6:02 PM",
   };
 }
 
@@ -102,7 +109,7 @@ describe("HomeView (Screen 6)", () => {
         decisionError={false}
         threads={[row("thread-2")]}
         threadsError={false}
-        digest={digest()}
+        digest={newestDigest({ pendingApproval: 1 })}
         digestError={false}
         shadow={shadowCard}
         shadowError={false}
@@ -119,7 +126,7 @@ describe("HomeView (Screen 6)", () => {
       "/threads/thread-1",
     );
     expect(screen.getByRole("heading", { name: "Active threads" })).toBeInTheDocument();
-    expect(screen.getByText("Your digest arrives around 6:00 PM.")).toBeInTheDocument();
+    expect(screen.getByText("Built Dec 9, 6:02 PM")).toBeInTheDocument();
   });
 
   it("shows the empty headline and invite action when nothing is waiting", () => {
@@ -130,7 +137,7 @@ describe("HomeView (Screen 6)", () => {
         decisionError={false}
         threads={[]}
         threadsError={false}
-        digest={digest({ timeLabel: null })}
+        digest={{ kind: "empty", nextHourLabel: "6:00 PM", enabled: true }}
         digestError={false}
         shadow={{ ...shadowCard, threadHref: null }}
         shadowError={false}
@@ -146,7 +153,7 @@ describe("HomeView (Screen 6)", () => {
     );
   });
 
-  it("summarises today's completed actions, resolved threads, and waiting approvals", () => {
+  it("shows the digest's category counts and opens the digest", () => {
     render(
       <HomeView
         displayName="Dana"
@@ -154,25 +161,10 @@ describe("HomeView (Screen 6)", () => {
         decisionError={false}
         threads={[row("thread-2")]}
         threadsError={false}
-        digest={digest({
-          actions: [
-            {
-              id: "action-1",
-              href: "/activity/action-1",
-              label: "Book the corner table for four.",
-              meta: "Purchase · $12.00",
-            },
-          ],
-          threads: [
-            {
-              id: "thread-3",
-              href: "/threads/thread-3",
-              label: "Sam Ortiz",
-              meta: "That settles it. Thanks for the help.",
-            },
-          ],
-          waiting: { count: 2, href: "/threads/thread-1" },
-          hasActivity: true,
+        digest={newestDigest({
+          pendingApproval: 2,
+          resolvedThread: 1,
+          executedAction: 1,
         })}
         digestError={false}
         shadow={shadowCard}
@@ -182,24 +174,99 @@ describe("HomeView (Screen 6)", () => {
       />,
     );
 
+    expect(screen.getByText("Waiting on you")).toBeInTheDocument();
+    expect(screen.getByText("Resolved conversations")).toBeInTheDocument();
+    expect(screen.getByText("Completed actions")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open your digest" })).toHaveAttribute(
+      "href",
+      "/digest",
+    );
+  });
+
+  it("shows a held digest with the resume time and its counts", () => {
+    render(
+      <HomeView
+        displayName="Dana"
+        decision={null}
+        decisionError={false}
+        threads={[row("thread-2")]}
+        threadsError={false}
+        digest={{
+          kind: "held",
+          counts: {
+            pendingApproval: 1,
+            resolvedThread: 0,
+            executedAction: 0,
+            unfinished: 0,
+          },
+          resumeLabel: "7:00 AM",
+        }}
+        digestError={false}
+        shadow={shadowCard}
+        shadowError={false}
+        onStartShadow={startShadow}
+        empty={false}
+      />,
+    );
+
     expect(
-      screen.getByRole("heading", { name: "Completed actions" }),
+      screen.getByText("Your digest is waiting for your quiet hours to end."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Book the corner table/ })).toHaveAttribute(
+    expect(
+      screen.getByText("Delivery resumes at 7:00 AM. Its items are ready to read now."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open your digest" })).toHaveAttribute(
       "href",
-      "/activity/action-1",
+      "/digest",
     );
-    expect(screen.getByRole("link", { name: /Sam Ortiz/ })).toHaveAttribute(
-      "href",
-      "/threads/thread-3",
+  });
+
+  it("shows a failed digest and opens the digest screen to retry", () => {
+    render(
+      <HomeView
+        displayName="Dana"
+        decision={null}
+        decisionError={false}
+        threads={[row("thread-2")]}
+        threadsError={false}
+        digest={{ kind: "failed" }}
+        digestError={false}
+        shadow={shadowCard}
+        shadowError={false}
+        onStartShadow={startShadow}
+        empty={false}
+      />,
     );
-    expect(screen.getByRole("link", { name: "2 approvals are waiting" })).toHaveAttribute(
+
+    expect(screen.getByText("Your last digest could not be built.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open your digest to retry" })).toHaveAttribute(
       "href",
-      "/threads/thread-1",
+      "/digest",
     );
-    expect(screen.getByRole("link", { name: "View action log" })).toHaveAttribute(
+  });
+
+  it("shows when the next digest is due and opens the notification settings", () => {
+    render(
+      <HomeView
+        displayName="Dana"
+        decision={null}
+        decisionError={false}
+        threads={[row("thread-2")]}
+        threadsError={false}
+        digest={{ kind: "empty", nextHourLabel: "6:00 PM", enabled: true }}
+        digestError={false}
+        shadow={shadowCard}
+        shadowError={false}
+        onStartShadow={startShadow}
+        empty={false}
+      />,
+    );
+
+    expect(screen.getByText("Your first digest arrives around 6:00 PM.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Notification settings" })).toHaveAttribute(
       "href",
-      "/activity",
+      "/settings",
     );
   });
 
@@ -211,7 +278,7 @@ describe("HomeView (Screen 6)", () => {
         decisionError
         threads={[row("thread-2")]}
         threadsError={false}
-        digest={digest()}
+        digest={newestDigest()}
         digestError={false}
         shadow={shadowCard}
         shadowError={false}
