@@ -55,6 +55,19 @@ FriendGroupEntity friendGroup(String id, {String name = 'Close friends'}) {
   );
 }
 
+FriendGroupMemberEntity friendGroupMember(
+  String groupId,
+  String userId, {
+  String? id,
+}) {
+  return FriendGroupMemberEntity(
+    id: id ?? '$groupId-$userId',
+    groupId: groupId,
+    userId: userId,
+    addedAt: friendsTestCreatedAt,
+  );
+}
+
 InviteEntity inviteEntity(
   String id, {
   String status = 'pending',
@@ -91,6 +104,7 @@ class FakeFriendsApi implements FriendsApi {
     this.pending = const [],
     List<BlockEntity>? blocks,
     this.groups = const [],
+    Map<String, List<FriendGroupMemberEntity>>? groupMembers,
     this.invites = const [],
     this.acceptedError = false,
     this.blockedError = false,
@@ -99,18 +113,24 @@ class FakeFriendsApi implements FriendsApi {
     this.unblockError = false,
     this.pendingError = false,
     this.groupsError = false,
+    this.groupMembersError = false,
+    this.groupWriteError = false,
+    this.groupDeleteConflict = false,
+    this.memberWriteError = false,
     this.invitesError = false,
     this.createError,
     this.decideError,
     this.createdInvite,
     this.hold,
-  }) : blocks = blocks ?? const [];
+  }) : blocks = blocks ?? const [],
+       groupMembers = groupMembers ?? {};
 
   List<FriendshipListItem> accepted;
   List<FriendshipListItem> blocked;
   List<FriendshipListItem> pending;
   List<BlockEntity> blocks;
   List<FriendGroupEntity> groups;
+  Map<String, List<FriendGroupMemberEntity>> groupMembers;
   List<InviteEntity> invites;
   bool acceptedError;
   bool blockedError;
@@ -119,6 +139,10 @@ class FakeFriendsApi implements FriendsApi {
   bool unblockError;
   bool pendingError;
   bool groupsError;
+  bool groupMembersError;
+  bool groupWriteError;
+  bool groupDeleteConflict;
+  bool memberWriteError;
   bool invitesError;
   FriendActionFailure? createError;
   FriendActionFailure? decideError;
@@ -127,11 +151,23 @@ class FakeFriendsApi implements FriendsApi {
 
   int acceptedCalls = 0;
   int blockedCalls = 0;
+  int allCalls = 0;
   int blockReadCalls = 0;
   int blockCalls = 0;
   int unblockCalls = 0;
   int pendingCalls = 0;
   int groupCalls = 0;
+  int groupMemberCalls = 0;
+  int createGroupCalls = 0;
+  int renameGroupCalls = 0;
+  int deleteGroupCalls = 0;
+  int addMemberCalls = 0;
+  int removeMemberCalls = 0;
+  final List<String> createdGroupNames = [];
+  final List<String> renamedGroupNames = [];
+  String? lastDeletedGroupId;
+  String? lastAddedMemberId;
+  String? lastRemovedMemberId;
   int inviteCalls = 0;
   int createCalls = 0;
   final List<String?> invitedEmails = [];
@@ -161,6 +197,16 @@ class FakeFriendsApi implements FriendsApi {
       }
       return FriendshipPage(items: blocked, nextCursor: null);
     }
+    if (status == null || status.isEmpty) {
+      allCalls++;
+      if (acceptedError || blockedError || pendingError) {
+        throw const ApiException(NetworkFailure());
+      }
+      return FriendshipPage(
+        items: [...accepted, ...blocked, ...pending],
+        nextCursor: null,
+      );
+    }
     pendingCalls++;
     if (pendingError) {
       throw const ApiException(NetworkFailure());
@@ -181,6 +227,113 @@ class FakeFriendsApi implements FriendsApi {
       throw const ApiException(NetworkFailure());
     }
     return FriendGroupPage(items: groups, nextCursor: null);
+  }
+
+  @override
+  Future<FriendGroupEntity> createFriendGroup(String name) async {
+    createGroupCalls++;
+    createdGroupNames.add(name);
+    if (groupWriteError) {
+      throw const ApiException(ServerFailure());
+    }
+    if (groups.any(
+      (group) => group.name.toLowerCase() == name.trim().toLowerCase(),
+    )) {
+      throw const ApiException(ConflictFailure());
+    }
+    final group = friendGroup('group-${groups.length + 1}', name: name.trim());
+    groups = [...groups, group];
+    groupMembers[group.id] = const [];
+    return group;
+  }
+
+  @override
+  Future<FriendGroupEntity> renameFriendGroup(
+    String groupId,
+    String name,
+  ) async {
+    renameGroupCalls++;
+    renamedGroupNames.add(name);
+    if (groupWriteError) {
+      throw const ApiException(ServerFailure());
+    }
+    final existing = groups.where((group) => group.id == groupId);
+    if (existing.isEmpty) {
+      throw const ApiException(NotFoundFailure());
+    }
+    final renamed = existing.first.copyWith(name: name.trim());
+    groups = [
+      for (final group in groups)
+        if (group.id == groupId) renamed else group,
+    ];
+    return renamed;
+  }
+
+  @override
+  Future<void> deleteFriendGroup(String groupId) async {
+    deleteGroupCalls++;
+    lastDeletedGroupId = groupId;
+    if (groupDeleteConflict) {
+      throw const ApiException(ConflictFailure());
+    }
+    if (groupWriteError) {
+      throw const ApiException(ServerFailure());
+    }
+    groups = [
+      for (final group in groups)
+        if (group.id != groupId) group,
+    ];
+    groupMembers.remove(groupId);
+  }
+
+  @override
+  Future<FriendGroupMemberPage> listFriendGroupMembers(
+    String groupId, {
+    String? cursor,
+    int limit = 100,
+  }) async {
+    groupMemberCalls++;
+    if (groupMembersError) {
+      throw const ApiException(NetworkFailure());
+    }
+    return FriendGroupMemberPage(
+      items: groupMembers[groupId] ?? const [],
+      nextCursor: null,
+    );
+  }
+
+  @override
+  Future<FriendGroupMemberPage> listAllFriendGroupMembers(
+    String groupId, {
+    int pageSize = 100,
+  }) => listFriendGroupMembers(groupId, limit: pageSize);
+
+  @override
+  Future<FriendGroupMemberEntity> addFriendGroupMember(
+    String groupId,
+    String userId,
+  ) async {
+    addMemberCalls++;
+    lastAddedMemberId = userId;
+    if (memberWriteError) {
+      throw const ApiException(ServerFailure());
+    }
+    final member = friendGroupMember(groupId, userId);
+    groupMembers[groupId] = [...?groupMembers[groupId], member];
+    return member;
+  }
+
+  @override
+  Future<void> removeFriendGroupMember(String groupId, String userId) async {
+    removeMemberCalls++;
+    lastRemovedMemberId = userId;
+    if (memberWriteError) {
+      throw const ApiException(ServerFailure());
+    }
+    groupMembers[groupId] = [
+      for (final member in groupMembers[groupId] ?? const [])
+        if (member.userId != userId) member,
+    ];
   }
 
   @override
@@ -334,6 +487,7 @@ class FakeFriendsCache implements FriendsCache {
   FriendshipPage? blocked;
   FriendshipPage? pending;
   FriendGroupPage? groups;
+  final Map<String, FriendGroupMemberPage> groupMembers = {};
   InvitePage? invites;
   BlockPage? blocks;
   int reads = 0;
@@ -384,6 +538,27 @@ class FakeFriendsCache implements FriendsCache {
   Future<void> writeGroups(FriendGroupPage page) async {
     writes++;
     groups = page;
+  }
+
+  @override
+  Future<FriendGroupMemberPage?> readGroupMembers(String groupId) async {
+    reads++;
+    return groupMembers[groupId];
+  }
+
+  @override
+  Future<void> writeGroupMembers(
+    String groupId,
+    FriendGroupMemberPage page,
+  ) async {
+    writes++;
+    groupMembers[groupId] = page;
+  }
+
+  @override
+  Future<void> deleteGroupMembers(String groupId) async {
+    writes++;
+    groupMembers.remove(groupId);
   }
 
   @override

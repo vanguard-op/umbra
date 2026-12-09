@@ -6,12 +6,14 @@ import '../../../app/theme/umbra_theme.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
+import '../controllers/friend_groups_controller.dart';
 import '../controllers/friends_controller.dart';
 import '../data/friends_format.dart';
 import '../data/friends_models.dart';
 import '../friends_routes.dart';
 import 'widgets/friend_block_dialog.dart';
 import 'widgets/friend_rows.dart';
+import 'widgets/group_name_sheet.dart';
 import 'widgets/screen_lead.dart';
 
 /// Screen 9: accepted friends, their shadow consent, and the groups policy uses.
@@ -55,6 +57,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         onDismissNotice: () => setState(() => _notice = null),
         onBlock: _block,
         onUnblock: _unblock,
+        onCreateGroup: _createGroup,
+        onManageGroups: () => context.push(FriendsRoutes.groups),
         onRetryAll: () => ref.invalidate(friendsControllerProvider),
         onRetryFriends: () =>
             ref.read(friendsControllerProvider.notifier).retryFriends(),
@@ -80,6 +84,21 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         tone: UmbraNoticeTone.success,
       ),
     );
+  }
+
+  /// Starts a group from the Friends section and opens its editor, which is
+  /// where members are added (Screens 9 and 26, Flow 10).
+  Future<void> _createGroup(FriendsData data) async {
+    final created = await GroupNameSheet.show(
+      context,
+      existingNames: [for (final group in data.groups) group.name],
+      onCreate: (name) =>
+          ref.read(friendGroupsControllerProvider.notifier).create(name),
+    );
+    if (created == null || !mounted) {
+      return;
+    }
+    context.push(FriendsRoutes.group(created.id));
   }
 
   Future<void> _unblock(FriendshipListItem item, BlockEntity block) async {
@@ -125,6 +144,8 @@ class _FriendsBody extends StatelessWidget {
     required this.onDismissNotice,
     required this.onBlock,
     required this.onUnblock,
+    required this.onCreateGroup,
+    required this.onManageGroups,
     required this.onRetryAll,
     required this.onRetryFriends,
     required this.onRetryGroups,
@@ -136,6 +157,8 @@ class _FriendsBody extends StatelessWidget {
   final VoidCallback onDismissNotice;
   final ValueChanged<FriendshipListItem> onBlock;
   final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
+  final ValueChanged<FriendsData> onCreateGroup;
+  final VoidCallback onManageGroups;
   final VoidCallback onRetryAll;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
@@ -157,6 +180,8 @@ class _FriendsBody extends StatelessWidget {
       onDismissNotice: onDismissNotice,
       onBlock: onBlock,
       onUnblock: onUnblock,
+      onCreateGroup: onCreateGroup,
+      onManageGroups: onManageGroups,
       onRetryFriends: onRetryFriends,
       onRetryGroups: onRetryGroups,
     );
@@ -171,6 +196,8 @@ class _FriendsContent extends StatelessWidget {
     required this.onDismissNotice,
     required this.onBlock,
     required this.onUnblock,
+    required this.onCreateGroup,
+    required this.onManageGroups,
     required this.onRetryFriends,
     required this.onRetryGroups,
   });
@@ -181,6 +208,8 @@ class _FriendsContent extends StatelessWidget {
   final VoidCallback onDismissNotice;
   final ValueChanged<FriendshipListItem> onBlock;
   final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
+  final ValueChanged<FriendsData> onCreateGroup;
+  final VoidCallback onManageGroups;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
 
@@ -218,7 +247,12 @@ class _FriendsContent extends StatelessWidget {
       onUnblock: onUnblock,
       onRetry: onRetryFriends,
     );
-    final groups = _GroupsSection(data: data, onRetry: onRetryGroups);
+    final groups = _GroupsSection(
+      data: data,
+      onRetry: onRetryGroups,
+      onCreate: () => onCreateGroup(data),
+      onManage: onManageGroups,
+    );
     final requests = RequestsLink(
       pendingCount: data.pendingCount,
       onTap: () => _go(context, FriendsRoutes.requests),
@@ -388,10 +422,17 @@ class _FriendsListSection extends StatelessWidget {
 }
 
 class _GroupsSection extends StatelessWidget {
-  const _GroupsSection({required this.data, required this.onRetry});
+  const _GroupsSection({
+    required this.data,
+    required this.onRetry,
+    required this.onCreate,
+    required this.onManage,
+  });
 
   final FriendsData data;
   final VoidCallback onRetry;
+  final VoidCallback onCreate;
+  final VoidCallback onManage;
 
   @override
   Widget build(BuildContext context) {
@@ -406,6 +447,8 @@ class _GroupsSection extends StatelessWidget {
         UmbraSectionHeader(
           title: l10n.friendsGroupsHeading,
           subtitle: l10n.friendsGroupsHint,
+          actionLabel: l10n.friendGroupsManage,
+          onAction: onManage,
         ),
         SizedBox(height: spacing.space3),
         if (data.groupsError) ...[
@@ -417,13 +460,26 @@ class _GroupsSection extends StatelessWidget {
           ),
           if (data.groups.isNotEmpty) SizedBox(height: spacing.space3),
         ],
-        if (data.groups.isNotEmpty)
-          for (final group in data.groups) FriendGroupRow(name: group.name)
-        else if (!data.groupsError)
+        if (data.groups.isEmpty && !data.groupsError) ...[
           Text(
             l10n.friendsGroupsEmpty,
             style: type.body.copyWith(color: colors.textSecondary),
           ),
+          SizedBox(height: spacing.space3),
+        ] else
+          for (var index = 0; index < data.groups.length; index++)
+            FriendGroupRow(
+              name: data.groups[index].name,
+              memberCount: data.memberCountFor(data.groups[index].id),
+              onTap: onManage,
+              showDivider: index < data.groups.length - 1,
+            ),
+        UmbraButton(
+          label: l10n.friendGroupsCreate,
+          icon: Icons.group_add_outlined,
+          variant: UmbraButtonVariant.secondary,
+          onPressed: data.offline ? null : onCreate,
+        ),
       ],
     );
   }

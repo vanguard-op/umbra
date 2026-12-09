@@ -1441,8 +1441,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get friendsGroupsHint => 'One policy for several friends at a time.';
 
   @override
-  String get friendsGroupsEmpty =>
-      'No groups yet. You can group friends when you set a policy.';
+  String get friendsGroupsEmpty => 'No groups yet. Create one to scope policy.';
 
   @override
   String get friendsGroupsError =>
@@ -3476,4 +3475,286 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadReportSafety => 'Safety';
+
+  @override
+  String get friendGroupsTitle => 'Groups';
+
+  @override
+  String get friendGroupsBack => 'Back to friends';
+
+  @override
+  String get friendGroupsIntro =>
+      'A group lets one policy cover several friends.';
+
+  @override
+  String get friendGroupsCreate => 'Create group';
+
+  @override
+  String get friendGroupsManage => 'Manage groups';
+
+  @override
+  String friendGroupsMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get friendGroupsNoMembers => 'No members yet';
+
+  @override
+  String get friendGroupsEmptyTitle => 'No groups yet.';
+
+  @override
+  String get friendGroupsEmptyBody =>
+      'Create one to apply a policy to several friends at once.';
+
+  @override
+  String get friendGroupsEmptyAction => 'Create group';
+
+  @override
+  String get friendGroupsLoadError => 'Your groups could not load.';
+
+  @override
+  String get friendGroupsLoadErrorBody =>
+      'Check your connection and try again.';
+
+  @override
+  String get friendGroupsOffline =>
+      'You\'re offline. Showing your saved groups; creating is paused.';
+
+  @override
+  String get friendGroupsLoading => 'Loading your groups';
+
+  @override
+  String get friendGroupsNameSheetTitle => 'New group';
+
+  @override
+  String get friendGroupsNameSheetSubtitle =>
+      'Name the group now. You\'ll add friends next.';
+
+  @override
+  String get friendGroupsNameLabel => 'Group name';
+
+  @override
+  String get friendGroupsNameHint => 'Neighbours';
+
+  @override
+  String get friendGroupsNameEmpty => 'Enter a group name.';
+
+  @override
+  String get friendGroupsNameTooLong => 'Use 60 characters or fewer.';
+
+  @override
+  String friendGroupsNameDuplicate(String name) {
+    return 'You already have a group named \"$name\".';
+  }
+
+  @override
+  String get friendGroupsNameTaken => 'Another group already uses that name.';
+
+  @override
+  String get friendGroupsSave => 'Save group';
+
+  @override
+  String get friendGroupsCancel => 'Cancel';
+
+  @override
+  String get friendGroupsCreateError =>
+      'The group could not be created. Try again.';
+
+  @override
+  String get groupEditorTitle => 'Group';
+
+  @override
+  String get groupEditorBack => 'Back to groups';
+
+  @override
+  String get groupEditorIntro =>
+      'Name this group and choose the friends it covers.';
+
+  @override
+  String get groupEditorNameLabel => 'Group name';
+
+  @override
+  String get groupEditorSaveName => 'Save name';
+
+  @override
+  String get groupEditorNameSaved => 'Name saved.';
+
+  @override
+  String get groupEditorNameSaveError =>
+      'The name could not be saved. Try again.';
+
+  @override
+  String get groupEditorRenameConflict =>
+      'Another group already uses that name.';
+
+  @override
+  String get groupEditorMembersHeading => 'Members';
+
+  @override
+  String groupEditorMembersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+      zero: 'No members',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupEditorConnected => 'Connected';
+
+  @override
+  String get groupEditorNotConnected => 'Not connected';
+
+  @override
+  String get groupEditorNotConnectedNote =>
+      'Their rules wait for a new friendship.';
+
+  @override
+  String get groupEditorFormerFriend => 'Former friend';
+
+  @override
+  String get groupEditorMemberEmptyTitle => 'No members yet.';
+
+  @override
+  String get groupEditorMemberEmptyBody =>
+      'This group\'s rules govern no one until you add a friend.';
+
+  @override
+  String get groupEditorAddMember => 'Add member';
+
+  @override
+  String get groupEditorRemoveMember => 'Remove';
+
+  @override
+  String groupEditorRemoveSaved(String name) {
+    return '$name removed.';
+  }
+
+  @override
+  String get groupEditorRemoveError =>
+      'That member could not be removed. Try again.';
+
+  @override
+  String groupEditorAddSaved(String name) {
+    return '$name added.';
+  }
+
+  @override
+  String get groupEditorAddError =>
+      'That friend could not be added. Try again.';
+
+  @override
+  String get groupEditorAddSheetTitle => 'Add a friend';
+
+  @override
+  String get groupEditorAddSheetSubtitle =>
+      'Accepted friends who are not in this group yet.';
+
+  @override
+  String get groupEditorAddSheetEmpty =>
+      'Every accepted friend is already in this group.';
+
+  @override
+  String get groupEditorAddSheetDismiss => 'Done';
+
+  @override
+  String get groupEditorAddAction => 'Add';
+
+  @override
+  String get groupEditorDelete => 'Delete group';
+
+  @override
+  String groupEditorDeleteTitle(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String groupEditorDeleteMemberships(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count memberships',
+      one: '1 membership',
+      zero: 'no memberships',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String groupEditorDeleteRules(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count policy rules',
+      one: '1 policy rule',
+      zero: 'no policy rules',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupEditorDeleteRulesUnknown => 'the policy rules that use it';
+
+  @override
+  String groupEditorDeleteBody(String name, String memberships, String rules) {
+    return 'Deleting $name removes $memberships and $rules. Actions those rules covered fall back to the next matching scope.';
+  }
+
+  @override
+  String get groupEditorDeleteConfirm => 'Delete group';
+
+  @override
+  String get groupEditorDeleteCancel => 'Cancel';
+
+  @override
+  String get groupEditorDeleteError =>
+      'The group could not be deleted. Try again.';
+
+  @override
+  String get groupEditorDeleteConflict =>
+      'A policy rule still uses this group. Change or remove that rule in Policy first.';
+
+  @override
+  String get groupEditorLoadError => 'This group could not load.';
+
+  @override
+  String get groupEditorMissingTitle => 'Group not found.';
+
+  @override
+  String get groupEditorMissingBody =>
+      'It may have been deleted, or it isn\'t yours.';
+
+  @override
+  String get groupEditorBackGroups => 'Back to groups';
+
+  @override
+  String get groupEditorOffline =>
+      'You\'re offline. Showing the saved group; editing is paused.';
+
+  @override
+  String get groupEditorLoading => 'Loading the group';
+
+  @override
+  String get ruleEditorScopeNewGroup => 'New group';
+
+  @override
+  String get ruleEditorScopeNoGroups =>
+      'You have no groups yet. Create one to apply a rule to several friends.';
+
+  @override
+  String get ruleEditorGroupCreated => 'Group created and selected.';
+
+  @override
+  String get ruleEditorSummaryEmptyGroup =>
+      'This group has no members yet, so the rule governs no one.';
 }

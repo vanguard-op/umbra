@@ -173,6 +173,33 @@ abstract class FriendGroupPage with _$FriendGroupPage {
       _$FriendGroupPageFromJson(json);
 }
 
+/// One friend's membership in one group (`docs/Umbra/schema.md`
+/// FriendGroupMember, C-001).
+@freezed
+abstract class FriendGroupMemberEntity with _$FriendGroupMemberEntity {
+  const factory FriendGroupMemberEntity({
+    required String id,
+    required String groupId,
+    required String userId,
+    required DateTime addedAt,
+  }) = _FriendGroupMemberEntity;
+
+  factory FriendGroupMemberEntity.fromJson(Map<String, Object?> json) =>
+      _$FriendGroupMemberEntityFromJson(json);
+}
+
+/// A cursor page of a group's memberships (C-001 FriendGroupMemberPage).
+@freezed
+abstract class FriendGroupMemberPage with _$FriendGroupMemberPage {
+  const factory FriendGroupMemberPage({
+    required List<FriendGroupMemberEntity> items,
+    String? nextCursor,
+  }) = _FriendGroupMemberPage;
+
+  factory FriendGroupMemberPage.fromJson(Map<String, Object?> json) =>
+      _$FriendGroupMemberPageFromJson(json);
+}
+
 /// One single-use invitation and its lifecycle (`docs/Umbra/schema.md` Invite,
 /// C-001 InviteView). `tokenHash` is deliberately absent.
 @freezed

@@ -1721,6 +1721,564 @@ as String?,
 
 
 /// @nodoc
+mixin _$FriendGroupMemberEntity {
+
+ String get id; String get groupId; String get userId; DateTime get addedAt;
+/// Create a copy of FriendGroupMemberEntity
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FriendGroupMemberEntityCopyWith<FriendGroupMemberEntity> get copyWith => _$FriendGroupMemberEntityCopyWithImpl<FriendGroupMemberEntity>(this as FriendGroupMemberEntity, _$identity);
+
+  /// Serializes this FriendGroupMemberEntity to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as FriendGroupMemberEntity;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FriendGroupMemberEntity&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.groupId, _this.groupId) || other.groupId == _this.groupId)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.addedAt, _this.addedAt) || other.addedAt == _this.addedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as FriendGroupMemberEntity;
+  return Object.hash(runtimeType,_this.id,_this.groupId,_this.userId,_this.addedAt);
+}
+
+@override
+String toString() {
+  final _this = this as FriendGroupMemberEntity;
+  return 'FriendGroupMemberEntity(id: ${_this.id}, groupId: ${_this.groupId}, userId: ${_this.userId}, addedAt: ${_this.addedAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FriendGroupMemberEntityCopyWith<$Res>  {
+  factory $FriendGroupMemberEntityCopyWith(FriendGroupMemberEntity value, $Res Function(FriendGroupMemberEntity) _then) = _$FriendGroupMemberEntityCopyWithImpl;
+@useResult
+$Res call({
+ String id, String groupId, String userId, DateTime addedAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$FriendGroupMemberEntityCopyWithImpl<$Res>
+    implements $FriendGroupMemberEntityCopyWith<$Res> {
+  _$FriendGroupMemberEntityCopyWithImpl(this._self, this._then);
+
+  final FriendGroupMemberEntity _self;
+  final $Res Function(FriendGroupMemberEntity) _then;
+
+/// Create a copy of FriendGroupMemberEntity
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? groupId = null,Object? userId = null,Object? addedAt = null,}) {
+  return _then(FriendGroupMemberEntity(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
+as String,addedAt: null == addedAt ? _self.addedAt : addedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [FriendGroupMemberEntity].
+extension FriendGroupMemberEntityPatterns on FriendGroupMemberEntity {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _FriendGroupMemberEntity value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _FriendGroupMemberEntity() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _FriendGroupMemberEntity value)  $default,){
+final _that = this;
+switch (_that) {
+case _FriendGroupMemberEntity():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _FriendGroupMemberEntity value)?  $default,){
+final _that = this;
+switch (_that) {
+case _FriendGroupMemberEntity() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String groupId,  String userId,  DateTime addedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _FriendGroupMemberEntity() when $default != null:
+return $default(_that.id,_that.groupId,_that.userId,_that.addedAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String groupId,  String userId,  DateTime addedAt)  $default,) {final _that = this;
+switch (_that) {
+case _FriendGroupMemberEntity():
+return $default(_that.id,_that.groupId,_that.userId,_that.addedAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String groupId,  String userId,  DateTime addedAt)?  $default,) {final _that = this;
+switch (_that) {
+case _FriendGroupMemberEntity() when $default != null:
+return $default(_that.id,_that.groupId,_that.userId,_that.addedAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _FriendGroupMemberEntity implements FriendGroupMemberEntity {
+  const _FriendGroupMemberEntity({required this.id, required this.groupId, required this.userId, required this.addedAt});
+  factory _FriendGroupMemberEntity.fromJson(Map<String, dynamic> json) => _$FriendGroupMemberEntityFromJson(json);
+
+@override final  String id;
+@override final  String groupId;
+@override final  String userId;
+@override final  DateTime addedAt;
+
+/// Create a copy of FriendGroupMemberEntity
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$FriendGroupMemberEntityCopyWith<_FriendGroupMemberEntity> get copyWith => __$FriendGroupMemberEntityCopyWithImpl<_FriendGroupMemberEntity>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FriendGroupMemberEntityToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FriendGroupMemberEntity&&(identical(other.id, id) || other.id == id)&&(identical(other.groupId, groupId) || other.groupId == groupId)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.addedAt, addedAt) || other.addedAt == addedAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,groupId,userId,addedAt);
+}
+
+@override
+String toString() {
+    return 'FriendGroupMemberEntity(id: $id, groupId: $groupId, userId: $userId, addedAt: $addedAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$FriendGroupMemberEntityCopyWith<$Res> implements $FriendGroupMemberEntityCopyWith<$Res> {
+  factory _$FriendGroupMemberEntityCopyWith(_FriendGroupMemberEntity value, $Res Function(_FriendGroupMemberEntity) _then) = __$FriendGroupMemberEntityCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String groupId, String userId, DateTime addedAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$FriendGroupMemberEntityCopyWithImpl<$Res>
+    implements _$FriendGroupMemberEntityCopyWith<$Res> {
+  __$FriendGroupMemberEntityCopyWithImpl(this._self, this._then);
+
+  final _FriendGroupMemberEntity _self;
+  final $Res Function(_FriendGroupMemberEntity) _then;
+
+/// Create a copy of FriendGroupMemberEntity
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? groupId = null,Object? userId = null,Object? addedAt = null,}) {
+  return _then(_FriendGroupMemberEntity(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,groupId: null == groupId ? _self.groupId : groupId // ignore: cast_nullable_to_non_nullable
+as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
+as String,addedAt: null == addedAt ? _self.addedAt : addedAt // ignore: cast_nullable_to_non_nullable
+as DateTime,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$FriendGroupMemberPage {
+
+ List<FriendGroupMemberEntity> get items; String? get nextCursor;
+/// Create a copy of FriendGroupMemberPage
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FriendGroupMemberPageCopyWith<FriendGroupMemberPage> get copyWith => _$FriendGroupMemberPageCopyWithImpl<FriendGroupMemberPage>(this as FriendGroupMemberPage, _$identity);
+
+  /// Serializes this FriendGroupMemberPage to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as FriendGroupMemberPage;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FriendGroupMemberPage&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.nextCursor, _this.nextCursor) || other.nextCursor == _this.nextCursor));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as FriendGroupMemberPage;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.items),_this.nextCursor);
+}
+
+@override
+String toString() {
+  final _this = this as FriendGroupMemberPage;
+  return 'FriendGroupMemberPage(items: ${_this.items}, nextCursor: ${_this.nextCursor})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FriendGroupMemberPageCopyWith<$Res>  {
+  factory $FriendGroupMemberPageCopyWith(FriendGroupMemberPage value, $Res Function(FriendGroupMemberPage) _then) = _$FriendGroupMemberPageCopyWithImpl;
+@useResult
+$Res call({
+ List<FriendGroupMemberEntity> items, String? nextCursor
+});
+
+
+
+
+}
+/// @nodoc
+class _$FriendGroupMemberPageCopyWithImpl<$Res>
+    implements $FriendGroupMemberPageCopyWith<$Res> {
+  _$FriendGroupMemberPageCopyWithImpl(this._self, this._then);
+
+  final FriendGroupMemberPage _self;
+  final $Res Function(FriendGroupMemberPage) _then;
+
+/// Create a copy of FriendGroupMemberPage
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? items = null,Object? nextCursor = freezed,}) {
+  return _then(FriendGroupMemberPage(
+items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
+as List<FriendGroupMemberEntity>,nextCursor: freezed == nextCursor ? _self.nextCursor : nextCursor // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [FriendGroupMemberPage].
+extension FriendGroupMemberPagePatterns on FriendGroupMemberPage {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _FriendGroupMemberPage value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _FriendGroupMemberPage() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _FriendGroupMemberPage value)  $default,){
+final _that = this;
+switch (_that) {
+case _FriendGroupMemberPage():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _FriendGroupMemberPage value)?  $default,){
+final _that = this;
+switch (_that) {
+case _FriendGroupMemberPage() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<FriendGroupMemberEntity> items,  String? nextCursor)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _FriendGroupMemberPage() when $default != null:
+return $default(_that.items,_that.nextCursor);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<FriendGroupMemberEntity> items,  String? nextCursor)  $default,) {final _that = this;
+switch (_that) {
+case _FriendGroupMemberPage():
+return $default(_that.items,_that.nextCursor);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<FriendGroupMemberEntity> items,  String? nextCursor)?  $default,) {final _that = this;
+switch (_that) {
+case _FriendGroupMemberPage() when $default != null:
+return $default(_that.items,_that.nextCursor);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _FriendGroupMemberPage implements FriendGroupMemberPage {
+  const _FriendGroupMemberPage({required  List<FriendGroupMemberEntity> items, this.nextCursor}): _items = items;
+  factory _FriendGroupMemberPage.fromJson(Map<String, dynamic> json) => _$FriendGroupMemberPageFromJson(json);
+
+ final  List<FriendGroupMemberEntity> _items;
+@override List<FriendGroupMemberEntity> get items {
+  if (_items is EqualUnmodifiableListView) return _items;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_items);
+}
+
+@override final  String? nextCursor;
+
+/// Create a copy of FriendGroupMemberPage
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$FriendGroupMemberPageCopyWith<_FriendGroupMemberPage> get copyWith => __$FriendGroupMemberPageCopyWithImpl<_FriendGroupMemberPage>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FriendGroupMemberPageToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _FriendGroupMemberPage&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.nextCursor, nextCursor) || other.nextCursor == nextCursor));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_items),nextCursor);
+}
+
+@override
+String toString() {
+    return 'FriendGroupMemberPage(items: $items, nextCursor: $nextCursor)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$FriendGroupMemberPageCopyWith<$Res> implements $FriendGroupMemberPageCopyWith<$Res> {
+  factory _$FriendGroupMemberPageCopyWith(_FriendGroupMemberPage value, $Res Function(_FriendGroupMemberPage) _then) = __$FriendGroupMemberPageCopyWithImpl;
+@override @useResult
+$Res call({
+ List<FriendGroupMemberEntity> items, String? nextCursor
+});
+
+
+
+
+}
+/// @nodoc
+class __$FriendGroupMemberPageCopyWithImpl<$Res>
+    implements _$FriendGroupMemberPageCopyWith<$Res> {
+  __$FriendGroupMemberPageCopyWithImpl(this._self, this._then);
+
+  final _FriendGroupMemberPage _self;
+  final $Res Function(_FriendGroupMemberPage) _then;
+
+/// Create a copy of FriendGroupMemberPage
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? items = null,Object? nextCursor = freezed,}) {
+  return _then(_FriendGroupMemberPage(
+items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
+as List<FriendGroupMemberEntity>,nextCursor: freezed == nextCursor ? _self.nextCursor : nextCursor // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$InviteEntity {
 
  String get id; String get ownerId; String? get invitedEmail; String get status; String? get friendshipId; DateTime get createdAt; DateTime get expiresAt; DateTime? get resolvedAt;

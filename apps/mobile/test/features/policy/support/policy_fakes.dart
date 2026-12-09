@@ -47,6 +47,8 @@ class FakePolicyApi implements PolicyApi {
     this.getFailure,
     this.writeFailure,
     this.deleteFailure,
+    this.groupCreateFailure,
+    this.nonEmptyGroups = const {},
   }) : rules = rules ?? [],
        scopes = scopes ?? const PolicyScopes();
 
@@ -56,6 +58,9 @@ class FakePolicyApi implements PolicyApi {
   ApiFailure? getFailure;
   ApiFailure? writeFailure;
   ApiFailure? deleteFailure;
+  ApiFailure? groupCreateFailure;
+  Set<String> nonEmptyGroups;
+  final List<String> createdGroupNames = [];
 
   int listCalls = 0;
   int getCalls = 0;
@@ -132,6 +137,27 @@ class FakePolicyApi implements PolicyApi {
       for (final rule in rules)
         if (rule.id != ruleId) rule,
     ];
+  }
+
+  @override
+  Future<bool> groupHasMembers(String groupId) async =>
+      nonEmptyGroups.contains(groupId);
+
+  @override
+  Future<PolicyGroup> createGroup(String name) async {
+    createdGroupNames.add(name);
+    if (groupCreateFailure != null) {
+      throw ApiException(groupCreateFailure!);
+    }
+    final group = PolicyGroup(
+      id: 'group-${createdGroupNames.length}',
+      name: name.trim(),
+    );
+    scopes = PolicyScopes(
+      friendships: scopes.friendships,
+      groups: {...scopes.groups, group.id: group.name},
+    );
+    return group;
   }
 
   @override

@@ -1765,7 +1765,7 @@
   "@friendsGroupsHint": {
     "description": "Screen 9 explanation of what groups are for."
   },
-  "friendsGroupsEmpty": "No groups yet. You can group friends when you set a policy.",
+  "friendsGroupsEmpty": "No groups yet. Create one to scope policy.",
   "@friendsGroupsEmpty": {
     "description": "Screen 9 group section when the owner has no groups."
   },
@@ -4444,5 +4444,344 @@
   "threadReportSafety": "Safety",
   "@threadReportSafety": {
     "description": "Report category label for a safety-check case shown in the report status notice and Settings."
+  },
+  "friendGroupsTitle": "Groups",
+  "@friendGroupsTitle": {
+    "description": "Screens 25 and 26 group list title."
+  },
+  "friendGroupsBack": "Back to friends",
+  "@friendGroupsBack": {
+    "description": "Screen 25 back action to Friends."
+  },
+  "friendGroupsIntro": "A group lets one policy cover several friends.",
+  "@friendGroupsIntro": {
+    "description": "Screen 25 supporting line."
+  },
+  "friendGroupsCreate": "Create group",
+  "@friendGroupsCreate": {
+    "description": "Action that opens the group name sheet on Screens 9 and 25."
+  },
+  "friendGroupsManage": "Manage groups",
+  "@friendGroupsManage": {
+    "description": "Screen 9 link that opens the group list."
+  },
+  "friendGroupsMemberCount": "{count, plural, =1{1 member} other{{count} members}}",
+  "@friendGroupsMemberCount": {
+    "description": "Member count on a group row (Screens 9 and 25).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "friendGroupsNoMembers": "No members yet",
+  "@friendGroupsNoMembers": {
+    "description": "Member count on a group with no member."
+  },
+  "friendGroupsEmptyTitle": "No groups yet.",
+  "@friendGroupsEmptyTitle": {
+    "description": "Screen 25 Empty state headline."
+  },
+  "friendGroupsEmptyBody": "Create one to apply a policy to several friends at once.",
+  "@friendGroupsEmptyBody": {
+    "description": "Screen 25 Empty state supporting line."
+  },
+  "friendGroupsEmptyAction": "Create group",
+  "@friendGroupsEmptyAction": {
+    "description": "Screen 25 Empty state action."
+  },
+  "friendGroupsLoadError": "Your groups could not load.",
+  "@friendGroupsLoadError": {
+    "description": "Screen 25 inline error headline."
+  },
+  "friendGroupsLoadErrorBody": "Check your connection and try again.",
+  "@friendGroupsLoadErrorBody": {
+    "description": "Screen 25 inline error supporting line."
+  },
+  "friendGroupsOffline": "You're offline. Showing your saved groups; creating is paused.",
+  "@friendGroupsOffline": {
+    "description": "Screen 25 Offline notice."
+  },
+  "friendGroupsLoading": "Loading your groups",
+  "@friendGroupsLoading": {
+    "description": "Screen 25 loading announcement."
+  },
+  "friendGroupsNameSheetTitle": "New group",
+  "@friendGroupsNameSheetTitle": {
+    "description": "Title of the shared group name sheet (Screens 13, 9, and 25)."
+  },
+  "friendGroupsNameSheetSubtitle": "Name the group now. You'll add friends next.",
+  "@friendGroupsNameSheetSubtitle": {
+    "description": "Supporting line in the group name sheet."
+  },
+  "friendGroupsNameLabel": "Group name",
+  "@friendGroupsNameLabel": {
+    "description": "Label of the group name field."
+  },
+  "friendGroupsNameHint": "Neighbours",
+  "@friendGroupsNameHint": {
+    "description": "Example group name in the empty field."
+  },
+  "friendGroupsNameEmpty": "Enter a group name.",
+  "@friendGroupsNameEmpty": {
+    "description": "Error when the group name is empty or whitespace only."
+  },
+  "friendGroupsNameTooLong": "Use 60 characters or fewer.",
+  "@friendGroupsNameTooLong": {
+    "description": "Error when the group name is longer than 60 characters."
+  },
+  "friendGroupsNameDuplicate": "You already have a group named \"{name}\".",
+  "@friendGroupsNameDuplicate": {
+    "description": "Error when the group name matches another group.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "friendGroupsNameTaken": "Another group already uses that name.",
+  "@friendGroupsNameTaken": {
+    "description": "Duplicate error when the server reports a conflict without a name."
+  },
+  "friendGroupsSave": "Save group",
+  "@friendGroupsSave": {
+    "description": "Group name sheet save action."
+  },
+  "friendGroupsCancel": "Cancel",
+  "@friendGroupsCancel": {
+    "description": "Group name sheet cancel action."
+  },
+  "friendGroupsCreateError": "The group could not be created. Try again.",
+  "@friendGroupsCreateError": {
+    "description": "Inline error in the group name sheet when creation fails."
+  },
+  "groupEditorTitle": "Group",
+  "@groupEditorTitle": {
+    "description": "Screen 26 app bar fallback title."
+  },
+  "groupEditorBack": "Back to groups",
+  "@groupEditorBack": {
+    "description": "Screen 26 back action."
+  },
+  "groupEditorIntro": "Name this group and choose the friends it covers.",
+  "@groupEditorIntro": {
+    "description": "Screen 26 supporting line."
+  },
+  "groupEditorNameLabel": "Group name",
+  "@groupEditorNameLabel": {
+    "description": "Screen 26 name field label."
+  },
+  "groupEditorSaveName": "Save name",
+  "@groupEditorSaveName": {
+    "description": "Screen 26 save-name action."
+  },
+  "groupEditorNameSaved": "Name saved.",
+  "@groupEditorNameSaved": {
+    "description": "Screen 26 confirmation after a rename."
+  },
+  "groupEditorNameSaveError": "The name could not be saved. Try again.",
+  "@groupEditorNameSaveError": {
+    "description": "Screen 26 inline error when a rename fails."
+  },
+  "groupEditorRenameConflict": "Another group already uses that name.",
+  "@groupEditorRenameConflict": {
+    "description": "Screen 26 duplicate error when the server rejects a rename."
+  },
+  "groupEditorMembersHeading": "Members",
+  "@groupEditorMembersHeading": {
+    "description": "Screen 26 member list heading."
+  },
+  "groupEditorMembersCount": "{count, plural, =0{No members} =1{1 member} other{{count} members}}",
+  "@groupEditorMembersCount": {
+    "description": "Screen 26 member count beside the heading.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupEditorConnected": "Connected",
+  "@groupEditorConnected": {
+    "description": "Screen 26 connection state for a member who is still an accepted friend."
+  },
+  "groupEditorNotConnected": "Not connected",
+  "@groupEditorNotConnected": {
+    "description": "Screen 26 connection state for a member who is no longer an accepted friend."
+  },
+  "groupEditorNotConnectedNote": "Their rules wait for a new friendship.",
+  "@groupEditorNotConnectedNote": {
+    "description": "Screen 26 note beside a member who is no longer connected."
+  },
+  "groupEditorFormerFriend": "Former friend",
+  "@groupEditorFormerFriend": {
+    "description": "Screen 26 member name fallback when no friendship names the person."
+  },
+  "groupEditorMemberEmptyTitle": "No members yet.",
+  "@groupEditorMemberEmptyTitle": {
+    "description": "Screen 26 empty member list headline."
+  },
+  "groupEditorMemberEmptyBody": "This group's rules govern no one until you add a friend.",
+  "@groupEditorMemberEmptyBody": {
+    "description": "Screen 26 empty member list supporting line."
+  },
+  "groupEditorAddMember": "Add member",
+  "@groupEditorAddMember": {
+    "description": "Screen 26 action that opens the add member sheet."
+  },
+  "groupEditorRemoveMember": "Remove",
+  "@groupEditorRemoveMember": {
+    "description": "Screen 26 action that removes one member."
+  },
+  "groupEditorRemoveSaved": "{name} removed.",
+  "@groupEditorRemoveSaved": {
+    "description": "Screen 26 confirmation after removing a member.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupEditorRemoveError": "That member could not be removed. Try again.",
+  "@groupEditorRemoveError": {
+    "description": "Screen 26 inline error when removing a member fails."
+  },
+  "groupEditorAddSaved": "{name} added.",
+  "@groupEditorAddSaved": {
+    "description": "Screen 26 confirmation after adding a member.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupEditorAddError": "That friend could not be added. Try again.",
+  "@groupEditorAddError": {
+    "description": "Inline error in the add member sheet."
+  },
+  "groupEditorAddSheetTitle": "Add a friend",
+  "@groupEditorAddSheetTitle": {
+    "description": "Add member sheet title."
+  },
+  "groupEditorAddSheetSubtitle": "Accepted friends who are not in this group yet.",
+  "@groupEditorAddSheetSubtitle": {
+    "description": "Add member sheet supporting line."
+  },
+  "groupEditorAddSheetEmpty": "Every accepted friend is already in this group.",
+  "@groupEditorAddSheetEmpty": {
+    "description": "Add member sheet state when no friend is left to add."
+  },
+  "groupEditorAddSheetDismiss": "Done",
+  "@groupEditorAddSheetDismiss": {
+    "description": "Add member sheet dismiss action."
+  },
+  "groupEditorAddAction": "Add",
+  "@groupEditorAddAction": {
+    "description": "Add member sheet action on one friend row."
+  },
+  "groupEditorDelete": "Delete group",
+  "@groupEditorDelete": {
+    "description": "Screen 26 action that opens the delete confirmation."
+  },
+  "groupEditorDeleteTitle": "Delete {name}?",
+  "@groupEditorDeleteTitle": {
+    "description": "Delete group confirmation title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupEditorDeleteMemberships": "{count, plural, =0{no memberships} =1{1 membership} other{{count} memberships}}",
+  "@groupEditorDeleteMemberships": {
+    "description": "Memberships a group delete removes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupEditorDeleteRules": "{count, plural, =0{no policy rules} =1{1 policy rule} other{{count} policy rules}}",
+  "@groupEditorDeleteRules": {
+    "description": "Group-scoped rules a group delete removes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupEditorDeleteRulesUnknown": "the policy rules that use it",
+  "@groupEditorDeleteRulesUnknown": {
+    "description": "Group delete wording when the rule count could not be read."
+  },
+  "groupEditorDeleteBody": "Deleting {name} removes {memberships} and {rules}. Actions those rules covered fall back to the next matching scope.",
+  "@groupEditorDeleteBody": {
+    "description": "Delete group confirmation body.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "memberships": {
+        "type": "String"
+      },
+      "rules": {
+        "type": "String"
+      }
+    }
+  },
+  "groupEditorDeleteConfirm": "Delete group",
+  "@groupEditorDeleteConfirm": {
+    "description": "Delete group confirmation action."
+  },
+  "groupEditorDeleteCancel": "Cancel",
+  "@groupEditorDeleteCancel": {
+    "description": "Delete group cancel action."
+  },
+  "groupEditorDeleteError": "The group could not be deleted. Try again.",
+  "@groupEditorDeleteError": {
+    "description": "Inline error in the delete group confirmation."
+  },
+  "groupEditorDeleteConflict": "A policy rule still uses this group. Change or remove that rule in Policy first.",
+  "@groupEditorDeleteConflict": {
+    "description": "Inline explanation when C-001 refuses to delete a group a rule still scopes to."
+  },
+  "groupEditorLoadError": "This group could not load.",
+  "@groupEditorLoadError": {
+    "description": "Screen 26 inline error headline."
+  },
+  "groupEditorMissingTitle": "Group not found.",
+  "@groupEditorMissingTitle": {
+    "description": "Screen 26 state when the group no longer exists."
+  },
+  "groupEditorMissingBody": "It may have been deleted, or it isn't yours.",
+  "@groupEditorMissingBody": {
+    "description": "Screen 26 missing group supporting line."
+  },
+  "groupEditorBackGroups": "Back to groups",
+  "@groupEditorBackGroups": {
+    "description": "Screen 26 missing state action."
+  },
+  "groupEditorOffline": "You're offline. Showing the saved group; editing is paused.",
+  "@groupEditorOffline": {
+    "description": "Screen 26 Offline notice."
+  },
+  "groupEditorLoading": "Loading the group",
+  "@groupEditorLoading": {
+    "description": "Screen 26 loading announcement."
+  },
+  "ruleEditorScopeNewGroup": "New group",
+  "@ruleEditorScopeNewGroup": {
+    "description": "Screen 13 scope sheet action that creates a group."
+  },
+  "ruleEditorScopeNoGroups": "You have no groups yet. Create one to apply a rule to several friends.",
+  "@ruleEditorScopeNoGroups": {
+    "description": "Screen 13 scope sheet note when the owner has no group."
+  },
+  "ruleEditorGroupCreated": "Group created and selected.",
+  "@ruleEditorGroupCreated": {
+    "description": "Screen 13 confirmation after creating a group for the scope."
+  },
+  "ruleEditorSummaryEmptyGroup": "This group has no members yet, so the rule governs no one.",
+  "@ruleEditorSummaryEmptyGroup": {
+    "description": "Screen 13 rule summary when the chosen group has no member."
   }
 }

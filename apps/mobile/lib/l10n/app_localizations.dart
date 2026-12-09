@@ -2533,7 +2533,7 @@ abstract class AppLocalizations {
   /// Screen 9 group section when the owner has no groups.
   ///
   /// In en, this message translates to:
-  /// **'No groups yet. You can group friends when you set a policy.'**
+  /// **'No groups yet. Create one to scope policy.'**
   String get friendsGroupsEmpty;
 
   /// Screen 9 inline error for the group section.
@@ -6027,6 +6027,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Safety'**
   String get threadReportSafety;
+
+  /// Screens 25 and 26 group list title.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get friendGroupsTitle;
+
+  /// Screen 25 back action to Friends.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to friends'**
+  String get friendGroupsBack;
+
+  /// Screen 25 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'A group lets one policy cover several friends.'**
+  String get friendGroupsIntro;
+
+  /// Action that opens the group name sheet on Screens 9 and 25.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get friendGroupsCreate;
+
+  /// Screen 9 link that opens the group list.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage groups'**
+  String get friendGroupsManage;
+
+  /// Member count on a group row (Screens 9 and 25).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String friendGroupsMemberCount(int count);
+
+  /// Member count on a group with no member.
+  ///
+  /// In en, this message translates to:
+  /// **'No members yet'**
+  String get friendGroupsNoMembers;
+
+  /// Screen 25 Empty state headline.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups yet.'**
+  String get friendGroupsEmptyTitle;
+
+  /// Screen 25 Empty state supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Create one to apply a policy to several friends at once.'**
+  String get friendGroupsEmptyBody;
+
+  /// Screen 25 Empty state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Create group'**
+  String get friendGroupsEmptyAction;
+
+  /// Screen 25 inline error headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your groups could not load.'**
+  String get friendGroupsLoadError;
+
+  /// Screen 25 inline error supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get friendGroupsLoadErrorBody;
+
+  /// Screen 25 Offline notice.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing your saved groups; creating is paused.'**
+  String get friendGroupsOffline;
+
+  /// Screen 25 loading announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your groups'**
+  String get friendGroupsLoading;
+
+  /// Title of the shared group name sheet (Screens 13, 9, and 25).
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get friendGroupsNameSheetTitle;
+
+  /// Supporting line in the group name sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Name the group now. You\'ll add friends next.'**
+  String get friendGroupsNameSheetSubtitle;
+
+  /// Label of the group name field.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get friendGroupsNameLabel;
+
+  /// Example group name in the empty field.
+  ///
+  /// In en, this message translates to:
+  /// **'Neighbours'**
+  String get friendGroupsNameHint;
+
+  /// Error when the group name is empty or whitespace only.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a group name.'**
+  String get friendGroupsNameEmpty;
+
+  /// Error when the group name is longer than 60 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 60 characters or fewer.'**
+  String get friendGroupsNameTooLong;
+
+  /// Error when the group name matches another group.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a group named \"{name}\".'**
+  String friendGroupsNameDuplicate(String name);
+
+  /// Duplicate error when the server reports a conflict without a name.
+  ///
+  /// In en, this message translates to:
+  /// **'Another group already uses that name.'**
+  String get friendGroupsNameTaken;
+
+  /// Group name sheet save action.
+  ///
+  /// In en, this message translates to:
+  /// **'Save group'**
+  String get friendGroupsSave;
+
+  /// Group name sheet cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get friendGroupsCancel;
+
+  /// Inline error in the group name sheet when creation fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The group could not be created. Try again.'**
+  String get friendGroupsCreateError;
+
+  /// Screen 26 app bar fallback title.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get groupEditorTitle;
+
+  /// Screen 26 back action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to groups'**
+  String get groupEditorBack;
+
+  /// Screen 26 supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this group and choose the friends it covers.'**
+  String get groupEditorIntro;
+
+  /// Screen 26 name field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get groupEditorNameLabel;
+
+  /// Screen 26 save-name action.
+  ///
+  /// In en, this message translates to:
+  /// **'Save name'**
+  String get groupEditorSaveName;
+
+  /// Screen 26 confirmation after a rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Name saved.'**
+  String get groupEditorNameSaved;
+
+  /// Screen 26 inline error when a rename fails.
+  ///
+  /// In en, this message translates to:
+  /// **'The name could not be saved. Try again.'**
+  String get groupEditorNameSaveError;
+
+  /// Screen 26 duplicate error when the server rejects a rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Another group already uses that name.'**
+  String get groupEditorRenameConflict;
+
+  /// Screen 26 member list heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get groupEditorMembersHeading;
+
+  /// Screen 26 member count beside the heading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No members} =1{1 member} other{{count} members}}'**
+  String groupEditorMembersCount(int count);
+
+  /// Screen 26 connection state for a member who is still an accepted friend.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get groupEditorConnected;
+
+  /// Screen 26 connection state for a member who is no longer an accepted friend.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get groupEditorNotConnected;
+
+  /// Screen 26 note beside a member who is no longer connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Their rules wait for a new friendship.'**
+  String get groupEditorNotConnectedNote;
+
+  /// Screen 26 member name fallback when no friendship names the person.
+  ///
+  /// In en, this message translates to:
+  /// **'Former friend'**
+  String get groupEditorFormerFriend;
+
+  /// Screen 26 empty member list headline.
+  ///
+  /// In en, this message translates to:
+  /// **'No members yet.'**
+  String get groupEditorMemberEmptyTitle;
+
+  /// Screen 26 empty member list supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'This group\'s rules govern no one until you add a friend.'**
+  String get groupEditorMemberEmptyBody;
+
+  /// Screen 26 action that opens the add member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Add member'**
+  String get groupEditorAddMember;
+
+  /// Screen 26 action that removes one member.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get groupEditorRemoveMember;
+
+  /// Screen 26 confirmation after removing a member.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} removed.'**
+  String groupEditorRemoveSaved(String name);
+
+  /// Screen 26 inline error when removing a member fails.
+  ///
+  /// In en, this message translates to:
+  /// **'That member could not be removed. Try again.'**
+  String get groupEditorRemoveError;
+
+  /// Screen 26 confirmation after adding a member.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added.'**
+  String groupEditorAddSaved(String name);
+
+  /// Inline error in the add member sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'That friend could not be added. Try again.'**
+  String get groupEditorAddError;
+
+  /// Add member sheet title.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a friend'**
+  String get groupEditorAddSheetTitle;
+
+  /// Add member sheet supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted friends who are not in this group yet.'**
+  String get groupEditorAddSheetSubtitle;
+
+  /// Add member sheet state when no friend is left to add.
+  ///
+  /// In en, this message translates to:
+  /// **'Every accepted friend is already in this group.'**
+  String get groupEditorAddSheetEmpty;
+
+  /// Add member sheet dismiss action.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get groupEditorAddSheetDismiss;
+
+  /// Add member sheet action on one friend row.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get groupEditorAddAction;
+
+  /// Screen 26 action that opens the delete confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get groupEditorDelete;
+
+  /// Delete group confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String groupEditorDeleteTitle(String name);
+
+  /// Memberships a group delete removes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no memberships} =1{1 membership} other{{count} memberships}}'**
+  String groupEditorDeleteMemberships(int count);
+
+  /// Group-scoped rules a group delete removes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{no policy rules} =1{1 policy rule} other{{count} policy rules}}'**
+  String groupEditorDeleteRules(int count);
+
+  /// Group delete wording when the rule count could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'the policy rules that use it'**
+  String get groupEditorDeleteRulesUnknown;
+
+  /// Delete group confirmation body.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting {name} removes {memberships} and {rules}. Actions those rules covered fall back to the next matching scope.'**
+  String groupEditorDeleteBody(String name, String memberships, String rules);
+
+  /// Delete group confirmation action.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get groupEditorDeleteConfirm;
+
+  /// Delete group cancel action.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get groupEditorDeleteCancel;
+
+  /// Inline error in the delete group confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'The group could not be deleted. Try again.'**
+  String get groupEditorDeleteError;
+
+  /// Inline explanation when C-001 refuses to delete a group a rule still scopes to.
+  ///
+  /// In en, this message translates to:
+  /// **'A policy rule still uses this group. Change or remove that rule in Policy first.'**
+  String get groupEditorDeleteConflict;
+
+  /// Screen 26 inline error headline.
+  ///
+  /// In en, this message translates to:
+  /// **'This group could not load.'**
+  String get groupEditorLoadError;
+
+  /// Screen 26 state when the group no longer exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Group not found.'**
+  String get groupEditorMissingTitle;
+
+  /// Screen 26 missing group supporting line.
+  ///
+  /// In en, this message translates to:
+  /// **'It may have been deleted, or it isn\'t yours.'**
+  String get groupEditorMissingBody;
+
+  /// Screen 26 missing state action.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to groups'**
+  String get groupEditorBackGroups;
+
+  /// Screen 26 Offline notice.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing the saved group; editing is paused.'**
+  String get groupEditorOffline;
+
+  /// Screen 26 loading announcement.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the group'**
+  String get groupEditorLoading;
+
+  /// Screen 13 scope sheet action that creates a group.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get ruleEditorScopeNewGroup;
+
+  /// Screen 13 scope sheet note when the owner has no group.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no groups yet. Create one to apply a rule to several friends.'**
+  String get ruleEditorScopeNoGroups;
+
+  /// Screen 13 confirmation after creating a group for the scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Group created and selected.'**
+  String get ruleEditorGroupCreated;
+
+  /// Screen 13 rule summary when the chosen group has no member.
+  ///
+  /// In en, this message translates to:
+  /// **'This group has no members yet, so the rule governs no one.'**
+  String get ruleEditorSummaryEmptyGroup;
 }
 
 class _AppLocalizationsDelegate
