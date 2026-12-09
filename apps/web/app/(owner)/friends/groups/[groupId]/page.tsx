@@ -10,10 +10,10 @@ import {
   renameGroupAction,
 } from "../../group-actions";
 import { groupEditorCopy } from "../../copy";
+import { groupMemberViews } from "../../group-members";
 import {
   GroupEditorView,
   type AddableFriendView,
-  type GroupMemberView,
 } from "./group-editor-view";
 
 export const metadata: Metadata = {
@@ -56,23 +56,9 @@ export default async function GroupEditorPage({
   ]);
 
   const friendships = friendshipsResult.ok ? friendshipsResult.data.items : [];
-  const names = new Map(
-    friendships.map((item) => [item.counterpart.id, item.counterpart.displayName]),
-  );
-  const connected = new Map(
-    friendships.map((item) => [
-      item.counterpart.id,
-      item.friendship.status === "accepted",
-    ]),
-  );
-
-  const members: GroupMemberView[] =
+  const members =
     membersResult !== null && membersResult.ok
-      ? membersResult.data.items.map((member) => ({
-          userId: member.userId,
-          name: names.get(member.userId) ?? groupEditorCopy.members.unknownName,
-          connected: connected.get(member.userId) === true,
-        }))
+      ? groupMemberViews(membersResult.data.items, friendships)
       : [];
 
   const acceptedFriends: AddableFriendView[] = friendships
