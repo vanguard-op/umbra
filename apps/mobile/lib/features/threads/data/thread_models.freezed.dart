@@ -871,7 +871,7 @@ as String,
 /// @nodoc
 mixin _$ThreadShadow {
 
- String get id; String get userId; String get name; String get tone; String get status; String get modelVersion; DateTime get createdAt;
+ String get id; String get userId; String get name; String get tone; String get formality; String get replyLength; String get emojiUse; String get status; String get modelVersion; DateTime get createdAt;
 /// Create a copy of ThreadShadow
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -885,20 +885,20 @@ $ThreadShadowCopyWith<ThreadShadow> get copyWith => _$ThreadShadowCopyWithImpl<T
 @override
 bool operator ==(Object other) {
   final _this = this as ThreadShadow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadShadow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.tone, _this.tone) || other.tone == _this.tone)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.modelVersion, _this.modelVersion) || other.modelVersion == _this.modelVersion)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadShadow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.tone, _this.tone) || other.tone == _this.tone)&&(identical(other.formality, _this.formality) || other.formality == _this.formality)&&(identical(other.replyLength, _this.replyLength) || other.replyLength == _this.replyLength)&&(identical(other.emojiUse, _this.emojiUse) || other.emojiUse == _this.emojiUse)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.modelVersion, _this.modelVersion) || other.modelVersion == _this.modelVersion)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThreadShadow;
-  return Object.hash(runtimeType,_this.id,_this.userId,_this.name,_this.tone,_this.status,_this.modelVersion,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.userId,_this.name,_this.tone,_this.formality,_this.replyLength,_this.emojiUse,_this.status,_this.modelVersion,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as ThreadShadow;
-  return 'ThreadShadow(id: ${_this.id}, userId: ${_this.userId}, name: ${_this.name}, tone: ${_this.tone}, status: ${_this.status}, modelVersion: ${_this.modelVersion}, createdAt: ${_this.createdAt})';
+  return 'ThreadShadow(id: ${_this.id}, userId: ${_this.userId}, name: ${_this.name}, tone: ${_this.tone}, formality: ${_this.formality}, replyLength: ${_this.replyLength}, emojiUse: ${_this.emojiUse}, status: ${_this.status}, modelVersion: ${_this.modelVersion}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -909,7 +909,7 @@ abstract mixin class $ThreadShadowCopyWith<$Res>  {
   factory $ThreadShadowCopyWith(ThreadShadow value, $Res Function(ThreadShadow) _then) = _$ThreadShadowCopyWithImpl;
 @useResult
 $Res call({
- String id, String userId, String name, String tone, String status, String modelVersion, DateTime createdAt
+ String id, String userId, String name, String tone, String formality, String replyLength, String emojiUse, String status, String modelVersion, DateTime createdAt
 });
 
 
@@ -926,12 +926,15 @@ class _$ThreadShadowCopyWithImpl<$Res>
 
 /// Create a copy of ThreadShadow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? userId = null,Object? name = null,Object? tone = null,Object? status = null,Object? modelVersion = null,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? userId = null,Object? name = null,Object? tone = null,Object? formality = null,Object? replyLength = null,Object? emojiUse = null,Object? status = null,Object? modelVersion = null,Object? createdAt = null,}) {
   return _then(ThreadShadow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,tone: null == tone ? _self.tone : tone // ignore: cast_nullable_to_non_nullable
+as String,formality: null == formality ? _self.formality : formality // ignore: cast_nullable_to_non_nullable
+as String,replyLength: null == replyLength ? _self.replyLength : replyLength // ignore: cast_nullable_to_non_nullable
+as String,emojiUse: null == emojiUse ? _self.emojiUse : emojiUse // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,modelVersion: null == modelVersion ? _self.modelVersion : modelVersion // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -1020,10 +1023,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String userId,  String name,  String tone,  String status,  String modelVersion,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String userId,  String name,  String tone,  String formality,  String replyLength,  String emojiUse,  String status,  String modelVersion,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadShadow() when $default != null:
-return $default(_that.id,_that.userId,_that.name,_that.tone,_that.status,_that.modelVersion,_that.createdAt);case _:
+return $default(_that.id,_that.userId,_that.name,_that.tone,_that.formality,_that.replyLength,_that.emojiUse,_that.status,_that.modelVersion,_that.createdAt);case _:
   return orElse();
 
 }
@@ -1041,10 +1044,10 @@ return $default(_that.id,_that.userId,_that.name,_that.tone,_that.status,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String userId,  String name,  String tone,  String status,  String modelVersion,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String userId,  String name,  String tone,  String formality,  String replyLength,  String emojiUse,  String status,  String modelVersion,  DateTime createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadShadow():
-return $default(_that.id,_that.userId,_that.name,_that.tone,_that.status,_that.modelVersion,_that.createdAt);case _:
+return $default(_that.id,_that.userId,_that.name,_that.tone,_that.formality,_that.replyLength,_that.emojiUse,_that.status,_that.modelVersion,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1061,10 +1064,10 @@ return $default(_that.id,_that.userId,_that.name,_that.tone,_that.status,_that.m
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String userId,  String name,  String tone,  String status,  String modelVersion,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String userId,  String name,  String tone,  String formality,  String replyLength,  String emojiUse,  String status,  String modelVersion,  DateTime createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadShadow() when $default != null:
-return $default(_that.id,_that.userId,_that.name,_that.tone,_that.status,_that.modelVersion,_that.createdAt);case _:
+return $default(_that.id,_that.userId,_that.name,_that.tone,_that.formality,_that.replyLength,_that.emojiUse,_that.status,_that.modelVersion,_that.createdAt);case _:
   return null;
 
 }
@@ -1076,13 +1079,16 @@ return $default(_that.id,_that.userId,_that.name,_that.tone,_that.status,_that.m
 @JsonSerializable()
 
 class _ThreadShadow implements ThreadShadow {
-  const _ThreadShadow({required this.id, required this.userId, required this.name, required this.tone, required this.status, required this.modelVersion, required this.createdAt});
+  const _ThreadShadow({required this.id, required this.userId, required this.name, required this.tone, this.formality = 'neutral', this.replyLength = 'balanced', this.emojiUse = 'sparing', required this.status, required this.modelVersion, required this.createdAt});
   factory _ThreadShadow.fromJson(Map<String, dynamic> json) => _$ThreadShadowFromJson(json);
 
 @override final  String id;
 @override final  String userId;
 @override final  String name;
 @override final  String tone;
+@override@JsonKey() final  String formality;
+@override@JsonKey() final  String replyLength;
+@override@JsonKey() final  String emojiUse;
 @override final  String status;
 @override final  String modelVersion;
 @override final  DateTime createdAt;
@@ -1100,18 +1106,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadShadow&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.name, name) || other.name == name)&&(identical(other.tone, tone) || other.tone == tone)&&(identical(other.status, status) || other.status == status)&&(identical(other.modelVersion, modelVersion) || other.modelVersion == modelVersion)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadShadow&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.name, name) || other.name == name)&&(identical(other.tone, tone) || other.tone == tone)&&(identical(other.formality, formality) || other.formality == formality)&&(identical(other.replyLength, replyLength) || other.replyLength == replyLength)&&(identical(other.emojiUse, emojiUse) || other.emojiUse == emojiUse)&&(identical(other.status, status) || other.status == status)&&(identical(other.modelVersion, modelVersion) || other.modelVersion == modelVersion)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,userId,name,tone,status,modelVersion,createdAt);
+    return Object.hash(runtimeType,id,userId,name,tone,formality,replyLength,emojiUse,status,modelVersion,createdAt);
 }
 
 @override
 String toString() {
-    return 'ThreadShadow(id: $id, userId: $userId, name: $name, tone: $tone, status: $status, modelVersion: $modelVersion, createdAt: $createdAt)';
+    return 'ThreadShadow(id: $id, userId: $userId, name: $name, tone: $tone, formality: $formality, replyLength: $replyLength, emojiUse: $emojiUse, status: $status, modelVersion: $modelVersion, createdAt: $createdAt)';
 }
 
 
@@ -1122,7 +1128,7 @@ abstract mixin class _$ThreadShadowCopyWith<$Res> implements $ThreadShadowCopyWi
   factory _$ThreadShadowCopyWith(_ThreadShadow value, $Res Function(_ThreadShadow) _then) = __$ThreadShadowCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String userId, String name, String tone, String status, String modelVersion, DateTime createdAt
+ String id, String userId, String name, String tone, String formality, String replyLength, String emojiUse, String status, String modelVersion, DateTime createdAt
 });
 
 
@@ -1139,12 +1145,15 @@ class __$ThreadShadowCopyWithImpl<$Res>
 
 /// Create a copy of ThreadShadow
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? userId = null,Object? name = null,Object? tone = null,Object? status = null,Object? modelVersion = null,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? userId = null,Object? name = null,Object? tone = null,Object? formality = null,Object? replyLength = null,Object? emojiUse = null,Object? status = null,Object? modelVersion = null,Object? createdAt = null,}) {
   return _then(_ThreadShadow(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,tone: null == tone ? _self.tone : tone // ignore: cast_nullable_to_non_nullable
+as String,formality: null == formality ? _self.formality : formality // ignore: cast_nullable_to_non_nullable
+as String,replyLength: null == replyLength ? _self.replyLength : replyLength // ignore: cast_nullable_to_non_nullable
+as String,emojiUse: null == emojiUse ? _self.emojiUse : emojiUse // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,modelVersion: null == modelVersion ? _self.modelVersion : modelVersion // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable

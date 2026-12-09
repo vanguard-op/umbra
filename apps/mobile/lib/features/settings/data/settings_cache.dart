@@ -2,6 +2,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/api/api_models.dart';
 import '../../../core/storage/cache_store.dart';
 import 'settings_models.dart';
+import 'voice_models.dart';
 
 /// The cached reads and local preferences Screen 18 keeps while offline.
 ///
@@ -14,6 +15,10 @@ abstract class SettingsCache {
   Future<User?> readProfile();
 
   Future<void> writeProfile(User user);
+
+  Future<VoiceSettings?> readVoice();
+
+  Future<void> writeVoice(VoiceSettings voice);
 
   Future<NotificationPreference?> readNotificationPreference();
 
@@ -44,6 +49,7 @@ class PreferencesSettingsCache implements SettingsCache {
   const PreferencesSettingsCache(this._store);
 
   static const _profileKey = 'settings.profile.v1';
+  static const _voiceKey = 'settings.voice.v1';
   static const _notificationKey = 'settings.notification.v1';
   static const _passkeysKey = 'settings.passkeys.v1';
   static const _reportsKey = 'settings.reports.v1';
@@ -68,6 +74,23 @@ class PreferencesSettingsCache implements SettingsCache {
   @override
   Future<void> writeProfile(User user) =>
       _store.write(_profileKey, user.toJson());
+
+  @override
+  Future<VoiceSettings?> readVoice() async {
+    final cached = await _store.read(_voiceKey);
+    if (cached == null || cached.value is! Map) {
+      return null;
+    }
+    try {
+      return VoiceSettings.fromJson(asObjectMap(cached.value));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeVoice(VoiceSettings voice) =>
+      _store.write(_voiceKey, voice.toJson());
 
   @override
   Future<NotificationPreference?> readNotificationPreference() async {
@@ -164,6 +187,7 @@ class PreferencesSettingsCache implements SettingsCache {
   Future<void> clearAccountData() async {
     await _store.remove(_profileKey);
     await _store.remove(_notificationKey);
+    await _store.remove(_voiceKey);
     await _store.remove(_passkeysKey);
     await _store.remove(_reportsKey);
     await _store.remove(_threadNamesKey);

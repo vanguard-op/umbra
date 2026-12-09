@@ -2,6 +2,7 @@ import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/core/storage/outbox_store.dart';
 import 'package:umbra/features/threads/data/thread_api.dart';
 import 'package:umbra/features/threads/data/thread_cache.dart';
+import 'package:umbra/features/settings/data/voice_models.dart';
 import 'package:umbra/features/threads/data/thread_models.dart';
 
 final threadTestNow = DateTime.utc(2026, 12, 5, 12);
@@ -16,11 +17,18 @@ ThreadShadow threadShadow({
   String id = 'shadow-1',
   String userId = 'user-1',
   String name = "Dana's shadow",
+  String tone = 'warm',
+  String formality = 'neutral',
+  String replyLength = 'balanced',
+  String emojiUse = 'sparing',
 }) => ThreadShadow(
   id: id,
   userId: userId,
   name: name,
-  tone: 'warm',
+  tone: tone,
+  formality: formality,
+  replyLength: replyLength,
+  emojiUse: emojiUse,
   status: 'active',
   modelVersion: 'test-model',
   createdAt: threadTestCreatedAt,
@@ -250,6 +258,8 @@ class FakeThreadApi implements ThreadApi {
     List<ThreadReportEntity>? reports,
     this.blocksError,
     this.reportsError,
+    this.voiceOverride,
+    this.voiceError,
     this.autoReply = false,
   }) : detail = detail ?? threadDetail(),
        messages = messages ?? [threadItem()],
@@ -274,6 +284,9 @@ class FakeThreadApi implements ThreadApi {
   List<ThreadReportEntity> reports;
   ApiFailure? blocksError;
   ApiFailure? reportsError;
+  VoiceSettings? voiceOverride;
+  ApiFailure? voiceError;
+  int voiceReadCalls = 0;
 
   /// When true, a sent message is followed by a shadow reply in the history
   /// the next read returns, as the runtime turn would leave it.
@@ -452,6 +465,15 @@ class FakeThreadApi implements ThreadApi {
       throw ApiException(friendshipsError!);
     }
     return friendships;
+  }
+
+  @override
+  Future<VoiceSettings?> getFriendshipVoice(String friendshipId) async {
+    voiceReadCalls++;
+    if (voiceError != null) {
+      throw ApiException(voiceError!);
+    }
+    return voiceOverride;
   }
 
   @override

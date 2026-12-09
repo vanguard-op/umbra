@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/storage/cache_store.dart';
+import '../../settings/data/voice_models.dart';
 import 'thread_models.dart';
 
 /// The cached read a thread renders while offline (Screen 8 Offline state).
@@ -39,6 +40,9 @@ class PreferencesThreadCache implements ThreadCache {
       final friendship = value['friendship'] == null
           ? null
           : ThreadFriendship.fromJson(asObjectMap(value['friendship']));
+      final voiceOverride = value['voiceOverride'] == null
+          ? null
+          : VoiceSettings.fromJson(asObjectMap(value['voiceOverride']));
       final block = value['block'] == null
           ? null
           : ThreadBlockEntity.fromJson(asObjectMap(value['block']));
@@ -50,6 +54,7 @@ class PreferencesThreadCache implements ThreadCache {
         messages: messages,
         approval: approval,
         friendship: friendship,
+        voiceOverride: voiceOverride,
         block: block,
         report: report,
       );

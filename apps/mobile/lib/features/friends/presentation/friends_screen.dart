@@ -15,6 +15,7 @@ import '../friends_routes.dart';
 import 'widgets/friend_block_dialog.dart';
 import 'widgets/friend_consent_sheet.dart';
 import 'widgets/friend_remove_dialog.dart';
+import 'widgets/friend_voice_sheet.dart';
 import 'widgets/friend_rows.dart';
 import 'widgets/group_name_sheet.dart';
 import 'widgets/screen_lead.dart';
@@ -65,6 +66,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         onCreateGroup: _createGroup,
         onManageGroups: () => context.push(FriendsRoutes.groups),
         onChangeConsent: _changeConsent,
+        onVoice: _changeVoice,
         onRemove: _remove,
         onRetryAll: () => ref.invalidate(friendsControllerProvider),
         onRetryFriends: () =>
@@ -125,6 +127,35 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
               message: l10n.friendsConsentSaved(name),
               tone: UmbraNoticeTone.success,
             );
+    });
+  }
+
+  /// Opens the Friend voice sheet and reports the saved or removed override
+  /// (Screen 9 Friend voice, FEAT-013).
+  Future<void> _changeVoice(FriendshipListItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final data = ref.read(friendsControllerProvider).value;
+    final outcome = await FriendVoiceSheet.show(
+      context,
+      item: item,
+      initialOverride: data?.voices[item.friendship.id],
+    );
+    if (!mounted || outcome == null) {
+      return;
+    }
+    final name = item.counterpart.displayName;
+    setState(() {
+      if (outcome.removed) {
+        _notice = _FriendNotice(
+          message: l10n.friendsVoiceDefaultSaved(name),
+          tone: UmbraNoticeTone.success,
+        );
+        return;
+      }
+      _notice = _FriendNotice(
+        message: l10n.friendsVoiceSaved(name),
+        tone: UmbraNoticeTone.success,
+      );
     });
   }
 
@@ -193,6 +224,7 @@ class _FriendsBody extends StatelessWidget {
     required this.onCreateGroup,
     required this.onManageGroups,
     required this.onChangeConsent,
+    required this.onVoice,
     required this.onRemove,
     required this.onRetryAll,
     required this.onRetryFriends,
@@ -209,6 +241,7 @@ class _FriendsBody extends StatelessWidget {
   final ValueChanged<FriendsData> onCreateGroup;
   final VoidCallback onManageGroups;
   final ValueChanged<FriendshipListItem> onChangeConsent;
+  final ValueChanged<FriendshipListItem> onVoice;
   final ValueChanged<FriendshipListItem> onRemove;
   final VoidCallback onRetryAll;
   final VoidCallback onRetryFriends;
@@ -235,6 +268,7 @@ class _FriendsBody extends StatelessWidget {
       onCreateGroup: onCreateGroup,
       onManageGroups: onManageGroups,
       onChangeConsent: onChangeConsent,
+      onVoice: onVoice,
       onRemove: onRemove,
       onRetryFriends: onRetryFriends,
       onRetryGroups: onRetryGroups,
@@ -254,6 +288,7 @@ class _FriendsContent extends StatelessWidget {
     required this.onCreateGroup,
     required this.onManageGroups,
     required this.onChangeConsent,
+    required this.onVoice,
     required this.onRemove,
     required this.onRetryFriends,
     required this.onRetryGroups,
@@ -269,6 +304,7 @@ class _FriendsContent extends StatelessWidget {
   final ValueChanged<FriendsData> onCreateGroup;
   final VoidCallback onManageGroups;
   final ValueChanged<FriendshipListItem> onChangeConsent;
+  final ValueChanged<FriendshipListItem> onVoice;
   final ValueChanged<FriendshipListItem> onRemove;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
@@ -307,6 +343,7 @@ class _FriendsContent extends StatelessWidget {
       onBlock: onBlock,
       onUnblock: onUnblock,
       onChangeConsent: onChangeConsent,
+      onVoice: onVoice,
       onRemove: onRemove,
       onRetry: onRetryFriends,
     );
@@ -423,6 +460,7 @@ class _FriendsListSection extends StatelessWidget {
     required this.onBlock,
     required this.onUnblock,
     required this.onChangeConsent,
+    required this.onVoice,
     required this.onRemove,
     required this.onRetry,
   });
@@ -433,6 +471,7 @@ class _FriendsListSection extends StatelessWidget {
   final ValueChanged<FriendshipListItem> onBlock;
   final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
   final ValueChanged<FriendshipListItem> onChangeConsent;
+  final ValueChanged<FriendshipListItem> onVoice;
   final ValueChanged<FriendshipListItem> onRemove;
   final VoidCallback onRetry;
 
@@ -478,11 +517,13 @@ class _FriendsListSection extends StatelessWidget {
                 currentUserId: currentUserId,
                 block: block,
                 unavailable: data.contactUnavailable(item),
+                voice: data.voices[item.friendship.id],
                 blockedAtLabel: blockedAt,
                 busy: busyUserId == item.counterpart.id,
                 onBlock: () => onBlock(item),
                 onUnblock: block == null ? null : () => onUnblock(item, block),
                 onChangeConsent: () => onChangeConsent(item),
+                onVoice: () => onVoice(item),
                 onRemove: () => onRemove(item),
                 showDivider: index < contacts.length - 1,
               );

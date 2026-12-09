@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../memory/data/memory_models.dart';
+import '../../settings/data/voice_models.dart';
 
 part 'thread_models.freezed.dart';
 part 'thread_models.g.dart';
@@ -78,6 +79,11 @@ abstract class ThreadShadow with _$ThreadShadow {
     required String userId,
     required String name,
     required String tone,
+    // C-001 revision 16. The defaults keep a snapshot written before the voice
+    // adjustment fields existed readable, where only the preset survives.
+    @Default('neutral') String formality,
+    @Default('balanced') String replyLength,
+    @Default('sparing') String emojiUse,
     required String status,
     required String modelVersion,
     required DateTime createdAt,
@@ -85,6 +91,16 @@ abstract class ThreadShadow with _$ThreadShadow {
 
   factory ThreadShadow.fromJson(Map<String, Object?> json) =>
       _$ThreadShadowFromJson(json);
+}
+
+extension ThreadShadowVoice on ThreadShadow {
+  /// The shadow's voice in the shape the shared controls and labels read.
+  VoiceSettings get voice => VoiceSettings(
+    tone: tone,
+    formality: formality,
+    replyLength: replyLength,
+    emojiUse: emojiUse,
+  );
 }
 
 /// The thread and the projections its header needs (C-001 ThreadDetail).
@@ -445,6 +461,7 @@ class ThreadData {
     required this.approval,
     required this.decision,
     required this.friendship,
+    this.voiceOverride,
     required this.offline,
     required this.consentEnded,
     this.friendshipEnded = false,
@@ -467,6 +484,11 @@ class ThreadData {
   final ThreadApprovalListItem? approval;
   final ThreadApprovalDecision? decision;
   final ThreadFriendship? friendship;
+
+  /// The caller's voice override for the friendship behind this thread, or
+  /// null when the friend follows the shadow voice (C-001 FriendshipVoice,
+  /// Screen 8 Voice indicator).
+  final VoiceSettings? voiceOverride;
   final bool offline;
 
   /// Shadow consent is none, so contact ended without the friendship being
@@ -569,6 +591,7 @@ class ThreadData {
     ThreadApprovalListItem? approval,
     ThreadApprovalDecision? decision,
     Object? friendship = _unset,
+    Object? voiceOverride = _unset,
     bool? offline,
     bool? consentEnded,
     bool? friendshipEnded,
@@ -593,6 +616,9 @@ class ThreadData {
       friendship: identical(friendship, _unset)
           ? this.friendship
           : friendship as ThreadFriendship?,
+      voiceOverride: identical(voiceOverride, _unset)
+          ? this.voiceOverride
+          : voiceOverride as VoiceSettings?,
       offline: offline ?? this.offline,
       consentEnded: consentEnded ?? this.consentEnded,
       friendshipEnded: friendshipEnded ?? this.friendshipEnded,
@@ -628,6 +654,7 @@ class ThreadSnapshot {
     required this.messages,
     this.approval,
     this.friendship,
+    this.voiceOverride,
     this.block,
     this.report,
   });
@@ -636,6 +663,7 @@ class ThreadSnapshot {
   final List<ThreadMessageItem> messages;
   final ThreadApprovalListItem? approval;
   final ThreadFriendship? friendship;
+  final VoiceSettings? voiceOverride;
   final ThreadBlockEntity? block;
   final ThreadReportEntity? report;
 
@@ -644,6 +672,7 @@ class ThreadSnapshot {
     'messages': [for (final item in messages) item.toJson()],
     if (approval != null) 'approval': approval!.toJson(),
     if (friendship != null) 'friendship': friendship!.toJson(),
+    if (voiceOverride != null) 'voiceOverride': voiceOverride!.toJson(),
     if (block != null) 'block': block!.toJson(),
     if (report != null) 'report': report!.toJson(),
   };
