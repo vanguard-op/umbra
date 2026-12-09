@@ -1172,6 +1172,47 @@ def _cursor_or_bad_request(cursor: str | None) -> None:
             raise ProblemException(status=400, detail="The cursor is not valid.") from exc
 
 
+async def list_thread_ids_for_user(session: AsyncSession, *, user_id: str) -> list[str]:
+    """Return every thread the account participates in, open or closed."""
+    return await repository.list_thread_ids_for_user(session, user_id=user_id)
+
+
+async def delete_messages_sent_by(
+    session: AsyncSession, *, user_id: str, shadow_id: str | None
+) -> None:
+    """Remove messages the account or its shadow sent, in the caller's unit of work.
+
+    FEAT-015 removes the account's messages within the removal window; the
+    counterpart's messages stay in the thread.
+    """
+    await repository.delete_messages_sent_by(
+        session, user_id=user_id, shadow_id=shadow_id
+    )
+
+
+async def close_open_threads_for_user(
+    session: AsyncSession,
+    *,
+    user_id: str,
+    closed_at: datetime | None = None,
+) -> list[str]:
+    """Close every open thread the account participates in, inside its unit of work.
+
+    FEAT-015 ends the account's conversations when the deletion request is
+    accepted, so no turn can reach a deleted participant and every counterpart
+    sees a read-only thread. The close time is written once, on the transition,
+    and never moved; an already-closed thread is left untouched (C-001 revision
+    20, FEAT-004).
+    """
+    moment = closed_at if closed_at is not None else datetime.now(UTC)
+    threads = await repository.list_open_threads_for_user(session, user_id=user_id)
+    for thread in threads:
+        thread.status = ThreadStatus.CLOSED
+        if thread.closed_at is None:
+            thread.closed_at = moment
+    return [thread.id for thread in threads]
+
+
 async def close_shadow_threads_for_pair(
     session: AsyncSession,
     *,

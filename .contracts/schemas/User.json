@@ -65,6 +65,14 @@
       ],
       "description": "Account state: pending until the adult attestation is recorded, active after it, suspended by Trust and Safety, or deleted."
     },
+    "deletionScheduledFor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Time the account's data removal completes, set when the owner requests deletion to the request time plus the 30-day removal window; null when no deletion is pending. Visible to the owner alone, and only while the account remains in active use; no other person sees it. Personal data."
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time",

@@ -30,6 +30,8 @@ class UserStore(Protocol):
 
     async def add(self, user: User) -> None: ...
 
+    async def delete(self, user: User) -> None: ...
+
 
 @dataclass(frozen=True)
 class PasskeyCredentialSummary:
@@ -83,6 +85,16 @@ class SqlUserStore:
 
     async def add(self, user: User) -> None:
         self._session.add(user)
+        await self._session.flush()
+
+    async def delete(self, user: User) -> None:
+        """Remove the account and let the foreign keys cascade its history.
+
+        The deletion window has passed, so the address may start a fresh account
+        (FEAT-001, NFR-031). A bulk delete keeps the cascade in the database and
+        does not load the relationships the account no longer needs.
+        """
+        await self._session.execute(delete(User).where(User.id == user.id))
         await self._session.flush()
 
 

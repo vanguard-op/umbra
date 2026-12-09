@@ -75,6 +75,9 @@ class FakeUserStore:
             user.created_at = utcnow()
         self.rows[user.id] = user
 
+    async def delete(self, user: Any) -> None:
+        self.rows.pop(user.id, None)
+
 
 class FakeShadowStore:
     def __init__(self) -> None:
@@ -337,6 +340,7 @@ class Harness:
         status: UserStatus = UserStatus.ACTIVE,
         photo_url: str | None = None,
         pending: bool = False,
+        deletion_scheduled_for: datetime | None = None,
     ) -> Any:
         from app.identity.repository import new_user
 
@@ -351,6 +355,7 @@ class Harness:
         user.id = new_identifier()
         user.created_at = utcnow()
         user.photo_url = photo_url
+        user.deletion_scheduled_for = deletion_scheduled_for
         self.users.rows[user.id] = user
         self.shadows.rows[user.id] = Shadow(
             id=new_identifier(),

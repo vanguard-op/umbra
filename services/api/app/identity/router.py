@@ -261,15 +261,21 @@ async def update_current_user(
 @router.delete(
     "/users/me",
     operation_id="deleteCurrentUser",
+    response_model=UserRead,
+    response_model_exclude_none=True,
     status_code=202,
 )
 async def delete_current_user(
     principal: Annotated[Principal, Depends(_owner)],
     service: IdentityServiceDep,
-) -> Response:
-    """Accept the owner's account-deletion request."""
-    await service.delete_me(user_id=principal.userId)
-    return Response(status_code=202)
+) -> UserRead:
+    """Accept deletion, record its removal window, and end the account's use.
+
+    The owner projection carries the scheduled date so the pending-deletion
+    notice reads it before the session ends (C-001 revision 20, Screen 24).
+    """
+    user = await service.delete_me(user_id=principal.userId)
+    return UserRead.model_validate(user)
 
 
 @router.get(

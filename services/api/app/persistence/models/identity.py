@@ -64,6 +64,11 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     status: Mapped[UserStatus] = mapped_column(enum_type(UserStatus, "user_status"), nullable=False)
+    # FEAT-001, FEAT-015, NFR-031: the request time plus the 30-day removal
+    # window; null when no deletion is pending. Owner-visible only.
+    deletion_scheduled_for: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )

@@ -37,6 +37,10 @@ UserView:
       $ref: '../../schemas/User.json#/properties/ageAttestedAt'
     status:
       $ref: '../../schemas/User.json#/properties/status'
+    deletionScheduledFor:
+      allOf:
+        - $ref: '../../schemas/User.json#/properties/deletionScheduledFor'
+      description: "When the owner requests deletion, the request time plus the 30-day removal window; absent when no deletion is pending. Owner-visible only: no other projection carries it (FEAT-001, FEAT-015, NFR-031)."
     createdAt:
       $ref: '../../schemas/User.json#/properties/createdAt'
 

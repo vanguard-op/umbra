@@ -101,6 +101,9 @@ class UserRead(ReadModel):
     role: UserRole
     age_attested_at: datetime | None = None
     status: UserStatus
+    # C-001 revision 20: owner-only, set when deletion is requested; absent when
+    # no deletion is pending (FEAT-001, FEAT-015, NFR-031).
+    deletion_scheduled_for: datetime | None = None
     created_at: datetime
 
     @field_serializer("photo_url")
