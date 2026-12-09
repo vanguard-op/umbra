@@ -64,6 +64,38 @@ class MemberStateLabel extends StatelessWidget {
   }
 }
 
+/// The neutral avatar for a member whose friendship is no longer accepted.
+///
+/// It carries no initials, so a former friend's name and identifier never
+/// reappear through the avatar (Screen 26 Member row).
+class _FormerFriendAvatar extends StatelessWidget {
+  const _FormerFriendAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+    final size = sizing.buttonHeight;
+
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceSecondary,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.person_off_outlined,
+          size: sizing.iconMd,
+          color: colors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
 /// One member of a group with the connection state that is the group editor's
 /// visual focus (Screen 26 Member row and Member state).
 ///
@@ -105,7 +137,9 @@ class GroupMemberRow extends StatelessWidget {
           children: [
             Padding(
               padding: EdgeInsets.only(top: spacing.space1),
-              child: InitialsAvatar(name: name),
+              child: member.connected
+                  ? InitialsAvatar(name: name)
+                  : const _FormerFriendAvatar(),
             ),
             SizedBox(width: spacing.space3),
             Expanded(

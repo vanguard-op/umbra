@@ -6,6 +6,7 @@ import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/friends/data/friends_models.dart';
 import 'package:umbra/features/friends/presentation/friend_groups_screen.dart';
 import 'package:umbra/features/friends/presentation/group_editor_screen.dart';
+import 'package:umbra/features/friends/presentation/widgets/group_member_rows.dart';
 import 'package:umbra/features/policy/data/policy_providers.dart';
 import 'package:umbra/l10n/app_localizations.dart';
 
@@ -124,10 +125,96 @@ void main() {
     );
     expect(find.text('Ravi Menon'), findsOneWidget);
     expect(find.text(l10n.groupEditorConnected), findsOneWidget);
-    expect(find.text('Jonas Weber'), findsOneWidget);
+    expect(find.text(l10n.groupEditorFormerFriend), findsOneWidget);
+    expect(find.text('Jonas Weber'), findsNothing);
     expect(find.text(l10n.groupEditorNotConnected), findsOneWidget);
     expect(find.text(l10n.groupEditorNotConnectedNote), findsOneWidget);
     expect(find.text(l10n.groupEditorMembersCount(2)), findsOneWidget);
+  });
+
+  testWidgets('a former friend shows no name or user identifier', (
+    tester,
+  ) async {
+    final api = groupApi(
+      accepted: [
+        friendshipItem(
+          'f1',
+          status: 'accepted',
+          name: 'Ravi Menon',
+          counterpartId: 'user-2',
+        ),
+        friendshipItem(
+          'f2',
+          status: 'blocked',
+          name: 'Jonas Weber',
+          counterpartId: 'user-4',
+        ),
+      ],
+    );
+    await pumpEditor(tester, api: api);
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(GroupEditorScreen)),
+    );
+    final row = find.ancestor(
+      of: find.text(l10n.groupEditorFormerFriend),
+      matching: find.byType(GroupMemberRow),
+    );
+
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('Jonas Weber')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('user-4')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text(l10n.groupEditorNotConnected),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text(l10n.groupEditorNotConnectedNote),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.byTooltip(l10n.groupEditorRemoveMember),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a former friend can be removed and leaves the count', (
+    tester,
+  ) async {
+    final api = groupApi();
+    await pumpEditor(tester, api: api);
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(GroupEditorScreen)),
+    );
+    expect(find.text(l10n.groupEditorMembersCount(2)), findsOneWidget);
+
+    await tester.tap(find.byTooltip(l10n.groupEditorRemoveMember).last);
+    await tester.pumpAndSettle();
+
+    expect(api.removeMemberCalls, 1);
+    expect(api.lastRemovedMemberId, 'user-4');
+    expect(find.text(l10n.groupEditorFormerFriend), findsNothing);
+    expect(find.text(l10n.groupEditorMembersCount(1)), findsOneWidget);
+    expect(
+      find.text(l10n.groupEditorRemoveSaved(l10n.groupEditorFormerFriend)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('renames the group and confirms it', (tester) async {
