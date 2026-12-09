@@ -30,7 +30,7 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-003
-x-contract-status: frozen-revision-5
+x-contract-status: frozen-revision-6
 x-contract-revisions:
   - revision: 2
     settledBy: '#295'
@@ -44,6 +44,9 @@ x-contract-revisions:
   - revision: 5
     settledBy: '#452'
     summary: 'Make Reply.memoryOutcome optional on the wire so an absent null matches C-001 Message, and state that a reply result may carry its memoryCandidates when the turn ran extraction (FEAT-002, C-001 revision 15, #447).'
+  - revision: 6
+    settledBy: '#509'
+    summary: 'Add a tone-preview turn that carries the four Shadow voice values instead of a thread; it reads no thread context and records no session, idempotency, or turn, and its reply body is a generated sample the caller never delivers (FEAT-013, C-001 revision 18, Screens 5, 9, and 18).'
 x-contract-entities: [Thread, Message, Connection, ShadowMemory, Action, PolicyRule]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -61,6 +64,7 @@ x-contract-guarantees:
   - An action proposal carries one proposed ActionVersion with versionNumber 1 and source proposed; the runtime never emits an approved version, and the executor records the snapshot as Action.versions[0].
   - An action proposal carries the parameters its category defines; a purchase names Stripe, the merchant, the amount, and the currency, and a plan missing a required parameter or naming a different target service is rejected before it is persisted.
   - The runtime reads thread content, memories, policy decisions, and safety classifications only through a typed client; it writes no domain record.
+  - A threadless tone preview reads no thread context and records no session, idempotency key, or turn; its reply body is a generated sample for the owner to preview and is never delivered.
 servers:
   - url: https://shadow-runtime.internal
     description: Private service network, never exposed through the API gateway.
@@ -75,16 +79,19 @@ paths:
       operationId: submitTurn
       summary: Submit one Shadow Runtime turn.
       description: |
-        Carries the capability to run, the thread, the triggering message, the sender type, the
-        context references the capability needs, and the turn idempotency key. The response is one
-        typed result whose `resultType` selects the populated field.
+        Carries the capability to run. A thread turn names the thread, the triggering message, the
+        sender type, the context references the capability needs, and the turn idempotency key. A
+        tone preview names the four voice values instead and no thread. The response is one typed
+        result whose `resultType` selects the populated field.
       tags: [Turn]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TurnRequest'
+              oneOf:
+                - $ref: '#/components/schemas/TurnRequest'
+                - $ref: '#/components/schemas/TonePreviewRequest'
       responses:
         '200':
           description: The typed turn result.
@@ -184,13 +191,46 @@ components:
           description: |
             Transport-only turn key derived from `threadId` and `triggeringMessageId`. A repeated
             key returns the recorded result and never calls a model again.
+    TonePreviewVoice:
+      type: object
+      additionalProperties: false
+      description: |
+        Transport-only voice values a tone preview is generated from. The caller resolves every
+        omitted adjustment against the saved Shadow before it calls, so all four values always
+        reach the runtime (FEAT-013).
+      required: [tone, formality, replyLength, emojiUse]
+      properties:
+        tone:
+          $ref: '../schemas/Shadow.json#/properties/tone'
+        formality:
+          $ref: '../schemas/Shadow.json#/properties/formality'
+        replyLength:
+          $ref: '../schemas/Shadow.json#/properties/replyLength'
+        emojiUse:
+          $ref: '../schemas/Shadow.json#/properties/emojiUse'
+    TonePreviewRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        One tone-preview turn. It carries the four voice values instead of a thread; the runtime
+        reads no thread context, applies no delivery gate, and records no session, idempotency
+        key, or turn. The reply is a sample the caller never delivers (FEAT-013, C-001 revision 18).
+      required: [capability, voice]
+      properties:
+        capability:
+          type: string
+          const: tone_preview
+          description: Transport-only selector naming the tone capability.
+        voice:
+          $ref: '#/components/schemas/TonePreviewVoice'
     Capability:
       type: string
       enum: [conversation, memory_extraction, action_planning, tone_preview]
       description: |
         Transport-only selector naming the pipeline the runtime runs. `conversation` produces a
         reply or handoff, `memory_extraction` produces memory candidates, `action_planning`
-        produces an action proposal, and `tone_preview` produces a draft reply without persisting it.
+        produces an action proposal, and `tone_preview` produces a sample reply without persisting
+        it; a threadless tone preview carries `voice` and records nothing at all.
     TurnContext:
       type: object
       additionalProperties: false

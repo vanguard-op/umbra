@@ -275,10 +275,23 @@ UpdateCurrentShadowRequest:
 PreviewShadowRequest:
   type: object
   additionalProperties: false
+  description: |
+    One preview request. The tone preset is required; an omitted formality, replyLength, or
+    emojiUse uses the saved Shadow's value, so the preview always follows all four choices
+    (FEAT-013, Screens 5, 9, and 18).
   required: [tone]
   properties:
     tone:
       $ref: '../../schemas/Shadow.json#/properties/tone'
+    formality:
+      description: Formality to preview; absent means the saved Shadow's formality.
+      $ref: '../../schemas/Shadow.json#/properties/formality'
+    replyLength:
+      description: Reply length to preview; absent means the saved Shadow's replyLength.
+      $ref: '../../schemas/Shadow.json#/properties/replyLength'
+    emojiUse:
+      description: Emoji use to preview; absent means the saved Shadow's emojiUse.
+      $ref: '../../schemas/Shadow.json#/properties/emojiUse'
 
 PreviewShadowResponse:
   type: object

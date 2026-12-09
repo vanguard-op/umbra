@@ -27,7 +27,14 @@ from shadow_runtime.models.turns import (
 )
 
 
-def test_turn_request_required_and_optional_fields_match_the_contract():
+def test_turn_request_mirrors_both_declared_request_shapes():
+    """The route model accepts a thread turn and a threadless tone preview.
+
+    C-003 revision 6 has two request shapes: a TurnRequest that names the thread
+    references and a TonePreviewRequest that names the voice. The runtime's one
+    route model covers both, so its fields are the union and only the capability
+    selector is unconditionally required.
+    """
     assert set(TurnRequest.model_fields) == {
         "capability",
         "threadId",
@@ -35,16 +42,62 @@ def test_turn_request_required_and_optional_fields_match_the_contract():
         "senderType",
         "context",
         "idempotencyKey",
+        "voice",
     }
     assert {name for name, field in TurnRequest.model_fields.items() if field.is_required()} == {
         "capability",
-        "threadId",
-        "triggeringMessageId",
-        "senderType",
-        "context",
-        "idempotencyKey",
     }
     assert TurnRequest.model_config["extra"] == "forbid"
+
+
+def test_tone_preview_request_carries_the_four_voice_values():
+    request = TurnRequest(
+        capability="tone_preview",
+        voice={
+            "tone": "warm",
+            "formality": "casual",
+            "replyLength": "brief",
+            "emojiUse": "frequent",
+        },
+    )
+
+    assert request.model_dump(mode="json", exclude_none=True) == {
+        "capability": "tone_preview",
+        "voice": {
+            "tone": "warm",
+            "formality": "casual",
+            "replyLength": "brief",
+            "emojiUse": "frequent",
+        },
+    }
+
+
+def test_turn_request_shape_matches_its_capability():
+    with pytest.raises(ValidationError):
+        TurnRequest(capability="tone_preview")
+    with pytest.raises(ValidationError):
+        TurnRequest(
+            capability="tone_preview",
+            voice={
+                "tone": "plain",
+                "formality": "neutral",
+                "replyLength": "balanced",
+                "emojiUse": "sparing",
+            },
+            threadId="thread_1",
+        )
+    with pytest.raises(ValidationError):
+        TurnRequest(
+            capability="conversation",
+            voice={
+                "tone": "plain",
+                "formality": "neutral",
+                "replyLength": "balanced",
+                "emojiUse": "sparing",
+            },
+        )
+    with pytest.raises(ValidationError):
+        TurnRequest(capability="conversation", threadId="thread_1")
 
 
 def test_capability_selector_is_exactly_the_contract_enum():

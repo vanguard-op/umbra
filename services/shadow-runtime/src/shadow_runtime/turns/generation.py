@@ -143,7 +143,11 @@ def _trigger_text(context: AssembledContext) -> str:
 def _slot_values(
     context: AssembledContext, capability: RuntimeCapability
 ) -> dict[str, str]:
-    """Return the transport-only values every active prompt names."""
+    """Return the transport-only values every active prompt names.
+
+    A tone preview names all four voice values; every other turn names the
+    thread's tone preset, which is the only voice fact C-005 carries.
+    """
     policy_context = (
         f"decision {context.policy_decision_id}"
         if context.policy_decision_id
@@ -151,10 +155,23 @@ def _slot_values(
     )
     return {
         "policyContext": policy_context,
-        "tone": context.thread.tone,
+        "tone": _tone_description(context),
         "connections": ", ".join(context.connection_ids) or "none",
         "sourceMessageId": context.triggering_message_id,
     }
+
+
+def _tone_description(context: AssembledContext) -> str:
+    """Describe the voice the tone prompt should show (FEAT-013)."""
+    voice = context.voice
+    if voice is None:
+        return context.thread.tone
+    return (
+        f"tone preset: {voice.tone}\n"
+        f"formality: {voice.formality}\n"
+        f"reply length: {voice.replyLength}\n"
+        f"emoji use: {voice.emojiUse}"
+    )
 
 
 def _selected_messages(

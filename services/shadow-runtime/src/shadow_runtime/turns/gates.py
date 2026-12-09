@@ -101,7 +101,7 @@ async def apply_output_gates(
         disclosure = templates.render("first_message_disclosure", values)
         if not body.startswith(disclosure):
             body = f"{disclosure}\n\n{body}"
-    body = _shorten(body, settings.reply_max_length)
+    body = shorten_reply(body, settings.reply_max_length)
 
     try:
         classification = await safety.check(
@@ -186,7 +186,7 @@ def _normalize_name(name: str) -> str:
     return re.sub(r"\s+", " ", name.translate(_APOSTROPHES).casefold()).strip()
 
 
-def _shorten(body: str, limit: int) -> str:
+def shorten_reply(body: str, limit: int) -> str:
     """Trim a reply to ``limit`` without leaving a broken word."""
     if len(body) <= limit:
         return body

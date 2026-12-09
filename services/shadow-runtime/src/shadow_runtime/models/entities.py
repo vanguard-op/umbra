@@ -35,6 +35,9 @@ PolicyActionCategory = Literal["messaging", "scheduling", "purchases", "data_sha
 PolicyDecision = Literal["allow", "ask", "block"]
 ShadowConsent = Literal["none", "one_time", "persistent"]
 TonePreset = Literal["plain", "warm", "formal"]
+ShadowFormality = Literal["casual", "neutral", "formal"]
+ReplyLength = Literal["brief", "balanced", "detailed"]
+EmojiUse = Literal["never", "sparing", "frequent"]
 ParticipantRole = Literal["owner", "recipient", "observer"]
 
 

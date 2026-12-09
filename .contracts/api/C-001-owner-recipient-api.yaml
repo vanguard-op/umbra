@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-17
+x-contract-status: frozen-revision-18
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
@@ -53,6 +53,9 @@ x-contract-revisions:
   - revision: 17
     settledBy: '#428'
     summary: Add Digest and DigestItem with an owner-scoped read and a retry for a failed build; a digest lists its items by category and count, each item names only its target so text is read live, and history stays readable for 90 days (FEAT-012, Screen 27, EVT-031, NFR-042).
+  - revision: 18
+    settledBy: '#508'
+    summary: Carry optional formality, replyLength, and emojiUse on PreviewShadowRequest, defaulting each to the saved Shadow when absent; a generated preview reports the tone capability's modelVersion, and a model failure returns the static sample with generated false (FEAT-013, Screens 5, 9, and 18, C-003 revision 6).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -191,6 +194,7 @@ guarantees:
   - A digest and its items stay readable for 90 days (NFR-042)
   - A friendship voice belongs to one owner and one friend; reading it returns only the caller's override, and the other participant's override is never observable (FEAT-013, Screen 9)
   - A shadow voice change is applied to later replies; messages already sent stay unchanged, and a friendship override never overrides disclosure or policy (FEAT-013)
+  - A preview follows all four voice values; an omitted adjustment uses the saved Shadow value, a generated sample reports the tone capability's modelVersion, and a model failure returns the static sample with generated false and no modelVersion (FEAT-013, Screens 5, 9, and 18)
   - Cross-region requests carry identifiers and never message bodies (architecture)
 
 operations:

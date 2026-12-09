@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from fastapi.testclient import TestClient
 
 from shadow_runtime.app import create_app
@@ -46,6 +48,28 @@ def test_turn_route_returns_the_typed_result(settings, services):
     assert body["reply"]["disclosureLabel"] == "Dana's shadow · agent for Dana Whitfield"
     assert body["versionStamps"]["modelVersion"] == "gemini-2.5-pro-001"
     assert response.headers["x-correlation-id"]
+
+
+def test_tone_preview_route_generates_from_the_four_voice_values(settings, services, model_gateway):
+    model_gateway.text = json.dumps({"body": "Sounds good.", "confidence": 0.88})
+    payload = {
+        "capability": "tone_preview",
+        "voice": {
+            "tone": "warm",
+            "formality": "casual",
+            "replyLength": "brief",
+            "emojiUse": "frequent",
+        },
+    }
+
+    with TestClient(create_app(settings, services=services)) as client:
+        response = client.post("/internal/v1/turns", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["resultType"] == "reply"
+    assert body["reply"]["body"] == "Sounds good."
+    assert body["versionStamps"]["modelVersion"] == "gemini-2.5-pro-001"
 
 
 def test_turn_response_omits_unpopulated_result_fields(settings, services):

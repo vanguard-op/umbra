@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from google.adk.sessions import BaseSessionService
+from google.adk.sessions import BaseSessionService, InMemorySessionService
 
 from shadow_runtime import __version__
 from shadow_runtime.agents import RedisAgentSessionService
@@ -38,6 +38,7 @@ from shadow_runtime.config import RuntimeCapability, Settings, installed_adk_ver
 from shadow_runtime.errors import (
     ConfigurationError,
     DependencyUnavailable,
+    ModelUnavailable,
     RateLimited,
 )
 from shadow_runtime.memory import extract_candidates, extraction_failed
@@ -53,6 +54,7 @@ from shadow_runtime.models.turns import (
     Handoff,
     MemoryCandidate,
     Reply,
+    TonePreviewVoice,
     TurnRequest,
     TurnResult,
     VersionStamps,
@@ -74,9 +76,10 @@ from shadow_runtime.turns.context import (
     AssembledContext,
     assemble_context,
     assemble_thread_view,
+    preview_context,
     resolve_capability,
 )
-from shadow_runtime.turns.gates import apply_output_gates
+from shadow_runtime.turns.gates import apply_output_gates, shorten_reply
 from shadow_runtime.turns.generation import Generation, generate
 from shadow_runtime.turns.intake import check_intake
 from shadow_runtime.turns.memory_outcome import extract_for_reply
@@ -134,7 +137,14 @@ class TurnPipeline:
         )
 
     async def run(self, request: TurnRequest) -> TurnResult:
-        """Run one turn or return the result already recorded for its key."""
+        """Run one turn or return the result already recorded for its key.
+
+        A tone preview carries its voice instead of a thread; it runs the tone
+        capability with no context read and records no turn (FEAT-013).
+        """
+        if request.voice is not None:
+            return await self._run_preview(request.voice)
+
         try:
             recorded = await self.sessions.recorded_turn(request.idempotencyKey)
         except SessionStateError as exc:
@@ -238,6 +248,56 @@ class TurnPipeline:
             },
         )
         return result
+
+    async def _run_preview(self, voice: TonePreviewVoice) -> TurnResult:
+        """Generate one sample reply for a voice choice (FEAT-013).
+
+        A preview reads no thread, memory, policy, or safety context and writes
+        no session, idempotency, or domain record. Its ADK session is in-memory
+        and discarded with the request, so two previews never share state.
+        """
+        capability = RuntimeCapability.TONE
+        pin = self.settings.capability_pins.for_capability(capability)
+        generation = await generate(
+            preview_context(voice),
+            capability=capability,
+            pin=pin,
+            settings=self.settings,
+            prompts=self.prompts,
+            model_gateway=self.model_gateway,
+            telemetry=self.telemetry,
+            agent_sessions=InMemorySessionService(),
+        )
+        if generation.refused:
+            raise ModelUnavailable("The model refused to produce the preview.")
+        model = response_model_for(self.prompts, capability)
+        draft = validate_generation(generation.text, model=model)
+        if not isinstance(draft, ToneDraft):
+            raise ConfigurationError("The tone prompt resolved another response model.")
+        body = shorten_reply(draft.body.strip(), self.settings.reply_max_length)
+        if not body:
+            raise ModelUnavailable("The model returned an empty preview.")
+        stamps = VersionStamps(
+            runtimeVersion=__version__,
+            adkVersion=installed_adk_version(),
+            promptVersion=self.prompts.entry(capability).activeVersion,
+            templateVersion=self.templates.active_version("message_label"),
+            toolSchemaVersion=self.tool_catalog.schemaVersion,
+            modelVersion=generation.modelVersion,
+        )
+        return TurnResult(
+            turnId=uuid.uuid4().hex,
+            resultType="reply",
+            reply=Reply(
+                body=body,
+                intent="proposal",
+                # Transport-only: the C-001 preview response reads the body and
+                # the model version, never a delivered message or label.
+                disclosureLabel="tone preview",
+            ),
+            confidence=draft.confidence,
+            versionStamps=stamps,
+        )
 
     async def _build_outcome(
         self,

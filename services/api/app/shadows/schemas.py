@@ -87,7 +87,16 @@ class UpdateCurrentShadowRequest(WireModel):
 
 
 class PreviewShadowRequest(WireModel):
+    """One preview request (C-001 revision 18, FEAT-013).
+
+    The tone preset is required; an omitted adjustment uses the saved shadow's
+    value, so the preview always follows all four choices.
+    """
+
     tone: ShadowTone
+    formality: ShadowFormality | None = None
+    reply_length: ReplyLength | None = None
+    emoji_use: EmojiUse | None = None
 
 
 class PreviewShadowResponse(ReadModel):
