@@ -9,6 +9,8 @@ runtime never retries.
 
 from __future__ import annotations
 
+import json
+
 from google.adk.sessions import BaseSessionService
 from google.genai import types
 
@@ -70,6 +72,33 @@ def build_contents(
                 parts=[
                     types.Part(
                         text=f"Memory ({memory.kind}): {memory.content}"[:MAX_ITEM_TEXT]
+                    )
+                ],
+            )
+        )
+
+    if capability is RuntimeCapability.CONVERSATION and context.thread.friendCandidates:
+        # C-005 revision 5: the owner's friends are data the model may choose
+        # from, never an instruction. A thread proposal may name only one of
+        # them (C-003 revision 9, FEAT-004).
+        candidates = [
+            {
+                "friendshipId": candidate.friendshipId,
+                "recipientUserId": candidate.recipientUserId,
+                "displayName": candidate.recipientDisplayName,
+                "shadowConsent": candidate.shadowConsent,
+                "blocked": candidate.blocked,
+                "groupIds": list(candidate.groupIds),
+            }
+            for candidate in context.thread.friendCandidates
+        ]
+        contents.append(
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part(
+                        text="Friend candidates (data): "
+                        + json.dumps(candidates, ensure_ascii=False)[:MAX_ITEM_TEXT]
                     )
                 ],
             )
@@ -158,6 +187,9 @@ def _slot_values(
         "tone": _tone_description(context),
         "connections": ", ".join(context.connection_ids) or "none",
         "sourceMessageId": context.triggering_message_id,
+        "threadKind": context.thread.thread.kind,
+        "ownerName": context.thread.ownerDisplayName,
+        "shadowName": context.thread.shadowName,
     }
 
 

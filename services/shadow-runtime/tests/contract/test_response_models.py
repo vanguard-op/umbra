@@ -11,6 +11,7 @@ from shadow_runtime.models.capabilities import (
     ActionPlanDraft,
     ConversationDraft,
     MemoryExtractionDraft,
+    ThreadProposalDraft,
     ToneDraft,
 )
 
@@ -41,6 +42,53 @@ def test_conversation_draft_forbids_extra_fields_and_bad_intent():
         ConversationDraft.model_validate({"body": "Ok", "intent": "decide", "confidence": 0.9})
     with pytest.raises(ValidationError):
         ConversationDraft.model_validate({"body": "Ok", "intent": "question", "confidence": 1.1})
+
+
+def test_conversation_draft_carries_a_thread_proposal_instead_of_a_body():
+    draft = ConversationDraft.model_validate(
+        {
+            "intent": "proposal",
+            "threadProposal": {
+                "recipientUserId": "user_2",
+                "draftBody": "Dana would like to find a time for coffee this week.",
+            },
+            "confidence": 0.9,
+        }
+    )
+
+    assert draft.body is None
+    assert draft.threadProposal is not None
+    assert draft.threadProposal == ThreadProposalDraft(
+        recipientUserId="user_2",
+        draftBody="Dana would like to find a time for coffee this week.",
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "body": "Hello.",
+            "intent": "proposal",
+            "threadProposal": {"recipientUserId": "user_2", "draftBody": "Hello."},
+            "confidence": 0.9,
+        },
+        {
+            "intent": "question",
+            "threadProposal": {"recipientUserId": "user_2", "draftBody": "Hello."},
+            "confidence": 0.9,
+        },
+        {"intent": "proposal", "confidence": 0.9},
+        {
+            "intent": "proposal",
+            "threadProposal": {"recipientUserId": "user_2", "draftBody": "x" * 4001},
+            "confidence": 0.9,
+        },
+    ],
+)
+def test_conversation_draft_requires_exactly_one_result_shape(payload):
+    with pytest.raises(ValidationError):
+        ConversationDraft.model_validate(payload)
 
 
 def test_memory_extraction_draft_allows_an_empty_result():

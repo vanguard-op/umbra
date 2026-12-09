@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "threadId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "low_confidence",
+        "model_refusal",
+        "policy_blocked",
+        "owner_requested"
+      ]
+    }
+  },
+  "required": [
+    "threadId",
+    "reason"
+  ]
+}

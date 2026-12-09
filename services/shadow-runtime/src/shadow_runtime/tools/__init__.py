@@ -20,10 +20,19 @@ from shadow_runtime.tools.errors import (
     ToolSchemaError,
 )
 from shadow_runtime.tools.handlers import HANDLERS, ToolProposal
+from shadow_runtime.tools.orchestration import (
+    ORCHESTRATION_TOOLS,
+    OrchestrationCatalog,
+    OrchestrationTool,
+    load_orchestration_catalog,
+)
 
 __all__ = [
     "ACTION_TOOLS",
     "HANDLERS",
+    "ORCHESTRATION_TOOLS",
+    "OrchestrationCatalog",
+    "OrchestrationTool",
     "ToolCall",
     "ToolCallRejected",
     "ToolCatalog",
@@ -32,5 +41,6 @@ __all__ = [
     "ToolProposal",
     "ToolRejection",
     "ToolSchemaError",
+    "load_orchestration_catalog",
     "load_tool_catalog",
 ]

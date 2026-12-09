@@ -153,12 +153,42 @@ class ModelProblem(_WireModel):
 # These are the shapes an active prompt advertises in prompts/manifest.json.
 
 
-class ConversationDraft(_WireModel):
-    """Structured reply a conversation-generation output must produce (FEAT-004)."""
+class ThreadProposalDraft(_WireModel):
+    """The friend thread a conversation generation asks the owner to approve.
 
-    body: str = Field(min_length=1, max_length=4000)
+    The model selects one friend the C-005 thread context listed and writes the
+    opening message; the runtime supplies the friendship and the consent state it
+    read, so the model never invents either (C-003 revision 9, C-005 revision 5).
+    """
+
+    recipientUserId: str = Field(min_length=1)
+    draftBody: str = Field(min_length=1, max_length=4000)
+
+
+class ConversationDraft(_WireModel):
+    """Structured output of a conversation-generation turn (FEAT-004).
+
+    An answer alone carries the reply body; a thread proposal carries the named
+    friend and the draft opening message instead, and no body. Exactly one of the
+    two shapes is populated (C-003 revision 9, Screen 8, Flow 12).
+    """
+
+    body: str | None = Field(default=None, min_length=1, max_length=4000)
     intent: Literal["question", "proposal", "confirmation", "handoff"]
     confidence: float = Field(ge=0, le=1)
+    threadProposal: ThreadProposalDraft | None = None
+
+    @model_validator(mode="after")
+    def _one_conversation_result(self) -> ConversationDraft:
+        """Require a reply body or a thread proposal, never both."""
+        if self.threadProposal is not None:
+            if self.intent != "proposal":
+                raise ValueError("a thread proposal carries the proposal intent")
+            if self.body is not None:
+                raise ValueError("a thread proposal carries a draft instead of a reply body")
+        elif self.body is None:
+            raise ValueError("a reply carries its body")
+        return self
 
 
 class ExtractedMemoryDraft(_WireModel):

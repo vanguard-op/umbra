@@ -29,8 +29,8 @@ def test_conversation_is_listed_with_its_response_model_and_feature():
     registry = PromptRegistry.load(PROMPTS / "manifest.json")
     entry = registry.entry(RuntimeCapability.CONVERSATION)
 
-    assert entry.activeVersion == "v3"
-    assert entry.file == "conversation/v3.md"
+    assert entry.activeVersion == "v4"
+    assert entry.file == "conversation/v4.md"
     assert entry.feature == "FEAT-004"
     assert RESPONSE_MODELS[entry.responseModel] is ConversationDraft
 
@@ -47,6 +47,23 @@ def test_conversation_prompt_states_the_owner_decision_and_secrecy_handoffs():
     assert "other participant's shadow" in text
     assert "{{policyContext}}" in text
     assert "{{tone}}" in text
+    assert "{{threadKind}}" in text
+    assert "{{ownerName}}" in text
+    assert "{{shadowName}}" in text
+
+
+def test_conversation_prompt_declares_the_thread_proposal_output():
+    """FEAT-004: an owner intent may propose one listed friend and no send."""
+    text = conversation_prompt_path().read_text(encoding="utf-8")
+
+    assert "threadProposal" in text
+    assert "recipientUserId" in text
+    assert "draftBody" in text
+    assert "friend-candidates data item" in text
+    assert "Never name a friend" in text
+    assert "never invent an identifier" in text
+    assert "The proposal is not sent" in text
+    assert "before anything leaves the owner's side" in text
 
 
 def test_registry_renders_the_conversation_prompt_with_turn_context():
@@ -54,9 +71,17 @@ def test_registry_renders_the_conversation_prompt_with_turn_context():
 
     rendered = registry.render(
         RuntimeCapability.CONVERSATION,
-        {"policyContext": "decision policy-1", "tone": "warm"},
+        {
+            "policyContext": "decision policy-1",
+            "tone": "warm",
+            "threadKind": "owner_shadow",
+            "ownerName": "Dana Whitfield",
+            "shadowName": "Dana's shadow",
+        },
     )
 
     assert "decision policy-1" in rendered
     assert "warm" in rendered
+    assert "owner_shadow" in rendered
+    assert "Dana Whitfield" in rendered
     assert "{{" not in rendered
