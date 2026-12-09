@@ -540,6 +540,25 @@ class ThreadContextRequest(BaseModel):
     beforeMessageId: str | None = Field(default=None, min_length=1)
 
 
+class FriendCandidate(BaseModel):
+    """One friend the owner's shadow may name in a thread proposal (C-005).
+
+    C-005 revision 5 carries every accepted friendship the owner participates
+    in, with the recipient's name, the consent scope, the blocked state, and the
+    owner's groups that contain the recipient, so a proposal never invents a
+    friend. Transport-only; no entity is created for a turn.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    friendshipId: str = Field(min_length=1)
+    recipientUserId: str = Field(min_length=1)
+    recipientDisplayName: str = Field(min_length=1, max_length=80)
+    shadowConsent: ShadowConsent
+    blocked: bool
+    groupIds: list[str]
+
+
 class ThreadContextResponse(BaseModel):
     """The thread, participants, recent messages, and disclosure context (C-005)."""
 
@@ -553,6 +572,7 @@ class ThreadContextResponse(BaseModel):
     shadowConsent: ShadowConsent | None
     friendshipId: str | None
     groupIds: list[str]
+    friendCandidates: list[FriendCandidate]
     shadowId: str = Field(min_length=1)
     shadowName: str = Field(min_length=1, max_length=40)
     shadowTone: ShadowTone
@@ -565,6 +585,7 @@ __all__ = [
     "CreateMessageRequest",
     "CreateThreadRequest",
     "DomainProblem",
+    "FriendCandidate",
     "MemoryOutcome",
     "MessageHoldModel",
     "MessageHoldView",

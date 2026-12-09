@@ -67,6 +67,7 @@ from app.conversations.safety_jobs import (
 from app.conversations.schemas import (
     CreateMessageRequest,
     CreateThreadRequest,
+    FriendCandidate,
     MessageHoldView,
     MessageModel,
     MessagePage,
@@ -855,6 +856,11 @@ class ConversationService:
                         owner_id=owner_user.id,
                         other_user_id=recipient_user.id,
                     )
+                friend_candidates = (
+                    await self._friend_candidates(owner_user.id)
+                    if thread.kind is ThreadKind.OWNER_SHADOW
+                    else []
+                )
                 first_shadow_message = not await repository.has_shadow_message(
                     uow.session, payload.threadId
                 )
@@ -871,6 +877,7 @@ class ConversationService:
                     shadowConsent=consent,
                     friendshipId=friendship_id,
                     groupIds=group_ids,
+                    friendCandidates=friend_candidates,
                     shadowId=shadow.id,
                     shadowName=shadow.name,
                     shadowTone=shadow.tone,
@@ -880,6 +887,38 @@ class ConversationService:
                 return response
         except SQLAlchemyError as exc:
             raise ConversationProblem.dependency_unavailable() from exc
+
+    async def _friend_candidates(self, owner_user_id: str) -> list[FriendCandidate]:
+        """Project the owner's accepted friendships into C-005 friend candidates.
+
+        C-005 revision 5 lets the runtime name a friend only from this list. A
+        blocked friendship stays on it with ``blocked`` true so the runtime
+        renders the blocked proposal state; the send re-checks consent, block,
+        and policy before anything opens. The list is empty for a thread that
+        already has its one friend.
+        """
+        candidates: list[FriendCandidate] = []
+        for candidate in await self._friends.list_accepted_friendships(
+            user_id=owner_user_id
+        ):
+            recipient = candidate.recipient
+            group_ids = await self._friends.list_group_ids(
+                owner_id=owner_user_id, other_user_id=recipient.id
+            )
+            blocked = await self._friends.blocks_between(
+                owner_user_id, recipient.id
+            )
+            candidates.append(
+                FriendCandidate(
+                    friendshipId=candidate.friendship.id,
+                    recipientUserId=recipient.id,
+                    recipientDisplayName=recipient.displayName,
+                    shadowConsent=candidate.friendship.shadowConsent,
+                    blocked=blocked,
+                    groupIds=group_ids,
+                )
+            )
+        return candidates
 
     # -- Turn dispatch -----------------------------------------------------
 

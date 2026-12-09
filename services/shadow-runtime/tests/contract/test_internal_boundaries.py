@@ -88,6 +88,7 @@ def test_c005_request_shapes_match_the_contract():
         "shadowConsent",
         "friendshipId",
         "groupIds",
+        "friendCandidates",
         "shadowId",
         "shadowName",
         "shadowTone",

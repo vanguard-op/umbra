@@ -37,6 +37,7 @@ from shadow_runtime.models.domain import (
 from shadow_runtime.models.entities import (
     Action,
     Connection,
+    FriendCandidate,
     Message,
     PolicyRule,
     ShadowMemory,
@@ -76,6 +77,7 @@ __all__ = [
     "DomainProblem",
     "EmbeddingOutput",
     "ExtractedMemoryDraft",
+    "FriendCandidate",
     "GenerationOutput",
     "GenerationParameters",
     "Handoff",
