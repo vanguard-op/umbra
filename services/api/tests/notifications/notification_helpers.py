@@ -6,20 +6,23 @@ fixtures rather than in ``conftest`` itself.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.persistence.database import Database
 from app.persistence.models.enums import (
+    DigestItemCategory,
+    DigestState,
+    DigestTargetType,
     NotificationChannel,
     UserLocale,
     UserRole,
     UserStatus,
 )
 from app.persistence.models.identity import User
-from app.persistence.models.notifications import NotificationPreference
+from app.persistence.models.notifications import Digest, DigestItem, NotificationPreference
 
-NOW = datetime.now(UTC)
+NOW = datetime(2026, 12, 9, 9, 0, tzinfo=UTC)
 
 
 async def create_user(
@@ -67,3 +70,54 @@ async def create_preference(
         session.add(preference)
         await session.commit()
     return preference
+
+
+async def create_digest(
+    database: Database,
+    *,
+    user_id: str,
+    period_end: datetime,
+    state: DigestState = DigestState.DELIVERED,
+    delivered_at: datetime | None = None,
+    period_start: datetime | None = None,
+    generated_at: datetime | None = None,
+) -> Digest:
+    """Persist one digest for the owner's period ending at ``period_end``."""
+    digest = Digest(
+        id=str(uuid4()),
+        user_id=user_id,
+        period_start=period_start or period_end - timedelta(days=1),
+        period_end=period_end,
+        generated_at=generated_at or period_end,
+        state=state,
+        delivered_at=delivered_at
+        if delivered_at is not None
+        else (period_end if state is DigestState.DELIVERED else None),
+    )
+    async with database.session() as session:
+        session.add(digest)
+        await session.commit()
+    return digest
+
+
+async def create_digest_item(
+    database: Database,
+    *,
+    digest_id: str,
+    category: DigestItemCategory,
+    target_id: str,
+    occurred_at: datetime,
+    target_type: DigestTargetType = DigestTargetType.THREAD,
+) -> DigestItem:
+    item = DigestItem(
+        id=str(uuid4()),
+        digest_id=digest_id,
+        category=category,
+        target_type=target_type,
+        target_id=target_id,
+        occurred_at=occurred_at,
+    )
+    async with database.session() as session:
+        session.add(item)
+        await session.commit()
+    return item

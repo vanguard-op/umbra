@@ -1,13 +1,16 @@
-"""Request and response schemas for notifications (C-001; Screen 18, Screen 11).
+"""Request and response schemas for notifications (C-001; Screens 18, 27, and 11).
 
-The projection uses the property names ``.contracts/schemas/NotificationPreference.json``
-declares. Optional entity properties are omitted from a response rather than sent
-as ``null``; a present ``null`` would violate the declared string type. Unknown
-request fields are rejected before domain logic runs.
+The preference projection uses the property names
+``.contracts/schemas/NotificationPreference.json`` declares and omits an absent
+optional value rather than sending ``null``. A digest response is the
+transport-only ``DigestView`` envelope: the Digest and DigestItem properties by
+their generated schema names, plus the item list and category counts Screen 27
+reads. Unknown request fields are rejected before domain logic runs.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Self
 
 from pydantic import (
@@ -20,7 +23,12 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 
 from app.notifications.quiet_hours import validate_quiet_window
-from app.persistence.models.enums import NotificationChannel
+from app.persistence.models.enums import (
+    DigestItemCategory,
+    DigestState,
+    DigestTargetType,
+    NotificationChannel,
+)
 
 
 class _ResponseModel(BaseModel):
@@ -39,6 +47,17 @@ class _ResponseModel(BaseModel):
         if isinstance(data, dict):
             return {key: value for key, value in data.items() if value is not None}
         return data
+
+
+class _DigestResponseModel(BaseModel):
+    """A digest projection that keeps a declared null such as deliveredAt."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        from_attributes=True,
+        extra="forbid",
+    )
 
 
 class NotificationPreferenceModel(_ResponseModel):
@@ -75,4 +94,64 @@ class PutNotificationPreferenceRequest(BaseModel):
         return self
 
 
-__all__ = ["NotificationPreferenceModel", "PutNotificationPreferenceRequest"]
+class DigestItemModel(_DigestResponseModel):
+    """One thread, action, or waiting approval a digest lists by identifier."""
+
+    id: str
+    digest_id: str
+    category: DigestItemCategory
+    target_type: DigestTargetType
+    target_id: str
+    occurred_at: datetime
+
+
+class DigestCountsModel(BaseModel):
+    """The count of a digest's items in each category (Screen 27)."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    resolved_thread: int = Field(ge=0)
+    executed_action: int = Field(ge=0)
+    pending_approval: int = Field(ge=0)
+    unfinished: int = Field(ge=0)
+
+
+class DigestModel(_DigestResponseModel):
+    """One digest with its items and category counts."""
+
+    id: str
+    user_id: str
+    period_start: datetime
+    period_end: datetime
+    generated_at: datetime
+    state: DigestState
+    delivered_at: datetime | None
+    items: list[DigestItemModel]
+    counts: DigestCountsModel
+
+
+class DigestPage(BaseModel):
+    """One cursor page of the owner's digests, newest first."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+    )
+
+    items: list[DigestModel]
+    next_cursor: str | None
+
+
+__all__ = [
+    "DigestCountsModel",
+    "DigestItemModel",
+    "DigestModel",
+    "DigestPage",
+    "NotificationPreferenceModel",
+    "PutNotificationPreferenceRequest",
+]

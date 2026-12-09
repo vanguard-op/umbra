@@ -240,3 +240,21 @@ class NotificationChannel(StrEnum):
     EMAIL = "email"
     BOTH = "both"
     NONE = "none"
+
+
+class DigestState(StrEnum):
+    HELD = "held"
+    DELIVERED = "delivered"
+    FAILED = "failed"
+
+
+class DigestItemCategory(StrEnum):
+    RESOLVED_THREAD = "resolved_thread"
+    EXECUTED_ACTION = "executed_action"
+    PENDING_APPROVAL = "pending_approval"
+    UNFINISHED = "unfinished"
+
+
+class DigestTargetType(StrEnum):
+    THREAD = "thread"
+    ACTION = "action"

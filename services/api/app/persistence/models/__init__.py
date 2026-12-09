@@ -18,7 +18,7 @@ from app.persistence.models.conversations import (
 )
 from app.persistence.models.identity import PasskeyCredential, Shadow, User
 from app.persistence.models.memory import ShadowMemory
-from app.persistence.models.notifications import NotificationPreference
+from app.persistence.models.notifications import Digest, DigestItem, NotificationPreference
 from app.persistence.models.policy import PolicyRule
 from app.persistence.models.safety import Report
 from app.persistence.models.social import Block, FriendGroup, FriendGroupMember, Friendship, Invite
@@ -29,6 +29,8 @@ __all__ = [
     "AuditEvent",
     "Block",
     "Connection",
+    "Digest",
+    "DigestItem",
     "FriendGroup",
     "FriendGroupMember",
     "Friendship",
