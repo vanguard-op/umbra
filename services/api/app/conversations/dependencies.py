@@ -28,6 +28,7 @@ from app.conversations.directories import (
     ServiceFriends,
     ServiceShadows,
 )
+from app.conversations.memories import MemoryProposalWriter
 from app.conversations.proposals import ActionProposalWriter
 from app.conversations.runtime_client import (
     HttpTurnClient,
@@ -40,6 +41,7 @@ from app.friends.router import get_friend_graph_service
 from app.friends.service import FriendGraphService
 from app.gateway.dependencies import get_database, get_redis
 from app.identity.dependencies import IdentityServiceDep
+from app.memory.dependencies import SessionMemoryCandidateRecorder
 from app.notifications.action_notices import QueuedActionNotifier
 from app.notifications.dependencies import NotificationJobQueueDep
 from app.persistence.database import Database
@@ -83,6 +85,27 @@ def get_action_proposal_writer(
     )
 
 
+def get_memory_proposal_writer(
+    request: Request,
+    database: Annotated[Database, Depends(get_database)],
+    shadows: ShadowServiceDep,
+) -> MemoryProposalWriter:
+    """Return the injected memory writer or bind the Memory Service to the turn.
+
+    A reply records its extracted candidates in the same unit of work as the
+    message, so the writer takes the conversation session rather than opening a
+    second transaction (C-003 revision 5, FEAT-002).
+    """
+    injected = getattr(request.app.state, "memory_proposal_writer", None)
+    if injected is not None:
+        return injected
+    return SessionMemoryCandidateRecorder(
+        request=request,
+        database=database,
+        shadows=shadows,
+    )
+
+
 def get_safety_jobs(
     request: Request, redis: Annotated[Redis, Depends(get_redis)]
 ) -> SafetyJobQueue:
@@ -98,6 +121,7 @@ def get_conversation_service(
     turns: Annotated[TurnClient, Depends(get_turn_client)],
     approvals: Annotated[PendingApprovalReader, Depends(get_pending_approvals)],
     proposals: Annotated[ActionProposalWriter, Depends(get_action_proposal_writer)],
+    memories: Annotated[MemoryProposalWriter, Depends(get_memory_proposal_writer)],
     safety: Annotated[SafetyJobQueue, Depends(get_safety_jobs)],
     identity: IdentityServiceDep,
     shadows: ShadowServiceDep,
@@ -109,6 +133,7 @@ def get_conversation_service(
         turns=turns,
         approvals=approvals,
         proposals=proposals,
+        memories=memories,
         safety=safety,
         counterparts=IdentityCounterparts(identity),
         shadows=ServiceShadows(shadows),

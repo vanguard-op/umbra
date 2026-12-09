@@ -16,9 +16,11 @@ port, which records the Action and its Approval, then the thread pauses on it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import logging
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +33,7 @@ from app.conversations.directories import (
     permits_contact,
 )
 from app.conversations.events import ConversationAnalytics
+from app.conversations.memories import MemoryProposalWriter, NoMemoryProposalWriter
 from app.conversations.models import Message, MessageHold, Thread, ThreadParticipant
 from app.conversations.pagination import decode_cursor, encode_cursor
 from app.conversations.problem import ConversationProblem
@@ -73,6 +76,7 @@ from app.conversations.schemas import (
     thread_pause_causes,
 )
 from app.errors import ProblemException
+from app.memory.schemas import MemoryCandidate
 from app.persistence.database import Database
 from app.persistence.models.enums import (
     DisclosureState,
@@ -114,6 +118,8 @@ _SAFETY_REPLY_UNAVAILABLE = (
 _SYSTEM_LABEL = "System notice"
 _REPEAT_LABEL = "Repeat question"
 
+logger = logging.getLogger("app.conversations")
+
 
 def _as_utc(value: datetime) -> datetime:
     """Normalize a database timestamp to UTC (SQLite returns naive values)."""
@@ -124,6 +130,24 @@ def _as_utc(value: datetime) -> datetime:
 
 def _normalize_question(body: str) -> str:
     return " ".join("".join(char.lower() if char.isalnum() else " " for char in body).split())
+
+
+def _parse_candidates(
+    raw_candidates: Sequence[dict[str, object]] | None,
+) -> list[MemoryCandidate]:
+    """Validate the runtime's candidate projections before they reach the store.
+
+    A candidate that does not match C-003's declared shape is filtered out, never
+    written with guessed values. The turn's outcome then reports what actually
+    exists rather than what the runtime claimed.
+    """
+    candidates: list[MemoryCandidate] = []
+    for raw in raw_candidates or ():
+        try:
+            candidates.append(MemoryCandidate.model_validate(raw))
+        except ValidationError:
+            logger.warning("a memory candidate did not match its declared shape")
+    return candidates
 
 
 class ConversationService:
@@ -139,6 +163,7 @@ class ConversationService:
         friends: FriendDirectory,
         proposals: ActionProposalWriter,
         safety: SafetyJobQueue,
+        memories: MemoryProposalWriter | None = None,
         approvals: PendingApprovalReader | None = None,
         analytics: ConversationAnalytics | None = None,
         clock: Callable[[], datetime] | None = None,
@@ -150,6 +175,7 @@ class ConversationService:
         self._friends = friends
         self._proposals = proposals
         self._safety = safety
+        self._memories = memories or NoMemoryProposalWriter()
         self._approvals = approvals or NoPendingApprovals()
         self._analytics = analytics or ConversationAnalytics()
         self._clock = clock or (lambda: datetime.now(UTC))
@@ -767,15 +793,21 @@ class ConversationService:
                             thread.status = ThreadStatus.PAUSED
                             return
                 # C-003 revision 5, FEAT-002: only an owner-shadow reply to
-                # an owner statement reports an outcome. A shadow-to-shadow
-                # reply and a turn with no owner statement keep null even if a
-                # runtime sent a value.
-                memory_outcome = (
-                    reply.memoryOutcome
-                    if thread.kind is ThreadKind.OWNER_SHADOW
+                # an owner statement reports an outcome and carries candidates.
+                # A shadow-to-shadow reply and a turn with no owner statement
+                # keep null even if a runtime sent a value.
+                memory_outcome: str | None = None
+                if (
+                    thread.kind is ThreadKind.OWNER_SHADOW
                     and sender_type is SenderType.HUMAN
-                    else None
-                )
+                ):
+                    memory_outcome = await self._record_turn_candidates(
+                        uow.session,
+                        shadow_id=owner_shadow_id,
+                        thread_id=thread_id,
+                        reported=reply.memoryOutcome,
+                        raw_candidates=result.memoryCandidates,
+                    )
                 repeat = False
                 if reply.intent == "question":
                     prior = await repository.list_shadow_bodies(uow.session, thread_id)
@@ -857,6 +889,48 @@ class ConversationService:
         # A conversation turn returns a reply or a handoff; anything else is a
         # configuration mismatch, so the declared fallback applies.
         await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+
+    async def _record_turn_candidates(
+        self,
+        session: AsyncSession,
+        *,
+        shadow_id: str,
+        thread_id: str,
+        reported: str | None,
+        raw_candidates: Sequence[dict[str, object]] | None,
+    ) -> str | None:
+        """Record a reply's extracted candidates and settle its memory outcome.
+
+        FEAT-002 makes the reply, its outcome, and the memories it proposes one
+        result, so the candidates are written through the Memory Service on the
+        turn's session. They run inside a savepoint: a failed write leaves the
+        reply intact, reports nothing extracted, and never fabricates a memory.
+        Neither the candidates nor the exception text reach the log.
+        """
+        candidates = _parse_candidates(raw_candidates)
+        if not candidates and reported != "proposed":
+            return reported
+        try:
+            async with session.begin_nested():
+                recorded = await self._memories.record_candidates(
+                    session,
+                    shadow_id=shadow_id,
+                    candidates=candidates,
+                    source_thread_id=thread_id,
+                )
+        except Exception as exc:
+            logger.warning(
+                "memory candidates were not recorded; nothing was saved",
+                extra={
+                    "threadId": thread_id,
+                    "candidateCount": len(candidates),
+                    "errorType": type(exc).__name__,
+                },
+            )
+            return "nothing_extracted"
+        # A proposed outcome is only truthful when a proposed memory exists;
+        # every duplicate or filtered candidate therefore reports nothing.
+        return "proposed" if recorded else "nothing_extracted"
 
     async def _record_proposal(
         self,

@@ -69,7 +69,26 @@ async def test_a_proposed_memory_outcome_is_persisted_and_projected(
     database, client: httpx.AsyncClient, auth, turn_client
 ) -> None:
     dana, _shadow, thread = await _owner_thread(database)
-    turn_client.result = reply_result(memory_outcome="proposed")
+    source = await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="I prefer morning meetings.",
+        sender_user_id=dana.id,
+        created_at=NOW,
+    )
+    turn_client.result = reply_result(
+        memory_outcome="proposed",
+        memory_candidates=[
+            {
+                "kind": "preference",
+                "content": "Prefers morning meetings.",
+                "confidence": 0.8,
+                "sourceThreadId": thread.id,
+                "sourceMessageId": source.id,
+            }
+        ],
+    )
 
     await _send_statement(client, await auth(dana.id), thread.id)
 
@@ -125,6 +144,14 @@ async def test_a_retrieval_fallback_keeps_the_turns_normal_outcome(
 ) -> None:
     """A vector-index fallback is not limited; the runtime reports proposed."""
     dana, _shadow, thread = await _owner_thread(database)
+    source = await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="I prefer morning meetings.",
+        sender_user_id=dana.id,
+        created_at=NOW,
+    )
     turn_client.result = reply_result(
         memory_outcome="proposed",
         memory_candidates=[
@@ -133,7 +160,7 @@ async def test_a_retrieval_fallback_keeps_the_turns_normal_outcome(
                 "content": "Prefers morning meetings.",
                 "confidence": 0.8,
                 "sourceThreadId": thread.id,
-                "sourceMessageId": "message-1",
+                "sourceMessageId": source.id,
             }
         ],
     )

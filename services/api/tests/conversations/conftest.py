@@ -25,6 +25,7 @@ from app.errors import register_exception_handlers
 from app.gateway.dependencies import get_database, get_redis
 from app.gateway.idempotency import IdempotencyStore
 from app.gateway.principal import SessionStore
+from app.memory.router import router as memory_router
 from app.persistence import Base
 from app.persistence.database import Database
 from app.persistence.models.enums import UserRole
@@ -72,6 +73,7 @@ def app(
     register_exception_handlers(application)
     application.include_router(conversations_router, prefix="/v1")
     application.include_router(actions_router, prefix="/v1")
+    application.include_router(memory_router, prefix="/v1")
     application.include_router(internal_router)
     application.state.database = database
     application.state.redis = fake_redis
