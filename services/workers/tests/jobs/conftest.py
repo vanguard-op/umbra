@@ -32,6 +32,11 @@ from workers.jobs.analytics import (  # noqa: E402
     AnalyticsJobs,
     AnalyticsJobSettings,
 )
+from workers.jobs.digests import (  # noqa: E402
+    DIGEST_METADATA,
+    DigestJobs,
+    DigestJobSettings,
+)
 from workers.jobs.notifications import (  # noqa: E402
     NOTIFICATION_METADATA,
     DeliveryReceipt,
@@ -593,6 +598,221 @@ def notification_jobs(
         push=push_client,
         email=email_client,
         receipt_sink=receipts.append,
+        clock=notification_clock,
+    )
+
+
+# -- Digest harness ----------------------------------------------------------
+
+DIGEST_USERS = DIGEST_METADATA.tables["users"]
+DIGEST_PREFERENCES = DIGEST_METADATA.tables["notification_preferences"]
+DIGEST_THREADS = DIGEST_METADATA.tables["threads"]
+DIGEST_PARTICIPANTS = DIGEST_METADATA.tables["thread_participants"]
+DIGEST_ACTIONS = DIGEST_METADATA.tables["actions"]
+DIGEST_APPROVALS = DIGEST_METADATA.tables["approvals"]
+DIGESTS = DIGEST_METADATA.tables["digests"]
+DIGEST_ITEMS = DIGEST_METADATA.tables["digest_items"]
+
+
+class DigestSeeder:
+    """Insert the owner, thread, action, and approval rows a digest reads."""
+
+    def __init__(self, database: Database) -> None:
+        self._database = database
+        self._counter = 0
+
+    def _identifier(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}-{self._counter}"
+
+    async def owner(
+        self,
+        *,
+        time_zone: str = "Etc/UTC",
+        digest_hour: int = 9,
+        channels: str = "push",
+        quiet_start: str | None = None,
+        quiet_end: str | None = None,
+    ) -> str:
+        user_id = self._identifier("user")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(DIGEST_USERS).values(
+                    id=user_id, email=f"{user_id}@example.test", time_zone=time_zone
+                )
+            )
+            await session.execute(
+                insert(DIGEST_PREFERENCES).values(
+                    id=self._identifier("preference"),
+                    user_id=user_id,
+                    digest_hour=digest_hour,
+                    channels=channels,
+                    quiet_start=quiet_start,
+                    quiet_end=quiet_end,
+                )
+            )
+        return user_id
+
+    async def thread(
+        self,
+        owner_id: str,
+        *,
+        status: str = "closed",
+        last_message_at: datetime = NOW,
+        paused_at: datetime | None = None,
+        pause_causes: list[str] | None = None,
+    ) -> str:
+        thread_id = self._identifier("thread")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(DIGEST_THREADS).values(
+                    id=thread_id,
+                    kind="owner_shadow",
+                    status=status,
+                    pause_causes=[] if pause_causes is None else pause_causes,
+                    paused_by_user_id=None,
+                    paused_at=paused_at,
+                    disclosure_state="labeled",
+                    created_at=NOW,
+                    last_message_at=last_message_at,
+                )
+            )
+            await session.execute(
+                insert(DIGEST_PARTICIPANTS).values(
+                    id=self._identifier("participant"),
+                    thread_id=thread_id,
+                    user_id=owner_id,
+                    role="owner",
+                    joined_at=NOW,
+                )
+            )
+        return thread_id
+
+    async def action(
+        self,
+        owner_id: str,
+        thread_id: str,
+        *,
+        status: str = "executed",
+        created_at: datetime = NOW,
+        executed_at: datetime | None = NOW,
+    ) -> str:
+        action_id = self._identifier("action")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(DIGEST_ACTIONS).values(
+                    id=action_id,
+                    thread_id=thread_id,
+                    owner_user_id=owner_id,
+                    category="messaging",
+                    target_service="none",
+                    description="Send a note.",
+                    risk_level="low",
+                    status=status,
+                    failure_reason="The provider refused." if status == "failed" else None,
+                    created_at=created_at,
+                    executed_at=executed_at,
+                )
+            )
+        return action_id
+
+    async def approval(
+        self,
+        owner_id: str,
+        action_id: str,
+        *,
+        status: str = "pending",
+        created_at: datetime = NOW,
+    ) -> str:
+        approval_id = self._identifier("approval")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(DIGEST_APPROVALS).values(
+                    id=approval_id,
+                    action_id=action_id,
+                    owner_user_id=owner_id,
+                    status=status,
+                    created_at=created_at,
+                    expires_at=created_at + timedelta(days=7),
+                    decided_at=None,
+                )
+            )
+        return approval_id
+
+    async def digest(
+        self,
+        owner_id: str,
+        *,
+        period_end: datetime,
+        state: str = "delivered",
+    ) -> str:
+        digest_id = self._identifier("digest")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(DIGESTS).values(
+                    id=digest_id,
+                    user_id=owner_id,
+                    period_start=period_end - timedelta(days=1),
+                    period_end=period_end,
+                    generated_at=NOW,
+                    state=state,
+                    delivered_at=None if state == "failed" else period_end,
+                )
+            )
+        return digest_id
+
+    async def digest_item(
+        self,
+        digest_id: str,
+        *,
+        category: str = "resolved_thread",
+        target_type: str = "thread",
+        target_id: str = "thread-old",
+        occurred_at: datetime = NOW,
+    ) -> str:
+        item_id = self._identifier("item")
+        async with self._database.session_scope() as session:
+            await session.execute(
+                insert(DIGEST_ITEMS).values(
+                    id=item_id,
+                    digest_id=digest_id,
+                    category=category,
+                    target_type=target_type,
+                    target_id=target_id,
+                    occurred_at=occurred_at,
+                )
+            )
+        return item_id
+
+
+@pytest.fixture
+async def digest_database(tmp_path: Path) -> AsyncIterator[Database]:
+    database = Database(f"sqlite+aiosqlite:///{tmp_path / 'digests.sqlite3'}")
+    async with database.engine.begin() as connection:
+        await connection.run_sync(DIGEST_METADATA.create_all)
+    try:
+        yield database
+    finally:
+        await database.dispose()
+
+
+@pytest.fixture
+def digest_seeder(digest_database: Database) -> DigestSeeder:
+    return DigestSeeder(digest_database)
+
+
+@pytest.fixture
+def digest_jobs(
+    digest_database: Database,
+    fake_redis: FakeRedis,
+    notification_clock: MutableClock,
+    scheduler: FakeScheduler,
+) -> DigestJobs:
+    return DigestJobs(
+        settings=DigestJobSettings(),
+        database=digest_database,
+        guard=EffectKeyGuard(fake_redis, ttl_seconds=3600),
+        scheduler=scheduler,
         clock=notification_clock,
     )
 

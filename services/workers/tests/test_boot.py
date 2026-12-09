@@ -14,6 +14,12 @@ from workers.consumer import RedisQueue
 from workers.db import Database
 from workers.idempotency import EffectKeyGuard
 from workers.jobs.analytics import ANALYTICS_INGEST_TOPIC
+from workers.jobs.digests import (
+    DIGEST_BUILD_TOPIC,
+    DIGEST_REBUILD_TOPIC,
+    DIGEST_RELEASE_TOPIC,
+    DIGEST_SCHEDULE_TOPIC,
+)
 from workers.jobs.notifications import NOTIFICATION_DELIVERY_TOPIC
 from workers.jobs.safety import SAFETY_CHECK_TOPIC, SAFETY_RELEASE_TOPIC
 
@@ -69,6 +75,10 @@ def test_boot_registers_every_configured_topic() -> None:
         SAFETY_RELEASE_TOPIC,
         NOTIFICATION_DELIVERY_TOPIC,
         ANALYTICS_INGEST_TOPIC,
+        DIGEST_SCHEDULE_TOPIC,
+        DIGEST_BUILD_TOPIC,
+        DIGEST_REBUILD_TOPIC,
+        DIGEST_RELEASE_TOPIC,
     }
     for topic in settings.queues:
         assert topic in registry.topics
