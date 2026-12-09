@@ -6,12 +6,15 @@ import '../../../app/theme/umbra_theme.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/generated/umbra_tokens.dart';
+import '../../../core/session/session_providers.dart';
 import '../controllers/friend_groups_controller.dart';
 import '../controllers/friends_controller.dart';
 import '../data/friends_format.dart';
 import '../data/friends_models.dart';
 import '../friends_routes.dart';
 import 'widgets/friend_block_dialog.dart';
+import 'widgets/friend_consent_sheet.dart';
+import 'widgets/friend_remove_dialog.dart';
 import 'widgets/friend_rows.dart';
 import 'widgets/group_name_sheet.dart';
 import 'widgets/screen_lead.dart';
@@ -37,6 +40,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(friendsControllerProvider);
+    final currentUserId = ref.watch(sessionStateProvider).value?.user?.id ?? '';
 
     return UmbraScaffold(
       appBar: UmbraAppBar(
@@ -54,11 +58,14 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         state: state,
         notice: _notice,
         busyUserId: _busyUserId,
+        currentUserId: currentUserId,
         onDismissNotice: () => setState(() => _notice = null),
         onBlock: _block,
         onUnblock: _unblock,
         onCreateGroup: _createGroup,
         onManageGroups: () => context.push(FriendsRoutes.groups),
+        onChangeConsent: _changeConsent,
+        onRemove: _remove,
         onRetryAll: () => ref.invalidate(friendsControllerProvider),
         onRetryFriends: () =>
             ref.read(friendsControllerProvider.notifier).retryFriends(),
@@ -101,6 +108,44 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     context.push(FriendsRoutes.group(created.id));
   }
 
+  Future<void> _changeConsent(FriendshipListItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final result = await FriendConsentSheet.show(context, item: item);
+    if (!mounted || result == null) {
+      return;
+    }
+    final name = item.counterpart.displayName;
+    setState(() {
+      _notice = result.status == FriendsWriteStatus.queued
+          ? _FriendNotice(
+              message: l10n.friendsConsentQueued,
+              tone: UmbraNoticeTone.warning,
+            )
+          : _FriendNotice(
+              message: l10n.friendsConsentSaved(name),
+              tone: UmbraNoticeTone.success,
+            );
+    });
+  }
+
+  Future<void> _remove(FriendshipListItem item) async {
+    final l10n = AppLocalizations.of(context);
+    final removed = await FriendRemoveDialog.show(
+      context,
+      name: item.counterpart.displayName,
+      friendshipId: item.friendship.id,
+    );
+    if (!mounted || removed != true) {
+      return;
+    }
+    setState(
+      () => _notice = _FriendNotice(
+        message: l10n.friendsRemoved(item.counterpart.displayName),
+        tone: UmbraNoticeTone.success,
+      ),
+    );
+  }
+
   Future<void> _unblock(FriendshipListItem item, BlockEntity block) async {
     final l10n = AppLocalizations.of(context);
     setState(() => _busyUserId = item.counterpart.id);
@@ -141,11 +186,14 @@ class _FriendsBody extends StatelessWidget {
     required this.state,
     required this.notice,
     required this.busyUserId,
+    required this.currentUserId,
     required this.onDismissNotice,
     required this.onBlock,
     required this.onUnblock,
     required this.onCreateGroup,
     required this.onManageGroups,
+    required this.onChangeConsent,
+    required this.onRemove,
     required this.onRetryAll,
     required this.onRetryFriends,
     required this.onRetryGroups,
@@ -154,11 +202,14 @@ class _FriendsBody extends StatelessWidget {
   final AsyncValue<FriendsData> state;
   final _FriendNotice? notice;
   final String? busyUserId;
+  final String currentUserId;
   final VoidCallback onDismissNotice;
   final ValueChanged<FriendshipListItem> onBlock;
   final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
   final ValueChanged<FriendsData> onCreateGroup;
   final VoidCallback onManageGroups;
+  final ValueChanged<FriendshipListItem> onChangeConsent;
+  final ValueChanged<FriendshipListItem> onRemove;
   final VoidCallback onRetryAll;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
@@ -177,11 +228,14 @@ class _FriendsBody extends StatelessWidget {
       data: data,
       notice: notice,
       busyUserId: busyUserId,
+      currentUserId: currentUserId,
       onDismissNotice: onDismissNotice,
       onBlock: onBlock,
       onUnblock: onUnblock,
       onCreateGroup: onCreateGroup,
       onManageGroups: onManageGroups,
+      onChangeConsent: onChangeConsent,
+      onRemove: onRemove,
       onRetryFriends: onRetryFriends,
       onRetryGroups: onRetryGroups,
     );
@@ -193,11 +247,14 @@ class _FriendsContent extends StatelessWidget {
     required this.data,
     required this.notice,
     required this.busyUserId,
+    required this.currentUserId,
     required this.onDismissNotice,
     required this.onBlock,
     required this.onUnblock,
     required this.onCreateGroup,
     required this.onManageGroups,
+    required this.onChangeConsent,
+    required this.onRemove,
     required this.onRetryFriends,
     required this.onRetryGroups,
   });
@@ -205,11 +262,14 @@ class _FriendsContent extends StatelessWidget {
   final FriendsData data;
   final _FriendNotice? notice;
   final String? busyUserId;
+  final String currentUserId;
   final VoidCallback onDismissNotice;
   final ValueChanged<FriendshipListItem> onBlock;
   final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
   final ValueChanged<FriendsData> onCreateGroup;
   final VoidCallback onManageGroups;
+  final ValueChanged<FriendshipListItem> onChangeConsent;
+  final ValueChanged<FriendshipListItem> onRemove;
   final VoidCallback onRetryFriends;
   final VoidCallback onRetryGroups;
 
@@ -243,8 +303,11 @@ class _FriendsContent extends StatelessWidget {
     final list = _FriendsListSection(
       data: data,
       busyUserId: busyUserId,
+      currentUserId: currentUserId,
       onBlock: onBlock,
       onUnblock: onUnblock,
+      onChangeConsent: onChangeConsent,
+      onRemove: onRemove,
       onRetry: onRetryFriends,
     );
     final groups = _GroupsSection(
@@ -356,15 +419,21 @@ class _FriendsListSection extends StatelessWidget {
   const _FriendsListSection({
     required this.data,
     required this.busyUserId,
+    required this.currentUserId,
     required this.onBlock,
     required this.onUnblock,
+    required this.onChangeConsent,
+    required this.onRemove,
     required this.onRetry,
   });
 
   final FriendsData data;
   final String? busyUserId;
+  final String currentUserId;
   final ValueChanged<FriendshipListItem> onBlock;
   final void Function(FriendshipListItem item, BlockEntity block) onUnblock;
+  final ValueChanged<FriendshipListItem> onChangeConsent;
+  final ValueChanged<FriendshipListItem> onRemove;
   final VoidCallback onRetry;
 
   @override
@@ -406,12 +475,15 @@ class _FriendsListSection extends StatelessWidget {
                     );
               return FriendRow(
                 item: item,
+                currentUserId: currentUserId,
                 block: block,
                 unavailable: data.contactUnavailable(item),
                 blockedAtLabel: blockedAt,
                 busy: busyUserId == item.counterpart.id,
                 onBlock: () => onBlock(item),
                 onUnblock: block == null ? null : () => onUnblock(item, block),
+                onChangeConsent: () => onChangeConsent(item),
+                onRemove: () => onRemove(item),
                 showDivider: index < contacts.length - 1,
               );
             },

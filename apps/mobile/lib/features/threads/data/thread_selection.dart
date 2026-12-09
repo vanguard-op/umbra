@@ -149,7 +149,9 @@ bool isApprovalExpired(ThreadApproval approval, DateTime now) =>
     approval.status != 'pending' || !approval.expiresAt.isAfter(now);
 
 /// The friendship behind the other participant of a thread, when there is one
-/// (Screen 8 Withdraw consent dialog).
+/// (Screen 8 Withdraw consent dialog, Ended). A revoked friendship is returned
+/// so the screen can render the ended notice; the list arrives newest first, so
+/// a later accepted friendship wins over an older revoked one.
 ThreadFriendship? friendshipForCounterpart(
   ThreadDetailEntity detail,
   String currentUserId,
@@ -164,10 +166,14 @@ ThreadFriendship? friendshipForCounterpart(
   }
   final counterpart = counterparts.first;
   for (final item in friendships) {
-    if (item.counterpart.id == counterpart.id &&
-        (item.friendship.status == 'accepted' ||
-            item.friendship.status == 'blocked')) {
-      return item.friendship;
+    if (item.counterpart.id != counterpart.id) {
+      continue;
+    }
+    switch (item.friendship.status) {
+      case 'accepted':
+      case 'blocked':
+      case 'revoked':
+        return item.friendship;
     }
   }
   return null;

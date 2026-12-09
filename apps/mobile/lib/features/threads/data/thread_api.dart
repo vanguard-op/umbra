@@ -108,8 +108,9 @@ class ThreadApi {
   }
 
   /// Lists the caller's friendships with every status, so the screen can tell
-  /// an accepted friend from a blocked, revoked, or consent-none one
-  /// (`GET /v1/friendships`; FEAT-009, FEAT-010).
+  /// an accepted friend from a blocked, revoked, or consent-none one and find
+  /// the friendship behind this thread (`GET /v1/friendships`; FEAT-003,
+  /// FEAT-009, FEAT-010).
   Future<ThreadFriendshipPage> listFriendships({
     String? status,
     int limit = 100,

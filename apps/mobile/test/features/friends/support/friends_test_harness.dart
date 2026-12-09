@@ -6,7 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:umbra/app/theme/umbra_theme.dart';
 import 'package:umbra/core/connectivity/connectivity_monitor.dart';
+import 'package:umbra/core/offline/offline_providers.dart';
 import 'package:umbra/core/session/session_providers.dart';
+import 'package:umbra/core/storage/outbox_store.dart';
+import 'package:umbra/core/telemetry/telemetry_client.dart';
+import 'package:umbra/core/telemetry/telemetry_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
 import 'package:umbra/features/friends/data/friends_providers.dart';
 import 'package:umbra/features/friends/presentation/friend_groups_screen.dart';
@@ -24,13 +28,18 @@ class FriendsTestRig {
   FriendsTestRig({
     FakeFriendsApi? api,
     FakeFriendsCache? cache,
+    FriendsMemoryOutboxStore? outbox,
+    this.telemetry,
     this.online = true,
     this.inviteBase = 'https://test.umbra.app/invite',
   }) : api = api ?? FakeFriendsApi(),
-       cache = cache ?? FakeFriendsCache();
+       cache = cache ?? FakeFriendsCache(),
+       outbox = outbox ?? FriendsMemoryOutboxStore();
 
   final FakeFriendsApi api;
   final FakeFriendsCache cache;
+  final FriendsMemoryOutboxStore outbox;
+  final TelemetryClient? telemetry;
   final bool online;
   final String inviteBase;
 
@@ -41,7 +50,23 @@ class FriendsTestRig {
     isOnlineProvider.overrideWithValue(online),
     sessionStateProvider.overrideWithValue(AsyncData(SignedIn(testUser()))),
     inviteLinkBaseProvider.overrideWithValue(inviteBase),
+    outboxStoreProvider.overrideWithValue(outbox),
+    if (telemetry != null)
+      telemetryClientProvider.overrideWithValue(telemetry!),
   ];
+}
+
+/// The outbox store the friends tests drive without platform storage.
+class FriendsMemoryOutboxStore implements OutboxStore {
+  List<OutboxEntry> entries = [];
+
+  @override
+  Future<List<OutboxEntry>> read() async => List.of(entries);
+
+  @override
+  Future<void> write(List<OutboxEntry> entries) async {
+    this.entries = List.of(entries);
+  }
 }
 
 const Size friendsMobileSize = Size(390, 844);

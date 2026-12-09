@@ -447,6 +447,7 @@ class ThreadData {
     required this.friendship,
     required this.offline,
     required this.consentEnded,
+    this.friendshipEnded = false,
     required this.takenOver,
     this.pendingMessageIds = const {},
     this.queuedMessageIds = const {},
@@ -467,7 +468,14 @@ class ThreadData {
   final ThreadApprovalDecision? decision;
   final ThreadFriendship? friendship;
   final bool offline;
+
+  /// Shadow consent is none, so contact ended without the friendship being
+  /// removed (Screen 8 Consent ended, FEAT-010).
   final bool consentEnded;
+
+  /// The friendship behind the thread was revoked, so the conversation stays
+  /// readable but no contact control remains (Screen 8 Ended, FEAT-003).
+  final bool friendshipEnded;
   final bool takenOver;
   final Set<String> pendingMessageIds;
   final Set<String> queuedMessageIds;
@@ -551,6 +559,7 @@ class ThreadData {
   bool get readOnly =>
       thread.status == 'closed' ||
       consentEnded ||
+      friendshipEnded ||
       block != null ||
       contactUnavailable;
 
@@ -562,6 +571,7 @@ class ThreadData {
     Object? friendship = _unset,
     bool? offline,
     bool? consentEnded,
+    bool? friendshipEnded,
     bool? takenOver,
     Set<String>? pendingMessageIds,
     Set<String>? queuedMessageIds,
@@ -585,6 +595,7 @@ class ThreadData {
           : friendship as ThreadFriendship?,
       offline: offline ?? this.offline,
       consentEnded: consentEnded ?? this.consentEnded,
+      friendshipEnded: friendshipEnded ?? this.friendshipEnded,
       takenOver: takenOver ?? this.takenOver,
       pendingMessageIds: pendingMessageIds ?? this.pendingMessageIds,
       queuedMessageIds: queuedMessageIds ?? this.queuedMessageIds,

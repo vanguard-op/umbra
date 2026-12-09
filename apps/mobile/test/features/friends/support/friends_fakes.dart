@@ -111,6 +111,8 @@ class FakeFriendsApi implements FriendsApi {
     this.blocksError = false,
     this.blockError = false,
     this.unblockError = false,
+    this.consentError = false,
+    this.removeError = false,
     this.pendingError = false,
     this.groupsError = false,
     this.groupMembersError = false,
@@ -137,6 +139,8 @@ class FakeFriendsApi implements FriendsApi {
   bool blocksError;
   bool blockError;
   bool unblockError;
+  bool consentError;
+  bool removeError;
   bool pendingError;
   bool groupsError;
   bool groupMembersError;
@@ -155,6 +159,10 @@ class FakeFriendsApi implements FriendsApi {
   int blockReadCalls = 0;
   int blockCalls = 0;
   int unblockCalls = 0;
+  int consentCalls = 0;
+  int removeCalls = 0;
+  String? lastConsentScope;
+  String? lastRemovedFriendshipId;
   int pendingCalls = 0;
   int groupCalls = 0;
   int groupMemberCalls = 0;
@@ -333,6 +341,48 @@ class FakeFriendsApi implements FriendsApi {
     groupMembers[groupId] = [
       for (final member in groupMembers[groupId] ?? const [])
         if (member.userId != userId) member,
+    ];
+  }
+
+  @override
+  Future<FriendshipEntity> updateConsent(
+    String friendshipId, {
+    required String shadowConsent,
+  }) async {
+    consentCalls++;
+    lastConsentScope = shadowConsent;
+    if (consentError) {
+      throw const ApiException(ServerFailure());
+    }
+    final item = accepted.firstWhere(
+      (entry) => entry.friendship.id == friendshipId,
+      orElse: () => friendshipItem(friendshipId, status: 'accepted'),
+    );
+    final updated = item.friendship.copyWith(shadowConsent: shadowConsent);
+    accepted = [
+      for (final entry in accepted)
+        if (entry.friendship.id == friendshipId)
+          entry.copyWith(friendship: updated)
+        else
+          entry,
+    ];
+    return updated;
+  }
+
+  @override
+  Future<void> revokeFriendship(String friendshipId) async {
+    removeCalls++;
+    lastRemovedFriendshipId = friendshipId;
+    if (removeError) {
+      throw const ApiException(ServerFailure());
+    }
+    accepted = [
+      for (final entry in accepted)
+        if (entry.friendship.id != friendshipId) entry,
+    ];
+    blocked = [
+      for (final entry in blocked)
+        if (entry.friendship.id != friendshipId) entry,
     ];
   }
 

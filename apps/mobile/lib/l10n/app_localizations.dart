@@ -1666,6 +1666,18 @@ abstract class AppLocalizations {
   /// **'Consent was withdrawn for this friendship, so the thread is read-only. You can grant consent again from Friends.'**
   String get threadConsentEndedBody;
 
+  /// Friendship-ended notice title (Screen 8 Ended; FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'This friendship has ended'**
+  String get threadFriendshipEndedTitle;
+
+  /// Friendship-ended notice body (Screen 8 Ended; FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'The friendship was removed, so this conversation is read-only. You can still report a message if something is wrong.'**
+  String get threadFriendshipEndedBody;
+
   /// Takeover notice title (Screen 8 Takeover dialog Open).
   ///
   /// In en, this message translates to:
@@ -6069,6 +6081,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The unblock could not be saved. Try again.'**
   String get friendsUnblockError;
+
+  /// Friend menu item that opens the consent scope sheet (Screen 9, FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Change consent'**
+  String get friendsChangeConsent;
+
+  /// Consent scope sheet title naming the friend (Screen 9, FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow consent for {name}'**
+  String friendsConsentTitle(String name);
+
+  /// Consent scope sheet subtitle (Screen 9, FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what shadow contact allows. Only the owner who granted consent can change it.'**
+  String get friendsConsentSubtitle;
+
+  /// Consent scope sheet introduction naming the friend (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'You granted consent for {name}. A change applies to both of you.'**
+  String friendsConsentIntro(String name);
+
+  /// Consent scope option explaining that none closes open conversations (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadows stop contacting each other, and every open conversation becomes read-only.'**
+  String get friendsConsentNoneDescription;
+
+  /// Consent scope sheet save action (Screen 9, FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'Save consent'**
+  String get friendsConsentSave;
+
+  /// Consent scope sheet cancel action (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get friendsConsentCancel;
+
+  /// Confirmation after a consent change saves (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Consent updated for {name}.'**
+  String friendsConsentSaved(String name);
+
+  /// Queued notice after an offline consent change (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Consent saved on this device. It will apply when you\'re back online.'**
+  String get friendsConsentQueued;
+
+  /// Consent scope sheet error (Screen 9, FEAT-003).
+  ///
+  /// In en, this message translates to:
+  /// **'The consent change could not be saved. Nothing changed.'**
+  String get friendsConsentError;
+
+  /// Friend menu item that opens the removal confirmation (Screen 9, Flow 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove friend'**
+  String get friendsRemove;
+
+  /// Remove friend confirmation title (Screen 9, Flow 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String friendsRemoveTitle(String name);
+
+  /// Remove friend confirmation consequence copy (Screen 9, Flow 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadows will stop contacting each other and every open conversation closes. Reconnecting takes a new request or invite.'**
+  String get friendsRemoveBody;
+
+  /// Remove friend confirmation action (Screen 9, Flow 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove friend'**
+  String get friendsRemoveConfirm;
+
+  /// Remove friend confirmation cancel action (Screen 9).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get friendsRemoveCancel;
+
+  /// Confirmation after a friendship is removed (Screen 9, Flow 9).
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer your friend.'**
+  String friendsRemoved(String name);
+
+  /// Remove friend confirmation error (Screen 9, Flow 9).
+  ///
+  /// In en, this message translates to:
+  /// **'The friend could not be removed. Nothing changed.'**
+  String get friendsRemoveError;
 
   /// Reports section heading on Screen 18 (FEAT-010).
   ///
