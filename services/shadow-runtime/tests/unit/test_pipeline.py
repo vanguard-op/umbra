@@ -550,6 +550,84 @@ async def test_capability_selector_runs_tone_preview(pipeline, model_gateway, pr
     assert result.versionStamps.promptVersion == prompts.entry(RuntimeCapability.TONE).activeVersion
 
 
+# --- Threadless tone preview (C-003 revision 6, FEAT-013) --------------------
+
+
+def make_preview_request(
+    *,
+    tone: str = "warm",
+    formality: str = "casual",
+    reply_length: str = "brief",
+    emoji_use: str = "frequent",
+) -> TurnRequest:
+    return TurnRequest(
+        capability="tone_preview",
+        voice={
+            "tone": tone,
+            "formality": formality,
+            "replyLength": reply_length,
+            "emojiUse": emoji_use,
+        },
+    )
+
+
+async def test_threadless_preview_asks_the_tone_capability_for_all_four_values(
+    pipeline, model_gateway, prompts
+):
+    model_gateway.text = json.dumps({"body": "Sounds good.", "confidence": 0.88})
+
+    result = await pipeline.run(make_preview_request())
+
+    request = model_gateway.last_request
+    assert request is not None
+    system = next(item.text for item in request.input if item.role == "system")
+    assert "tone preset: warm" in system
+    assert "formality: casual" in system
+    assert "reply length: brief" in system
+    assert "emoji use: frequent" in system
+    assert result.resultType == "reply"
+    assert result.reply is not None
+    assert result.reply.body == "Sounds good."
+    assert result.confidence == 0.88
+    assert result.versionStamps.promptVersion == prompts.entry(RuntimeCapability.TONE).activeVersion
+
+
+async def test_threadless_preview_reads_no_thread_and_records_nothing(
+    pipeline, model_gateway, conversation, memory, policy, safety, fake_redis
+):
+    model_gateway.text = json.dumps({"body": "Sounds good.", "confidence": 0.88})
+
+    await pipeline.run(make_preview_request())
+
+    assert conversation.calls == 0
+    assert memory.calls == 0
+    assert policy.calls == 0
+    assert safety.calls == 0
+    assert fake_redis.values == {}
+
+
+async def test_threadless_preview_reports_the_tone_model_version(pipeline, model_gateway):
+    model_gateway.text = json.dumps({"body": "Sounds good.", "confidence": 0.88})
+
+    result = await pipeline.run(make_preview_request())
+
+    assert result.versionStamps.modelVersion == "gemini-2.5-pro-001"
+
+
+async def test_threadless_preview_model_failure_is_typed(pipeline, model_gateway):
+    model_gateway.fail = True
+
+    with pytest.raises(ModelUnavailable):
+        await pipeline.run(make_preview_request())
+
+
+async def test_threadless_preview_refusal_is_a_model_failure(pipeline, model_gateway):
+    model_gateway.finish_reason = "refusal"
+
+    with pytest.raises(ModelUnavailable):
+        await pipeline.run(make_preview_request())
+
+
 # --- C-004 composed input (revision 1) ---------------------------------------
 
 

@@ -1,7 +1,11 @@
 post:
   operationId: previewShadowReply
-  summary: Preview one reply in a chosen tone. Derived from Shadow.tone, FEAT-013, and Screen 5.
-  description: Returns a sample reply for the selected tone. When the model is unavailable the response is a static example with generated set to false.
+  summary: Preview one reply in a chosen voice. Derived from Shadow, FEAT-013, and Screens 5, 9, and 18.
+  description: |
+    Returns a sample reply for the selected tone and the supplied adjustments. An omitted
+    formality, replyLength, or emojiUse uses the saved Shadow's value. A generated preview
+    reports the tone capability's modelVersion. When the model is unavailable the response is
+    a static example with generated set to false and no modelVersion.
   tags: [Shadows]
   requestBody:
     required: true

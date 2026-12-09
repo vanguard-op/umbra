@@ -31,6 +31,7 @@ from app.persistence.models.enums import (  # noqa: E402
 )
 from app.settings import Settings  # noqa: E402
 from app.shadows.dependencies import get_shadow_service  # noqa: E402
+from app.shadows.preview import GeneratedPreview, ToneVoice  # noqa: E402
 from app.shadows.service import ShadowService  # noqa: E402
 
 
@@ -53,12 +54,25 @@ class FakeTransaction:
         self.commits += 1
 
 
+class FakePreviewClient:
+    """Records the voice each preview asks for and returns a canned result."""
+
+    def __init__(self) -> None:
+        self.generated: GeneratedPreview | None = None
+        self.voices: list[ToneVoice] = []
+
+    async def preview(self, voice: ToneVoice) -> GeneratedPreview | None:
+        self.voices.append(voice)
+        return self.generated
+
+
 @dataclass
 class ShadowHarness:
     service: ShadowService
     shadows: FakeShadowStore
     sessions: SessionStore
     transaction: FakeTransaction
+    previews: FakePreviewClient
 
     def add_owner(
         self,
@@ -104,14 +118,19 @@ class ShadowHarness:
 def harness(settings: Settings, fake_redis: Any) -> ShadowHarness:
     shadows = FakeShadowStore()
     transaction = FakeTransaction()
+    previews = FakePreviewClient()
     service = ShadowService(
-        shadows=shadows, model_version="test-model", commit=transaction.commit
+        shadows=shadows,
+        model_version="test-model",
+        commit=transaction.commit,
+        previews=previews,
     )
     return ShadowHarness(
         service=service,
         shadows=shadows,
         sessions=SessionStore(fake_redis, settings.access_token_ttl_seconds),
         transaction=transaction,
+        previews=previews,
     )
 
 

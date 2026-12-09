@@ -12,6 +12,7 @@ from app.persistence.models.enums import (
     ShadowTone,
     UserRole,
 )
+from app.shadows.preview import GeneratedPreview
 
 
 def _auth(harness, user) -> dict[str, str]:
@@ -199,6 +200,89 @@ def test_preview_returns_a_static_example_per_tone(client, harness):
         assert "modelVersion" not in payload
         assert payload["text"] not in seen
         seen.add(payload["text"])
+
+
+def test_generated_preview_returns_the_text_and_tone_model_version(client, harness):
+    user = harness.add_owner()
+    harness.previews.generated = GeneratedPreview(
+        text="Lovely — I'd be glad to help.", model_version="tone-model-9"
+    )
+
+    response = client.post(
+        "/v1/shadows/me/preview",
+        headers=_auth(harness, user),
+        json={"tone": "warm"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "text": "Lovely — I'd be glad to help.",
+        "generated": True,
+        "modelVersion": "tone-model-9",
+    }
+
+
+def test_preview_follows_each_adjustment_and_falls_back_to_the_saved_voice(
+    client, harness
+):
+    user = harness.add_owner(
+        tone=ShadowTone.PLAIN,
+        formality=ShadowFormality.NEUTRAL,
+        reply_length=ReplyLength.BALANCED,
+        emoji_use=EmojiUse.SPARING,
+    )
+    headers = _auth(harness, user)
+    cases = [
+        ({"tone": "warm"}, ("warm", "neutral", "balanced", "sparing")),
+        ({"tone": "warm", "formality": "formal"}, ("warm", "formal", "balanced", "sparing")),
+        ({"tone": "warm", "replyLength": "detailed"}, ("warm", "neutral", "detailed", "sparing")),
+        ({"tone": "warm", "emojiUse": "frequent"}, ("warm", "neutral", "balanced", "frequent")),
+    ]
+
+    for payload, _ in cases:
+        assert (
+            client.post("/v1/shadows/me/preview", headers=headers, json=payload).status_code
+            == 200
+        )
+
+    seen = [
+        (
+            voice.tone.value,
+            voice.formality.value,
+            voice.reply_length.value,
+            voice.emoji_use.value,
+        )
+        for voice in harness.previews.voices
+    ]
+    assert seen == [expected for _, expected in cases]
+
+
+def test_preview_model_failure_returns_the_static_sample(client, harness):
+    user = harness.add_owner(tone=ShadowTone.FORMAL)
+
+    response = client.post(
+        "/v1/shadows/me/preview",
+        headers=_auth(harness, user),
+        json={"tone": "formal", "formality": "formal"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["generated"] is False
+    assert payload["text"]
+    assert "modelVersion" not in payload
+
+
+def test_preview_rejects_an_unknown_adjustment(client, harness, problem):
+    user = harness.add_owner()
+
+    response = client.post(
+        "/v1/shadows/me/preview",
+        headers=_auth(harness, user),
+        json={"tone": "plain", "replyLength": "forever"},
+    )
+
+    problem(response, 422)
 
 
 def test_preview_rejects_an_unknown_tone(client, harness, problem):

@@ -1,8 +1,9 @@
 """C-003 request, result, and problem models.
 
 Field names, required sets, enums, and constraints mirror the frozen contract
-``.contracts/internal/C-003-shadow-runtime-turn.yaml``. Transport-only fields are
-never written to session state or logs.
+``.contracts/api/C-003-shadow-runtime-turn.yaml``. Transport-only fields are
+never written to session state or logs. A tone-preview request carries its voice
+instead of a thread and records nothing (C-003 revision 6, FEAT-013).
 """
 
 from __future__ import annotations
@@ -11,7 +12,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from shadow_runtime.models.entities import ActionVersion, SenderType
+from shadow_runtime.models.entities import (
+    ActionVersion,
+    EmojiUse,
+    ReplyLength,
+    SenderType,
+    ShadowFormality,
+    TonePreset,
+)
 
 
 class _ContractModel(BaseModel):
@@ -34,15 +42,58 @@ Capability = Literal["conversation", "memory_extraction", "action_planning", "to
 MemoryOutcome = Literal["proposed", "nothing_extracted", "limited"]
 
 
+class TonePreviewVoice(_ContractModel):
+    """The four Shadow voice fields a tone preview is generated from (FEAT-013).
+
+    Transport-only carrier: the runtime renders the values into the tone prompt
+    and persists none of them.
+    """
+
+    tone: TonePreset
+    formality: ShadowFormality
+    replyLength: ReplyLength
+    emojiUse: EmojiUse
+
+
 class TurnRequest(_ContractModel):
-    """One turn to run through the Shadow Runtime pipeline."""
+    """One turn to run through the Shadow Runtime pipeline (C-003 revision 6).
+
+    A thread turn carries the thread, the triggering message, the sender type,
+    the context references, and the turn idempotency key. A tone preview carries
+    the four voice values instead and no thread references: it runs the tone
+    capability without reading thread context and records no turn.
+    """
 
     capability: Capability
-    threadId: str = Field(min_length=1)
-    triggeringMessageId: str = Field(min_length=1)
-    senderType: SenderType
-    context: TurnContext
-    idempotencyKey: str = Field(min_length=1, max_length=255)
+    threadId: str | None = Field(default=None, min_length=1)
+    triggeringMessageId: str | None = Field(default=None, min_length=1)
+    senderType: SenderType | None = None
+    context: TurnContext | None = None
+    idempotencyKey: str | None = Field(default=None, min_length=1, max_length=255)
+    voice: TonePreviewVoice | None = None
+
+    @model_validator(mode="after")
+    def _shape_matches_the_capability(self) -> TurnRequest:
+        """Require exactly the references a thread turn or a preview carries."""
+        thread_fields = (
+            "threadId",
+            "triggeringMessageId",
+            "senderType",
+            "context",
+            "idempotencyKey",
+        )
+        if self.voice is not None:
+            if self.capability != "tone_preview":
+                raise ValueError("voice is only valid on a tone preview")
+            if any(getattr(self, name) is not None for name in thread_fields):
+                raise ValueError("a tone preview carries voice instead of thread references")
+            return self
+        if any(getattr(self, name) is None for name in thread_fields):
+            raise ValueError(
+                "a thread turn requires threadId, triggeringMessageId, senderType, context, "
+                "and idempotencyKey"
+            )
+        return self
 
 
 class Reply(_ContractModel):

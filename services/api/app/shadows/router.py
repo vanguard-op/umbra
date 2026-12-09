@@ -68,8 +68,14 @@ async def preview_shadow_reply(
     principal: Annotated[Principal, Depends(_owner)],
     service: ShadowServiceDep,
 ) -> PreviewShadowResponse:
-    """Return a sample reply in the chosen tone."""
-    preview = await service.preview(payload.tone)
+    """Return a sample reply in the chosen voice."""
+    preview = await service.preview(
+        principal.userId,
+        tone=payload.tone,
+        formality=payload.formality,
+        reply_length=payload.reply_length,
+        emoji_use=payload.emoji_use,
+    )
     return PreviewShadowResponse(
         text=preview.text,
         generated=preview.generated,

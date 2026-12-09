@@ -10,6 +10,7 @@ from fastapi import Depends
 from app.gateway.dependencies import get_database
 from app.identity.config import get_identity_settings
 from app.persistence.database import Database
+from app.shadows.preview import HttpTonePreviewClient, TonePreviewConnection
 from app.shadows.repository import SqlShadowStore
 from app.shadows.service import ShadowService
 
@@ -24,6 +25,7 @@ async def get_shadow_service(
             shadows=SqlShadowStore(session),
             model_version=settings.shadow_model_version,
             commit=session.commit,
+            previews=HttpTonePreviewClient(TonePreviewConnection.from_environment()),
         )
 
 

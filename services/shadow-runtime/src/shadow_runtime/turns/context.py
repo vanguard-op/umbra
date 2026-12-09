@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from shadow_runtime.clients import ClientFailure, MemoryClient
 from shadow_runtime.config import RuntimeCapability
@@ -16,8 +17,8 @@ from shadow_runtime.models.domain import (
     MemoryRetrievalRequest,
     ThreadContextResponse,
 )
-from shadow_runtime.models.entities import Message, ShadowMemory, ThreadView
-from shadow_runtime.models.turns import Capability, TurnRequest
+from shadow_runtime.models.entities import Message, ShadowMemory, Thread, ThreadView
+from shadow_runtime.models.turns import Capability, TonePreviewVoice, TurnRequest
 
 logger = logging.getLogger("shadow_runtime.turns.context")
 
@@ -40,11 +41,53 @@ class AssembledContext:
     connection_ids: list[str] = field(default_factory=list)
     triggering_message_id: str = ""
     degraded: bool = False
+    voice: TonePreviewVoice | None = None
 
 
 def resolve_capability(request: TurnRequest) -> RuntimeCapability:
     """Return the runtime capability the selector names (C-003 revision 1)."""
     return _CAPABILITIES[request.capability]
+
+
+_PREVIEW_TIME = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def preview_context(voice: TonePreviewVoice) -> AssembledContext:
+    """Build the threadless context a tone preview is generated from (FEAT-013).
+
+    A preview has no thread, history, memories, policy decision, or
+    connections, so the context carries only the four voice values and the
+    placeholder identity fields the prompt composer reads. Nothing here is
+    persisted, gated as a deliverable, or telemetered.
+    """
+    view = ThreadView(
+        thread=Thread(
+            id="tone-preview",
+            kind="owner_shadow",
+            status="active",
+            disclosureState="labeled",
+            createdAt=_PREVIEW_TIME,
+            lastMessageAt=_PREVIEW_TIME,
+        ),
+        participants=[],
+        messages=[],
+        shadowConsent=None,
+        friendshipId=None,
+        groupIds=[],
+        ownerDisplayName="the owner",
+        recipientDisplayName=None,
+        shadowName="the shadow",
+        firstShadowMessage=False,
+        shadowId="tone-preview",
+        tone=voice.tone,
+    )
+    return AssembledContext(
+        thread=view,
+        messages=[],
+        capability=RuntimeCapability.TONE,
+        triggering_message_id="tone-preview",
+        voice=voice,
+    )
 
 
 def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
