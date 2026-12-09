@@ -1402,6 +1402,78 @@ abstract class AppLocalizations {
   /// **'Agent'**
   String get threadAgentBadge;
 
+  /// Title of the shadow profile bottom sheet (Screen 8 Shadow profile, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow profile'**
+  String get threadProfileTitle;
+
+  /// Accessible label on the thread header identity block that opens the shadow profile (Screen 8 App bar, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Open shadow profile for {name}'**
+  String threadProfileOpen(String name);
+
+  /// Line under the shadow name that names the owner it represents (Screen 8 Shadow profile, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Acts for {owner}'**
+  String threadProfileActsFor(String owner);
+
+  /// Automated-agent line in a friend shadow profile (Screen 8 Shadow profile Friend shadow, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'{shadow} is an automated agent acting for {owner}. It says so on every message.'**
+  String threadProfileAutomatedFriend(String shadow, String owner);
+
+  /// Automated-agent line in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'This shadow is an automated agent that acts for you.'**
+  String get threadProfileAutomatedOwner;
+
+  /// Action in an owner-shadow profile that opens the shadow voice settings (Screen 8 Shadow profile Owner shadow, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Voice settings'**
+  String get threadProfileVoiceSettings;
+
+  /// Supporting line for the voice settings action in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how your shadow sounds in this conversation.'**
+  String get threadProfileVoiceSettingsBody;
+
+  /// Note in the shadow profile when the friendship was revoked (Screen 8 Shadow profile Ended, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'This friendship ended, so this shadow can no longer reach you. The conversation stays readable.'**
+  String get threadProfileEnded;
+
+  /// Note in the shadow profile when the other person blocked the viewer (Screen 8 Shadow profile Unavailable, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'This contact is unavailable right now.'**
+  String get threadProfileUnavailable;
+
+  /// Shadow profile error headline when the friendship or block read fails (Screen 8 Shadow profile Error, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'This profile could not load its contact state.'**
+  String get threadProfileErrorTitle;
+
+  /// Shadow profile error body that keeps the shadow and owner named (Screen 8 Shadow profile Error, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'You can still see who {shadow} speaks for. Try again to reach the report, block, and consent choices.'**
+  String threadProfileErrorBody(String shadow);
+
+  /// Inline note when a shadow profile contact retry fails again (Screen 8 Shadow profile Error, FEAT-009).
+  ///
+  /// In en, this message translates to:
+  /// **'The profile still could not load its contact state. Try again when you reconnect.'**
+  String get threadProfileRetryFailed;
+
   /// Fallback title for an owner-shadow thread when the shadow has no name.
   ///
   /// In en, this message translates to:

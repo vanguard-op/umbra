@@ -156,10 +156,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
           .listApprovals()
           .then<ThreadApprovalPage?>((page) => page)
           .catchError((Object _) => null),
-      api
-          .listFriendships()
-          .then<ThreadFriendshipPage?>((page) => page)
-          .catchError((Object _) => null),
+      _read(() => api.listFriendships()),
       _read(() => api.listBlocks()),
       _read(() => api.listReports()),
     ]);
@@ -177,22 +174,25 @@ class ThreadController extends AsyncNotifier<ThreadData> {
         ? null
         : proposedMemoryForThread(proposalRead.value!.items, threadId);
     final approvalPage = results[2] as ThreadApprovalPage?;
-    final friendshipPage = results[3] as ThreadFriendshipPage?;
-    final blocks =
-        (results[4]! as _Read<ThreadBlockPage>).value?.items ??
-        const <ThreadBlockEntity>[];
+    final friendships = results[3]! as _Read<ThreadFriendshipPage>;
+    final blocksRead = results[4]! as _Read<ThreadBlockPage>;
+    final blocks = blocksRead.value?.items ?? const <ThreadBlockEntity>[];
     final reports = results[5]! as _Read<ThreadReportPage>;
+    // The profile renders the friendship and block reads directly, so a
+    // failed read there is a declared error state rather than an empty state
+    // (Screen 8 Shadow profile Error, FEAT-009).
+    final contactStateFailed = friendships.failed || blocksRead.failed;
 
     final approval = approvalPage == null
         ? null
         : approvalForThread(approvalPage.items, threadId);
 
     ThreadFriendship? friendship;
-    if (friendshipPage != null) {
+    if (friendships.value != null) {
       friendship = friendshipForCounterpart(
         detail,
         _currentUserId,
-        friendshipPage.items,
+        friendships.value!.items,
       );
     }
 
@@ -222,6 +222,7 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       reportFailed: reports.failed,
       block: block,
       contactUnavailable: contactUnavailable,
+      contactStateFailed: contactStateFailed,
       proposal: proposal,
     );
     await cache.write(
@@ -248,6 +249,60 @@ class ThreadController extends AsyncNotifier<ThreadData> {
     } on ApiException {
       return const _Read(failed: true);
     }
+  }
+
+  /// Re-reads the friendship and block the shadow profile renders after its
+  /// contact state failed (Screen 8 Shadow profile Error, FEAT-009).
+  ///
+  /// The conversation stays usable while the retry runs, and a second failure
+  /// keeps the sheet in its error state rather than showing an empty state.
+  Future<bool> retryProfileContact() async {
+    final current = state.value;
+    if (current == null) {
+      refresh();
+      return false;
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return false;
+    }
+    final friendships = await _read(
+      () => ref.read(threadApiProvider).listFriendships(),
+    );
+    final blocks = await _read(() => ref.read(threadApiProvider).listBlocks());
+    final latest = state.value;
+    if (!ref.mounted || latest == null) {
+      return false;
+    }
+    if (friendships.failed || blocks.failed) {
+      state = AsyncData(latest.copyWith(contactStateFailed: true));
+      return false;
+    }
+    final friendship = friendships.value == null
+        ? null
+        : friendshipForCounterpart(
+            latest.detail,
+            _currentUserId,
+            friendships.value!.items,
+          );
+    final block = blockForCounterpart(
+      latest.detail,
+      _currentUserId,
+      blocks.value?.items ?? const <ThreadBlockEntity>[],
+    );
+    final next = latest.copyWith(
+      friendship: friendship,
+      block: block,
+      contactStateFailed: false,
+      consentEnded: friendship?.shadowConsent == 'none',
+      contactUnavailable: contactUnavailableFor(
+        counterpart: counterpartFor(latest.detail, _currentUserId),
+        block: block,
+        friendship: friendship,
+      ),
+    );
+    state = AsyncData(next);
+    await _writeSnapshot(next);
+    return true;
   }
 
   /// Keeps the Offline copy current after a write that changes block, consent,

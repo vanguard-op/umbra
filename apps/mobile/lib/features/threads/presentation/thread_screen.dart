@@ -19,6 +19,8 @@ import 'thread_format.dart';
 import 'thread_layout.dart';
 import 'widgets/approval_sheet.dart';
 import 'widgets/memory_proposal_card.dart';
+import 'widgets/shadow_profile_sheet.dart';
+import 'widgets/thread_app_bar.dart';
 import 'widgets/thread_composer.dart';
 import 'widgets/thread_disclosure.dart';
 import 'widgets/thread_message_list.dart';
@@ -65,22 +67,17 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         : threadTitle(data, currentUserId, l10n);
 
     return UmbraScaffold(
-      appBar: UmbraAppBar(
+      appBar: ThreadAppBar(
         title: title,
-        showBack: true,
         backTooltip: l10n.threadBack,
+        onOpenProfile: data == null
+            ? null
+            : () => ShadowProfileSheet.show(
+                context,
+                threadId: widget.threadId,
+                data: data,
+              ),
         actions: [
-          if (data != null)
-            Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: context.umbraSpace.space2,
-              ),
-              child: UmbraBadge(
-                label: l10n.threadAgentBadge,
-                tone: UmbraBadgeTone.info,
-                icon: Icons.smart_toy_outlined,
-              ),
-            ),
           // An owner-shadow conversation offers no report, block, consent,
           // pause, or takeover control (Screen 8 Owner shadow).
           if (data != null && data.thread.kind != 'owner_shadow')

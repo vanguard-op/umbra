@@ -971,6 +971,77 @@
   "@threadAgentBadge": {
     "description": "Badge that marks a shadow message as an automated agent (FEAT-009)."
   },
+  "threadProfileTitle": "Shadow profile",
+  "@threadProfileTitle": {
+    "description": "Title of the shadow profile bottom sheet (Screen 8 Shadow profile, FEAT-009)."
+  },
+  "threadProfileOpen": "Open shadow profile for {name}",
+  "@threadProfileOpen": {
+    "description": "Accessible label on the thread header identity block that opens the shadow profile (Screen 8 App bar, FEAT-009).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProfileActsFor": "Acts for {owner}",
+  "@threadProfileActsFor": {
+    "description": "Line under the shadow name that names the owner it represents (Screen 8 Shadow profile, FEAT-009).",
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProfileAutomatedFriend": "{shadow} is an automated agent acting for {owner}. It says so on every message.",
+  "@threadProfileAutomatedFriend": {
+    "description": "Automated-agent line in a friend shadow profile (Screen 8 Shadow profile Friend shadow, FEAT-009).",
+    "placeholders": {
+      "shadow": {
+        "type": "String"
+      },
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProfileAutomatedOwner": "This shadow is an automated agent that acts for you.",
+  "@threadProfileAutomatedOwner": {
+    "description": "Automated-agent line in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-009)."
+  },
+  "threadProfileVoiceSettings": "Voice settings",
+  "@threadProfileVoiceSettings": {
+    "description": "Action in an owner-shadow profile that opens the shadow voice settings (Screen 8 Shadow profile Owner shadow, FEAT-009)."
+  },
+  "threadProfileVoiceSettingsBody": "Choose how your shadow sounds in this conversation.",
+  "@threadProfileVoiceSettingsBody": {
+    "description": "Supporting line for the voice settings action in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-009)."
+  },
+  "threadProfileEnded": "This friendship ended, so this shadow can no longer reach you. The conversation stays readable.",
+  "@threadProfileEnded": {
+    "description": "Note in the shadow profile when the friendship was revoked (Screen 8 Shadow profile Ended, FEAT-009)."
+  },
+  "threadProfileUnavailable": "This contact is unavailable right now.",
+  "@threadProfileUnavailable": {
+    "description": "Note in the shadow profile when the other person blocked the viewer (Screen 8 Shadow profile Unavailable, FEAT-009)."
+  },
+  "threadProfileErrorTitle": "This profile could not load its contact state.",
+  "@threadProfileErrorTitle": {
+    "description": "Shadow profile error headline when the friendship or block read fails (Screen 8 Shadow profile Error, FEAT-009)."
+  },
+  "threadProfileErrorBody": "You can still see who {shadow} speaks for. Try again to reach the report, block, and consent choices.",
+  "@threadProfileErrorBody": {
+    "description": "Shadow profile error body that keeps the shadow and owner named (Screen 8 Shadow profile Error, FEAT-009).",
+    "placeholders": {
+      "shadow": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProfileRetryFailed": "The profile still could not load its contact state. Try again when you reconnect.",
+  "@threadProfileRetryFailed": {
+    "description": "Inline note when a shadow profile contact retry fails again (Screen 8 Shadow profile Error, FEAT-009)."
+  },
   "threadYourShadow": "Your shadow",
   "@threadYourShadow": {
     "description": "Fallback title for an owner-shadow thread when the shadow has no name."

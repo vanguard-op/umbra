@@ -456,6 +456,7 @@ class ThreadData {
     this.reportFailed = false,
     this.block,
     this.contactUnavailable = false,
+    this.contactStateFailed = false,
     this.proposal,
     this.remembered,
   });
@@ -489,6 +490,11 @@ class ThreadData {
   /// The other person blocked the viewer: the thread is read-only with no
   /// block label (Screen 8 Unavailable, FEAT-010).
   final bool contactUnavailable;
+
+  /// The friendship or block read behind the shadow profile failed, so the
+  /// sheet can still name the shadow and owner but must offer no contact
+  /// action until a retry succeeds (Screen 8 Shadow profile Error, FEAT-009).
+  final bool contactStateFailed;
 
   /// The memory the shadow proposes to keep from the latest owner statement
   /// (C-001 ShadowMemory, Screen 8 Memory proposal, FEAT-002).
@@ -553,7 +559,7 @@ class ThreadData {
     List<ThreadMessageItem>? messages,
     ThreadApprovalListItem? approval,
     ThreadApprovalDecision? decision,
-    ThreadFriendship? friendship,
+    Object? friendship = _unset,
     bool? offline,
     bool? consentEnded,
     bool? takenOver,
@@ -565,6 +571,7 @@ class ThreadData {
     bool? reportFailed,
     Object? block = _unset,
     bool? contactUnavailable,
+    bool? contactStateFailed,
     Object? proposal = _unset,
     Object? remembered = _unset,
   }) {
@@ -573,7 +580,9 @@ class ThreadData {
       messages: messages ?? this.messages,
       approval: approval ?? this.approval,
       decision: decision ?? this.decision,
-      friendship: friendship ?? this.friendship,
+      friendship: identical(friendship, _unset)
+          ? this.friendship
+          : friendship as ThreadFriendship?,
       offline: offline ?? this.offline,
       consentEnded: consentEnded ?? this.consentEnded,
       takenOver: takenOver ?? this.takenOver,
@@ -589,6 +598,7 @@ class ThreadData {
           ? this.block
           : block as ThreadBlockEntity?,
       contactUnavailable: contactUnavailable ?? this.contactUnavailable,
+      contactStateFailed: contactStateFailed ?? this.contactStateFailed,
       proposal: identical(proposal, _unset)
           ? this.proposal
           : proposal as ShadowMemory?,
