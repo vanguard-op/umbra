@@ -186,6 +186,7 @@ export default async function ThreadPage({ params }: ThreadPageProps) {
       messagesError={!messages.ok}
       approvalsError={!approvals.ok}
       friendshipError={!friendships.ok && counterpart !== undefined}
+      profileError={!friendships.ok || !blocks.ok}
     />
   );
 }

@@ -4,7 +4,7 @@
  * Dates, numbers, and currency go through the locale APIs branding.md names, and every failure code
  * maps to a screen-owned sentence so no provider message reaches the owner.
  */
-import { threadCopy } from "./thread-copy";
+import { fill, threadCopy } from "./thread-copy";
 import type {
   Action,
   Approval,
@@ -273,6 +273,38 @@ export function chronological(messages: readonly Message[]): Message[] {
     const byTime = Date.parse(first.createdAt) - Date.parse(second.createdAt);
     return byTime !== 0 ? byTime : first.id.localeCompare(second.id);
   });
+}
+
+export interface ShadowProfileIdentity {
+  isOwnerShadow: boolean;
+  shadowName: string;
+  ownerName: string;
+}
+
+/**
+ * The shadow and the person it acts for, as Screen 8 → Shadow profile reads them: the counterpart's
+ * shadow in a friend thread, the owner's own shadow in an owner-shadow conversation (FEAT-009).
+ */
+export function shadowProfileIdentity(
+  thread: ThreadDetail,
+  currentUserId: string,
+): ShadowProfileIdentity {
+  const isOwnerShadow = thread.thread.kind === "owner_shadow";
+  const ownerId = isOwnerShadow
+    ? currentUserId
+    : thread.users.find((user) => user.id !== currentUserId)?.id;
+  const ownerName =
+    (ownerId === undefined
+      ? undefined
+      : displayNameForUser(ownerId, thread.users)) ??
+    (isOwnerShadow ? threadCopy.header.unknownOwner : threadCopy.header.unknownFriend);
+  const shadow = thread.shadows.find((candidate) => candidate.userId === ownerId);
+  const shadowName =
+    shadow?.name ??
+    (isOwnerShadow
+      ? threadCopy.header.yourShadow
+      : fill(threadCopy.profile.shadowFallback, { name: ownerName }));
+  return { isOwnerShadow, shadowName, ownerName };
 }
 
 export interface ConversationHeader {

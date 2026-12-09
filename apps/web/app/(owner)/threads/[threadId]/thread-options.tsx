@@ -8,16 +8,13 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   Alert,
   Button,
   Dialog,
-  Field,
   IconButton,
-  Select,
-  TextArea,
   buttonClassName,
 } from "../../../../components/primitives";
 import { cx } from "../../../../lib/cn";
@@ -28,36 +25,16 @@ import {
   type PauseCause,
 } from "../../../../lib/threads/pause";
 
-import {
-  blockThreadPerson,
-  setThreadPaused,
-  submitThreadReport,
-  takeOverThread,
-  unblockThreadPerson,
-  withdrawThreadConsent,
-} from "./actions";
+import { setThreadPaused, takeOverThread, unblockThreadPerson } from "./actions";
 import { useOnline } from "../../friends/use-online";
+import { ThreadActionDialogs, type ThreadActionDialog } from "./thread-action-dialogs";
 import { fill, threadCopy } from "./thread-copy";
-import { failureMessage, reportCategoryLabel } from "./thread-format";
-import {
-  isReportCategory,
-  type Block,
-  type ThreadStatus,
-  type UserReportCategory,
-} from "./thread-types";
+import { failureMessage } from "./thread-format";
+import type { Block, ThreadStatus } from "./thread-types";
 
-type DialogKind = "report" | "withdraw" | "takeover" | "block" | null;
+type DialogKind = ThreadActionDialog | "takeover" | null;
 
 const TRIGGER_ID = "thread-options-trigger";
-
-const REPORT_CATEGORIES: readonly UserReportCategory[] = [
-  "harassment",
-  "impersonation",
-  "sexual",
-  "self_harm",
-  "spam",
-  "privacy",
-];
 
 export interface ThreadOptionsProps {
   readonly threadId: string;
@@ -104,11 +81,7 @@ export function ThreadOptions({
   const [busy, setBusy] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [reportCategory, setReportCategory] = useState<UserReportCategory>("harassment");
-  const [reportDetail, setReportDetail] = useState("");
-  const [reportError, setReportError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const formId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -163,33 +136,8 @@ export function ThreadOptions({
     refresh();
   }
 
-  async function confirmWithdraw() {
-    if (friendshipId === null) return;
-    setBusy(true);
-    setError(null);
-    const result = await withdrawThreadConsent({ threadId, friendshipId });
-    setBusy(false);
-    if (!result.ok) {
-      setError(failureMessage(result.failure));
-      return;
-    }
-    telemetry.dispatch("consent_withdrawn", { shadowConsent: "none" });
-    setAnnouncement(threadCopy.withdraw.confirmed);
-    closeDialog();
-    refresh();
-  }
-
-  async function confirmBlock() {
-    if (counterpartUserId === null) return;
-    setBusy(true);
-    setError(null);
-    const result = await blockThreadPerson({ threadId, blockedUserId: counterpartUserId });
-    setBusy(false);
-    if (!result.ok) {
-      setError(failureMessage(result.failure));
-      return;
-    }
-    setAnnouncement(fill(threadCopy.block.blockedTitle, { name: counterpartName }));
+  function completeAction(_dialog: ThreadActionDialog, message: string) {
+    setAnnouncement(message);
     closeDialog();
     refresh();
   }
@@ -219,31 +167,6 @@ export function ThreadOptions({
     }
     telemetry.dispatch("takeover_started", { kind: "shadow_shadow" });
     setAnnouncement(threadCopy.takeover.started);
-    closeDialog();
-    refresh();
-  }
-
-  async function submitReport() {
-    const detail = reportDetail.trim();
-    if (detail.length === 0 || detail.length > 2000) {
-      setReportError(threadCopy.report.validation);
-      return;
-    }
-    setBusy(true);
-    setReportError(null);
-    const result = await submitThreadReport({
-      threadId,
-      category: reportCategory,
-      detail,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setReportError(failureMessage(result.failure));
-      return;
-    }
-    telemetry.dispatch("report_submitted", { category: reportCategory });
-    setAnnouncement(threadCopy.report.submitted);
-    setReportDetail("");
     closeDialog();
     refresh();
   }
@@ -356,7 +279,6 @@ export function ThreadOptions({
               className="w-full justify-start"
               disabled={!online || busy}
               onClick={() => {
-                setReportError(null);
                 setDialog("report");
                 closeMenu();
               }}
@@ -417,26 +339,6 @@ export function ThreadOptions({
       )}
 
       <Dialog
-        open={dialog === "withdraw"}
-        onClose={closeDialog}
-        title={threadCopy.withdraw.title}
-        description={threadCopy.withdraw.body}
-        dismissLabel={threadCopy.withdraw.cancel}
-        footer={
-          <>
-            <Button variant="ghost" onClick={closeDialog} disabled={busy}>
-              {threadCopy.withdraw.cancel}
-            </Button>
-            <Button variant="destructive" onClick={confirmWithdraw} isPending={busy}>
-              {threadCopy.withdraw.confirm}
-            </Button>
-          </>
-        }
-      >
-        {error === null ? null : <Alert tone="error">{error}</Alert>}
-      </Dialog>
-
-      <Dialog
         open={dialog === "takeover"}
         onClose={closeDialog}
         title={threadCopy.takeover.title}
@@ -456,96 +358,19 @@ export function ThreadOptions({
         {error === null ? null : <Alert tone="error">{error}</Alert>}
       </Dialog>
 
-      <Dialog
-        open={dialog === "block"}
-        onClose={closeDialog}
-        title={fill(threadCopy.block.title, { name: counterpartName })}
-        description={threadCopy.block.body}
-        dismissLabel={threadCopy.block.cancel}
-        footer={
-          <>
-            <Button variant="ghost" onClick={closeDialog} disabled={busy}>
-              {threadCopy.block.cancel}
-            </Button>
-            <Button variant="destructive" onClick={confirmBlock} isPending={busy}>
-              {threadCopy.block.confirm}
-            </Button>
-          </>
+      <ThreadActionDialogs
+        threadId={threadId}
+        friendshipId={friendshipId}
+        counterpartUserId={counterpartUserId}
+        counterpartName={counterpartName}
+        open={
+          dialog === "report" || dialog === "block" || dialog === "withdraw"
+            ? dialog
+            : null
         }
-      >
-        {error === null ? null : <Alert tone="error">{error}</Alert>}
-      </Dialog>
-
-      <Dialog
-        open={dialog === "report"}
         onClose={closeDialog}
-        title={threadCopy.report.title}
-        description={threadCopy.report.intro}
-        dismissLabel={threadCopy.report.close}
-        footer={
-          <>
-            <Button variant="ghost" onClick={closeDialog} disabled={busy}>
-              {threadCopy.report.cancel}
-            </Button>
-            <Button form={formId} type="submit" isPending={busy} disabled={!online}>
-              {threadCopy.report.submit}
-            </Button>
-          </>
-        }
-      >
-        <form
-          noValidate
-          id={formId}
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submitReport();
-          }}
-        >
-          <Field id={`${formId}-category`} label={threadCopy.report.category}>
-            {(control) => (
-              <Select
-                {...control}
-                value={reportCategory}
-                onChange={(event) => {
-                  if (isReportCategory(event.target.value)) {
-                    setReportCategory(event.target.value);
-                  }
-                }}
-              >
-                {REPORT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {reportCategoryLabel(category)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-
-          <Field
-            id={`${formId}-detail`}
-            label={threadCopy.report.detail}
-            hint={threadCopy.report.detailHint}
-            {...(reportError === null ? {} : { error: reportError })}
-          >
-            {(control) => (
-              <TextArea
-                {...control}
-                value={reportDetail}
-                onChange={(event) => setReportDetail(event.target.value)}
-                placeholder={threadCopy.report.detailPlaceholder}
-                maxLength={2000}
-              />
-            )}
-          </Field>
-
-          {online ? null : (
-            <p role="status" className="text-caption text-text-secondary">
-              {threadCopy.header.connectToChange}
-            </p>
-          )}
-        </form>
-      </Dialog>
+        onCompleted={completeAction}
+      />
     </div>
   );
 }

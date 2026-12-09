@@ -19,6 +19,7 @@ import {
   conversationHeader,
   displayNameForUser,
   formatDateTime,
+  shadowProfileIdentity,
 } from "./thread-format";
 import type { ThreadScreenProps } from "./thread-types";
 
@@ -26,6 +27,8 @@ export interface ThreadScreenCompositionProps extends ThreadScreenProps {
   readonly messagesError: boolean;
   readonly approvalsError: boolean;
   readonly friendshipError: boolean;
+  /** The friendship or block read failed, so the shadow profile cannot offer a contact action. */
+  readonly profileError?: boolean;
 }
 
 /**
@@ -51,8 +54,10 @@ export function ThreadScreen({
   messagesError,
   approvalsError,
   friendshipError,
+  profileError = false,
 }: ThreadScreenCompositionProps) {
   const header = conversationHeader(thread, currentUserId);
+  const profileIdentity = shadowProfileIdentity(thread, currentUserId);
   const ownerName =
     thread.users.find((user) => user.id === currentUserId)?.displayName ??
     threadCopy.header.unknownOwner;
@@ -143,9 +148,21 @@ export function ThreadScreen({
       <ThreadLatest enabled={!messagesError && messages.length > 0} />
 
       <ThreadHeader
+        threadId={thread.thread.id}
         title={header.title}
         // A revoked friendship reads as closed even before the thread record catches up.
         status={ended ? "closed" : thread.thread.status}
+        profile={{
+          identity: profileIdentity,
+          counterpartName: friendName,
+          counterpartUserId: header.counterpart?.id ?? null,
+          friendshipId: friendship?.id ?? null,
+          consent: friendship?.shadowConsent ?? null,
+          block,
+          contactUnavailable,
+          ended,
+          failed: profileError,
+        }}
         options={
           <ThreadOptions
             threadId={thread.thread.id}

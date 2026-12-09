@@ -267,7 +267,7 @@ describe("ThreadScreen (Screen 8)", () => {
   it("names the friend, states the disclosure, and labels the agent message", () => {
     renderScreen({});
 
-    expect(screen.getByRole("heading", { name: "Mira Chen" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Mira Chen/ })).toBeInTheDocument();
     expect(screen.getByText("Two shadows are speaking")).toBeInTheDocument();
     expect(
       screen.getByText(/between Dana Whitfield's shadow and Mira Chen's shadow/),
@@ -522,7 +522,7 @@ describe("ThreadScreen owner-shadow state (Screen 8 → Owner shadow; Flow 7)", 
       messages: [statement, reply],
     });
 
-    expect(screen.getByRole("heading", { name: "Umbra" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Umbra/ })).toBeInTheDocument();
     expect(screen.getByText("Your shadow is speaking")).toBeInTheDocument();
     expect(
       screen.getByText(/Umbra speaks for you in this conversation/),
