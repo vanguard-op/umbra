@@ -228,6 +228,41 @@ async def test_invite_resolution_requires_an_idempotency_key(
     assert response.status_code == 422
 
 
+async def test_an_invite_after_revocation_reconnects_with_fresh_consent(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana")
+    jonas = await create_user(database, display_name="Jonas")
+    revoked = await create_friendship(
+        database,
+        requester_id=dana.id,
+        addressee_id=jonas.id,
+        status=FriendshipStatus.REVOKED,
+        shadow_consent=ShadowConsent.NONE,
+    )
+    created = await client.post("/v1/invites", headers=await auth(dana.id))
+    token = created.json()["token"]
+
+    resolved = await client.post(
+        f"/v1/invites/{token}/resolution",
+        json={"shadowConsent": "persistent"},
+        headers={**(await auth(jonas.id)), "Idempotency-Key": str(uuid4())},
+    )
+
+    assert resolved.status_code == 200
+    body = resolved.json()
+    assert body["status"] == "pending"
+    assert body["shadowConsent"] == "persistent"
+    assert body["requesterId"] == dana.id
+
+    # The pair holds one friendship row per direction, so the fresh connection
+    # reactivates it; the earlier threads are closed by the revocation itself.
+    async with database.session() as session:
+        assert (await session.get(Friendship, revoked.id)).status is (
+            FriendshipStatus.PENDING
+        )
+
+
 async def test_owner_cannot_resolve_their_own_invite(
     database, client: httpx.AsyncClient, auth
 ) -> None:

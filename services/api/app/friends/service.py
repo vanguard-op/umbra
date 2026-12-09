@@ -12,6 +12,7 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from app.actions.service import lapse_pending_approvals_for_threads
 from app.conversations.service import close_shadow_threads_for_pair
 from app.errors import ProblemException
 from app.friends import repository
@@ -219,32 +220,42 @@ class FriendGraphService:
                     status=403, detail="Friend requests are not available for this account."
                 )
 
-            same_direction = await repository.find_friendship_direction(
+            existing = await repository.find_friendship_between(
                 uow.session, requester_id, addressee.id
             )
-            if same_direction is not None:
-                if same_direction.status == FriendshipStatus.PENDING:
+            if existing is not None:
+                if existing.status == FriendshipStatus.PENDING:
+                    if existing.requester_id == requester_id:
+                        raise ProblemException(
+                            status=409,
+                            detail="A pending friend request already exists between the accounts.",
+                        )
+                    # Both people sent a request; the two merge into one pending entry.
+                    return _friendship_model(existing)
+                if existing.status != FriendshipStatus.REVOKED:
                     raise ProblemException(
                         status=409,
-                        detail="A pending friend request already exists between the accounts.",
+                        detail="A friendship already exists between the accounts.",
                     )
-                raise ProblemException(
-                    status=409,
-                    detail="A friendship already exists between the accounts.",
+                # A revoked friendship can reconnect with a fresh request and a
+                # newly chosen consent scope; the earlier threads stay closed
+                # (FEAT-003, Flow 9 alternate path E). A row already in this
+                # direction is reactivated because the pair holds one per
+                # direction (schema.md Friendship).
+                own_direction = await repository.find_friendship_direction(
+                    uow.session, requester_id, addressee.id
                 )
-
-            reverse = await repository.find_friendship_direction(
-                uow.session, addressee.id, requester_id
-            )
-            if reverse is not None:
-                if reverse.status == FriendshipStatus.PENDING:
-                    # Both people sent a request; the two merge into one pending entry.
-                    return _friendship_model(reverse)
-                raise ProblemException(
-                    status=409,
-                    detail="A friendship already exists between the accounts.",
-                )
-
+                if own_direction is not None:
+                    if own_direction.status != FriendshipStatus.REVOKED:
+                        raise ProblemException(
+                            status=409,
+                            detail="A friendship already exists between the accounts.",
+                        )
+                    own_direction.status = FriendshipStatus.PENDING
+                    own_direction.shadow_consent = ShadowConsent.NONE
+                    own_direction.responded_at = None
+                    own_direction.created_at = now
+                    return _friendship_model(own_direction)
             friendship = await repository.add_friendship(
                 uow.session,
                 requester_id=requester_id,
@@ -378,8 +389,24 @@ class FriendGraphService:
                 raise ProblemException(
                     status=409, detail="This friendship is already closed."
                 )
+            now = datetime.now(UTC)
             friendship.status = FriendshipStatus.REVOKED
-            friendship.responded_at = datetime.now(UTC)
+            friendship.responded_at = now
+            # Removing a friend closes every open thread read-only and lapses
+            # any unanswered approval without running its action, in the same
+            # unit of work as the revocation (FEAT-003; schema.md Friendship).
+            closed_thread_ids = await close_shadow_threads_for_pair(
+                uow.session,
+                first_user_id=friendship.requester_id,
+                second_user_id=friendship.addressee_id,
+            )
+            await lapse_pending_approvals_for_threads(
+                uow.session, thread_ids=closed_thread_ids
+            )
+        # EVT-037 fires once, after the revocation commits. No notice is sent to
+        # the other owner; the change is visible when they next read the friend
+        # list or the closed thread (FEAT-003, Flow 9).
+        self._analytics.friendship_revoked(user_id=user_id)
 
     async def list_invites(
         self,
@@ -507,13 +534,41 @@ class FriendGraphService:
             friendship = await repository.find_friendship_between(
                 uow.session, owner.id, recipient_id
             )
-            if friendship is not None:
-                if friendship.status != FriendshipStatus.PENDING:
-                    raise ProblemException(
-                        status=409,
-                        detail="A friendship already exists between the accounts.",
-                    )
+            if friendship is not None and friendship.status == FriendshipStatus.PENDING:
                 friendship.shadow_consent = payload.shadowConsent
+            elif friendship is not None and friendship.status == FriendshipStatus.REVOKED:
+                # A new invite after a revocation reconnects the pair with the
+                # consent chosen here, leaving the earlier threads closed
+                # (FEAT-003, Flow 9 alternate path E). The pair holds one row per
+                # direction, so a row in the inviter's direction is reactivated.
+                inviting_direction = await repository.find_friendship_direction(
+                    uow.session, owner.id, recipient_id
+                )
+                if inviting_direction is not None:
+                    if inviting_direction.status != FriendshipStatus.REVOKED:
+                        raise ProblemException(
+                            status=409,
+                            detail="A friendship already exists between the accounts.",
+                        )
+                    inviting_direction.status = FriendshipStatus.PENDING
+                    inviting_direction.shadow_consent = payload.shadowConsent
+                    inviting_direction.responded_at = None
+                    inviting_direction.created_at = now
+                    friendship = inviting_direction
+                else:
+                    friendship = await repository.add_friendship(
+                        uow.session,
+                        requester_id=owner.id,
+                        addressee_id=recipient_id,
+                        status=FriendshipStatus.PENDING,
+                        shadow_consent=payload.shadowConsent,
+                        created_at=now,
+                    )
+            elif friendship is not None:
+                raise ProblemException(
+                    status=409,
+                    detail="A friendship already exists between the accounts.",
+                )
             else:
                 friendship = await repository.add_friendship(
                     uow.session,
@@ -587,13 +642,28 @@ class FriendGraphService:
             friendship = await repository.find_friendship_between(
                 uow.session, owner.id, recipient_id
             )
-            if friendship is not None:
-                if friendship.status != FriendshipStatus.PENDING:
-                    raise ProblemException(
-                        status=409,
-                        detail="A friendship already exists between the accounts.",
-                    )
-            else:
+            if friendship is not None and friendship.status == FriendshipStatus.REVOKED:
+                # A new invite after a revocation is a fresh connection; a
+                # decline closes it with no reason (FEAT-003, Flow 9).
+                inviting_direction = await repository.find_friendship_direction(
+                    uow.session, owner.id, recipient_id
+                )
+                if inviting_direction is not None:
+                    if inviting_direction.status != FriendshipStatus.REVOKED:
+                        raise ProblemException(
+                            status=409,
+                            detail="A friendship already exists between the accounts.",
+                        )
+                    friendship = inviting_direction
+                    friendship.created_at = now
+                else:
+                    friendship = None
+            elif friendship is not None and friendship.status != FriendshipStatus.PENDING:
+                raise ProblemException(
+                    status=409,
+                    detail="A friendship already exists between the accounts.",
+                )
+            if friendship is None:
                 friendship = await repository.add_friendship(
                     uow.session,
                     requester_id=owner.id,
