@@ -1,13 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:umbra/app/theme/umbra_theme.dart';
 import 'package:umbra/core/api/api_failure.dart';
 import 'package:umbra/core/api/api_models.dart';
+import 'package:umbra/core/connectivity/connectivity_monitor.dart';
+import 'package:umbra/core/session/session_providers.dart';
+import 'package:umbra/core/session/session_state.dart';
 import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/settings/data/settings_models.dart';
+import 'package:umbra/features/settings/data/settings_providers.dart';
 import 'package:umbra/features/settings/presentation/settings_screen.dart';
 import 'package:umbra/features/settings/presentation/widgets/settings_value_field.dart';
+import 'package:umbra/l10n/app_localizations.dart';
 import 'package:umbra/theme/generated/umbra_tokens.dart';
 
 import 'support/screen_harness.dart';
@@ -183,9 +191,46 @@ void main() {
     expect(find.text('Dana Whitfield'), findsOneWidget);
   });
 
-  testWidgets('the privacy sheet stores the analytics choice', (tester) async {
-    final cache = FakeSettingsCache();
-    await pumpSettingsScreen(tester, cache: cache);
+  testWidgets('the privacy link opens /settings/privacy', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/settings',
+      routes: [
+        GoRoute(
+          path: '/settings',
+          builder: (context, state) => const SettingsScreen(),
+        ),
+        GoRoute(
+          path: '/settings/privacy',
+          builder: (context, state) =>
+              const Scaffold(body: Text('Privacy and Data destination')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsApiProvider.overrideWithValue(FakeSettingsApi()),
+          settingsCacheProvider.overrideWithValue(FakeSettingsCache()),
+          settingsTimeZonesProvider.overrideWithValue(const [
+            'Etc/UTC',
+            'Europe/London',
+          ]),
+          isOnlineProvider.overrideWithValue(true),
+          sessionStateProvider.overrideWithValue(
+            AsyncData<SessionState>(SignedIn(settingsUser())),
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: UmbraTheme.light(UmbraDeviceClass.mobile),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('Privacy and data'),
@@ -195,14 +240,12 @@ void main() {
     await tester.tap(find.text('Privacy and data'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Share anonymous product analytics'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
-
-    expect(cache.consentWrites, 1);
+    expect(find.text('Privacy and Data destination'), findsOneWidget);
+    // A push is an imperative match, so the matched location names the
+    // destination while the root uri still reflects /settings.
     expect(
-      find.text('Analytics preference saved on this device.'),
-      findsOneWidget,
+      router.routerDelegate.currentConfiguration.matches.last.matchedLocation,
+      '/settings/privacy',
     );
   });
 

@@ -13,11 +13,11 @@ import '../../policy/policy_routes.dart';
 import '../controllers/settings_controller.dart';
 import '../data/settings_format.dart';
 import '../data/settings_models.dart';
+import '../settings_routes.dart';
 import 'widgets/device_section.dart';
 import 'widgets/hour_picker.dart';
 import 'widgets/locale_picker.dart';
 import 'widgets/notification_section.dart';
-import 'widgets/privacy_sheet.dart';
 import 'widgets/reports_section.dart';
 import 'widgets/settings_value_field.dart';
 import 'widgets/time_zone_picker.dart';
@@ -387,7 +387,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       onConnections: () => context.push(ConnectionsRoutes.connections),
       onPolicy: () => context.push(PolicyRoutes.policy),
       onMemory: () => context.push(MemoryRoutes.memory),
-      onPrivacy: () => PrivacySheet.show(context),
+      onPrivacy: () => context.push(SettingsRoutes.privacy),
       onSignOut: _signOut,
       onRetry: () => ref.read(settingsControllerProvider.notifier).retry(),
       failed: data.failed,
