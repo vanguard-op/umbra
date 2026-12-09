@@ -156,6 +156,34 @@ void main() {
     );
   });
 
+  test('finds a revoked friendship so the thread can show it ended', () {
+    final friendship = friendshipForCounterpart(
+      threadDetail(),
+      'user-1',
+      threadFriendshipPage(status: 'revoked').items,
+    );
+
+    expect(friendship?.status, 'revoked');
+  });
+
+  test('a newer accepted friendship wins over an older revoked row', () {
+    final revoked = ThreadFriendshipItem(
+      friendship: threadFriendship(id: 'old', status: 'revoked'),
+      counterpart: threadUser(id: 'user-2', displayName: 'Ravi Menon'),
+    );
+    final accepted = ThreadFriendshipItem(
+      friendship: threadFriendship(id: 'new', status: 'accepted'),
+      counterpart: threadUser(id: 'user-2', displayName: 'Ravi Menon'),
+    );
+
+    final friendship = friendshipForCounterpart(threadDetail(), 'user-1', [
+      accepted,
+      revoked,
+    ]);
+
+    expect(friendship?.id, 'new');
+  });
+
   test('the composer is read-only when the thread closes or consent ends', () {
     final active = ThreadData(
       detail: threadDetail(),
@@ -175,6 +203,10 @@ void main() {
     );
     expect(
       composerStateFor(active.copyWith(consentEnded: true)),
+      ThreadComposerState.readOnly,
+    );
+    expect(
+      composerStateFor(active.copyWith(friendshipEnded: true)),
       ThreadComposerState.readOnly,
     );
     expect(

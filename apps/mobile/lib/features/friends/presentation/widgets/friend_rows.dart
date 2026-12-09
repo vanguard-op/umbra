@@ -160,22 +160,31 @@ class FriendRow extends StatelessWidget {
   const FriendRow({
     super.key,
     required this.item,
+    required this.currentUserId,
     this.block,
     this.unavailable = false,
     this.blockedAtLabel,
     this.busy = false,
     this.onBlock,
     this.onUnblock,
+    this.onChangeConsent,
+    this.onRemove,
     this.showDivider = false,
   });
 
   final FriendshipListItem item;
+
+  /// The signed-in owner; consent can change only on the friendship side that
+  /// granted it, which is the addressee (FEAT-003).
+  final String currentUserId;
   final BlockEntity? block;
   final bool unavailable;
   final String? blockedAtLabel;
   final bool busy;
   final VoidCallback? onBlock;
   final VoidCallback? onUnblock;
+  final VoidCallback? onChangeConsent;
+  final VoidCallback? onRemove;
   final bool showDivider;
 
   @override
@@ -187,6 +196,13 @@ class FriendRow extends StatelessWidget {
     final type = context.umbraType;
     final name = item.counterpart.displayName;
     final blocked = block != null;
+    final canChangeConsent =
+        !blocked &&
+        !unavailable &&
+        item.friendship.status == 'accepted' &&
+        item.friendship.addresseeId == currentUserId;
+    final canRemove =
+        !blocked && !unavailable && item.friendship.status == 'accepted';
 
     final detail = blocked
         ? (blockedAtLabel ?? '')
@@ -253,19 +269,43 @@ class FriendRow extends StatelessWidget {
                 icon: const Icon(Icons.more_vert),
                 enabled: !busy,
                 onSelected: (value) {
-                  if (value == 'block') {
-                    onBlock?.call();
-                  } else if (value == 'unblock') {
-                    onUnblock?.call();
+                  switch (value) {
+                    case 'consent':
+                      onChangeConsent?.call();
+                      break;
+                    case 'remove':
+                      onRemove?.call();
+                      break;
+                    case 'block':
+                      onBlock?.call();
+                      break;
+                    case 'unblock':
+                      onUnblock?.call();
+                      break;
                   }
                 },
                 itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: blocked ? 'unblock' : 'block',
-                    child: Text(
-                      blocked ? l10n.friendsUnblock : l10n.friendsBlock,
+                  if (blocked)
+                    PopupMenuItem(
+                      value: 'unblock',
+                      child: Text(l10n.friendsUnblock),
+                    )
+                  else ...[
+                    if (canChangeConsent)
+                      PopupMenuItem(
+                        value: 'consent',
+                        child: Text(l10n.friendsChangeConsent),
+                      ),
+                    if (canRemove)
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Text(l10n.friendsRemove),
+                      ),
+                    PopupMenuItem(
+                      value: 'block',
+                      child: Text(l10n.friendsBlock),
                     ),
-                  ),
+                  ],
                 ],
               ),
           ],

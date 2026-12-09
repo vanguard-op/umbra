@@ -206,7 +206,7 @@ void main() {
     expect(client.requests.single.path, '/v1/threads/thread%2Fwith%20space');
   });
 
-  test('lists accepted friendships for the consent lookup', () async {
+  test('lists every friendship status for the consent lookup', () async {
     final client = _RecordingClient(
       (request) => threadFriendshipPage().toJson(),
     );
@@ -215,9 +215,11 @@ void main() {
     final page = await api.listFriendships();
 
     expect(page.items.single.friendship.shadowConsent, 'persistent');
-    expect(client.requests.single.query, {
-      'status': 'accepted',
-      'limit': '100',
-    });
+    // A revoked friendship has to reach the screen so the ended notice can
+    // render, so the lookup no longer narrows to accepted rows.
+    expect(client.requests.single.query, {'limit': '100'});
+
+    await api.listFriendships(status: 'accepted');
+    expect(client.requests.last.query, {'status': 'accepted', 'limit': '100'});
   });
 }

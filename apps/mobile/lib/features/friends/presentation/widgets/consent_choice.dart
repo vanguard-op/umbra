@@ -19,11 +19,21 @@ class ConsentChoice extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.enabled = true,
+    this.scopes = consentScopes,
+    this.descriptionFor,
   });
 
   final String selected;
   final ValueChanged<String> onChanged;
   final bool enabled;
+
+  /// The order the choices render in; Screen 9 lists none first because it is
+  /// the option that closes open conversations.
+  final List<String> scopes;
+
+  /// An optional description override for a scope whose consequence differs
+  /// on the screen using the choice (Screen 9 Consent scope sheet).
+  final String Function(AppLocalizations l10n, String scope)? descriptionFor;
 
   @override
   Widget build(BuildContext context) {
@@ -40,13 +50,14 @@ class ConsentChoice extends StatelessWidget {
           style: type.label.copyWith(color: colors.textSecondary),
         ),
         SizedBox(height: spacing.space3),
-        for (var index = 0; index < consentScopes.length; index++) ...[
+        for (var index = 0; index < scopes.length; index++) ...[
           if (index > 0) SizedBox(height: spacing.space2),
           _ConsentOptionTile(
-            value: consentScopes[index],
-            selected: selected == consentScopes[index],
+            value: scopes[index],
+            description: descriptionFor?.call(l10n, scopes[index]),
+            selected: selected == scopes[index],
             enabled: enabled,
-            onSelected: () => onChanged(consentScopes[index]),
+            onSelected: () => onChanged(scopes[index]),
           ),
         ],
       ],
@@ -60,9 +71,11 @@ class _ConsentOptionTile extends StatefulWidget {
     required this.selected,
     required this.enabled,
     required this.onSelected,
+    this.description,
   });
 
   final String value;
+  final String? description;
   final bool selected;
   final bool enabled;
   final VoidCallback onSelected;
@@ -159,7 +172,11 @@ class _ConsentOptionTileState extends State<_ConsentOptionTile> {
                               ),
                               SizedBox(height: spacing.space1),
                               Text(
-                                consentChoiceDescription(l10n, widget.value),
+                                widget.description ??
+                                    consentChoiceDescription(
+                                      l10n,
+                                      widget.value,
+                                    ),
                                 style: type.body.copyWith(color: bodyColor),
                               ),
                             ],

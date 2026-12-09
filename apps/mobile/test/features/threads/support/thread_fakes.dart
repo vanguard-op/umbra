@@ -414,7 +414,7 @@ class FakeThreadApi implements ThreadApi {
 
   @override
   Future<ThreadFriendshipPage> listFriendships({
-    String status = 'accepted',
+    String? status,
     int limit = 100,
   }) async {
     return friendships;

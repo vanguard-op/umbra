@@ -2,9 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/connectivity/connectivity_monitor.dart';
+import '../../../core/offline/offline_providers.dart';
 import '../../../core/session/session_providers.dart';
+import '../../../core/telemetry/telemetry_event.dart';
+import '../../../core/telemetry/telemetry_providers.dart';
 import '../data/friends_api.dart';
 import '../data/friends_cache.dart';
+import '../../home/controllers/conversations_controller.dart';
 import '../data/friends_models.dart';
 import '../data/friends_providers.dart';
 
@@ -364,6 +368,181 @@ class FriendsController extends AsyncNotifier<FriendsData> {
     }
   }
 
+  /// Changes the shadow-consent scope the owner granted (Screen 9 Consent
+  /// scope sheet; FEAT-003).
+  ///
+  /// Only the addressee granted consent, so the row menu offers this control to
+  /// that owner alone. Offline, the change joins the outbox and the badge shows
+  /// the chosen scope while the sheet says the server has not applied it yet
+  /// (mobile area rules).
+  Future<FriendsWriteResult> changeConsent({
+    required String friendshipId,
+    required String shadowConsent,
+  }) async {
+    final current = state.value;
+    if (current == null) {
+      return FriendsWriteResult.failure(
+        const ServerFailure(detail: 'Friends are still loading.'),
+      );
+    }
+    FriendshipListItem? item;
+    for (final candidate in current.accepted) {
+      if (candidate.friendship.id == friendshipId) {
+        item = candidate;
+      }
+    }
+    if (item == null) {
+      return FriendsWriteResult.failure(
+        const NotFoundFailure(detail: 'No accepted friendship matches.'),
+      );
+    }
+
+    final path = '/v1/friendships/${Uri.encodeComponent(friendshipId)}';
+    if (ref.read(isOnlineProvider) == false) {
+      await ref
+          .read(outboxControllerProvider.notifier)
+          .enqueue(
+            method: 'PATCH',
+            path: path,
+            body: {'shadowConsent': shadowConsent},
+          );
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          accepted: _replaceConsent(
+            latest.accepted,
+            friendshipId,
+            shadowConsent,
+          ),
+          friendsError: false,
+        );
+        state = AsyncData(next);
+        await _writeCaches(next);
+      }
+      if (shadowConsent == 'none') {
+        // None closes every open thread, so the Conversations list may hold a
+        // stale active row until it reads again (Screen 7 Thread row Ended).
+        ref.invalidate(conversationsControllerProvider);
+      }
+      return FriendsWriteResult.queued();
+    }
+
+    try {
+      final updated = await ref
+          .read(friendsApiProvider)
+          .updateConsent(friendshipId, shadowConsent: shadowConsent);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          accepted: _replaceFriendship(latest.accepted, updated),
+          friendsError: false,
+        );
+        state = AsyncData(next);
+        await _writeCaches(next);
+      }
+      if (shadowConsent == 'none') {
+        // None closes every open thread, so the Conversations list may hold a
+        // stale active row until it reads again (Screen 7 Thread row Ended).
+        ref.invalidate(conversationsControllerProvider);
+      }
+      return FriendsWriteResult.success();
+    } on ApiException catch (error) {
+      return FriendsWriteResult.failure(error.failure);
+    }
+  }
+
+  /// Removes the friendship for either owner (Screen 9 Remove friend
+  /// confirmation; FEAT-003, Flow 9).
+  ///
+  /// The server closes the open threads and lapses the pending approvals; the
+  /// contact leaves the Friends list and no notification is sent. Removal is
+  /// not queued, so an offline attempt leaves the friendship accepted and the
+  /// dialog reports the failure.
+  Future<FriendsWriteResult> removeFriend({
+    required String friendshipId,
+  }) async {
+    final current = state.value;
+    if (current == null) {
+      return FriendsWriteResult.failure(
+        const ServerFailure(detail: 'Friends are still loading.'),
+      );
+    }
+    var found = false;
+    for (final item in [...current.accepted, ...current.blocked]) {
+      if (item.friendship.id == friendshipId) {
+        found = true;
+      }
+    }
+    if (!found) {
+      return FriendsWriteResult.failure(
+        const NotFoundFailure(detail: 'No friendship matches.'),
+      );
+    }
+    if (ref.read(isOnlineProvider) == false) {
+      return FriendsWriteResult.failure(
+        const NetworkFailure(detail: 'The device is offline.'),
+      );
+    }
+    try {
+      await ref.read(friendsApiProvider).revokeFriendship(friendshipId);
+      final latest = state.value;
+      if (latest != null) {
+        final next = latest.copyWith(
+          accepted: [
+            for (final item in latest.accepted)
+              if (item.friendship.id != friendshipId) item,
+          ],
+          blocked: [
+            for (final item in latest.blocked)
+              if (item.friendship.id != friendshipId) item,
+          ],
+          friendsError: false,
+        );
+        state = AsyncData(next);
+        await _writeCaches(next);
+      }
+      // A removed friendship closes its open threads, so the Conversations
+      // list must read the closed rows again (Screen 7 Thread row Ended).
+      ref.invalidate(conversationsControllerProvider);
+      // EVT-037 records the revocation without naming either person.
+      ref
+          .read(telemetryClientProvider)
+          .track(TelemetryEvents.friendshipRevoked);
+      return FriendsWriteResult.success();
+    } on ApiException catch (error) {
+      return FriendsWriteResult.failure(error.failure);
+    }
+  }
+
+  List<FriendshipListItem> _replaceConsent(
+    List<FriendshipListItem> items,
+    String friendshipId,
+    String shadowConsent,
+  ) {
+    return [
+      for (final item in items)
+        if (item.friendship.id == friendshipId)
+          item.copyWith(
+            friendship: item.friendship.copyWith(shadowConsent: shadowConsent),
+          )
+        else
+          item,
+    ];
+  }
+
+  List<FriendshipListItem> _replaceFriendship(
+    List<FriendshipListItem> items,
+    FriendshipEntity friendship,
+  ) {
+    return [
+      for (final item in items)
+        if (item.friendship.id == friendship.id)
+          item.copyWith(friendship: friendship)
+        else
+          item,
+    ];
+  }
+
   /// Finds the accepted row for a person and returns it as a blocked row with
   /// consent none and status blocked.
   FriendshipListItem? _moveToBlocked(FriendsData data, String userId) {
@@ -411,13 +590,16 @@ class FriendsController extends AsyncNotifier<FriendsData> {
 }
 
 /// The outcome of a friend-row write, mapped to the row or dialog state.
-enum FriendsWriteStatus { success, failure }
+enum FriendsWriteStatus { success, queued, failure }
 
 class FriendsWriteResult {
   const FriendsWriteResult._(this.status, {this.failure});
 
   factory FriendsWriteResult.success() =>
       const FriendsWriteResult._(FriendsWriteStatus.success);
+
+  factory FriendsWriteResult.queued() =>
+      const FriendsWriteResult._(FriendsWriteStatus.queued);
 
   factory FriendsWriteResult.failure(ApiFailure failure) =>
       FriendsWriteResult._(FriendsWriteStatus.failure, failure: failure);

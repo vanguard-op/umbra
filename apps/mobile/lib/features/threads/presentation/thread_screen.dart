@@ -317,6 +317,19 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
           onUnblock: () => Future<bool>.value(false),
         ),
       );
+    } else if (data.friendshipEnded) {
+      // The friendship was revoked: the conversation stays readable with no
+      // composer, shadow contact, approval, pause, resume, or consent control
+      // (Screen 8 Ended; FEAT-003).
+      notices.add(
+        ThreadBanner(
+          title: l10n.threadFriendshipEndedTitle,
+          body: l10n.threadFriendshipEndedBody,
+          tone: UmbraNoticeTone.neutral,
+          icon: Icons.person_off_outlined,
+          liveRegion: true,
+        ),
+      );
     } else if (data.consentEnded) {
       notices.add(
         ThreadBanner(
@@ -685,14 +698,33 @@ class _ThreadMenu extends StatelessWidget {
     final paused = current?.thread.status == 'paused';
     final closed = current?.thread.status == 'closed';
     final consentEnded = current?.consentEnded ?? false;
+    final ended = current?.friendshipEnded ?? false;
     final locked =
         current != null && (current.readOnly || current.contactUnavailable);
     final canWithdraw = current?.friendship != null && !consentEnded && !locked;
     final canTakeOver = current != null && !closed && !consentEnded && !locked;
     final showBlock =
         current != null &&
+        !ended &&
         current.thread.kind != 'owner_shadow' &&
         !current.contactUnavailable;
+
+    // An ended friendship offers Report only: no pause, block, withdraw, or
+    // takeover control survives the removal (Screen 8 Ended).
+    if (ended) {
+      return PopupMenuButton<_ThreadMenuAction>(
+        tooltip: l10n.threadOptions,
+        icon: const Icon(Icons.more_vert),
+        onSelected: onSelected,
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: _ThreadMenuAction.report,
+            enabled: current != null,
+            child: Text(l10n.threadReport),
+          ),
+        ],
+      );
+    }
 
     return PopupMenuButton<_ThreadMenuAction>(
       tooltip: l10n.threadOptions,
