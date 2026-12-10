@@ -546,6 +546,11 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       () => ref.read(threadApiProvider).listMessages(threadId),
     );
     final memoriesRead = await _read(() => ref.read(memoryApiProvider).list());
+    // A turn may have proposed a friend thread; the detail carries the
+    // proposals, so the card appears without leaving the conversation.
+    final detailRead = await _read(
+      () => ref.read(threadApiProvider).getThread(threadId),
+    );
     final latest = state.value;
     if (!ref.mounted || latest == null) {
       return;
@@ -570,6 +575,9 @@ class ThreadController extends AsyncNotifier<ThreadData> {
       next = next.copyWith(
         proposal: proposedMemoryForThread(memoriesRead.value!.items, threadId),
       );
+    }
+    if (detailRead.value != null) {
+      next = next.copyWith(proposals: detailRead.value!.proposals);
     }
     state = AsyncData(next);
     _emitProposalShown(next);
