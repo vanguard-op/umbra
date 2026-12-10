@@ -51,25 +51,34 @@ and GitHub CLI 2.94 or newer.
 
 ## Commands
 
+One command starts the application: `make dev` brings up the data services, migrations, mail sink,
+local model proxy, model gateway, shadow runtime, API, emulator, and the app. `make down` stops all of
+it.
+
 ```bash
 make help          # every target and a one-line description
 make install       # JS, Python, and Flutter dependencies
-make data-up       # PostgreSQL, Redis, and object storage
-make migrate       # API Alembic chain
-make dev           # web and admin
-make dev-api       # API gateway, in a second terminal
-make dev-connectors
-make dev-mobile    # selected Flutter device
+make dev           # everything, and launch the app on the emulator
+make dev-build     # the same, rebuilding the APK first
+make web           # everything, and the web and admin clients
+make up            # the stack only, no client
+make down          # stop the stack, the app, the emulator, and the data services
+make logs          # follow every stack log
+make status        # health, ports, and devices
 make check         # lint + unit suites
 ```
 
+The stack scripts live in `scripts/dev/`. Set `UMBRA_OPENCODE_KEY` to the model key file, `UMBRA_AVD`
+for another emulator, or `UMBRA_DEV_STATE` for the log directory.
+
 | Target | What it does |
 |---|---|
+| `make dev` / `make dev-build` | Starts the whole local stack and the app on the emulator |
+| `make web` | Starts the whole local stack and the web and admin dev servers |
+| `make up` / `make down` | Starts or stops the local stack without a client |
+| `make logs` / `make status` | Follows the stack logs, or reports health, ports, and devices |
+| `make mobile` | Runs Flutter with hot reload on the connected device |
 | `make install` | Installs pnpm, uv, and Flutter dependencies |
-| `make data-up` / `make data-down` | Starts or stops the local Compose data services |
-| `make dev` | Starts the owner web client and admin console |
-| `make dev-api` / `make dev-connectors` | Starts the API or connector service with reload |
-| `make dev-mobile` | Runs the Flutter client on the selected device |
 | `make build` / `make build-mobile` | Builds tokens + web + admin, or the release APK |
 | `make test` | Vitest, Python, and Flutter unit suites |
 | `make test-connectors` | Connector suite in its own process |
