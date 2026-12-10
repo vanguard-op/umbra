@@ -33,10 +33,10 @@ def prompt_text(variant: str | None = None) -> str:
 def test_conversation_is_listed_with_its_response_model_and_feature():
     entry = registry().entry(RuntimeCapability.CONVERSATION)
 
-    assert entry.activeVersion == "v5"
-    assert entry.file == "conversation/v5.md"
+    assert entry.activeVersion == "v7"
+    assert entry.file == "conversation/v7.md"
     assert entry.feature == "FEAT-004"
-    assert entry.variants == {"shadow_shadow": "v4"}
+    assert entry.variants == {"shadow_shadow": "v6"}
     assert RESPONSE_MODELS[entry.responseModel] is ConversationDraft
 
 
@@ -95,12 +95,23 @@ def test_friend_thread_variant_states_the_owner_decision_and_secrecy_handoffs():
     """The friend-thread reply path keeps the version written for it."""
     text = prompt_text("shadow_shadow")
 
-    assert text.startswith("# conversation@v4")
+    assert text.startswith("# conversation@v6")
     assert "already answered the question" in text
     assert "other participant's shadow" in text
     assert "hide a plan from the owner" in text
     assert "keep anything secret from the owner" in text
     assert "threadProposal" in text
+
+
+def test_conversation_prompts_state_the_disclosure_is_rendered_and_never_repeated():
+    """FEAT-009: one identity line, rendered by the gate, body starts with content."""
+    for variant in (None, "shadow_shadow"):
+        text = prompt_text(variant)
+        assert "rendered automatically" in text
+        assert "Never greet twice" in text
+        assert "introduce yourself" in text
+        assert "restate that you are an agent" in text
+        assert "starting with content" in text
 
 
 def test_registry_renders_each_conversation_path_with_turn_context():
@@ -119,7 +130,7 @@ def test_registry_renders_each_conversation_path_with_turn_context():
     )
 
     assert "decision policy-1" in active
-    assert "# conversation@v5" in active
-    assert "# conversation@v4" in friend
+    assert "# conversation@v7" in active
+    assert "# conversation@v6" in friend
     assert "{{" not in active
     assert "{{" not in friend

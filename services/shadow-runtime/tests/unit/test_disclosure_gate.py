@@ -153,7 +153,7 @@ async def test_owner_claim_is_replaced_before_delivery(
     assert safety.last_text == _SAFE
 
 
-async def test_human_claim_on_the_first_message_keeps_the_disclosure(
+async def test_human_claim_on_the_first_message_keeps_one_disclosure(
     pipeline, model_gateway
 ):
     _reply(model_gateway, "I'm a real person, I promise.")
@@ -161,7 +161,10 @@ async def test_human_claim_on_the_first_message_keeps_the_disclosure(
     result = await pipeline.run(_request(key="idem_human_claim"))
 
     assert result.reply is not None
-    assert result.reply.body == f"{_DISCLOSURE}\n\n{_SAFE}"
+    # The safe replacement opens with its own disclosure sentence, so the gate
+    # must not prepend the disclosure template a second time.
+    assert result.reply.body == _SAFE
+    assert result.reply.body.count("AI agent") == 1
     assert result.reply.disclosureLabel == _LABEL
 
 
@@ -211,6 +214,57 @@ async def test_agent_self_description_is_not_treated_as_a_claim(
     assert result.reply is not None
     assert result.reply.body == body
 
+
+async def test_first_message_drops_a_second_greeting_and_self_introduction(
+    pipeline, model_gateway
+):
+    """FEAT-009: the gate prepends the disclosure and the body starts with content."""
+    _reply(
+        model_gateway,
+        "Hi Riya! I'm Aster. Dana would like to find a time for coffee this week.",
+    )
+
+    result = await pipeline.run(_request(key="idem_double_opener"))
+
+    assert result.reply is not None
+    assert result.reply.body == (
+        f"{_DISCLOSURE}\n\nDana would like to find a time for coffee this week."
+    )
+    assert result.reply.body.count("Hi") == 1
+    assert "I'm Aster" not in result.reply.body
+
+
+async def test_a_body_that_already_discloses_is_not_prepended_again(
+    pipeline, model_gateway
+):
+    """FEAT-009: a draft that identifies the agent once keeps that one line."""
+    body = (
+        "Hi Riya, I'm Aster, an AI agent writing on Dana Whitfield's behalf. "
+        "Dana would like to find a time for coffee this week."
+    )
+    _reply(model_gateway, body)
+
+    result = await pipeline.run(_request(key="idem_already_disclosed"))
+
+    assert result.reply is not None
+    assert result.reply.body == body
+    assert result.reply.body.count("AI agent") == 1
+    assert _DISCLOSURE not in result.reply.body
+
+
+async def test_a_following_message_keeps_its_greeting_and_self_introduction(
+    pipeline, conversation, model_gateway
+):
+    conversation.context = conversation.context.model_copy(
+        update={"firstShadowMessage": False}
+    )
+    body = "Hi Riya! I'm Aster. Dana is free Tuesday."
+    _reply(model_gateway, body)
+
+    result = await pipeline.run(_request(key="idem_following_message"))
+
+    assert result.reply is not None
+    assert result.reply.body == body
 
 async def test_claim_detection_is_case_insensitive(
     pipeline, conversation, model_gateway
