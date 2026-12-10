@@ -13,6 +13,7 @@ import httpx
 from conversation_helpers import (
     NOW,
     add_message,
+    build_service,
     create_friendship,
     create_thread,
     create_user,
@@ -197,18 +198,23 @@ async def test_a_shadow_to_shadow_reply_records_no_outcome(
 
 
 async def test_a_system_opening_turn_records_no_outcome(
-    database, client: httpx.AsyncClient, auth, turn_client
+    database, turn_client
 ) -> None:
-    dana = await create_user(database, display_name="Dana Whitfield")
-    turn_client.result = reply_result(memory_outcome="proposed")
+    dana, shadow, thread = await _owner_thread(database)
+    service = build_service(database, turn_client)
 
-    created = await client.post(
-        "/v1/threads", json={"kind": "owner_shadow"}, headers=await auth(dana.id)
+    # A session now opens with no turn at all (#577); the guarantee still holds
+    # for any system-authored turn that does run.
+    await service._apply_result(
+        thread.id,
+        reply_result(memory_outcome="proposed"),
+        owner_shadow_id=shadow.id,
+        owner_user_id=dana.id,
+        turn_key=f"{thread.id}:opening",
+        sender_type=SenderType.SYSTEM,
     )
 
-    assert created.status_code == 201
-    thread_id = created.json()["thread"]["id"]
-    stored = await _newest_message(database, thread_id)
+    stored = await _newest_message(database, thread.id)
     assert stored.memory_outcome is None
 
 

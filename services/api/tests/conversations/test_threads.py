@@ -253,6 +253,25 @@ async def test_create_owner_shadow_thread(
     assert shadow["emojiUse"] == "sparing"
 
 
+async def test_a_new_session_opens_empty_and_active(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    """A session holds no opening message and asks the runtime for nothing."""
+    dana = await create_user(database, display_name="Dana Whitfield")
+    headers = await auth(dana.id)
+
+    response = await client.post(
+        "/v1/threads", json={"kind": "owner_shadow"}, headers=headers
+    )
+
+    assert response.status_code == 201
+    thread_id = response.json()["thread"]["id"]
+    assert response.json()["thread"]["status"] == "active"
+    history = await client.get(f"/v1/threads/{thread_id}/messages", headers=headers)
+    assert history.json()["items"] == []
+    assert turn_client.requests == []
+
+
 async def test_owner_may_hold_several_sessions(
     database, client: httpx.AsyncClient, auth
 ) -> None:
