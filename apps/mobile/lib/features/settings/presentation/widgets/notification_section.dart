@@ -34,7 +34,9 @@ class NotificationSection extends StatelessWidget {
     required this.timeZoneLabel,
     required this.onPickDigestHour,
     required this.onChannelsChanged,
-    required this.onQuietChanged,
+    required this.onPickQuietStart,
+    required this.onPickQuietEnd,
+    required this.onClearQuiet,
     required this.onSave,
     required this.onRetry,
   });
@@ -54,7 +56,9 @@ class NotificationSection extends StatelessWidget {
   final String timeZoneLabel;
   final VoidCallback onPickDigestHour;
   final ValueChanged<String> onChannelsChanged;
-  final VoidCallback onQuietChanged;
+  final VoidCallback onPickQuietStart;
+  final VoidCallback onPickQuietEnd;
+  final VoidCallback onClearQuiet;
   final VoidCallback onSave;
   final VoidCallback onRetry;
 
@@ -188,7 +192,10 @@ class NotificationSection extends StatelessWidget {
           startError: startError,
           endError: endError,
           readOnly: !canEdit,
-          onChanged: onQuietChanged,
+          noWindow: startEmpty && endEmpty,
+          onPickStart: onPickQuietStart,
+          onPickEnd: onPickQuietEnd,
+          onClear: onClearQuiet,
         ),
         SizedBox(height: spacing.space2),
         _quietNote(context, l10n, quiet),
@@ -267,9 +274,12 @@ class NotificationSection extends StatelessWidget {
   }
 }
 
-/// The quiet-hours window: two fields beside each other once the column is
-/// wide enough for both hints, stacked on the mobile class where two inputs
-/// and their guidance would be squeezed (Screen 18 Quiet hours fields).
+/// The quiet-hours window: two 24-hour pickers and the No quiet hours option
+/// (Screen 18 Quiet hours fields, FEAT-012).
+///
+/// A time is chosen from the picker rather than typed, so a half-set window
+/// cannot come from the form. The two pickers share a row once the column is
+/// wide enough for both, and the option clears the pair in one tap.
 class _QuietFields extends StatelessWidget {
   const _QuietFields({
     required this.start,
@@ -277,7 +287,10 @@ class _QuietFields extends StatelessWidget {
     required this.startError,
     required this.endError,
     required this.readOnly,
-    required this.onChanged,
+    required this.noWindow,
+    required this.onPickStart,
+    required this.onPickEnd,
+    required this.onClear,
   });
 
   final TextEditingController start;
@@ -285,50 +298,65 @@ class _QuietFields extends StatelessWidget {
   final String? startError;
   final String? endError;
   final bool readOnly;
-  final VoidCallback onChanged;
+  final bool noWindow;
+  final VoidCallback onPickStart;
+  final VoidCallback onPickEnd;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final spacing = context.umbraSpace;
 
-    final startField = UmbraField(
+    final startField = SettingsValueField(
       label: l10n.settingsQuietStartLabel,
-      hint: l10n.settingsQuietHint,
       controller: start,
-      readOnly: readOnly,
+      picker: true,
+      placeholder: l10n.settingsQuietUnsetValue,
       errorText: startError,
-      keyboardType: TextInputType.datetime,
-      onChanged: (_) => onChanged(),
+      onTap: readOnly ? null : onPickStart,
     );
-    final endField = UmbraField(
+    final endField = SettingsValueField(
       label: l10n.settingsQuietEndLabel,
-      hint: l10n.settingsQuietHint,
       controller: end,
-      readOnly: readOnly,
+      picker: true,
+      placeholder: l10n.settingsQuietUnsetValue,
       errorText: endError,
-      keyboardType: TextInputType.datetime,
-      onChanged: (_) => onChanged(),
+      onTap: readOnly ? null : onPickEnd,
     );
 
     final wide = MediaQuery.sizeOf(context).width >= UmbraBreakpoints.tabletMin;
-    if (!wide) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          startField,
-          SizedBox(height: spacing.space3),
-          endField,
-        ],
-      );
-    }
+    final fields = wide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: startField),
+              SizedBox(width: spacing.space3),
+              Expanded(child: endField),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              startField,
+              SizedBox(height: spacing.space3),
+              endField,
+            ],
+          );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: startField),
-        SizedBox(width: spacing.space3),
-        Expanded(child: endField),
+        fields,
+        SizedBox(height: spacing.space3),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SettingsChoicePill(
+            label: l10n.settingsQuietNone,
+            selected: noWindow,
+            onTap: readOnly ? null : onClear,
+          ),
+        ),
       ],
     );
   }

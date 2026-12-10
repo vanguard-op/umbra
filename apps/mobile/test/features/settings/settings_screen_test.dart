@@ -453,30 +453,45 @@ void main() {
     );
   });
 
-  testWidgets('one quiet field set marks the field and disables Save', (
+  testWidgets('quiet hours offer pickers and a no-quiet option', (
     tester,
   ) async {
     await pumpSettingsScreen(
       tester,
-      api: FakeSettingsApi(notification: settingsPreference()),
+      api: FakeSettingsApi(
+        notification: settingsPreference(
+          quietStart: '22:00',
+          quietEnd: '07:00',
+        ),
+      ),
     );
 
-    final startField = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == 'Starts',
+    // Times are chosen, never typed: no free-typed Starts or Ends field.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            (widget.decoration?.labelText == 'Starts' ||
+                widget.decoration?.labelText == 'Ends'),
+      ),
+      findsNothing,
     );
-    await tester.ensureVisible(startField);
-    await tester.enterText(startField, '22:00');
-    await tester.pump();
+    expect(find.text('22:00'), findsOneWidget);
+    expect(find.text('07:00'), findsOneWidget);
 
-    expect(find.text('Set both times or leave both empty.'), findsOneWidget);
+    await tester.ensureVisible(find.text('No quiet hours'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No quiet hours'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No quiet window applies.'), findsOneWidget);
     expect(
       tester
           .widget<UmbraButton>(
             find.widgetWithText(UmbraButton, 'Save notifications'),
           )
           .onPressed,
-      isNull,
+      isNotNull,
     );
   });
 
@@ -629,18 +644,10 @@ void main() {
 
     expect(find.textContaining('Never used. Registered'), findsOneWidget);
     expect(find.byTooltip('Remove device'), findsNothing);
-    expect(
-      tester
-          .widget<TextField>(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is TextField &&
-                  widget.decoration?.labelText == 'Starts',
-            ),
-          )
-          .readOnly,
-      isTrue,
-    );
+    await tester.ensureVisible(find.text('22:00'));
+    await tester.tap(find.text('22:00'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsNothing);
     expect(
       tester
           .widget<UmbraButton>(

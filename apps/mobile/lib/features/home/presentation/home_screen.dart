@@ -7,7 +7,6 @@ import '../../../core/session/session_providers.dart';
 import '../../../core/widgets/umbra_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../controllers/home_controller.dart';
-import '../data/home_models.dart';
 import '../data/home_providers.dart';
 import '../data/home_selection.dart';
 import 'home_format.dart';
@@ -15,14 +14,16 @@ import 'home_layout.dart';
 import 'widgets/home_decision_card.dart';
 import 'widgets/home_digest_card.dart';
 import 'widgets/home_loading.dart';
+import 'widgets/home_section_header.dart';
 import 'widgets/home_shadow_card.dart';
 import 'widgets/home_thread_row.dart';
 
 /// Screen 6: the decision surface.
 ///
-/// The single approval that needs the owner owns the first view; active
-/// threads sit beneath it as quiet rows. Each section carries its own failure
-/// so a broken read never hides healthy content (FEAT-004, FEAT-007).
+/// The single approval that needs the owner owns the first view, the owner's
+/// shadow follows as the way to state an intent, and recent conversations and
+/// the digest stay quiet beneath them. Each section carries its own failure so
+/// a broken read never hides healthy content (FEAT-004, FEAT-007, FEAT-012).
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -129,45 +130,46 @@ class _HomeBody extends ConsumerWidget {
         ),
         SizedBox(height: spacing.space5),
       ],
-      if (screenEmpty)
+      if (approvalsFailed) ...[
+        HomeSectionHeader(title: l10n.homeDecisionLabel),
+        SizedBox(height: spacing.space3),
+        UmbraErrorState(
+          headline: l10n.homeApprovalsError,
+          body: l10n.homeDecisionDetail,
+          retryLabel: l10n.retryLabel,
+          onRetry: () =>
+              ref.read(homeControllerProvider.notifier).retryApprovals(),
+        ),
+        SizedBox(height: spacing.space6),
+      ] else if (pending.isNotEmpty) ...[
+        HomeSectionHeader(title: l10n.homeDecisionLabel),
+        SizedBox(height: spacing.space3),
+        HomeDecisionCard(
+          item: pending.first,
+          pendingCount: pending.length,
+          now: now,
+          onOpen: () => _openThread(
+            context,
+            pending.first.action.threadId,
+            openApproval: true,
+          ),
+        ),
+        SizedBox(height: spacing.space6),
+      ] else if (screenEmpty) ...[
+        // Nothing needs a decision yet; the shadow card below keeps the first
+        // view intent-first instead of letting an empty thread list own it
+        // (Screen 6 Empty).
         UmbraEmptyState(
           icon: Icons.nights_stay_outlined,
           headline: l10n.homeEmptyHeadline,
           body: l10n.homeEmptyBody,
           actionLabel: l10n.homeInviteAction,
           onAction: () => _open(context, '/friends/invite'),
-        )
-      else ...[
-        if (approvalsFailed)
-          UmbraErrorState(
-            headline: l10n.homeApprovalsError,
-            body: l10n.homeDecisionDetail,
-            retryLabel: l10n.retryLabel,
-            onRetry: () =>
-                ref.read(homeControllerProvider.notifier).retryApprovals(),
-          )
-        else if (pending.isNotEmpty)
-          HomeDecisionCard(
-            item: pending.first,
-            pendingCount: pending.length,
-            now: now,
-            onOpen: () => _openThread(
-              context,
-              pending.first.action.threadId,
-              openApproval: true,
-            ),
-          ),
-        if (pending.isNotEmpty || approvalsFailed)
-          SizedBox(height: spacing.space6),
-        _ActiveThreads(
-          threads: recent,
-          failed: threadsFailed,
-          now: now,
-          onRetry: () =>
-              ref.read(homeControllerProvider.notifier).retryThreads(),
         ),
+        SizedBox(height: spacing.space6),
       ],
-      SizedBox(height: spacing.space6),
+      HomeSectionHeader(title: l10n.homeShadowHeading),
+      SizedBox(height: spacing.space3),
       HomeShadowCard(
         shadowName: data.shadow?.name,
         thread: shadowThread,
@@ -175,106 +177,54 @@ class _HomeBody extends ConsumerWidget {
         threadProposal: threadProposal,
         failed: data.shadowError,
         onRetry: () => ref.read(homeControllerProvider.notifier).retryShadow(),
-        onOpen: (threadId) =>
-            _openThread(context, threadId, focusIntent: true),
+        onOpen: (threadId) => _openThread(context, threadId, focusIntent: true),
       ),
+      if (recent.isNotEmpty || threadsFailed) ...[
+        SizedBox(height: spacing.space6),
+        HomeSectionHeader(
+          title: l10n.homeThreadsHeading,
+          actionLabel: l10n.homeThreadsAll,
+          onAction: () => _open(context, '/threads'),
+        ),
+        SizedBox(height: spacing.space3),
+        if (threadsFailed)
+          UmbraErrorState(
+            headline: l10n.homeThreadsError,
+            body: l10n.homeDecisionDetail,
+            retryLabel: l10n.retryLabel,
+            onRetry: () =>
+                ref.read(homeControllerProvider.notifier).retryThreads(),
+          )
+        else
+          for (var index = 0; index < recent.length && index < 3; index++)
+            HomeThreadRow(
+              item: recent[index],
+              now: now,
+              onOpen: () => _openThread(context, recent[index].thread.id),
+              showDivider: index < recent.length - 1 && index < 2,
+            ),
+      ],
       SizedBox(height: spacing.space6),
+      HomeSectionHeader(
+        title: l10n.homeDigestHeading,
+        actionLabel: l10n.homeDigestSettings,
+        onAction: () => _open(context, '/settings'),
+      ),
+      SizedBox(height: spacing.space3),
       HomeDigestCard(
         digest: data.latestDigest,
         preference: data.digestPreference,
         digestError: data.digestError,
         timeZone:
-            ref.watch(sessionStateProvider).value?.user?.timeZone ??
-            'Etc/UTC',
+            ref.watch(sessionStateProvider).value?.user?.timeZone ?? 'Etc/UTC',
         now: now,
         onRetryDigest: () =>
             ref.read(homeControllerProvider.notifier).retryDigest(),
         onOpenDigest: () => _open(context, '/digest'),
-        onOpenSettings: () => _open(context, '/settings'),
       ),
     ];
 
     return _listFrame(context, children);
-  }
-}
-
-class _ActiveThreads extends StatelessWidget {
-  const _ActiveThreads({
-    required this.threads,
-    required this.failed,
-    required this.now,
-    required this.onRetry,
-  });
-
-  final List<ThreadListItem> threads;
-  final bool failed;
-  final DateTime now;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final spacing = context.umbraSpace;
-    final type = context.umbraType;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          runSpacing: spacing.space1,
-          children: [
-            Text(
-              l10n.homeThreadsHeading,
-              style: type.heading2.copyWith(
-                color: context.umbraColors.textPrimary,
-              ),
-            ),
-            TextButton(
-              onPressed: () => _open(context, '/threads'),
-              child: Text(l10n.homeThreadsAll),
-            ),
-          ],
-        ),
-        SizedBox(height: spacing.space3),
-        if (failed)
-          UmbraErrorState(
-            headline: l10n.homeThreadsError,
-            body: l10n.homeDecisionDetail,
-            retryLabel: l10n.retryLabel,
-            onRetry: onRetry,
-          )
-        else if (threads.isEmpty)
-          // A Wrap keeps the empty line and its link from competing for one
-          // row at the largest text scale.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: spacing.space1,
-            children: [
-              Text(
-                l10n.homeThreadsEmpty,
-                style: context.umbraType.body.copyWith(
-                  color: context.umbraColors.textSecondary,
-                ),
-              ),
-              TextButton(
-                onPressed: () => _open(context, '/friends'),
-                child: Text(l10n.homeThreadsFriends),
-              ),
-            ],
-          )
-        else
-          for (var index = 0; index < threads.length && index < 3; index++)
-            HomeThreadRow(
-              item: threads[index],
-              now: now,
-              onOpen: () => _openThread(context, threads[index].thread.id),
-              showDivider: index < threads.length - 1 && index < 2,
-            ),
-      ],
-    );
   }
 }
 
@@ -318,5 +268,8 @@ void _openThread(
       : focusIntent
       ? '?focus=intent'
       : '';
-  GoRouter.maybeOf(context)?.push('/threads/$threadId$query');
+  // The thread route sits inside the Conversations branch, so going there
+  // selects that branch and Back returns to the conversation list instead of
+  // leaving the owner on Home (Screen 6 Exit Points).
+  GoRouter.maybeOf(context)?.go('/threads/$threadId$query');
 }

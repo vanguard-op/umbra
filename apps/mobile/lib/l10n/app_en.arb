@@ -631,9 +631,9 @@
       }
     }
   },
-  "homeThreadsHeading": "Active threads",
+  "homeThreadsHeading": "Recent conversations",
   "@homeThreadsHeading": {
-    "description": "Screen 6 active-threads section heading."
+    "description": "Screen 6 recent conversations section heading."
   },
   "homeThreadsAll": "All conversations",
   "@homeThreadsAll": {
@@ -651,9 +651,9 @@
   "@homeApprovalsError": {
     "description": "Screen 6 inline error when the approvals section fails."
   },
-  "homeThreadsError": "Active threads could not load. Check your connection and try again.",
+  "homeThreadsError": "Recent conversations could not load. Check your connection and try again.",
   "@homeThreadsError": {
-    "description": "Screen 6 inline error when the active-threads section fails."
+    "description": "Screen 6 inline error when the recent conversations section fails."
   },
   "homeGenericError": "We couldn't load your home. Check your connection and try again.",
   "@homeGenericError": {
@@ -3271,6 +3271,14 @@
   "@settingsQuietHint": {
     "description": "Screen 18 quiet time field format hint."
   },
+  "settingsQuietNone": "No quiet hours",
+  "@settingsQuietNone": {
+    "description": "Screen 18 quiet-hours option that clears the window."
+  },
+  "settingsQuietUnsetValue": "Not set",
+  "@settingsQuietUnsetValue": {
+    "description": "Muted value of a quiet-hours picker before a time is chosen."
+  },
   "settingsQuietNotSet": "No quiet window applies.",
   "@settingsQuietNotSet": {
     "description": "Screen 18 quiet hours Not set state."
@@ -3470,6 +3478,15 @@
   "activityFiltersClear": "Clear",
   "@activityFiltersClear": {
     "description": "Screen 15 toolbar action that clears every applied filter."
+  },
+  "activityFiltersSummary": "Showing {filters}",
+  "@activityFiltersSummary": {
+    "description": "Screen 15 one-line summary of the filters applied to the log.",
+    "placeholders": {
+      "filters": {
+        "type": "String"
+      }
+    }
   },
   "activityFiltersSheetTitle": "Filters",
   "@activityFiltersSheetTitle": {

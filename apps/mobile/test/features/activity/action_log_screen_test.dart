@@ -113,8 +113,6 @@ void main() {
       api: FakeActivityApi(actions: [activityAction('action-1')]),
     );
 
-    await tester.tap(find.byTooltip(l10n.activitySearchLabel));
-    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'unfindable');
     await tester.pumpAndSettle();
 

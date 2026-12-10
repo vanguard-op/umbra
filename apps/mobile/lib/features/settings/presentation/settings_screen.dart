@@ -18,6 +18,7 @@ import 'widgets/device_section.dart';
 import 'widgets/hour_picker.dart';
 import 'widgets/locale_picker.dart';
 import 'widgets/notification_section.dart';
+import 'widgets/quiet_time_picker.dart';
 import 'widgets/reports_section.dart';
 import 'widgets/shadow_voice_section.dart';
 import 'widgets/settings_value_field.dart';
@@ -232,6 +233,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
+  Future<void> _pickQuietStart() async {
+    final l10n = AppLocalizations.of(context);
+    final stored = parseQuietClock(_quietStartController.text);
+    final selected = await QuietTimePicker.show(
+      context,
+      title: l10n.settingsQuietStartLabel,
+      current: stored == null
+          ? const TimeOfDay(hour: 22, minute: 0)
+          : TimeOfDay(hour: stored.$1, minute: stored.$2),
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      if (_quietEndController.text.trim().isEmpty) {
+        _quietEndController.text = formatQuietClock(7, 0);
+      }
+      _quietStartController.text = formatQuietClock(
+        selected.hour,
+        selected.minute,
+      );
+      _markNotificationDirty();
+    });
+  }
+
+  Future<void> _pickQuietEnd() async {
+    final l10n = AppLocalizations.of(context);
+    final stored = parseQuietClock(_quietEndController.text);
+    final selected = await QuietTimePicker.show(
+      context,
+      title: l10n.settingsQuietEndLabel,
+      current: stored == null
+          ? const TimeOfDay(hour: 7, minute: 0)
+          : TimeOfDay(hour: stored.$1, minute: stored.$2),
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    setState(() {
+      if (_quietStartController.text.trim().isEmpty) {
+        _quietStartController.text = formatQuietClock(22, 0);
+      }
+      _quietEndController.text = formatQuietClock(
+        selected.hour,
+        selected.minute,
+      );
+      _markNotificationDirty();
+    });
+  }
+
+  void _clearQuiet() {
+    setState(() {
+      _quietStartController.clear();
+      _quietEndController.clear();
+      _markNotificationDirty();
+    });
+  }
+
   Future<void> _pickLocale() async {
     final l10n = AppLocalizations.of(context);
     final locales = <String>['en-US', 'en-GB'];
@@ -356,7 +415,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _channels = value;
         _markNotificationDirty();
       }),
-      onQuietChanged: () => setState(_markNotificationDirty),
+      onPickQuietStart: _pickQuietStart,
+      onPickQuietEnd: _pickQuietEnd,
+      onClearQuiet: _clearQuiet,
       onSave: _saveNotification,
       onRetry: () =>
           ref.read(settingsControllerProvider.notifier).retryNotification(),

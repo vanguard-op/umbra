@@ -11,7 +11,6 @@ import '../data/activity_models.dart';
 import '../data/activity_providers.dart';
 import 'activity_format.dart';
 import 'widgets/action_log_filter_sheet.dart';
-import 'widgets/action_log_filters.dart';
 import 'widgets/action_log_skeleton.dart';
 import 'widgets/action_row.dart';
 
@@ -30,23 +29,12 @@ class ActionLogScreen extends ConsumerStatefulWidget {
 
 class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
   final _searchController = TextEditingController();
-  bool _searching = false;
   String _query = '';
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  void _toggleSearch() {
-    setState(() {
-      _searching = !_searching;
-      if (!_searching) {
-        _query = '';
-        _searchController.clear();
-      }
-    });
   }
 
   /// The three filters the location currently names.
@@ -120,10 +108,7 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
 
   void _clearFilters() {
     _searchController.clear();
-    setState(() {
-      _query = '';
-      _searching = false;
-    });
+    setState(() => _query = '');
     _applyFilters(const ActionFilterSelection.all());
   }
 
@@ -147,12 +132,9 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
         title: l10n.activityTitle,
         subtitle: l10n.activitySubtitle,
         actions: [
-          IconButton(
-            tooltip: _searching
-                ? l10n.activitySearchClose
-                : l10n.activitySearchLabel,
-            icon: Icon(_searching ? Icons.close : Icons.search),
-            onPressed: _toggleSearch,
+          _FilterAction(
+            count: filters.appliedCount,
+            onPressed: () => _openFilterSheet(filters),
           ),
         ],
       ),
@@ -170,6 +152,10 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
         ),
         data: (data) => _buildBody(context, data),
       ),
+      bottomNavigationBar: _SearchBar(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _query = value),
+      ),
     );
   }
 
@@ -182,6 +168,14 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
         if (actionMatchesQuery(l10n, action, _query)) action,
     ];
     final filtersActive = data.filters.isActive || _query.trim().isNotEmpty;
+    final appliedFilters = [
+      if (data.filters.status.isActive)
+        actionStatusFilterLabel(l10n, data.filters.status),
+      if (data.filters.category != ActionCategoryFilter.all)
+        actionCategoryFilterLabel(l10n, data.filters.category),
+      if (data.filters.dateRange.isActive)
+        actionDateRangeLabel(l10n, data.filters.dateRange),
+    ];
 
     final children = <Widget>[
       if (data.offline) ...[
@@ -203,24 +197,13 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
         ),
         SizedBox(height: spacing.space5),
       ],
-      if (_searching) ...[
-        UmbraField(
-          label: l10n.activitySearchLabel,
-          hint: l10n.activitySearchHint,
-          controller: _searchController,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          onChanged: (value) => setState(() => _query = value),
+      if (appliedFilters.isNotEmpty) ...[
+        _FilterSummary(
+          summary: l10n.activityFiltersSummary(appliedFilters.join(' · ')),
+          onClear: () => _applyFilters(const ActionFilterSelection.all()),
         ),
-        SizedBox(height: spacing.space4),
+        SizedBox(height: spacing.space5),
       ],
-      ActionLogFilters(
-        filters: data.filters,
-        now: now,
-        onOpen: () => _openFilterSheet(data.filters),
-        onChanged: _applyFilters,
-      ),
-      SizedBox(height: spacing.space5),
     ];
 
     if (visible.isEmpty) {
@@ -311,6 +294,128 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
       onRefresh: () =>
           ref.read(actionLogControllerProvider(data.filters).notifier).retry(),
       child: _list(context, children),
+    );
+  }
+}
+
+/// The Screen 15 app bar action that opens the filter sheet (FEAT-008).
+///
+/// The funnel carries the number of applied filters so the owner can read how
+/// narrow the log is without opening the sheet.
+class _FilterAction extends StatelessWidget {
+  const _FilterAction({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final type = context.umbraType;
+    final active = count > 0;
+    final tooltip = active
+        ? l10n.activityFiltersPillCount(count)
+        : l10n.activityFiltersPill;
+
+    return IconButton(
+      key: const ValueKey('activity-filter-open'),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.filter_list),
+            if (active) ...[
+              SizedBox(width: spacing.space1),
+              Text(
+                '$count',
+                key: const ValueKey('activity-filter-count'),
+                style: type.label.copyWith(color: colors.dusk700),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one-line reminder of the filters the log currently applies.
+///
+/// It replaces the old chip row: the summary keeps the most recent action high
+/// on the screen, and Clear appears only while a filter narrows the log.
+class _FilterSummary extends StatelessWidget {
+  const _FilterSummary({required this.summary, required this.onClear});
+
+  final String summary;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final type = context.umbraType;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            summary,
+            key: const ValueKey('activity-filter-summary'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+        ),
+        TextButton(
+          key: const ValueKey('activity-filter-clear'),
+          onPressed: onClear,
+          child: Text(l10n.activityFiltersClear),
+        ),
+      ],
+    );
+  }
+}
+
+/// The persistent Screen 15 search field above the shell's bottom navigation.
+///
+/// It is always on the screen, so search has no icon and no trigger to open or
+/// close it; typing narrows the list in place.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          spacing.space4,
+          spacing.space3,
+          spacing.space4,
+          spacing.space3,
+        ),
+        child: UmbraField(
+          label: l10n.activitySearchLabel,
+          hint: l10n.activitySearchHint,
+          controller: controller,
+          textInputAction: TextInputAction.search,
+          onChanged: onChanged,
+        ),
+      ),
     );
   }
 }

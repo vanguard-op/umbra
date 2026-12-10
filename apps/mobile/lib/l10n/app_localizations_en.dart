@@ -513,7 +513,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeThreadsHeading => 'Active threads';
+  String get homeThreadsHeading => 'Recent conversations';
 
   @override
   String get homeThreadsAll => 'All conversations';
@@ -530,7 +530,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeThreadsError =>
-      'Active threads could not load. Check your connection and try again.';
+      'Recent conversations could not load. Check your connection and try again.';
 
   @override
   String get homeGenericError =>
@@ -2613,6 +2613,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsQuietHint => 'Use 24-hour time, like 22:30.';
 
   @override
+  String get settingsQuietNone => 'No quiet hours';
+
+  @override
+  String get settingsQuietUnsetValue => 'Not set';
+
+  @override
   String get settingsQuietNotSet => 'No quiet window applies.';
 
   @override
@@ -2759,6 +2765,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get activityFiltersClear => 'Clear';
+
+  @override
+  String activityFiltersSummary(String filters) {
+    return 'Showing $filters';
+  }
 
   @override
   String get activityFiltersSheetTitle => 'Filters';

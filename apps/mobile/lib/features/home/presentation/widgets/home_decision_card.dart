@@ -49,21 +49,9 @@ class HomeDecisionCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: spacing.space2,
-                runSpacing: spacing.space1,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  FlexibleBadge(
-                    label: l10n.homeDecisionLabel,
-                    tone: UmbraBadgeTone.info,
-                    icon: Icons.gavel_outlined,
-                  ),
-                  Text(
-                    l10n.homeDecisionExpires(expires),
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
+              Text(
+                l10n.homeDecisionExpires(expires),
+                style: type.caption.copyWith(color: colors.textSecondary),
               ),
               SizedBox(height: spacing.space4),
               Text(

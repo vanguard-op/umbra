@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbra/features/activity/presentation/widgets/action_log_filter_sheet.dart';
 import 'package:umbra/l10n/app_localizations.dart';
-import 'package:umbra/theme/generated/umbra_tokens.dart';
 
 import 'support/activity_fakes.dart';
 import 'support/activity_harness.dart';
 
-/// Screen 15's compact filter toolbar and sheet (FEAT-008, Screen 15): the
-/// count, removable chips, Apply and Clear all, the no-match copy, the location
-/// round trip, and a single row at the narrow device class.
+/// Screen 15's filter action, applied summary, and sheet (FEAT-008,
+/// Screen 15): the count in the app bar, the one-line summary with Clear,
+/// Apply and Clear all, the no-match copy, the location round trip, and the
+/// summary at the narrow device class.
 void main() {
   late AppLocalizations l10n;
 
@@ -95,19 +95,23 @@ void main() {
       'category': 'messaging',
       'range': 'today',
     });
-    expect(find.text(l10n.activityFiltersPillCount(3)), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('activity-filter-chip-status')),
+      find.text(
+        l10n.activityFiltersSummary(
+          '${l10n.activityStatusFailed} · '
+          '${l10n.threadActionMessaging} · '
+          '${l10n.activityFilterDateToday}',
+        ),
+      ),
       findsOneWidget,
     );
     expect(
-      find.byKey(const ValueKey('activity-filter-chip-category')),
-      findsOneWidget,
+      tester
+          .widget<Text>(find.byKey(const ValueKey('activity-filter-count')))
+          .data,
+      '3',
     );
-    expect(
-      find.byKey(const ValueKey('activity-filter-chip-date')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('activity-filter-clear')), findsOneWidget);
     expect(find.text(matching.action.description), findsOneWidget);
     expect(find.text(other.action.description), findsNothing);
   });
@@ -119,7 +123,10 @@ void main() {
     final router = await pumpRoutedActionLog(tester, api: api);
 
     await applyStatusAndCategory(tester);
-    expect(find.text(l10n.activityFiltersPillCount(2)), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('activity-filter-summary')),
+      findsOneWidget,
+    );
 
     await openFilters(tester);
     await tester.tap(find.byKey(const ValueKey('activity-filter-clear-all')));
@@ -133,57 +140,32 @@ void main() {
       router.routerDelegate.currentConfiguration.uri.queryParameters,
       isEmpty,
     );
-    expect(find.text(l10n.activityFiltersPill), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('activity-filter-chip-status')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('activity-filter-chip-category')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('activity-filter-summary')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-filter-count')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-filter-clear')), findsNothing);
   });
 
-  testWidgets('each applied chip removes only its own filter', (tester) async {
+  testWidgets('the summary Clear removes every applied filter', (tester) async {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
     final router = await pumpRoutedActionLog(tester, api: api);
 
     await applyStatusAndCategory(tester);
-    expect(find.text(l10n.activityFiltersPillCount(2)), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('activity-filter-chip-status')));
-    await tester.pumpAndSettle();
-
-    expect(api.lastStatuses, isEmpty);
-    expect(api.lastCategory, 'messaging');
-    expect(router.routerDelegate.currentConfiguration.uri.queryParameters, {
-      'category': 'messaging',
-    });
-    expect(find.text(l10n.activityFiltersPillCount(1)), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('activity-filter-chip-status')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('activity-filter-chip-category')),
+      find.byKey(const ValueKey('activity-filter-summary')),
       findsOneWidget,
     );
 
-    await tester.tap(
-      find.byKey(const ValueKey('activity-filter-chip-category')),
-    );
+    await tester.tap(find.byKey(const ValueKey('activity-filter-clear')));
     await tester.pumpAndSettle();
 
+    expect(api.lastStatuses, isEmpty);
     expect(api.lastCategory, isNull);
     expect(
       router.routerDelegate.currentConfiguration.uri.queryParameters,
       isEmpty,
     );
-    expect(find.text(l10n.activityFiltersPill), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('activity-filter-chip-category')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('activity-filter-summary')), findsNothing);
+    expect(find.byKey(const ValueKey('activity-filter-clear')), findsNothing);
   });
 
   testWidgets('a filtered link restores the count, chips, and request', (
@@ -199,17 +181,14 @@ void main() {
     expect(api.lastStatuses, containsAll(['failed', 'cancelled']));
     expect(api.lastCategory, 'messaging');
     expect(api.lastFrom, DateTime(now.year, now.month, now.day - 6));
-    expect(find.text(l10n.activityFiltersPillCount(3)), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('activity-filter-chip-status')),
-      findsOneWidget,
+      tester
+          .widget<Text>(find.byKey(const ValueKey('activity-filter-count')))
+          .data,
+      '3',
     );
     expect(
-      find.byKey(const ValueKey('activity-filter-chip-category')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('activity-filter-chip-date')),
+      find.byKey(const ValueKey('activity-filter-summary')),
       findsOneWidget,
     );
   });
@@ -321,12 +300,12 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(api.lastStatuses, containsAll(['failed', 'cancelled']));
     expect(
-      find.byKey(const ValueKey('activity-filter-chip-status')),
+      find.byKey(const ValueKey('activity-filter-summary')),
       findsOneWidget,
     );
   });
 
-  testWidgets('the toolbar stays one row at 393 across text scales', (
+  testWidgets('the filter summary and count survive 393 across text scales', (
     tester,
   ) async {
     final api = FakeActivityApi(actions: [activityAction('action-1')]);
@@ -341,23 +320,17 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      final toolbar = find.byKey(const ValueKey('activity-filter-toolbar'));
-      final pill = find.byKey(const ValueKey('activity-filter-open'));
-      final center = tester.getCenter(pill).dy;
-      for (final key in const [
-        'activity-filter-chip-status',
-        'activity-filter-chip-category',
-        'activity-filter-chip-date',
-        'activity-filter-clear',
-      ]) {
-        expect(
-          tester.getCenter(find.byKey(ValueKey(key))).dy,
-          closeTo(center, 0.01),
-        );
-      }
       expect(
-        tester.getSize(toolbar).height,
-        lessThan(UmbraSizing.mobile.buttonHeight * 2),
+        tester
+            .widget<Text>(find.byKey(const ValueKey('activity-filter-summary')))
+            .maxLines,
+        1,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('activity-filter-count')))
+            .data,
+        '3',
       );
     }
   });
