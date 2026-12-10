@@ -142,7 +142,10 @@ class _ThreadMessageListState extends State<ThreadMessageList>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [const ThreadEmptyPrompt(), ...footer],
+                    children: [
+                      ThreadEmptyPrompt(session: widget.data.isOwnerShadow),
+                      ...footer,
+                    ],
                   ),
                 ),
               ),

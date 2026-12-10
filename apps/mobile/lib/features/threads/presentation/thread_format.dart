@@ -177,6 +177,13 @@ String? threadShadowOwner(
   if (owner == null) {
     return null;
   }
+  final label = item.message.disclosureLabel.trim().toLowerCase();
+  final name = owner.displayName.trim().toLowerCase();
+  // A label that already names the owner ("Aster, agent for Dana Whitfield")
+  // says it once; the line would only repeat it (FEAT-009).
+  if (name.isNotEmpty && label.contains(name)) {
+    return null;
+  }
   return l10n.threadForOwner(owner.displayName);
 }
 
