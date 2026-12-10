@@ -131,6 +131,12 @@ String? threadPausedAtLabel(
   return l10n.threadPausedWhen(relativePast(l10n, pausedAt, now));
 }
 
+/// The label beside a sender group (Screen 8 Message header).
+///
+/// An agent message is named by its disclosure label in both thread kinds,
+/// even when the shadow speaks for the reader; only a human message from the
+/// reader reads You. The agent badge and the For {owner} line carry the rest
+/// of the header, so an agent message never shows both Agent and You.
 String threadSenderLabel(
   ThreadMessageItem item,
   ThreadData data,
@@ -141,9 +147,6 @@ String threadSenderLabel(
   if (message.senderType == 'system') {
     return l10n.threadSystemSender;
   }
-  if (isOwnMessage(message, currentUserId, data.detail.shadows)) {
-    return l10n.threadYouSender;
-  }
   if (message.senderType == 'shadow') {
     final label = message.disclosureLabel.trim();
     if (label.isNotEmpty) {
@@ -152,6 +155,9 @@ String threadSenderLabel(
     final shadow = _shadowFor(message.senderShadowId, data);
     final name = shadow?.name.trim() ?? '';
     return name.isEmpty ? l10n.threadAgentBadge : name;
+  }
+  if (isOwnMessage(message, currentUserId, data.detail.shadows)) {
+    return l10n.threadYouSender;
   }
   final user = _userFor(message.senderUserId, data);
   return user?.displayName ?? l10n.threadFallbackOwner;

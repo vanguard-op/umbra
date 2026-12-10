@@ -535,12 +535,13 @@ class ThreadController extends AsyncNotifier<ThreadData> {
   }
 
   /// Re-reads the reply and the memories after the owner's statement so the
-  /// proposal follows the reply (Screen 8 Memory proposal, Not saved,
-  /// Limited; FEAT-002).
+  /// proposal follows the reply (Screen 8 Memory proposal, Limited;
+  /// FEAT-002).
   ///
-  /// The notes render from Message.memoryOutcome on the reply itself (C-001
-  /// revision 15); this refresh only brings the reply's outcome and the
-  /// proposal's content into state. A failed memory read is not an outcome.
+  /// The proposal and the limited notice render from Message.memoryOutcome on
+  /// the reply itself (C-001 revision 15); this refresh only brings the
+  /// reply's outcome and the proposal's content into state. A failed memory
+  /// read is not an outcome.
   Future<void> _refreshAfterStatement() async {
     final messagesRead = await _read(
       () => ref.read(threadApiProvider).listMessages(threadId),

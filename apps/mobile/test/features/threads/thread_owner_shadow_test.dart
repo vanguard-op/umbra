@@ -164,7 +164,6 @@ void main() {
     expect(find.text(l10n.threadMemoryConfirm), findsOneWidget);
     expect(find.text(l10n.threadMemoryEdit), findsOneWidget);
     expect(find.text(l10n.threadMemoryDismiss), findsOneWidget);
-    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
     expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
 
     final replyY = tester.getTopLeft(find.text('I will remember that.')).dy;
@@ -355,9 +354,7 @@ void main() {
     expect(find.text(l10n.threadMemorySavedTitle), findsOneWidget);
   });
 
-  testWidgets('a reply with no memory shows the quiet not-saved note', (
-    tester,
-  ) async {
+  testWidgets('a reply with no memory shows no note', (tester) async {
     await pump(
       tester,
       providers: overrides(
@@ -371,8 +368,8 @@ void main() {
     await tester.tap(find.byTooltip(l10n.threadIntentComposerSend));
     await tester.pumpAndSettle();
 
-    expect(find.text(l10n.threadMemoryNotSaved), findsOneWidget);
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
+    expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
   });
 
   testWidgets('a reply reporting a limited memory shows only the limited '
@@ -399,11 +396,10 @@ void main() {
 
     expect(find.text(l10n.threadMemoryLimitedTitle), findsOneWidget);
     expect(find.text(l10n.threadMemoryLimited), findsOneWidget);
-    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
   });
 
-  testWidgets('a reply reporting no outcome shows neither note even when a '
+  testWidgets('a reply reporting no outcome shows no notice even when a '
       'memory read fails', (tester) async {
     final noOutcomeReply = threadItem(
       message: threadMessage(
@@ -423,7 +419,6 @@ void main() {
       ),
     );
 
-    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
     expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
   });
@@ -460,12 +455,12 @@ void main() {
     );
 
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
-    expect(find.text(l10n.threadMemoryNotSaved), findsNothing);
     expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
   });
 
-  testWidgets('a reply reporting nothing extracted shows only the not-saved '
-      'note', (tester) async {
+  testWidgets('a reply reporting nothing extracted shows no note', (
+    tester,
+  ) async {
     final nothingReply = threadItem(
       message: threadMessage(
         id: 'message-reply',
@@ -496,9 +491,9 @@ void main() {
       ),
     );
 
-    expect(find.text(l10n.threadMemoryNotSaved), findsOneWidget);
     expect(find.text(l10n.threadMemoryLimitedTitle), findsNothing);
     expect(find.text(l10n.threadMemoryProposalTitle), findsNothing);
+    expect(find.text(l10n.threadMemorySavedTitle), findsNothing);
   });
 
   testWidgets('the proposal card survives the largest text scale', (

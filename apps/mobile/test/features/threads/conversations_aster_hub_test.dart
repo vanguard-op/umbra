@@ -164,11 +164,19 @@ void main() {
     expect(api.createThreadCalls, 1);
   });
 
-  testWidgets('the + action opens the shadow conversation', (tester) async {
+  testWidgets('the + action opens the session sheet and starts a session', (
+    tester,
+  ) async {
     final api = home.FakeHomeApi();
     await pump(tester, api);
 
-    await tester.tap(find.byTooltip(l10n.conversationsTalkToShadow('Sable')));
+    await tester.tap(find.byTooltip(l10n.conversationsSessionsTitle('Sable')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.conversationsNewSession), findsOneWidget);
+    expect(find.text(l10n.conversationsSessionsEmpty('Sable')), findsOneWidget);
+
+    await tester.tap(find.text(l10n.conversationsNewSession));
     await tester.pumpAndSettle();
 
     expect(api.createThreadCalls, 1);

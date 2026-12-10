@@ -269,19 +269,18 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   }
 
   /// The orchestration controls an owner-shadow conversation places after the
-  /// latest message: pending proposals, one quiet pointer to the Threads
-  /// sheet, and approvals surfaced from dispatched threads (Screen 8;
-  /// FEAT-004, Flow 12).
+  /// latest message: pending proposals and approvals surfaced from dispatched
+  /// threads (Screen 8; FEAT-004, Flow 12).
   ///
-  /// A dispatched thread never stacks a card in the chat; the Threads action
-  /// and its sheet own that list (Screen 8 Design note).
+  /// A dispatched thread never stacks a card or notice in the chat; the
+  /// Threads action and its sheet are the only dispatch surface, and the
+  /// shadow reports the thread in its own reply (Screen 8 Design note).
   List<Widget> _orchestration(
     BuildContext context,
     ThreadData data,
     AppLocalizations l10n,
     DateTime now,
   ) {
-    final spawned = data.spawnedThreadProposals;
     return [
       for (final card in data.proposedThreadProposals)
         ThreadProposalCard(
@@ -293,17 +292,6 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
               tone: UmbraNoticeTone.neutral,
             ),
           ),
-        ),
-      if (spawned.isNotEmpty)
-        UmbraInlineNotice(
-          message: spawned.length == 1
-              ? l10n.threadSpawnedQuietOne(spawned.first.recipient.displayName)
-              : l10n.threadSpawnedQuietMany(spawned.length),
-          tone: UmbraNoticeTone.neutral,
-          icon: Icons.forum_outlined,
-          actionLabel: l10n.threadsTitle,
-          onAction: () => _openThreads(data),
-          liveRegion: true,
         ),
       for (final item in data.spawnedApprovals)
         ThreadSpawnedApprovalCard(
@@ -349,10 +337,12 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   }
 
   /// The memory states an owner-shadow conversation can follow the reply with
-  /// (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  /// (Screen 8 Memory proposal, Limited; FEAT-002).
   ///
   /// Every branch reads the reply's own memoryOutcome through [ThreadData];
-  /// the proposal's content is the only thing the memory read contributes.
+  /// the proposal's content is the only thing the memory read contributes. A
+  /// reply that extracted nothing adds no note: the owner asks the shadow when
+  /// they want the trail.
   List<Widget> _memory(ThreadData data, AppLocalizations l10n) {
     final proposal = data.memoryProposal;
     final remembered = data.remembered;
@@ -365,13 +355,6 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         ),
       if (remembered != null)
         ThreadMemorySavedCard(memory: remembered, onOpenMemory: _openMemory),
-      if (data.notSaved)
-        UmbraInlineNotice(
-          message: l10n.threadMemoryNotSaved,
-          tone: UmbraNoticeTone.neutral,
-          icon: Icons.info_outline,
-          liveRegion: true,
-        ),
       if (data.memoryLimited)
         ThreadBanner(
           title: l10n.threadMemoryLimitedTitle,

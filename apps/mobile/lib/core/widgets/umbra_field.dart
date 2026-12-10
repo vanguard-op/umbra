@@ -25,6 +25,7 @@ class UmbraField extends StatelessWidget {
     this.maxLines = 1,
     this.minLines,
     this.maxLength,
+    this.hintMaxLines,
     this.suffixIcon,
   });
 
@@ -45,6 +46,10 @@ class UmbraField extends StatelessWidget {
   final int maxLines;
   final int? minLines;
   final int? maxLength;
+
+  /// Clamps the hint to this many lines and ellipsizes the rest, so a long
+  /// hint never grows a one-line field (Screen 8 Intent composer Empty).
+  final int? hintMaxLines;
   final Widget? suffixIcon;
 
   @override
@@ -64,6 +69,7 @@ class UmbraField extends StatelessWidget {
       minLines: minLines,
       maxLength: maxLength,
       decoration: InputDecoration(
+        hintMaxLines: hintMaxLines,
         labelText: label,
         hintText: hint,
         helperText: helper,

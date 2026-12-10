@@ -123,6 +123,10 @@ class _ThreadComposerState extends State<ThreadComposer> {
               : l10n.threadComposerHint,
           maxLines: 4,
           minLines: 1,
+          // The hint and the empty field stay one line tall; a clipped hint
+          // ends in an ellipsis, and the field grows with the input up to its
+          // max (Screen 8 Intent composer Empty).
+          hintMaxLines: 1,
           enabled: !_sending,
           autofocus: widget.autofocus,
           errorText: error,

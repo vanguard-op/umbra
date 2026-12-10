@@ -1582,12 +1582,6 @@ abstract class AppLocalizations {
   /// **'Open Shadow Memory'**
   String get threadMemorySavedOpen;
 
-  /// Screen 8 Not saved state note.
-  ///
-  /// In en, this message translates to:
-  /// **'Your shadow didn\'t find anything to remember in that message.'**
-  String get threadMemoryNotSaved;
-
   /// Screen 8 quiet note after a proposal is dismissed.
   ///
   /// In en, this message translates to:
@@ -7558,6 +7552,36 @@ abstract class AppLocalizations {
   /// **'Tell {name} what you want to arrange, and the conversation opens with your intent ready.'**
   String conversationsEmptyBodyShadow(String name);
 
+  /// Sessions sheet title and the Conversations app bar action that opens it (Screen 7 Sessions bottom sheet).
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions with {name}'**
+  String conversationsSessionsTitle(String name);
+
+  /// Row pinned at the top of the Sessions sheet; creates a session and opens its composer (Screen 7 New session).
+  ///
+  /// In en, this message translates to:
+  /// **'New session'**
+  String get conversationsNewSession;
+
+  /// A session row whose first owner message has not named it yet (Screen 7 Session row New).
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get conversationsSessionUntitled;
+
+  /// When a session started, shown under its title in the Sessions sheet (Screen 7 Sessions bottom sheet).
+  ///
+  /// In en, this message translates to:
+  /// **'Started {when}'**
+  String conversationsSessionStarted(String when);
+
+  /// Sessions sheet empty state under the pinned New session row (Screen 7 Sessions bottom sheet Empty).
+  ///
+  /// In en, this message translates to:
+  /// **'No sessions yet. Start one and tell {name} what you want to arrange.'**
+  String conversationsSessionsEmpty(String name);
+
   /// Pinned shadow row state label when a thread proposal waits (Screen 7 Shadow row Proposal).
   ///
   /// In en, this message translates to:
@@ -7815,18 +7839,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No threads yet. Ask your shadow to reach a friend and the thread will appear here.'**
   String get threadsEmpty;
-
-  /// Quiet line after one dispatch, pointing to Threads (Screen 8, Flow 12).
-  ///
-  /// In en, this message translates to:
-  /// **'Your shadow opened a thread with {name}.'**
-  String threadSpawnedQuietOne(String name);
-
-  /// Quiet line after several dispatches, pointing to Threads (Screen 8, Flow 12).
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, other{Your shadow opened {count} threads from this chat.}}'**
-  String threadSpawnedQuietMany(int count);
 
   /// Approval card surfaced from a spawned thread (Screen 8).
   ///

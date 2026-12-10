@@ -910,10 +910,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadMemorySavedOpen => 'Open Shadow Memory';
 
   @override
-  String get threadMemoryNotSaved =>
-      'Your shadow didn\'t find anything to remember in that message.';
-
-  @override
   String get threadMemoryDismissed => 'Not remembered.';
 
   @override
@@ -4434,6 +4430,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String conversationsSessionsTitle(String name) {
+    return 'Sessions with $name';
+  }
+
+  @override
+  String get conversationsNewSession => 'New session';
+
+  @override
+  String get conversationsSessionUntitled => 'New chat';
+
+  @override
+  String conversationsSessionStarted(String when) {
+    return 'Started $when';
+  }
+
+  @override
+  String conversationsSessionsEmpty(String name) {
+    return 'No sessions yet. Start one and tell $name what you want to arrange.';
+  }
+
+  @override
   String get conversationsShadowProposalLabel =>
       'A thread proposal is waiting.';
 
@@ -4589,21 +4606,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get threadsEmpty =>
       'No threads yet. Ask your shadow to reach a friend and the thread will appear here.';
-
-  @override
-  String threadSpawnedQuietOne(String name) {
-    return 'Your shadow opened a thread with $name.';
-  }
-
-  @override
-  String threadSpawnedQuietMany(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Your shadow opened $count threads from this chat.',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get threadSpawnedApprovalTitle => 'Approval needed';

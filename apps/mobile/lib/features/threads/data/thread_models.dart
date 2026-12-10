@@ -629,15 +629,14 @@ class ThreadData {
       if (card.waitsForOwner) card,
   ];
 
-  /// The proposals that opened a friend thread
-  /// (Screen 8 Spawned thread card).
+  /// The proposals that opened a friend thread (Screen 8 Threads sheet).
   List<ThreadProposalCardEntity> get spawnedThreadProposals => [
     for (final card in proposals)
       if (card.spawned) card,
   ];
 
   /// The newest message when it is the delivered shadow reply the memory
-  /// region follows (Screen 8 Memory proposal, Not saved, Limited; FEAT-002).
+  /// region follows (Screen 8 Memory proposal, Limited; FEAT-002).
   ThreadMessageEntity? get memoryReply {
     ThreadMessageItem? newest;
     for (final item in messages) {
@@ -668,9 +667,6 @@ class ThreadData {
   /// (Screen 8 Memory proposal, FEAT-002).
   ShadowMemory? get memoryProposal =>
       memoryOutcome == 'proposed' ? proposal : null;
-
-  /// The reply found nothing durable to keep (Screen 8 Not saved, FEAT-002).
-  bool get notSaved => memoryOutcome == 'nothing_extracted';
 
   /// The memory store was unavailable for this reply (Screen 8 Limited,
   /// FEAT-002).

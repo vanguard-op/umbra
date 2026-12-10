@@ -52,20 +52,27 @@ List<ThreadListItem> recentThreads(
   return recent;
 }
 
-/// The owner's conversation with their own shadow, when it exists (Screen 6
-/// Your shadow card).
+/// The owner's sessions with their own shadow, newest first (Screen 7
+/// Sessions bottom sheet; FEAT-004).
+///
+/// The owner may hold many sessions; each is one owner-shadow conversation.
+List<ThreadListItem> ownerShadowSessions(Iterable<ThreadListItem> items) {
+  final sessions = [
+    for (final item in items)
+      if (item.thread.kind == 'owner_shadow') item,
+  ];
+  sessions.sort(
+    (first, second) =>
+        second.thread.lastMessageAt.compareTo(first.thread.lastMessageAt),
+  );
+  return sessions;
+}
+
+/// The most recent session with the owner's own shadow, when one exists
+/// (Screen 6 Your shadow card; Screen 7 pinned row).
 ThreadListItem? ownerShadowThread(Iterable<ThreadListItem> items) {
-  ThreadListItem? latest;
-  for (final item in items) {
-    if (item.thread.kind != 'owner_shadow') {
-      continue;
-    }
-    if (latest == null ||
-        item.thread.lastMessageAt.isAfter(latest.thread.lastMessageAt)) {
-      latest = item;
-    }
-  }
-  return latest;
+  final sessions = ownerShadowSessions(items);
+  return sessions.isEmpty ? null : sessions.first;
 }
 
 /// The proposed memory the Your shadow card names (Screen 6 Proposal state,
