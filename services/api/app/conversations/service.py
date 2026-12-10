@@ -135,6 +135,17 @@ _SAFETY_REPLY_UNAVAILABLE = (
     "The shadow's reply could not be safety-checked, so the thread is paused and "
     "nothing was sent on your behalf. Try again in a moment."
 )
+# A session has no other participant and no pause control, so a failed turn keeps
+# it writable and the next message retries (FEAT-004, Screen 8). Plain words only.
+_SESSION_UNAVAILABLE_FALLBACK = (
+    "Your shadow couldn't reply just now. Your message is saved — try again in a moment."
+)
+_SESSION_LOW_CONFIDENCE_FALLBACK = (
+    "Your shadow wasn't sure how to answer. Try again, or say it another way."
+)
+_SESSION_SAFETY_FALLBACK = (
+    "Your shadow's reply couldn't be checked, so nothing was sent. Try again in a moment."
+)
 _SYSTEM_LABEL = "System notice"
 _REPEAT_LABEL = "Repeat question"
 _DISCLOSURE_LABEL_MAX_LENGTH = 120
@@ -589,6 +600,15 @@ class ConversationService:
                 raise ProblemException(
                     status=403, detail="This thread is closed and cannot take new messages."
                 )
+            # A session is never paused by a failed turn; a legacy pause with no
+            # cause (the old fallback) clears here so this message retries. A
+            # safety pause carries its cause and waits for the reviewer.
+            if (
+                thread.kind is ThreadKind.OWNER_SHADOW
+                and thread.status is ThreadStatus.PAUSED
+                and not (thread.pause_causes or [])
+            ):
+                thread.status = ThreadStatus.ACTIVE
             # FEAT-004: a pause holds shadow replies, never the owners. Both
             # participants keep writing while the thread is paused; the turn is
             # not dispatched so no shadow reply can land in the paused thread.
@@ -1054,17 +1074,27 @@ class ConversationService:
         )
         try:
             result = await self._turns.run_turn(request)
-        except TurnUnavailable:
-            await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+        except TurnUnavailable as exc:
+            # The reason belongs in the log, never in the owner's copy.
+            logger.warning("turn unavailable for %s: %s", thread_id, exc)
+            await self._fallback(
+                thread_id, _UNAVAILABLE_FALLBACK, _SESSION_UNAVAILABLE_FALLBACK
+            )
             return
         except TurnRejected as exc:
             if exc.code == "consent_withdrawn":
                 await self._pause(thread_id)
                 return
-            await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+            logger.warning("turn rejected for %s: %s", thread_id, exc.code)
+            await self._fallback(
+                thread_id, _UNAVAILABLE_FALLBACK, _SESSION_UNAVAILABLE_FALLBACK
+            )
             return
-        except TurnMalformed:
-            await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+        except TurnMalformed as exc:
+            logger.warning("turn malformed for %s: %s", thread_id, exc)
+            await self._fallback(
+                thread_id, _UNAVAILABLE_FALLBACK, _SESSION_UNAVAILABLE_FALLBACK
+            )
             return
         try:
             await self._apply_result(
@@ -1077,7 +1107,9 @@ class ConversationService:
             )
         except SafetyJobsUnavailable:
             # The reply transaction rolled back; nothing unchecked is stored.
-            await self._fallback(thread_id, _SAFETY_REPLY_UNAVAILABLE)
+            await self._fallback(
+                thread_id, _SAFETY_REPLY_UNAVAILABLE, _SESSION_SAFETY_FALLBACK
+            )
 
     async def _apply_result(
         self,
@@ -1093,10 +1125,14 @@ class ConversationService:
             reply = result.reply
             if reply is None or not reply.disclosureLabel.strip():
                 # A shadow message without a disclosure label is never delivered.
-                await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+                await self._fallback(
+                    thread_id, _UNAVAILABLE_FALLBACK, _SESSION_UNAVAILABLE_FALLBACK
+                )
                 return
             if reply.intent == "handoff" or result.confidence < _LOW_CONFIDENCE:
-                await self._fallback(thread_id, _LOW_CONFIDENCE_FALLBACK)
+                await self._fallback(
+                    thread_id, _LOW_CONFIDENCE_FALLBACK, _SESSION_LOW_CONFIDENCE_FALLBACK
+                )
                 return
             resolved = False
             kind: str | None = None
@@ -1241,7 +1277,9 @@ class ConversationService:
             return
         # A conversation turn returns a reply or a handoff; anything else is a
         # configuration mismatch, so the declared fallback applies.
-        await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+        await self._fallback(
+            thread_id, _UNAVAILABLE_FALLBACK, _SESSION_UNAVAILABLE_FALLBACK
+        )
 
     async def _record_turn_candidates(
         self,
@@ -1354,7 +1392,9 @@ class ConversationService:
         turn that lost its thread, consent, or ownership writes nothing.
         """
         if proposal is None:
-            await self._fallback(thread_id, _UNAVAILABLE_FALLBACK)
+            await self._fallback(
+                thread_id, _UNAVAILABLE_FALLBACK, _SESSION_UNAVAILABLE_FALLBACK
+            )
             return
         relationship_id: str | None = None
         group_ids: list[str] = []
@@ -1399,7 +1439,9 @@ class ConversationService:
         )
         await self._pause(thread_id)
 
-    async def _fallback(self, thread_id: str, body: str) -> None:
+    async def _fallback(
+        self, thread_id: str, body: str, session_body: str
+    ) -> None:
         now = self._clock()
         async with self._database.unit_of_work() as uow:
             thread = await repository.get_thread(uow.session, thread_id)
@@ -1407,23 +1449,30 @@ class ConversationService:
                 return
             if await repository.has_takeover(uow.session, thread_id):
                 return
+            friend = thread.kind is ThreadKind.SHADOW_SHADOW
             # No reply is fabricated: the notice says the shadow did not answer.
             notice = await repository.add_message(
                 uow.session,
                 thread_id=thread_id,
                 sender_type=SenderType.SYSTEM,
-                body=body,
+                body=body if friend else session_body,
                 disclosure_label=_SYSTEM_LABEL,
                 status=MessageStatus.DELIVERED,
                 created_at=now,
             )
             await repository.touch_thread(uow.session, thread, _as_utc(notice.created_at))
-            thread.status = ThreadStatus.PAUSED
+            # Only a friend thread pauses: the other person must not be left
+            # mid-conversation. A session stays active and retries next message.
+            if friend:
+                thread.status = ThreadStatus.PAUSED
 
     async def _pause(self, thread_id: str) -> None:
         async with self._database.unit_of_work() as uow:
             thread = await repository.get_thread(uow.session, thread_id)
             if thread is None or thread.status is ThreadStatus.CLOSED:
+                return
+            # A session is never paused by a turn path (FEAT-004).
+            if thread.kind is not ThreadKind.SHADOW_SHADOW:
                 return
             thread.status = ThreadStatus.PAUSED
 

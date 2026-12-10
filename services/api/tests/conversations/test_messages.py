@@ -355,6 +355,109 @@ async def test_model_unavailable_posts_a_notice_and_pauses(
     assert all(item["message"]["senderType"] != "shadow" for item in items)
 
 
+async def test_a_failed_turn_keeps_a_session_active_and_retries(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    """A session has no resume control, so a failed turn must not pause it."""
+    dana = await create_user(database, display_name="Dana Whitfield")
+    session = await create_thread(
+        database,
+        kind=ThreadKind.OWNER_SHADOW,
+        participant_ids=[dana.id],
+        last_message_at=NOW,
+    )
+    turn_client.error = TurnUnavailable("down")
+    headers = await auth(dana.id)
+
+    sent = await client.post(
+        f"/v1/threads/{session.id}/messages",
+        json={"body": "Hello"},
+        headers={**headers, "Idempotency-Key": "session-down"},
+    )
+    detail = await client.get(f"/v1/threads/{session.id}", headers=headers)
+    messages = await client.get(f"/v1/threads/{session.id}/messages", headers=headers)
+
+    assert sent.status_code == 201
+    assert detail.json()["thread"]["status"] == "active"
+    items = messages.json()["items"]
+    assert [item["message"]["senderType"] for item in items] == ["system", "human"]
+    assert items[0]["message"]["body"] == (
+        "Your shadow couldn't reply just now. Your message is saved — try again "
+        "in a moment."
+    )
+
+    turn_client.error = None
+    await client.post(
+        f"/v1/threads/{session.id}/messages",
+        json={"body": "Hello again"},
+        headers={**headers, "Idempotency-Key": "session-retry"},
+    )
+
+    assert len(turn_client.requests) == 2
+    messages = await client.get(f"/v1/threads/{session.id}/messages", headers=headers)
+    assert any(
+        item["message"]["senderType"] == "shadow" for item in messages.json()["items"]
+    )
+
+
+async def test_a_legacy_paused_session_resumes_on_send(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    session = await create_thread(
+        database,
+        kind=ThreadKind.OWNER_SHADOW,
+        participant_ids=[dana.id],
+        last_message_at=NOW,
+    )
+    async with database.session() as db:
+        row = await db.get(Thread, session.id)
+        row.status = ThreadStatus.PAUSED
+        row.pause_causes = []
+        await db.commit()
+    headers = await auth(dana.id)
+
+    sent = await client.post(
+        f"/v1/threads/{session.id}/messages",
+        json={"body": "Hello"},
+        headers={**headers, "Idempotency-Key": "legacy-pause"},
+    )
+    detail = await client.get(f"/v1/threads/{session.id}", headers=headers)
+
+    assert sent.status_code == 201
+    assert detail.json()["thread"]["status"] == "active"
+    assert len(turn_client.requests) == 1
+
+
+async def test_a_safety_paused_session_waits_for_the_reviewer(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    session = await create_thread(
+        database,
+        kind=ThreadKind.OWNER_SHADOW,
+        participant_ids=[dana.id],
+        last_message_at=NOW,
+    )
+    async with database.session() as db:
+        row = await db.get(Thread, session.id)
+        row.status = ThreadStatus.PAUSED
+        row.pause_causes = ["safety"]
+        await db.commit()
+    headers = await auth(dana.id)
+
+    sent = await client.post(
+        f"/v1/threads/{session.id}/messages",
+        json={"body": "Hello"},
+        headers={**headers, "Idempotency-Key": "safety-pause"},
+    )
+    detail = await client.get(f"/v1/threads/{session.id}", headers=headers)
+
+    assert sent.status_code == 201
+    assert detail.json()["thread"]["status"] == "paused"
+    assert turn_client.requests == []
+
+
 async def test_a_handoff_pauses_without_a_fabricated_reply(
     database, client: httpx.AsyncClient, auth, turn_client
 ) -> None:
