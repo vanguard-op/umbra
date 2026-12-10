@@ -424,6 +424,40 @@ async def test_a_confirmation_closes_the_thread_and_emits_the_resolved_event(
     assert {record.userId for record in resolved} == {dana.id, jonas.id}
 
 
+async def test_a_confirmation_keeps_the_owner_shadow_session_open(
+    database, turn_client
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    session = await create_thread(
+        database,
+        kind=ThreadKind.OWNER_SHADOW,
+        participant_ids=[dana.id],
+        last_message_at=NOW,
+    )
+    shadow = await get_shadow(database, dana.id)
+    service = build_service(database, turn_client)
+
+    await service._apply_result(
+        session.id,
+        reply_result(body="Noted.", intent="confirmation"),
+        owner_shadow_id=shadow.id,
+        owner_user_id=dana.id,
+        turn_key=f"{session.id}:message-1",
+        sender_type=SenderType.HUMAN,
+    )
+
+    async with database.session() as db:
+        row = await db.get(Thread, session.id)
+        messages = list(await db.scalars(select(Message)))
+    assert row is not None
+    # The owner-shadow conversation is the owner's session, not a settled
+    # friend outcome; a confirmation reply leaves it active (FEAT-004).
+    assert row.status is ThreadStatus.ACTIVE
+    assert row.closed_at is None
+    assert [message.body for message in messages] == ["Noted."]
+    assert messages[0].sender_type is SenderType.SHADOW
+
+
 async def test_an_action_proposal_pauses_for_the_approval(
     database, client: httpx.AsyncClient, auth, turn_client
 ) -> None:
