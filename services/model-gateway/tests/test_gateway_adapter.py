@@ -77,6 +77,7 @@ async def test_generation_sends_parameters_and_parses_usage() -> None:
     assert seen["body"]["top_p"] == 0.8
     assert seen["body"]["seed"] == 3
     assert seen["body"]["max_tokens"] == 50
+    assert seen["body"]["response_format"] == {"type": "json_object"}
     assert result.text == "Hello there."
     assert result.finish_reason == "stop"
     assert result.usage.input_tokens == 11

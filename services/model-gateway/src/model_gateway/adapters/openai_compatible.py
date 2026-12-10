@@ -181,6 +181,9 @@ class OpenAICompatibleAdapter:
         payload: dict[str, Any] = {
             "model": model,
             "messages": _messages(content),
+            # Every generation prompt in this product returns one JSON object;
+            # the provider enforces it so a chatty model cannot answer in prose.
+            "response_format": {"type": "json_object"},
         }
         if parameters is not None:
             if parameters.temperature is not None:
