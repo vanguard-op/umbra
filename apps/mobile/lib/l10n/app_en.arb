@@ -5937,10 +5937,6 @@
   "@threadProposalEditorCancel": {
     "description": "Cancel the draft editor (Screen 8)."
   },
-  "threadSpawnedTitle": "Thread opened by your shadow",
-  "@threadSpawnedTitle": {
-    "description": "Spawned thread card title (Screen 8)."
-  },
   "threadSpawnedActive": "Active",
   "@threadSpawnedActive": {
     "description": "Spawned thread status when active (Screen 8)."
@@ -5962,9 +5958,35 @@
       }
     }
   },
-  "threadSpawnedOpen": "Open thread",
-  "@threadSpawnedOpen": {
-    "description": "Spawned thread card action (Screen 8)."
+  "threadsTitle": "Threads",
+  "@threadsTitle": {
+    "description": "Threads app bar action and sheet title (Screen 8)."
+  },
+  "threadsSubtitle": "Threads your shadow opened from this chat.",
+  "@threadsSubtitle": {
+    "description": "Threads sheet supporting line (Screen 8)."
+  },
+  "threadsEmpty": "No threads yet. Ask your shadow to reach a friend and the thread will appear here.",
+  "@threadsEmpty": {
+    "description": "Threads sheet empty state (Screen 8)."
+  },
+  "threadSpawnedQuietOne": "Your shadow opened a thread with {name}.",
+  "@threadSpawnedQuietOne": {
+    "description": "Quiet line after one dispatch, pointing to Threads (Screen 8, Flow 12).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadSpawnedQuietMany": "{count, plural, other{Your shadow opened {count} threads from this chat.}}",
+  "@threadSpawnedQuietMany": {
+    "description": "Quiet line after several dispatches, pointing to Threads (Screen 8, Flow 12).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "threadSpawnedApprovalTitle": "Approval needed",
   "@threadSpawnedApprovalTitle": {

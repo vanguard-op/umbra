@@ -2742,8 +2742,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityTitle => 'Activity';
 
   @override
-  String get activitySubtitle =>
-      'Every action your shadow proposed, completed, or reversed.';
+  String get activitySubtitle => 'Every action, from proposal to result.';
 
   @override
   String get activitySearchLabel => 'Search activity';
@@ -4568,9 +4567,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadProposalEditorCancel => 'Cancel';
 
   @override
-  String get threadSpawnedTitle => 'Thread opened by your shadow';
-
-  @override
   String get threadSpawnedActive => 'Active';
 
   @override
@@ -4585,7 +4581,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get threadSpawnedOpen => 'Open thread';
+  String get threadsTitle => 'Threads';
+
+  @override
+  String get threadsSubtitle => 'Threads your shadow opened from this chat.';
+
+  @override
+  String get threadsEmpty =>
+      'No threads yet. Ask your shadow to reach a friend and the thread will appear here.';
+
+  @override
+  String threadSpawnedQuietOne(String name) {
+    return 'Your shadow opened a thread with $name.';
+  }
+
+  @override
+  String threadSpawnedQuietMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your shadow opened $count threads from this chat.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get threadSpawnedApprovalTitle => 'Approval needed';

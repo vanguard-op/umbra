@@ -4777,7 +4777,7 @@ abstract class AppLocalizations {
   /// Screen 15 supporting line under the app bar title.
   ///
   /// In en, this message translates to:
-  /// **'Every action your shadow proposed, completed, or reversed.'**
+  /// **'Every action, from proposal to result.'**
   String get activitySubtitle;
 
   /// Screen 15 app bar search action and field label.
@@ -7774,12 +7774,6 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get threadProposalEditorCancel;
 
-  /// Spawned thread card title (Screen 8).
-  ///
-  /// In en, this message translates to:
-  /// **'Thread opened by your shadow'**
-  String get threadSpawnedTitle;
-
   /// Spawned thread status when active (Screen 8).
   ///
   /// In en, this message translates to:
@@ -7804,11 +7798,35 @@ abstract class AppLocalizations {
   /// **'Latest reply {when}'**
   String threadSpawnedLastReply(String when);
 
-  /// Spawned thread card action (Screen 8).
+  /// Threads app bar action and sheet title (Screen 8).
   ///
   /// In en, this message translates to:
-  /// **'Open thread'**
-  String get threadSpawnedOpen;
+  /// **'Threads'**
+  String get threadsTitle;
+
+  /// Threads sheet supporting line (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'Threads your shadow opened from this chat.'**
+  String get threadsSubtitle;
+
+  /// Threads sheet empty state (Screen 8).
+  ///
+  /// In en, this message translates to:
+  /// **'No threads yet. Ask your shadow to reach a friend and the thread will appear here.'**
+  String get threadsEmpty;
+
+  /// Quiet line after one dispatch, pointing to Threads (Screen 8, Flow 12).
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow opened a thread with {name}.'**
+  String threadSpawnedQuietOne(String name);
+
+  /// Quiet line after several dispatches, pointing to Threads (Screen 8, Flow 12).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{Your shadow opened {count} threads from this chat.}}'**
+  String threadSpawnedQuietMany(int count);
 
   /// Approval card surfaced from a spawned thread (Screen 8).
   ///

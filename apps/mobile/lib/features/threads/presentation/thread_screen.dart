@@ -27,10 +27,12 @@ import 'widgets/thread_message_list.dart';
 import 'widgets/thread_block_dialog.dart';
 import 'widgets/thread_block_notice.dart';
 import 'widgets/thread_notices.dart';
+import 'widgets/spawned_approval_card.dart';
+import 'widgets/thread_proposal_card.dart';
 import 'widgets/thread_report_dialog.dart';
 import 'widgets/thread_report_notice.dart';
-import 'widgets/spawned_thread_card.dart';
-import 'widgets/thread_proposal_card.dart';
+import 'widgets/threads_action.dart';
+import 'widgets/threads_sheet.dart';
 
 /// Screen 8: the exchange between two shadows.
 ///
@@ -85,6 +87,15 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 data: data,
               ),
         actions: [
+          // The Threads action belongs to the owner-shadow session and lists
+          // the threads its proposals dispatched (Screen 8 App bar).
+          if (data != null && data.isOwnerShadow)
+            ThreadsAction(
+              openCount: data.spawnedThreadProposals
+                  .where((card) => card.thread?.status != 'closed')
+                  .length,
+              onPressed: () => _openThreads(data),
+            ),
           // An owner-shadow conversation offers no report, block, consent,
           // pause, or takeover control (Screen 8 Owner shadow).
           if (data != null && data.thread.kind != 'owner_shadow')
@@ -258,14 +269,19 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   }
 
   /// The orchestration controls an owner-shadow conversation places after the
-  /// latest message: thread proposals, spawned thread cards, and approvals
-  /// surfaced from the spawned threads (Screen 8; FEAT-004, Flow 12).
+  /// latest message: pending proposals, one quiet pointer to the Threads
+  /// sheet, and approvals surfaced from dispatched threads (Screen 8;
+  /// FEAT-004, Flow 12).
+  ///
+  /// A dispatched thread never stacks a card in the chat; the Threads action
+  /// and its sheet own that list (Screen 8 Design note).
   List<Widget> _orchestration(
     BuildContext context,
     ThreadData data,
     AppLocalizations l10n,
     DateTime now,
   ) {
+    final spawned = data.spawnedThreadProposals;
     return [
       for (final card in data.proposedThreadProposals)
         ThreadProposalCard(
@@ -278,28 +294,42 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ),
           ),
         ),
-      for (final card in data.spawnedThreadProposals)
-        ThreadSpawnedCard(
-          card: card,
-          now: now,
-          onOpen: () => _openThread(card.thread?.id ?? ''),
+      if (spawned.isNotEmpty)
+        UmbraInlineNotice(
+          message: spawned.length == 1
+              ? l10n.threadSpawnedQuietOne(spawned.first.recipient.displayName)
+              : l10n.threadSpawnedQuietMany(spawned.length),
+          tone: UmbraNoticeTone.neutral,
+          icon: Icons.forum_outlined,
+          actionLabel: l10n.threadsTitle,
+          onAction: () => _openThreads(data),
+          liveRegion: true,
         ),
       for (final item in data.spawnedApprovals)
         ThreadSpawnedApprovalCard(
           item: item,
           now: now,
-          onOpen: () => _openThread(
-            item.action.threadId,
-            openApproval: true,
-          ),
+          onOpen: () => _openThread(item.action.threadId, openApproval: true),
         ),
     ];
   }
 
-  Future<void> _openThread(
-    String threadId, {
-    bool openApproval = false,
-  }) async {
+  /// Opens the Threads sheet and pushes the thread the owner chose, then
+  /// re-reads the session so a reply or approval from that thread lands on
+  /// return (Screen 8 Threads Bottom sheet; Flow 12).
+  Future<void> _openThreads(ThreadData data) async {
+    final selected = await ThreadsSheet.show(
+      context,
+      threads: data.spawnedThreadProposals,
+      now: ref.read(threadNowProvider),
+    );
+    if (!mounted || selected == null) {
+      return;
+    }
+    await _openThread(selected);
+  }
+
+  Future<void> _openThread(String threadId, {bool openApproval = false}) async {
     if (threadId.isEmpty) {
       return;
     }
@@ -312,9 +342,9 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     if (!mounted) {
       return;
     }
-    // The spawned thread may have carried a reply or an approval decision, so
-    // the owner's conversation re-reads its cards on return (Screen 8 Spawned
-    // thread card, Approval card).
+    // The thread may have carried a reply or an approval decision, so the
+    // owner's session re-reads its Threads list and inline approval on return
+    // (Screen 8 Threads Bottom sheet, Approval card).
     ref.invalidate(threadControllerProvider(widget.threadId));
   }
 
