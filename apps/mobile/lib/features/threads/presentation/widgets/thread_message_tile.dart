@@ -9,6 +9,75 @@ import '../../data/thread_selection.dart';
 import '../../../home/presentation/widgets/flexible_badge.dart';
 import '../thread_format.dart';
 
+/// The agent icon and shadow name that open the sender's shadow profile
+/// (Screen 28 Message header; FEAT-009).
+///
+/// The icon and the name are one control so either one a reader taps opens
+/// the same profile, and the accessibility label says that it is a button.
+class _AgentHeaderIdentity extends StatelessWidget {
+  const _AgentHeaderIdentity({
+    required this.name,
+    required this.openLabel,
+    this.onTap,
+  });
+
+  final String name;
+  final String openLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.umbraColors;
+    final spacing = context.umbraSpace;
+    final sizing = context.umbraSize;
+    final type = context.umbraType;
+
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.smart_toy_outlined,
+          size: sizing.iconSm,
+          color: colors.dusk700,
+        ),
+        SizedBox(width: spacing.space1),
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type.label.copyWith(color: colors.textPrimary),
+          ),
+        ),
+      ],
+    );
+
+    if (onTap == null) {
+      return content;
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: openLabel,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(UmbraRadii.sm),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: spacing.space1,
+              horizontal: spacing.space1,
+            ),
+            child: ExcludeSemantics(child: content),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One message block (Screen 8 Message list).
 ///
 /// The latest visible agent message is the one lifted surface on the screen; a
@@ -23,6 +92,7 @@ class ThreadMessageTile extends StatelessWidget {
     required this.showHeader,
     required this.focused,
     required this.onContactSupport,
+    required this.onOpenProfile,
   });
 
   final ThreadMessageItem item;
@@ -31,6 +101,10 @@ class ThreadMessageTile extends StatelessWidget {
   final bool showHeader;
   final bool focused;
   final VoidCallback onContactSupport;
+
+  /// Opens the shadow profile of this message's sending shadow (Screen 28
+  /// Message header; FEAT-009).
+  final ValueChanged<String> onOpenProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -86,15 +160,20 @@ class ThreadMessageTile extends StatelessWidget {
               alignment: own ? WrapAlignment.end : WrapAlignment.start,
               children: [
                 if (shadow)
-                  FlexibleBadge(
-                    label: l10n.threadAgentBadge,
-                    tone: UmbraBadgeTone.info,
-                    icon: Icons.smart_toy_outlined,
+                  _AgentHeaderIdentity(
+                    name: threadSenderLabel(item, data, currentUserId, l10n),
+                    openLabel: l10n.threadProfileOpen(
+                      threadSenderLabel(item, data, currentUserId, l10n),
+                    ),
+                    onTap: message.senderShadowId == null
+                        ? null
+                        : () => onOpenProfile(message.senderShadowId!),
+                  )
+                else
+                  Text(
+                    threadSenderLabel(item, data, currentUserId, l10n),
+                    style: type.label.copyWith(color: colors.textPrimary),
                   ),
-                Text(
-                  threadSenderLabel(item, data, currentUserId, l10n),
-                  style: type.label.copyWith(color: colors.textPrimary),
-                ),
                 Text(
                   formatMessageTime(l10n, message.createdAt),
                   style: type.caption.copyWith(color: colors.textSecondary),

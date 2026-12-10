@@ -161,7 +161,7 @@ void main() {
 
     // Consecutive messages from one sender share a header; a new day opens a
     // new group and carries its own day marker.
-    expect(find.text("Ravi's shadow"), findsNWidgets(2));
+    expect(find.text("Ravi Menon's shadow"), findsNWidgets(2));
     expect(find.text(formatMessageDay(l10n, first.createdAt)), findsOneWidget);
     expect(find.text(formatMessageDay(l10n, third.createdAt)), findsOneWidget);
     expect(find.text(formatMessageTime(l10n, first.createdAt)), findsOneWidget);

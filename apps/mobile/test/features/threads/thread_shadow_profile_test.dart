@@ -72,7 +72,7 @@ void main() {
     await openProfile(tester);
 
     expect(find.text(l10n.threadProfileTitle), findsOneWidget);
-    expect(find.text("Ravi Menon's shadow"), findsOneWidget);
+    expect(find.text("Ravi Menon's shadow"), findsWidgets);
     expect(find.text(l10n.threadProfileActsFor('Ravi Menon')), findsOneWidget);
     expect(
       find.text(
@@ -149,7 +149,7 @@ void main() {
     );
     await openProfile(tester);
 
-    expect(find.text("Ravi Menon's shadow"), findsOneWidget);
+    expect(find.text("Ravi Menon's shadow"), findsWidgets);
     expect(find.text(l10n.threadProfileEnded), findsOneWidget);
     expect(find.text(l10n.threadProfileConsentTitle), findsNothing);
     expect(
@@ -257,7 +257,7 @@ void main() {
     await pump(tester, providers: overrides(api: api));
     await openProfile(tester);
 
-    expect(find.text("Ravi Menon's shadow"), findsOneWidget);
+    expect(find.text("Ravi Menon's shadow"), findsWidgets);
     expect(find.text(l10n.threadProfileActsFor('Ravi Menon')), findsOneWidget);
     expect(
       find.text(

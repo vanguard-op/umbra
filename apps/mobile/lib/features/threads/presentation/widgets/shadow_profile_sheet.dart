@@ -27,20 +27,34 @@ abstract final class ShadowProfileSheet {
     BuildContext context, {
     required String threadId,
     required ThreadData data,
+    String? shadowId,
   }) {
     final l10n = AppLocalizations.of(context);
     return UmbraSheet.show<void>(
       context,
       title: l10n.threadProfileTitle,
-      child: _ShadowProfileBody(threadId: threadId, initial: data),
+      child: _ShadowProfileBody(
+        threadId: threadId,
+        initial: data,
+        shadowId: shadowId,
+      ),
     );
   }
 }
 
 class _ShadowProfileBody extends ConsumerStatefulWidget {
-  const _ShadowProfileBody({required this.threadId, required this.initial});
+  const _ShadowProfileBody({
+    required this.threadId,
+    required this.initial,
+    this.shadowId,
+  });
 
   final String threadId;
+
+  /// The shadow whose profile the reader opened. Null keeps the app bar's
+  /// default: the counterpart in a friend thread, the owner's own shadow in a
+  /// session (Screen 28 Message header; FEAT-009).
+  final String? shadowId;
 
   /// The thread as it stood when the sheet opened. The sheet keeps naming the
   /// shadow and owner from it if the live read drops out.
@@ -62,15 +76,26 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     final data = async.value ?? widget.initial;
     final state = shadowProfileStateFor(data);
     final currentUserId = _currentUserId();
-    final shadow = data.isOwnerShadow
+    final shadow = widget.shadowId != null
+        ? threadShadowFor(widget.shadowId, data)
+        : data.isOwnerShadow
         ? threadOwnerShadow(data, currentUserId)
         : threadCounterpartShadow(data, currentUserId);
-    final ownerName = data.isOwnerShadow
-        ? threadOwnerName(data, currentUserId, l10n)
-        : threadFriendName(data, currentUserId, l10n);
-    final shadowName = _shadowName(data, shadow, l10n);
+    // The owner's own shadow opened from a friend thread is still the owner's
+    // shadow: it has no friendship consent to name and its voice is the
+    // owner's, not the friend override (Screen 28 Shadow profile; FEAT-009).
+    final ownShadow =
+        shadow?.userId == currentUserId ||
+        (shadow == null && data.isOwnerShadow);
+    final owner = threadUserFor(shadow?.userId, data);
+    final ownerName =
+        owner?.displayName ??
+        (data.isOwnerShadow
+            ? threadOwnerName(data, currentUserId, l10n)
+            : threadFriendName(data, currentUserId, l10n));
+    final shadowName = _shadowName(data, shadow, l10n, ownShadow: ownShadow);
     final actsFor = l10n.threadProfileActsFor(ownerName);
-    final automated = data.isOwnerShadow
+    final automated = ownShadow
         ? l10n.threadProfileAutomatedOwner
         : l10n.threadProfileAutomatedFriend(shadowName, ownerName);
     final failed =
@@ -79,7 +104,15 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     final ended = state == ShadowProfileState.ended || data.friendshipEnded;
     final rows = failed
         ? const <Widget>[]
-        : _rows(context, data, shadow, currentUserId, l10n, ended: ended);
+        : _rows(
+            context,
+            data,
+            shadow,
+            currentUserId,
+            l10n,
+            ownShadow: ownShadow,
+            ended: ended,
+          );
 
     return Flexible(
       child: SingleChildScrollView(
@@ -149,13 +182,14 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
   String _shadowName(
     ThreadData data,
     ThreadShadow? shadow,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, {
+    required bool ownShadow,
+  }) {
     final name = shadow?.name.trim() ?? '';
     if (name.isNotEmpty) {
       return name;
     }
-    return data.isOwnerShadow ? l10n.threadYourShadow : l10n.threadAgentBadge;
+    return ownShadow ? l10n.threadYourShadow : l10n.threadAgentBadge;
   }
 
   /// The consent state and voice the profile carries (Screen 8 Shadow
@@ -167,13 +201,13 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     ThreadShadow? shadow,
     String currentUserId,
     AppLocalizations l10n, {
+    required bool ownShadow,
     required bool ended,
   }) {
     final rows = <Widget>[];
     final friendship = data.friendship;
-    final showConsent =
-        !data.isOwnerShadow && friendship != null && !ended;
-    final showVoice = data.isOwnerShadow || (friendship != null && !ended);
+    final showConsent = !ownShadow && friendship != null && !ended;
+    final showVoice = ownShadow || (friendship != null && !ended);
 
     if (showConsent) {
       rows.add(
@@ -186,7 +220,16 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
       );
     }
     if (showVoice) {
-      rows.add(_voiceRow(context, data, shadow, currentUserId, l10n));
+      rows.add(
+        _voiceRow(
+          context,
+          data,
+          shadow,
+          currentUserId,
+          l10n,
+          ownShadow: ownShadow,
+        ),
+      );
     }
     return rows;
   }
@@ -234,14 +277,15 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     ThreadData data,
     ThreadShadow? shadow,
     String currentUserId,
-    AppLocalizations l10n,
-  ) {
+    AppLocalizations l10n, {
+    required bool ownShadow,
+  }) {
     final colors = context.umbraColors;
     final sizing = context.umbraSize;
-    final voice = data.isOwnerShadow
+    final voice = ownShadow
         ? shadow?.voice
         : data.voiceOverride ?? shadow?.voice;
-    final title = data.isOwnerShadow
+    final title = ownShadow
         ? l10n.threadProfileYourVoice
         : l10n.threadProfileYourVoiceWith(
             threadFriendName(data, currentUserId, l10n),
@@ -264,7 +308,7 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
         size: sizing.iconMd,
         color: colors.textSecondary,
       ),
-      onTap: data.isOwnerShadow
+      onTap: ownShadow
           ? _openVoiceSettings
           : () => _openFriendVoice(data, currentUserId),
     );

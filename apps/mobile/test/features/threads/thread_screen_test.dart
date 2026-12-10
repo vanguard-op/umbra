@@ -77,7 +77,8 @@ void main() {
     expect(find.text(l10n.threadApprovalTitle), findsOneWidget);
     expect(find.text(l10n.threadApprovalBody), findsOneWidget);
     expect(find.text(l10n.threadComposerHint), findsOneWidget);
-    expect(find.text(l10n.threadAgentBadge), findsWidgets);
+    expect(find.byIcon(Icons.smart_toy_outlined), findsWidgets);
+    expect(find.text("Ravi Menon's shadow"), findsWidgets);
   });
 
   testWidgets('empty thread prompts the shadow to open', (tester) async {
