@@ -1834,6 +1834,12 @@ abstract class AppLocalizations {
   /// **'Your shadow will open with the request. You can also write first.'**
   String get threadEmptyBody;
 
+  /// Empty session body; the owner starts the session (Screen 8 Empty).
+  ///
+  /// In en, this message translates to:
+  /// **'Tell your shadow what you want to arrange, or name a friend to reach.'**
+  String get threadSessionEmptyBody;
+
   /// Thread row focus when an approval waits and the thread has no message yet (Screen 7 thread row).
   ///
   /// In en, this message translates to:
@@ -7669,7 +7675,7 @@ abstract class AppLocalizations {
   /// Intent composer hint in the owner-shadow conversation (Screen 8 Intent composer).
   ///
   /// In en, this message translates to:
-  /// **'Tell your shadow what you want, and it will decide what to do next.'**
+  /// **'Ask, or name a friend'**
   String get threadIntentComposerHint;
 
   /// Intent composer send action in the owner-shadow conversation (Screen 8).

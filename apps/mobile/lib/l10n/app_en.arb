@@ -1320,6 +1320,10 @@
   "@threadEmptyBody": {
     "description": "Empty thread body (Screen 8 Empty)."
   },
+  "threadSessionEmptyBody": "Tell your shadow what you want to arrange, or name a friend to reach.",
+  "@threadSessionEmptyBody": {
+    "description": "Empty session body; the owner starts the session (Screen 8 Empty)."
+  },
   "threadWaitingNoMessage": "A decision is waiting for you.",
   "@threadWaitingNoMessage": {
     "description": "Thread row focus when an approval waits and the thread has no message yet (Screen 7 thread row)."
@@ -5865,7 +5869,7 @@
   "@threadIntentComposerLabel": {
     "description": "Intent composer label in the owner-shadow conversation (Screen 8 Intent composer)."
   },
-  "threadIntentComposerHint": "Tell your shadow what you want, and it will decide what to do next.",
+  "threadIntentComposerHint": "Ask, or name a friend",
   "@threadIntentComposerHint": {
     "description": "Intent composer hint in the owner-shadow conversation (Screen 8 Intent composer)."
   },

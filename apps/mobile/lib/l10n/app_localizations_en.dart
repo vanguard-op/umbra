@@ -1058,6 +1058,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your shadow will open with the request. You can also write first.';
 
   @override
+  String get threadSessionEmptyBody =>
+      'Tell your shadow what you want to arrange, or name a friend to reach.';
+
+  @override
   String get threadWaitingNoMessage => 'A decision is waiting for you.';
 
   @override
@@ -4504,8 +4508,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadIntentComposerLabel => 'What do you want to arrange?';
 
   @override
-  String get threadIntentComposerHint =>
-      'Tell your shadow what you want, and it will decide what to do next.';
+  String get threadIntentComposerHint => 'Ask, or name a friend';
 
   @override
   String get threadIntentComposerSend => 'Send intent';

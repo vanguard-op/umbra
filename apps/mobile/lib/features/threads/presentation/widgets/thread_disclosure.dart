@@ -80,7 +80,11 @@ class ThreadDisclosureBanner extends StatelessWidget {
 /// It is a concise invitation, not a page of its own, so an empty or paused
 /// thread still reads as a chat.
 class ThreadEmptyPrompt extends StatelessWidget {
-  const ThreadEmptyPrompt({super.key});
+  const ThreadEmptyPrompt({super.key, this.session = false});
+
+  /// A session starts with the owner, so its prompt invites the intent; a
+  /// friend thread opens with the shadow's request (Screen 8 Empty).
+  final bool session;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +113,7 @@ class ThreadEmptyPrompt extends StatelessWidget {
           ),
           SizedBox(height: spacing.space1),
           Text(
-            l10n.threadEmptyBody,
+            session ? l10n.threadSessionEmptyBody : l10n.threadEmptyBody,
             textAlign: TextAlign.center,
             style: type.body.copyWith(color: colors.textSecondary),
           ),
