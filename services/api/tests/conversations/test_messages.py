@@ -494,3 +494,107 @@ async def test_the_shadow_message_event_carries_the_kind(
     assert len(sent) == 1
     assert sent[0].kind == "shadow_shadow"
     assert sent[0].userId == dana.id
+
+
+async def test_message_list_search_matches_one_thread_case_insensitively(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    priya = await create_user(database, display_name="Priya Nair")
+    other_thread = await create_thread(
+        database,
+        kind=ThreadKind.SHADOW_SHADOW,
+        participant_ids=[dana.id, priya.id],
+        last_message_at=NOW - timedelta(minutes=5),
+    )
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="The museum opens at ten.",
+        sender_user_id=dana.id,
+        created_at=NOW - timedelta(minutes=2),
+    )
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="Dinner on Friday?",
+        sender_user_id=dana.id,
+        created_at=NOW - timedelta(minutes=1),
+    )
+    await add_message(
+        database,
+        thread_id=other_thread.id,
+        sender_type=SenderType.HUMAN,
+        body="The museum closes at six.",
+        sender_user_id=priya.id,
+        created_at=NOW,
+    )
+    headers = await auth(dana.id)
+
+    response = await client.get(
+        f"/v1/threads/{thread.id}/messages?q=MUSEUM", headers=headers
+    )
+
+    assert response.status_code == 200
+    assert [
+        item["message"]["body"] for item in response.json()["items"]
+    ] == ["The museum opens at ten."]
+
+
+async def test_message_list_search_with_no_match_returns_an_empty_page(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="The museum opens at ten.",
+        sender_user_id=dana.id,
+    )
+    headers = await auth(dana.id)
+
+    response = await client.get(
+        f"/v1/threads/{thread.id}/messages?q=gallery", headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "nextCursor": None}
+
+
+async def test_message_list_search_keeps_the_cursor_page(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, _jonas, thread = await _thread(database)
+    for index in range(3):
+        await add_message(
+            database,
+            thread_id=thread.id,
+            sender_type=SenderType.HUMAN,
+            body=f"Museum note {index}",
+            sender_user_id=dana.id,
+            created_at=NOW - timedelta(minutes=10 - index),
+        )
+    headers = await auth(dana.id)
+
+    first = await client.get(
+        f"/v1/threads/{thread.id}/messages?q=museum&limit=2", headers=headers
+    )
+    first_page = first.json()
+    second = await client.get(
+        f"/v1/threads/{thread.id}/messages?q=museum&limit=2",
+        params={"cursor": first_page["nextCursor"]},
+        headers=headers,
+    )
+    second_page = second.json()
+
+    assert [
+        item["message"]["body"] for item in first_page["items"]
+    ] == ["Museum note 2", "Museum note 1"]
+    assert first_page["nextCursor"] is not None
+    assert [
+        item["message"]["body"] for item in second_page["items"]
+    ] == ["Museum note 0"]
+    assert second_page["nextCursor"] is None

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: C-005 Shadow Runtime Domain Context
-  version: 1.3.0
+  version: 1.4.0
   summary: Shadow Runtime to the API domain services.
   description: |
     Internal HTTP/JSON boundary between the Shadow Runtime and the API domain services it reads and
@@ -27,10 +27,15 @@ info:
 
     An owner-shadow thread context also carries the owner's friend candidates: every accepted
     friendship the owner participates in, including a blocked one with its blocked flag set, each
-    with the recipient's identity and display name, the friendship's consent scope, and the owner's
-    groups that contain the recipient. The list is empty for a shadow_shadow thread. The runtime
-    proposes a thread only among these candidates, so a proposal never names a friendship the owner
-    does not hold (FEAT-004, Flow 12).
+    with the recipient's identity and display name, the friendship's consent scope, the owner's
+    groups that contain the recipient, and the friend's open thread and pending dispatch when one
+    exists. The list is empty for a shadow_shadow thread. The runtime proposes a thread only among
+    these candidates, and it continues or reports an existing thread instead of dispatching a second
+    (FEAT-004, Flow 12).
+
+    The boundary also serves the session-message search the harness runs: the runtime names one
+    session and a query, and receives only that session's matching messages, newest first, never
+    another session's (FEAT-004, C-001 revision 22, Flow 12).
 
     Transport is HTTPS over the private service network with mutual TLS; the boundary is never
     exposed through the API gateway. Requests and responses are `application/json`, failures are
@@ -44,11 +49,14 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-005
-x-contract-status: frozen-revision-5
+x-contract-status: frozen-revision-6
 x-contract-revisions:
   - revision: 5
     settledBy: '#540'
     summary: 'The owner-shadow thread context carries friendCandidates, read from the accepted friendships the owner participates in and including a blocked one with blocked true, so the runtime proposes a thread only among the owner''s real friends; the list is empty for a shadow_shadow thread (FEAT-004, C-003 revision 9, Flow 12).'
+  - revision: 6
+    settledBy: '#561'
+    summary: 'FriendCandidate carries the friend''s open thread identifier, its status, its latest activity, and a pending dispatch identifier, so the harness continues or reports an existing thread instead of dispatching a second; a session-message search route returns only the named session''s matching messages, newest first, scoped to that session''s owner (FEAT-004, C-001 revision 22, C-003 revision 10, Flow 12).'
 x-contract-entities: [Thread, ThreadParticipant, Message, ShadowMemory, PolicyRule, Action, Shadow, Friendship, FriendGroup, FriendGroupMember, User]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -63,7 +71,8 @@ x-contract-guarantees:
   - Thread context returns only records the caller may read for the named thread.
   - Thread context carries the friendship consent scope and both participant display names for a shadow_shadow thread, the running shadow's identity, name, and tone, the first-shadow-message state, and the thread's disclosure state, so a disclosure turn never invents an owner label.
   - Thread context carries the friendship identifier and the owner's friend-group identifiers for a shadow_shadow thread, so the runtime can pass the relationship and group scope on a policy decision.
-  - Thread context carries friendCandidates for an owner_shadow thread: every accepted friendship the owner participates in, including a blocked one with blocked true, each with its friendship identifier, recipient identity and display name, consent scope, and owner group identifiers; the list is empty for a shadow_shadow thread (FEAT-004, Flow 12).
+  - Thread context carries friendCandidates for an owner_shadow thread: every accepted friendship the owner participates in, including a blocked one with blocked true, each with its friendship identifier, recipient identity and display name, consent scope, owner group identifiers, and the friend's open thread identifier, status, and latest activity plus a pending dispatch identifier when each exists; the list is empty for a shadow_shadow thread (FEAT-004, Flow 12).
+  - Session-message search returns only the named session's messages whose body matches the query, case-insensitively and newest first, and never a message from another session; the session's owner is resolved from the thread the request names (FEAT-004, C-001 revision 22, Flow 12).
   - Memory retrieval returns only active memories for the named shadow, ranked for the turn.
   - A policy decision is evaluated against the current rule set and the scope the request names; relationship scope is more specific than group scope, group than category, and category than global, and the matched rule is carried when one applies.
   - A safety check never returns allow when its classifier is unavailable; it returns a typed failure instead.
@@ -82,6 +91,8 @@ tags:
     description: One deterministic allow, ask, or block decision for a proposed action.
   - name: Safety check
     description: One risk classification and delivery decision for a message.
+  - name: Session messages
+    description: One session's matching messages, scoped to the session the request names.
 paths:
   /internal/v1/thread-context:
     post:
@@ -111,6 +122,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadContextResponse'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '404':
+          $ref: '#/components/responses/ThreadNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+  /internal/v1/session-messages/search:
+    post:
+      operationId: searchSessionMessages
+      summary: Search one session's messages.
+      description: |
+        Returns the named session's messages whose body matches the query, case-insensitively and
+        newest first, up to the requested limit. The service resolves the session's owner from the
+        thread the request names and reads only that thread's messages, so a search never returns a
+        message from another session (FEAT-004, C-001 revision 22, Flow 12).
+      tags: [Session messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMessageSearchRequest'
+      responses:
+        '200':
+          description: The matching messages, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionMessageSearchResponse'
         '400':
           $ref: '#/components/responses/MalformedRequest'
         '404':
@@ -346,8 +388,10 @@ components:
       description: |
         Transport-only pair of an accepted friendship the owner participates in and the other person
         it reaches, so the runtime proposes a thread only among the owner's real friends and renders
-        the consent and blocked states the proposal declares (FEAT-004, Flow 12).
-      required: [friendshipId, recipientUserId, recipientDisplayName, shadowConsent, blocked, groupIds]
+        the consent and blocked states the proposal declares. The friend's open thread and pending
+        dispatch are carried when each exists, so the harness continues or reports that state
+        instead of dispatching a second (FEAT-004, Flow 12, C-005 revision 6).
+      required: [friendshipId, recipientUserId, recipientDisplayName, shadowConsent, blocked, groupIds, openThreadId, openThreadStatus, openThreadLastMessageAt, pendingProposalId]
       properties:
         friendshipId:
           $ref: '../schemas/Friendship.json#/properties/id'
@@ -370,6 +414,72 @@ components:
             Transport-only list of the owner's FriendGroup identifiers that contain the recipient.
           items:
             $ref: '../schemas/FriendGroup.json#/properties/id'
+        openThreadId:
+          oneOf:
+            - $ref: '../schemas/Thread.json#/properties/id'
+            - type: 'null'
+          description: |
+            Transport-only identifier of the open thread between the owner and the recipient, so the
+            harness continues or reports that thread instead of dispatching a second. Null when the
+            friend has no open thread (FEAT-004, Flow 12).
+        openThreadStatus:
+          oneOf:
+            - $ref: '../schemas/Thread.json#/properties/status'
+            - type: 'null'
+          description: |
+            Transport-only status of the open thread named by openThreadId. Null when the friend has
+            no open thread.
+        openThreadLastMessageAt:
+          oneOf:
+            - $ref: '../schemas/Thread.json#/properties/lastMessageAt'
+            - type: 'null'
+          description: |
+            Transport-only time the open thread last took a message, so the harness reports the
+            thread's latest activity. Null when the friend has no open thread.
+        pendingProposalId:
+          oneOf:
+            - $ref: '../schemas/ThreadProposal.json#/properties/id'
+            - type: 'null'
+          description: |
+            Transport-only identifier of the friend's still-proposed dispatch, so the harness keeps
+            that pending dispatch and proposes no second. Null when the friend has no pending
+            dispatch (FEAT-004, Flow 12).
+    SessionMessageSearchRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        One request for a session's matching messages. threadId names the session; in the staged
+        rollout before separate sessions ship, the owner-shadow thread is the session (FEAT-004,
+        Flow 12).
+      required: [threadId, query, limit]
+      properties:
+        threadId:
+          $ref: '../schemas/Thread.json#/properties/id'
+          description: Identifier of the session whose messages the search reads.
+        query:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Transport-only search text matched against a message body, case-insensitively.
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Transport-only maximum number of matching messages to return.
+    SessionMessageSearchResponse:
+      type: object
+      additionalProperties: false
+      description: |
+        The named session's matching messages, newest first. A message from another session is never
+        returned, whatever the query matches (FEAT-004, Flow 12).
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          maxItems: 50
+          description: Matching messages from the named session, newest first.
+          items:
+            $ref: '../schemas/Message.json'
     MemoryRetrievalRequest:
       type: object
       additionalProperties: false

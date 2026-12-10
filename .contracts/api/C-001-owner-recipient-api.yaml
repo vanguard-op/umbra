@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-21
+x-contract-status: frozen-revision-22
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, ThreadProposal, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
@@ -65,6 +65,9 @@ x-contract-revisions:
   - revision: 21
     settledBy: '#534'
     summary: Add ThreadProposal and the owner's edit, send, and cancel actions; ThreadDetail.proposals projects the owner's proposals on the owner-shadow conversation with the friend, live consent, policy state, and any spawned thread, while a send opens the friend thread only after consent, block, and policy checks and a turn that returns a proposal creates no thread and sends nothing (FEAT-004, Screen 8, Flow 12, EVT-040-EVT-043).
+  - revision: 22
+    settledBy: '#561'
+    summary: Accept an optional q on listMessages that returns only the named thread's messages whose body matches it, case-insensitively, while keeping the owner scope and the cursor page, so the harness searches the session the owner is in and cites nothing from another (FEAT-004, C-005 revision 6, Flow 12).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1

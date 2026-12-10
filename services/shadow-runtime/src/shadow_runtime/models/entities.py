@@ -222,6 +222,10 @@ class FriendCandidate(_Entity):
     shadowConsent: ShadowConsent
     blocked: bool
     groupIds: list[str] = Field(default_factory=list)
+    openThreadId: str | None = None
+    openThreadStatus: ThreadStatus | None = None
+    openThreadLastMessageAt: AwareDatetime | None = None
+    pendingProposalId: str | None = None
 
 
 class ThreadView(BaseModel):

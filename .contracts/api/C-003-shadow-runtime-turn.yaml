@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: C-003 Shadow Runtime Turn
-  version: 1.2.0
+  version: 1.3.0
   summary: API Gateway and Conversation Service to the Shadow Runtime.
   description: |
     Internal HTTP/JSON boundary between the API Gateway and Conversation Service on one side and
@@ -23,6 +23,12 @@ info:
 
     The turn idempotency key is derived from `threadId` and `triggeringMessageId`. A repeated key
     returns the recorded result and never calls a model again.
+
+    The runtime runs the owner's agent harness as a tool loop. A turn can search only the current
+    session's messages, read the state of a thread dispatched from the session, dispatch a friend
+    thread the owner confirmed, cancel a dispatched run, and escalate to the owner. A dispatch
+    happens only after the owner confirms the pending dispatch, never twice for the same friend, and
+    no tool sends without the friendship's consent and a policy decision (FEAT-004, Flow 12).
   contact:
     name: Umbra Platform
     url: https://umbra.app
@@ -30,7 +36,7 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
 x-contract-id: C-003
-x-contract-status: frozen-revision-9
+x-contract-status: frozen-revision-10
 x-contract-revisions:
   - revision: 2
     settledBy: '#295'
@@ -53,6 +59,35 @@ x-contract-revisions:
   - revision: 9
     settledBy: '#540'
     summary: 'State that the runtime reads the owner friend candidates from the C-005 thread context and proposes a thread only among them, so the proposal names a real friendship and recipient (FEAT-004, C-005 revision 5, Flow 12).'
+  - revision: 10
+    settledBy: '#561'
+    summary: 'Record the orchestration tool catalogue — search_session_messages, read_thread_status, dispatch_subagent, cancel_subagent, and escalate — and its guarantees: dispatch only after the owner confirms, dedupe per friend so an open thread or pending dispatch is continued or reported instead of duplicated, and no send without consent and a policy decision (FEAT-004, C-001 revision 22, C-005 revision 6, Flow 12).'
+x-contract-orchestration-tools:
+  - name: search_session_messages
+    scope: session
+    description: |
+      Searches only the current session's messages through the C-005 session-message search route and
+      cites nothing from another session.
+  - name: read_thread_status
+    scope: thread
+    description: |
+      Reports the state and latest activity of a thread dispatched from the session, so the harness
+      continues or reports it instead of dispatching a second.
+  - name: dispatch_subagent
+    scope: thread
+    description: |
+      Dispatches a friend thread as a subagent run only after the owner confirms the pending dispatch;
+      the Conversation Service creates the thread and sends the brief as its first agent-labeled
+      message.
+  - name: cancel_subagent
+    scope: thread
+    description: |
+      Stops a dispatched run and has the Conversation Service close its thread when the run ends; it
+      never sends on the owner's behalf.
+  - name: escalate
+    scope: owner
+    description: |
+      Notifies the owner and never sends a message.
 x-contract-entities: [Thread, ThreadProposal, Friendship, User, Message, Connection, ShadowMemory, Action, PolicyRule]
 x-contract-transport:
   protocol: HTTPS with TLS 1.3 and mutual TLS on the private service network
@@ -68,6 +103,10 @@ x-contract-guarantees:
   - A model, safety, consent, or configuration failure returns a typed problem and never a fabricated reply.
   - A thread proposal result names the friend, the friendship, the consent state the runtime read, and the draft opening message; the runtime creates no thread, message, or proposal record, and the Conversation Service persists the proposal as proposed and sends nothing until the owner confirms it (FEAT-004, C-001 revision 21).
   - A thread proposal names only a friend the owner-shadow thread context lists in friendCandidates, so the runtime never fabricates a friendship, recipient, consent scope, or blocked state (FEAT-004, C-005 revision 5, Flow 12).
+  - A session search reads only the named session's messages through the C-005 session-message search route and never another session's, so the harness answers from the session the owner is in (FEAT-004, C-001 revision 22, C-005 revision 6, Flow 12).
+  - A dispatch happens only after the owner confirms the pending dispatch, and the Conversation Service performs the thread creation and the first send; the runtime creates no thread and sends no message (FEAT-004, Flow 12).
+  - The harness dispatches no second subagent for a friend whose friend candidate already carries an open thread or a pending dispatch; it continues that thread or reports its state instead (FEAT-004, C-005 revision 6, Flow 12).
+  - No tool sends a message without the friendship's current consent and the Policy Engine decision, and escalate notifies the owner and never sends (FEAT-004, NFR-019).
   - A reply, action proposal, or handoff never bypasses the Policy Engine decision carried in the request context.
   - An action proposal carries one proposed ActionVersion with versionNumber 1 and source proposed; the runtime never emits an approved version, and the executor records the snapshot as Action.versions[0].
   - An action proposal carries the parameters its category defines; a purchase names Stripe, the merchant, the amount, and the currency, and a plan missing a required parameter or naming a different target service is rejected before it is persisted.

@@ -71,6 +71,8 @@ from app.conversations.schemas import (
     MessageHoldView,
     MessageModel,
     MessagePage,
+    SessionMessageSearchRequest,
+    SessionMessageSearchResponse,
     ThreadContextRequest,
     ThreadContextResponse,
     ThreadDetail,
@@ -289,7 +291,13 @@ class ConversationService:
             return await self._detail(uow.session, thread)
 
     async def list_messages(
-        self, *, user_id: str, thread_id: str, cursor: str | None, limit: int
+        self,
+        *,
+        user_id: str,
+        thread_id: str,
+        cursor: str | None,
+        limit: int,
+        query: str | None = None,
     ) -> MessagePage:
         _cursor_or_bad_request(cursor)
         async with self._database.unit_of_work() as uow:
@@ -299,7 +307,11 @@ class ConversationService:
             if thread is None:
                 raise _not_found()
             rows = await repository.list_messages(
-                uow.session, thread_id=thread_id, cursor=cursor, limit=limit
+                uow.session,
+                thread_id=thread_id,
+                cursor=cursor,
+                limit=limit,
+                query=query,
             )
             has_more = len(rows) > limit
             page_rows = rows[:limit]
@@ -857,7 +869,7 @@ class ConversationService:
                         other_user_id=recipient_user.id,
                     )
                 friend_candidates = (
-                    await self._friend_candidates(owner_user.id)
+                    await self._friend_candidates(uow.session, owner_user.id)
                     if thread.kind is ThreadKind.OWNER_SHADOW
                     else []
                 )
@@ -888,14 +900,51 @@ class ConversationService:
         except SQLAlchemyError as exc:
             raise ConversationProblem.dependency_unavailable() from exc
 
-    async def _friend_candidates(self, owner_user_id: str) -> list[FriendCandidate]:
+    async def search_session_messages(
+        self, payload: SessionMessageSearchRequest
+    ) -> SessionMessageSearchResponse:
+        """Search one session's messages for the harness (C-005 revision 6).
+
+        The service resolves the session's owner from the thread the request
+        names and reads only that thread's messages, so a search never crosses
+        into another session. Before separate sessions ship, the owner-shadow
+        thread is the session (FEAT-004, Flow 12).
+        """
+        try:
+            async with self._database.unit_of_work() as uow:
+                thread = await repository.get_thread(uow.session, payload.threadId)
+                if thread is None:
+                    raise ConversationProblem.not_found()
+                participants = await repository.list_participants(
+                    uow.session, payload.threadId
+                )
+                owner = _participant_with_role(participants, ParticipantRole.OWNER)
+                if owner is None:
+                    raise ConversationProblem.not_found()
+                messages = await repository.search_messages(
+                    uow.session,
+                    thread_id=payload.threadId,
+                    query=payload.query,
+                    limit=payload.limit,
+                )
+                return SessionMessageSearchResponse(
+                    messages=[_message_model(message) for message in messages]
+                )
+        except SQLAlchemyError as exc:
+            raise ConversationProblem.dependency_unavailable() from exc
+
+    async def _friend_candidates(
+        self, session: AsyncSession, owner_user_id: str
+    ) -> list[FriendCandidate]:
         """Project the owner's accepted friendships into C-005 friend candidates.
 
         C-005 revision 5 lets the runtime name a friend only from this list. A
         blocked friendship stays on it with ``blocked`` true so the runtime
         renders the blocked proposal state; the send re-checks consent, block,
-        and policy before anything opens. The list is empty for a thread that
-        already has its one friend.
+        and policy before anything opens. C-005 revision 6 adds the friend's
+        open thread and pending dispatch, so the harness continues or reports
+        that state instead of dispatching a second (FEAT-004, Flow 12). The list
+        is empty for a thread that already has its one friend.
         """
         candidates: list[FriendCandidate] = []
         for candidate in await self._friends.list_accepted_friendships(
@@ -908,6 +957,16 @@ class ConversationService:
             blocked = await self._friends.blocks_between(
                 owner_user_id, recipient.id
             )
+            open_thread = await repository.find_open_thread_for_pair(
+                session,
+                first_user_id=owner_user_id,
+                second_user_id=recipient.id,
+            )
+            pending = await repository.find_pending_proposal(
+                session,
+                owner_user_id=owner_user_id,
+                friendship_id=candidate.friendship.id,
+            )
             candidates.append(
                 FriendCandidate(
                     friendshipId=candidate.friendship.id,
@@ -916,6 +975,16 @@ class ConversationService:
                     shadowConsent=candidate.friendship.shadowConsent,
                     blocked=blocked,
                     groupIds=group_ids,
+                    openThreadId=None if open_thread is None else open_thread.id,
+                    openThreadStatus=(
+                        None if open_thread is None else open_thread.status
+                    ),
+                    openThreadLastMessageAt=(
+                        None
+                        if open_thread is None
+                        else _as_utc(open_thread.last_message_at)
+                    ),
+                    pendingProposalId=None if pending is None else pending.id,
                 )
             )
         return candidates
