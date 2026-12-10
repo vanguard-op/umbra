@@ -17,6 +17,8 @@ class SettingsValueField extends StatelessWidget {
     this.onTap,
     this.picker = false,
     this.readOnly = false,
+    this.errorText,
+    this.placeholder,
   });
 
   final String label;
@@ -24,6 +26,10 @@ class SettingsValueField extends StatelessWidget {
   final VoidCallback? onTap;
   final bool picker;
   final bool readOnly;
+  final String? errorText;
+
+  /// The muted value a picker shows before anything is chosen.
+  final String? placeholder;
 
   @override
   Widget build(BuildContext context) {
@@ -39,15 +45,17 @@ class SettingsValueField extends StatelessWidget {
         showCursor: false,
         maxLines: 1,
         style: type.body.copyWith(color: colors.textPrimary),
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, errorText: errorText),
       );
     }
 
     final enabled = onTap != null;
+    final display = value.isEmpty ? placeholder ?? '' : value;
+    final muted = value.isEmpty;
     return Semantics(
       button: true,
       enabled: enabled,
-      label: '$label, $value',
+      label: '$label, $display',
       child: ExcludeSemantics(
         child: Material(
           type: MaterialType.transparency,
@@ -58,6 +66,7 @@ class SettingsValueField extends StatelessWidget {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: label,
+                errorText: errorText,
                 suffixIcon: Icon(
                   Icons.expand_more,
                   size: sizing.iconMd,
@@ -65,11 +74,13 @@ class SettingsValueField extends StatelessWidget {
                 ),
               ),
               child: Text(
-                value,
+                display,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: type.body.copyWith(
-                  color: enabled ? colors.textPrimary : colors.textSecondary,
+                  color: !enabled || muted
+                      ? colors.textSecondary
+                      : colors.textPrimary,
                 ),
               ),
             ),

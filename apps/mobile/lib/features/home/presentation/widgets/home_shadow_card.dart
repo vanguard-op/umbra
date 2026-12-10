@@ -98,21 +98,11 @@ class _HomeShadowCardState extends ConsumerState<HomeShadowCard> {
       return UmbraSurface(
         tone: UmbraSurfaceTone.secondary,
         padding: EdgeInsets.all(spacing.space5),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.homeShadowHeading,
-              style: type.label.copyWith(color: colors.textSecondary),
-            ),
-            SizedBox(height: spacing.space2),
-            UmbraInlineNotice(
-              message: l10n.homeShadowError,
-              tone: UmbraNoticeTone.warning,
-              actionLabel: l10n.retryLabel,
-              onAction: widget.onRetry,
-            ),
-          ],
+        child: UmbraInlineNotice(
+          message: l10n.homeShadowError,
+          tone: UmbraNoticeTone.warning,
+          actionLabel: l10n.retryLabel,
+          onAction: widget.onRetry,
         ),
       );
     }
@@ -163,23 +153,9 @@ class _HomeShadowCardState extends ConsumerState<HomeShadowCard> {
                   ),
                   SizedBox(width: spacing.space3),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.homeShadowHeading,
-                          style: type.label.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        SizedBox(height: spacing.space1),
-                        Text(
-                          displayName,
-                          style: type.heading2.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      displayName,
+                      style: type.heading2.copyWith(color: colors.textPrimary),
                     ),
                   ),
                   if (_opening)

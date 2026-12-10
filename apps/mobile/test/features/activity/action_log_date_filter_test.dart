@@ -166,9 +166,11 @@ void main() {
     });
     expect(
       find.text(
-        l10n.activityFilterDateCustomRange(
-          DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 12, 1)),
-          DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 12, 3)),
+        l10n.activityFiltersSummary(
+          l10n.activityFilterDateCustomRange(
+            DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 12, 1)),
+            DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 12, 3)),
+          ),
         ),
       ),
       findsOneWidget,
@@ -241,9 +243,11 @@ void main() {
     );
     expect(
       find.text(
-        l10n.activityFilterDateCustomRange(
-          DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 11, 20)),
-          DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 11, 22)),
+        l10n.activityFiltersSummary(
+          l10n.activityFilterDateCustomRange(
+            DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 11, 20)),
+            DateFormat.MMMd(l10n.localeName).format(DateTime(2026, 11, 22)),
+          ),
         ),
       ),
       findsOneWidget,
@@ -320,7 +324,10 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(api.lastFrom, DateTime(now.year, now.month, now.day - 29));
-      expect(find.text(l10n.activityFilterDateLast30), findsOneWidget);
+      expect(
+        find.text(l10n.activityFiltersSummary(l10n.activityFilterDateLast30)),
+        findsOneWidget,
+      );
     }
   });
 }

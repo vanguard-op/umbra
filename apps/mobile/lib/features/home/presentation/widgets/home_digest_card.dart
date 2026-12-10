@@ -8,11 +8,10 @@ import '../digest_format.dart';
 
 /// The secondary digest card on Home (Screen 6 Digest card, FEAT-012).
 ///
-/// The decision card above owns the first view; this card stays quiet. It
-/// names the newest digest with its category counts and when it was built,
+/// The card body stays quiet beneath the section header Home draws above it.
+/// It names the newest digest with its category counts and when it was built,
 /// states when it is held by quiet hours or failed to build, and opens the
-/// digest. Before the first digest it names when the next one is due and opens
-/// notification settings.
+/// digest. Before the first digest it names when the next one is due.
 class HomeDigestCard extends StatelessWidget {
   const HomeDigestCard({
     super.key,
@@ -23,7 +22,6 @@ class HomeDigestCard extends StatelessWidget {
     required this.now,
     required this.onRetryDigest,
     required this.onOpenDigest,
-    required this.onOpenSettings,
   });
 
   final DigestView? digest;
@@ -33,14 +31,11 @@ class HomeDigestCard extends StatelessWidget {
   final DateTime now;
   final VoidCallback onRetryDigest;
   final VoidCallback onOpenDigest;
-  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.umbraColors;
     final spacing = context.umbraSpace;
-    final type = context.umbraType;
 
     return UmbraSurface(
       tone: UmbraSurfaceTone.secondary,
@@ -49,22 +44,6 @@ class HomeDigestCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: spacing.space1,
-            children: [
-              Text(
-                l10n.homeDigestHeading,
-                style: type.heading2.copyWith(color: colors.textPrimary),
-              ),
-              TextButton(
-                onPressed: onOpenSettings,
-                child: Text(l10n.homeDigestSettings),
-              ),
-            ],
-          ),
-          SizedBox(height: spacing.space1),
           if (digestError && digest != null) ...[
             UmbraInlineNotice(
               message: l10n.digestErrorHeadline,

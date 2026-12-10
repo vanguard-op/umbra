@@ -60,6 +60,25 @@ NotificationQuietWindow classifyNotificationQuiet(String start, String end) {
 /// Formats one digest hour as a 24-hour label for the hour select.
 String formatDigestHour(int hour) => '${hour.toString().padLeft(2, '0')}:00';
 
+/// Formats a quiet-hours picker choice as a 24-hour label.
+///
+/// Quiet hours always read as 24-hour time, regardless of the device locale,
+/// so both pickers and stored values use the same `HH:MM` shape.
+String formatQuietClock(int hour, int minute) =>
+    '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+/// Reads a stored `HH:MM` quiet time back into its hour and minute.
+///
+/// A malformed stored value returns null so the picker opens on its default
+/// instead of guessing.
+(int hour, int minute)? parseQuietClock(String value) {
+  if (!isValidQuietClock(value)) {
+    return null;
+  }
+  final parts = value.trim().split(':');
+  return (int.parse(parts[0]), int.parse(parts[1]));
+}
+
 /// Formats a passkey registration or last-used time for its row (Screen 18).
 String formatPasskeyTimestamp(DateTime value, String locale) {
   return DateFormat.yMMMd(locale).add_jm().format(value.toLocal());

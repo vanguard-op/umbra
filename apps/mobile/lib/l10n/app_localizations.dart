@@ -988,10 +988,10 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Review approvals} other{Review approvals ({count})}}'**
   String homeReviewApprovals(int count);
 
-  /// Screen 6 active-threads section heading.
+  /// Screen 6 recent conversations section heading.
   ///
   /// In en, this message translates to:
-  /// **'Active threads'**
+  /// **'Recent conversations'**
   String get homeThreadsHeading;
 
   /// Screen 6 link that opens Conversations.
@@ -1018,10 +1018,10 @@ abstract class AppLocalizations {
   /// **'Approvals could not load. Check your connection and try again.'**
   String get homeApprovalsError;
 
-  /// Screen 6 inline error when the active-threads section fails.
+  /// Screen 6 inline error when the recent conversations section fails.
   ///
   /// In en, this message translates to:
-  /// **'Active threads could not load. Check your connection and try again.'**
+  /// **'Recent conversations could not load. Check your connection and try again.'**
   String get homeThreadsError;
 
   /// Screen 6 Error state when the screen itself fails to compose.
@@ -4552,6 +4552,18 @@ abstract class AppLocalizations {
   /// **'Use 24-hour time, like 22:30.'**
   String get settingsQuietHint;
 
+  /// Screen 18 quiet-hours option that clears the window.
+  ///
+  /// In en, this message translates to:
+  /// **'No quiet hours'**
+  String get settingsQuietNone;
+
+  /// Muted value of a quiet-hours picker before a time is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get settingsQuietUnsetValue;
+
   /// Screen 18 quiet hours Not set state.
   ///
   /// In en, this message translates to:
@@ -4809,6 +4821,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear'**
   String get activityFiltersClear;
+
+  /// Screen 15 one-line summary of the filters applied to the log.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {filters}'**
+  String activityFiltersSummary(String filters);
 
   /// Screen 15 filter sheet headline.
   ///
