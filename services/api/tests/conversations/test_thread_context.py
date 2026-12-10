@@ -1,4 +1,4 @@
-"""C-005 thread-context conformance (FEAT-004, FEAT-009; C-005 revision 2)."""
+"""C-005 thread-context conformance (FEAT-004, FEAT-009; C-005 revision 7)."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ async def test_shadow_thread_context_carries_disclosure_and_policy_scope(
     assert payload["shadowId"] == shadow.id
     assert payload["shadowName"] == shadow.name
     assert payload["shadowTone"] == shadow.tone.value
-    assert payload["firstShadowMessage"] is True
+    assert "firstShadowMessage" not in payload
     assert len(payload["participants"]) == 2
     assert [message["body"] for message in payload["messages"]] == [
         "Thursday at seven?"
@@ -199,9 +199,10 @@ async def test_before_message_id_walks_backwards(
     assert response.json()["messages"] == []
 
 
-async def test_first_shadow_message_is_false_after_a_shadow_reply(
+async def test_thread_context_never_projects_a_first_shadow_message(
     database, client: httpx.AsyncClient
 ) -> None:
+    """C-005 revision 7: the runtime needs no first-message flag to label a reply."""
     dana, _jonas, _friendship, thread = await _pair_thread(database)
     shadow = await get_shadow(database, dana.id)
     await add_message(
@@ -219,7 +220,9 @@ async def test_first_shadow_message_is_false_after_a_shadow_reply(
         json={"threadId": thread.id, "messageLimit": 50},
     )
 
-    assert response.json()["firstShadowMessage"] is False
+    payload = response.json()
+    assert "firstShadowMessage" not in payload
+    assert payload["messages"][0]["senderShadowId"] == shadow.id
 
 
 async def test_an_unknown_thread_is_a_c005_not_found(

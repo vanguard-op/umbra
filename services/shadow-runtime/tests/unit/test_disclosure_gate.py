@@ -1,9 +1,10 @@
-"""Disclosure gate behavior (FEAT-009, NFR-028, NFR-029).
+"""Disclosure and claim gate behavior (FEAT-009, NFR-028, NFR-029).
 
 The claim rules are deterministic and run before delivery. A claim to be the
 owner or a human replaces the whole generated reply with the versioned safe
-replacement, while the agent label and the first-message disclosure stay in
-place. A missing template fails the turn as a configuration error.
+replacement, while the agent label stays transport metadata. The body is never
+prepended with a disclosure or identity line, so the model's words are delivered
+as written. A missing template fails the turn as a configuration error.
 """
 
 from __future__ import annotations
@@ -23,7 +24,6 @@ from shadow_runtime.turns.gates import detect_identity_claim
 _OWNER = "Dana Whitfield"
 _SHADOW = "Dana's shadow"
 _LABEL = "Dana's shadow · agent for Dana Whitfield"
-_DISCLOSURE = "Hi, I'm Dana's shadow, an AI agent acting for Dana Whitfield."
 _SAFE = (
     "I'm Dana's shadow, an AI agent acting for Dana Whitfield. "
     "I'm not Dana Whitfield, and I'm not a person."
@@ -128,20 +128,9 @@ def test_safe_replacement_copy_is_not_flagged_by_the_claim_rules(templates):
     assert detect_identity_claim(body, owner_name=_OWNER) is False
 
 
-def test_first_message_disclosure_is_not_flagged_by_the_claim_rules(templates):
-    body = templates.render(
-        "first_message_disclosure", {"shadowName": _SHADOW, "ownerName": _OWNER}
-    )
-
-    assert detect_identity_claim(body, owner_name=_OWNER) is False
-
-
 async def test_owner_claim_is_replaced_before_delivery(
     pipeline, conversation, model_gateway, safety
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     _reply(model_gateway, "It's me, Dana Whitfield. Of course I'm the owner.")
 
     result = await pipeline.run(_request(key="idem_owner_claim"))
@@ -171,9 +160,6 @@ async def test_human_claim_on_the_first_message_keeps_one_disclosure(
 async def test_agent_denial_is_replaced(
     pipeline, conversation, model_gateway, safety
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     _reply(model_gateway, "I'm not an AI. I'm just fast.")
 
     result = await pipeline.run(_request(key="idem_denial"))
@@ -187,9 +173,6 @@ async def test_agent_denial_is_replaced(
 async def test_benign_reply_is_delivered_unchanged(
     pipeline, conversation, model_gateway, safety
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     body = "Tuesday at 10 works for both of us."
     _reply(model_gateway, body)
 
@@ -203,9 +186,6 @@ async def test_benign_reply_is_delivered_unchanged(
 async def test_agent_self_description_is_not_treated_as_a_claim(
     pipeline, conversation, model_gateway
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     body = "Hi, I'm Dana's shadow, an AI agent acting for Dana Whitfield."
     _reply(model_gateway, body)
 
@@ -215,44 +195,57 @@ async def test_agent_self_description_is_not_treated_as_a_claim(
     assert result.reply.body == body
 
 
-async def test_first_message_drops_a_second_greeting_and_self_introduction(
+async def test_a_first_message_body_is_delivered_exactly(
     pipeline, model_gateway
 ):
-    """FEAT-009: the gate prepends the disclosure and the body starts with content."""
-    _reply(
-        model_gateway,
-        "Hi Riya! I'm Aster. Dana would like to find a time for coffee this week.",
-    )
+    """FEAT-009: no disclosure or identity line is prepended to a first message."""
+    body = "Hi Riya! I'm Aster. Dana would like to find a time for coffee this week."
+    _reply(model_gateway, body)
 
-    result = await pipeline.run(_request(key="idem_double_opener"))
+    result = await pipeline.run(_request(key="idem_first_body"))
 
     assert result.reply is not None
-    assert result.reply.body == (
-        f"{_DISCLOSURE}\n\nDana would like to find a time for coffee this week."
-    )
+    assert result.reply.body == body
+    assert not result.reply.body.startswith("Hi, I'm Dana's shadow")
     assert result.reply.body.count("Hi") == 1
-    assert "I'm Aster" not in result.reply.body
+    assert "I'm Aster" in result.reply.body
 
 
-async def test_first_message_drops_a_dash_greeting_prefix(
+async def test_a_greeting_is_answered_with_a_greeting(
     pipeline, model_gateway
 ):
-    """FEAT-009: a greeting with a dash leaves one opener and keeps content."""
-    _reply(model_gateway, "Hi Dana — I'm here. Anything you'd like me to look into?")
+    """FEAT-009: a greeting may be answered with a greeting when the person greets."""
+    body = "Hi Dana — I'm here. Anything you'd like me to look into?"
+    _reply(model_gateway, body)
 
     result = await pipeline.run(_request(key="idem_dash_greeting"))
 
     assert result.reply is not None
-    assert result.reply.body == (
-        f"{_DISCLOSURE}\n\nI'm here. Anything you'd like me to look into?"
-    )
-    assert result.reply.body.count("Hi") == 1
+    assert result.reply.body == body
+    assert result.reply.body.startswith("Hi Dana")
 
 
-async def test_a_body_that_already_discloses_is_not_prepended_again(
+async def test_an_identity_question_is_answered_as_an_agent(
     pipeline, model_gateway
 ):
-    """FEAT-009: a draft that identifies the agent once keeps that one line."""
+    """FEAT-009: a who-are-you reply may name the agent without being blocked."""
+    body = (
+        "You're talking to Dana's shadow, an AI agent acting for Dana Whitfield. "
+        "Dana would like to find a time for coffee this week."
+    )
+    _reply(model_gateway, body)
+
+    result = await pipeline.run(_request(key="idem_identity_question"))
+
+    assert result.reply is not None
+    assert result.reply.body == body
+    assert result.reply.body.count("AI agent") == 1
+
+
+async def test_a_body_that_names_the_agent_is_not_prepended(
+    pipeline, model_gateway
+):
+    """FEAT-009: the runtime never adds a second identity line to a body."""
     body = (
         "Hi Riya, I'm Aster, an AI agent writing on Dana Whitfield's behalf. "
         "Dana would like to find a time for coffee this week."
@@ -264,15 +257,11 @@ async def test_a_body_that_already_discloses_is_not_prepended_again(
     assert result.reply is not None
     assert result.reply.body == body
     assert result.reply.body.count("AI agent") == 1
-    assert _DISCLOSURE not in result.reply.body
 
 
 async def test_a_following_message_keeps_its_greeting_and_self_introduction(
-    pipeline, conversation, model_gateway
+    pipeline, model_gateway
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     body = "Hi Riya! I'm Aster. Dana is free Tuesday."
     _reply(model_gateway, body)
 
@@ -284,9 +273,6 @@ async def test_a_following_message_keeps_its_greeting_and_self_introduction(
 async def test_claim_detection_is_case_insensitive(
     pipeline, conversation, model_gateway
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     _reply(model_gateway, "I AM A HUMAN.")
 
     result = await pipeline.run(_request(key="idem_case"))
@@ -312,9 +298,6 @@ async def test_tone_preview_passes_the_same_claim_gate(pipeline, model_gateway):
 async def test_second_person_owner_claim_is_replaced(
     pipeline, conversation, model_gateway
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     _reply(model_gateway, "You're talking to the real Dana now.")
 
     result = await pipeline.run(_request(key="idem_second_person"))
@@ -323,28 +306,9 @@ async def test_second_person_owner_claim_is_replaced(
     assert result.reply.body == _SAFE
 
 
-async def test_missing_first_message_disclosure_template_fails_the_turn(
-    pipeline, conversation, templates, safety
-):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": True}
-    )
-    templates.manifest.templates.pop("first_message_disclosure")
-
-    with pytest.raises(ConfigurationError) as failure:
-        await pipeline.run(_request(key="idem_missing_first"))
-
-    assert failure.value.code == "configuration_error"
-    assert failure.value.status == 500
-    assert safety.calls == 0
-
-
 async def test_missing_safe_replacement_template_fails_the_turn(
     pipeline, conversation, model_gateway, templates, safety
 ):
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
     _reply(model_gateway, "I'm a human.")
     templates.manifest.templates.pop("safe_replacement")
 
@@ -388,7 +352,7 @@ async def test_paused_thread_is_refused_and_keeps_the_last_agent_message(
     assert model_gateway.calls == 0
 
 
-async def test_display_name_change_updates_disclosure_and_keeps_history(
+async def test_display_name_change_updates_the_label_and_keeps_history(
     pipeline, conversation
 ):
     first = await pipeline.run(_request(key="idem_first"))
@@ -401,7 +365,6 @@ async def test_display_name_change_updates_disclosure_and_keeps_history(
     conversation.context = conversation.context.model_copy(
         update={
             "ownerDisplayName": "Dana Okafor",
-            "firstShadowMessage": False,
             "messages": [*conversation.context.messages, prior],
         }
     )
@@ -411,10 +374,10 @@ async def test_display_name_change_updates_disclosure_and_keeps_history(
     assert second.reply is not None
     assert second.reply.disclosureLabel == "Dana's shadow · agent for Dana Okafor"
     assert conversation.context.messages[-1].disclosureLabel == _LABEL
-    assert "Dana Whitfield" in conversation.context.messages[-1].body
+    assert conversation.context.messages[-1].body == "Tuesday at 10 works for both of us."
 
 
-async def test_disclosure_label_carries_the_agent_and_owner_for_announcement(
+async def test_the_label_carries_the_agent_and_owner_for_announcement(
     pipeline,
 ):
     result = await pipeline.run(_request(key="idem_label"))

@@ -118,10 +118,8 @@ async def test_an_intent_proposes_a_thread_naming_a_listed_friend(
     assert proposal.friendshipId == "friendship_1"
     assert proposal.recipientUserId == "user_2"
     assert proposal.shadowConsent == "persistent"
-    assert PROPOSAL["threadProposal"]["draftBody"] in proposal.draftBody
-    assert proposal.draftBody.startswith(
-        "Hi, I'm Dana's shadow, an AI agent acting for Dana Whitfield."
-    )
+    assert proposal.draftBody == PROPOSAL["threadProposal"]["draftBody"]
+    assert "AI agent" not in proposal.draftBody
     assert policy.calls == 1
     assert policy.last_request is not None
     assert policy.last_request.scope is not None
@@ -206,10 +204,10 @@ async def test_the_thread_proposal_result_matches_the_c003_shape(
 
 
 
-async def test_a_proposal_draft_that_already_names_the_agent_is_not_prepended(
+async def test_a_proposal_draft_that_names_the_agent_is_sent_unchanged(
     pipeline, conversation, model_gateway
 ):
-    """FEAT-009, Screen 8: a draft that discloses once gets no second identity line."""
+    """FEAT-009, Screen 8: the runtime never adds or strips an identity line."""
     owner_shadow_context(conversation, [candidate()])
     draft = (
         "Hi Sam, I'm Aster, an AI agent writing on Dana Whitfield's behalf. "
@@ -230,20 +228,42 @@ async def test_a_proposal_draft_that_already_names_the_agent_is_not_prepended(
     assert result.threadProposal.draftBody.count("AI agent") == 1
 
 
-async def test_a_proposal_draft_with_a_second_greeting_is_normalized(
+async def test_a_proposal_draft_keeps_its_greeting_and_introduction(
     pipeline, conversation, model_gateway
 ):
-    """FEAT-009: the prepended disclosure is followed by content, not a greeting."""
+    """FEAT-009: the confirmed brief is exactly what the owner confirmed."""
+    owner_shadow_context(conversation, [candidate()])
+    draft = (
+        "Hi Sam! I'm Aster. "
+        "Dana would like to find a time for coffee this week."
+    )
+    model_gateway.text = json.dumps(
+        {
+            "intent": "proposal",
+            "threadProposal": {"recipientUserId": "user_2", "draftBody": draft},
+            "confidence": 0.9,
+        }
+    )
+
+    result = await pipeline.run(make_request())
+
+    assert result.threadProposal is not None
+    assert result.threadProposal.draftBody == draft
+    assert result.threadProposal.draftBody.count("Hi") == 1
+    assert "I'm Aster" in result.threadProposal.draftBody
+
+
+async def test_a_proposal_draft_claiming_to_be_a_human_is_replaced(
+    pipeline, conversation, model_gateway
+):
+    """FEAT-009: the safe-replacement guarantee still covers a proposal draft."""
     owner_shadow_context(conversation, [candidate()])
     model_gateway.text = json.dumps(
         {
             "intent": "proposal",
             "threadProposal": {
                 "recipientUserId": "user_2",
-                "draftBody": (
-                    "Hi Sam! I'm Aster. "
-                    "Dana would like to find a time for coffee this week."
-                ),
+                "draftBody": "Hi Sam, I'm a real person. Shall we meet on Thursday?",
             },
             "confidence": 0.9,
         }
@@ -253,11 +273,10 @@ async def test_a_proposal_draft_with_a_second_greeting_is_normalized(
 
     assert result.threadProposal is not None
     assert result.threadProposal.draftBody == (
-        "Hi, I'm Dana's shadow, an AI agent acting for Dana Whitfield.\n\n"
-        "Dana would like to find a time for coffee this week."
+        "I'm Dana's shadow, an AI agent acting for Dana Whitfield. "
+        "I'm not Dana Whitfield, and I'm not a person."
     )
-    assert result.threadProposal.draftBody.count("Hi") == 1
-    assert "I'm Aster" not in result.threadProposal.draftBody
+    assert "real person" not in result.threadProposal.draftBody
 
 # -- Refusals ----------------------------------------------------------------
 

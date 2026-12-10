@@ -574,7 +574,12 @@ class FriendCandidate(BaseModel):
 
 
 class ThreadContextResponse(BaseModel):
-    """The thread, participants, recent messages, and disclosure context (C-005)."""
+    """The thread, participants, recent messages, and label context (C-005 rev 7).
+
+    The context carries the facts the runtime labels a message with; it no
+    longer carries a first-message flag, because the runtime never prepends a
+    disclosure and the message header identifies the agent (FEAT-009).
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -590,7 +595,6 @@ class ThreadContextResponse(BaseModel):
     shadowId: str = Field(min_length=1)
     shadowName: str = Field(min_length=1, max_length=40)
     shadowTone: ShadowTone
-    firstShadowMessage: bool
     generatedAt: datetime
 
 

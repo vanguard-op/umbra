@@ -887,9 +887,6 @@ class ConversationService:
                     if thread.kind is ThreadKind.OWNER_SHADOW
                     else []
                 )
-                first_shadow_message = not await repository.has_shadow_message(
-                    uow.session, payload.threadId
-                )
                 response = ThreadContextResponse(
                     thread=_thread_model(thread),
                     participants=[_participant_model(row) for row in participants],
@@ -907,7 +904,6 @@ class ConversationService:
                     shadowId=shadow.id,
                     shadowName=shadow.name,
                     shadowTone=shadow.tone,
-                    firstShadowMessage=first_shadow_message,
                     generatedAt=self._clock(),
                 )
                 return response
