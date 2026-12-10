@@ -148,8 +148,9 @@ void main() {
 
     expect(api.sendProposalCalls, 1);
     expect(find.text(l10n.threadProposalTitle), findsNothing);
-    // One quiet line points to Threads; no spawned card stacks in the chat.
-    expect(find.text(l10n.threadSpawnedQuietOne('Jonas Reed')), findsOneWidget);
+    // The Threads action is the only dispatch surface; no spawned card or
+    // notice stacks in the chat.
+    expect(find.byTooltip(l10n.threadsTitle), findsOneWidget);
     expect(find.text(l10n.threadSpawnedActive), findsNothing);
 
     await tester.tap(find.byTooltip(l10n.threadsTitle));

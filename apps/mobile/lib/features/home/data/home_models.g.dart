@@ -118,6 +118,7 @@ _ThreadListItem _$ThreadListItemFromJson(Map<String, dynamic> json) {
         : PendingDecision.fromJson(
             json['pendingDecision'] as Map<String, dynamic>,
           ),
+    title: json['title'] as String?,
   );
 }
 
@@ -128,6 +129,7 @@ Map<String, dynamic> _$ThreadListItemToJson(_ThreadListItem instance) =>
       'lastMessage': instance.lastMessage,
       'waitingForOwner': instance.waitingForOwner,
       'pendingDecision': instance.pendingDecision,
+      'title': instance.title,
     };
 
 _ThreadPage _$ThreadPageFromJson(Map<String, dynamic> json) => _ThreadPage(

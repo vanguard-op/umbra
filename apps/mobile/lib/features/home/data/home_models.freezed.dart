@@ -1456,7 +1456,7 @@ as DateTime,
 /// @nodoc
 mixin _$ThreadListItem {
 
- ThreadEntity get thread; UserSummary? get counterpart; ThreadLastMessage? get lastMessage; bool get waitingForOwner;@JsonKey(required: true) PendingDecision? get pendingDecision;
+ ThreadEntity get thread; UserSummary? get counterpart; ThreadLastMessage? get lastMessage; bool get waitingForOwner;@JsonKey(required: true) PendingDecision? get pendingDecision; String? get title;
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1470,20 +1470,20 @@ $ThreadListItemCopyWith<ThreadListItem> get copyWith => _$ThreadListItemCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as ThreadListItem;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadListItem&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&(identical(other.counterpart, _this.counterpart) || other.counterpart == _this.counterpart)&&(identical(other.lastMessage, _this.lastMessage) || other.lastMessage == _this.lastMessage)&&(identical(other.waitingForOwner, _this.waitingForOwner) || other.waitingForOwner == _this.waitingForOwner)&&(identical(other.pendingDecision, _this.pendingDecision) || other.pendingDecision == _this.pendingDecision));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadListItem&&(identical(other.thread, _this.thread) || other.thread == _this.thread)&&(identical(other.counterpart, _this.counterpart) || other.counterpart == _this.counterpart)&&(identical(other.lastMessage, _this.lastMessage) || other.lastMessage == _this.lastMessage)&&(identical(other.waitingForOwner, _this.waitingForOwner) || other.waitingForOwner == _this.waitingForOwner)&&(identical(other.pendingDecision, _this.pendingDecision) || other.pendingDecision == _this.pendingDecision)&&(identical(other.title, _this.title) || other.title == _this.title));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ThreadListItem;
-  return Object.hash(runtimeType,_this.thread,_this.counterpart,_this.lastMessage,_this.waitingForOwner,_this.pendingDecision);
+  return Object.hash(runtimeType,_this.thread,_this.counterpart,_this.lastMessage,_this.waitingForOwner,_this.pendingDecision,_this.title);
 }
 
 @override
 String toString() {
   final _this = this as ThreadListItem;
-  return 'ThreadListItem(thread: ${_this.thread}, counterpart: ${_this.counterpart}, lastMessage: ${_this.lastMessage}, waitingForOwner: ${_this.waitingForOwner}, pendingDecision: ${_this.pendingDecision})';
+  return 'ThreadListItem(thread: ${_this.thread}, counterpart: ${_this.counterpart}, lastMessage: ${_this.lastMessage}, waitingForOwner: ${_this.waitingForOwner}, pendingDecision: ${_this.pendingDecision}, title: ${_this.title})';
 }
 
 
@@ -1494,7 +1494,7 @@ abstract mixin class $ThreadListItemCopyWith<$Res>  {
   factory $ThreadListItemCopyWith(ThreadListItem value, $Res Function(ThreadListItem) _then) = _$ThreadListItemCopyWithImpl;
 @useResult
 $Res call({
- ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner,@JsonKey(required: true) PendingDecision? pendingDecision
+ ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner,@JsonKey(required: true) PendingDecision? pendingDecision, String? title
 });
 
 
@@ -1511,14 +1511,15 @@ class _$ThreadListItemCopyWithImpl<$Res>
 
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,Object? pendingDecision = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,Object? pendingDecision = freezed,Object? title = freezed,}) {
   return _then(ThreadListItem(
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,counterpart: freezed == counterpart ? _self.counterpart : counterpart // ignore: cast_nullable_to_non_nullable
 as UserSummary?,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
 as ThreadLastMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
 as bool,pendingDecision: freezed == pendingDecision ? _self.pendingDecision : pendingDecision // ignore: cast_nullable_to_non_nullable
-as PendingDecision?,
+as PendingDecision?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 /// Create a copy of ThreadListItem
@@ -1648,10 +1649,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision,  String? title)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadListItem() when $default != null:
-return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision);case _:
+return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision,_that.title);case _:
   return orElse();
 
 }
@@ -1669,10 +1670,10 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision,  String? title)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadListItem():
-return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision);case _:
+return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision,_that.title);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1689,10 +1690,10 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ThreadEntity thread,  UserSummary? counterpart,  ThreadLastMessage? lastMessage,  bool waitingForOwner, @JsonKey(required: true)  PendingDecision? pendingDecision,  String? title)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadListItem() when $default != null:
-return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision);case _:
+return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingForOwner,_that.pendingDecision,_that.title);case _:
   return null;
 
 }
@@ -1704,7 +1705,7 @@ return $default(_that.thread,_that.counterpart,_that.lastMessage,_that.waitingFo
 @JsonSerializable()
 
 class _ThreadListItem implements ThreadListItem {
-  const _ThreadListItem({required this.thread, this.counterpart, this.lastMessage, required this.waitingForOwner, @JsonKey(required: true) required this.pendingDecision});
+  const _ThreadListItem({required this.thread, this.counterpart, this.lastMessage, required this.waitingForOwner, @JsonKey(required: true) required this.pendingDecision, this.title});
   factory _ThreadListItem.fromJson(Map<String, dynamic> json) => _$ThreadListItemFromJson(json);
 
 @override final  ThreadEntity thread;
@@ -1712,6 +1713,7 @@ class _ThreadListItem implements ThreadListItem {
 @override final  ThreadLastMessage? lastMessage;
 @override final  bool waitingForOwner;
 @override@JsonKey(required: true) final  PendingDecision? pendingDecision;
+@override final  String? title;
 
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
@@ -1726,18 +1728,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadListItem&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.counterpart, counterpart) || other.counterpart == counterpart)&&(identical(other.lastMessage, lastMessage) || other.lastMessage == lastMessage)&&(identical(other.waitingForOwner, waitingForOwner) || other.waitingForOwner == waitingForOwner)&&(identical(other.pendingDecision, pendingDecision) || other.pendingDecision == pendingDecision));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadListItem&&(identical(other.thread, thread) || other.thread == thread)&&(identical(other.counterpart, counterpart) || other.counterpart == counterpart)&&(identical(other.lastMessage, lastMessage) || other.lastMessage == lastMessage)&&(identical(other.waitingForOwner, waitingForOwner) || other.waitingForOwner == waitingForOwner)&&(identical(other.pendingDecision, pendingDecision) || other.pendingDecision == pendingDecision)&&(identical(other.title, title) || other.title == title));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,thread,counterpart,lastMessage,waitingForOwner,pendingDecision);
+    return Object.hash(runtimeType,thread,counterpart,lastMessage,waitingForOwner,pendingDecision,title);
 }
 
 @override
 String toString() {
-    return 'ThreadListItem(thread: $thread, counterpart: $counterpart, lastMessage: $lastMessage, waitingForOwner: $waitingForOwner, pendingDecision: $pendingDecision)';
+    return 'ThreadListItem(thread: $thread, counterpart: $counterpart, lastMessage: $lastMessage, waitingForOwner: $waitingForOwner, pendingDecision: $pendingDecision, title: $title)';
 }
 
 
@@ -1748,7 +1750,7 @@ abstract mixin class _$ThreadListItemCopyWith<$Res> implements $ThreadListItemCo
   factory _$ThreadListItemCopyWith(_ThreadListItem value, $Res Function(_ThreadListItem) _then) = __$ThreadListItemCopyWithImpl;
 @override @useResult
 $Res call({
- ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner,@JsonKey(required: true) PendingDecision? pendingDecision
+ ThreadEntity thread, UserSummary? counterpart, ThreadLastMessage? lastMessage, bool waitingForOwner,@JsonKey(required: true) PendingDecision? pendingDecision, String? title
 });
 
 
@@ -1765,14 +1767,15 @@ class __$ThreadListItemCopyWithImpl<$Res>
 
 /// Create a copy of ThreadListItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,Object? pendingDecision = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? thread = null,Object? counterpart = freezed,Object? lastMessage = freezed,Object? waitingForOwner = null,Object? pendingDecision = freezed,Object? title = freezed,}) {
   return _then(_ThreadListItem(
 thread: null == thread ? _self.thread : thread // ignore: cast_nullable_to_non_nullable
 as ThreadEntity,counterpart: freezed == counterpart ? _self.counterpart : counterpart // ignore: cast_nullable_to_non_nullable
 as UserSummary?,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
 as ThreadLastMessage?,waitingForOwner: null == waitingForOwner ? _self.waitingForOwner : waitingForOwner // ignore: cast_nullable_to_non_nullable
 as bool,pendingDecision: freezed == pendingDecision ? _self.pendingDecision : pendingDecision // ignore: cast_nullable_to_non_nullable
-as PendingDecision?,
+as PendingDecision?,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

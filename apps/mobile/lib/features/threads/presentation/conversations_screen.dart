@@ -15,6 +15,7 @@ import '../../home/presentation/home_layout.dart';
 import '../../home/presentation/widgets/conversations_shadow_row.dart';
 import '../../home/presentation/widgets/conversations_thread_row.dart';
 import 'conversation_filters.dart';
+import 'widgets/sessions_sheet.dart';
 
 const String _emptyThreadMaster = 'assets/empty-thread/master.svg';
 const String _emptyThreadDark = 'assets/empty-thread/dark.svg';
@@ -60,16 +61,50 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     ref.read(conversationsFilterProvider.notifier).clear();
   }
 
-  /// Opens the owner-shadow conversation at its intent composer, creating it
-  /// on the first visit (Screen 7 App bar +; Flow 12).
+  /// Opens the most recent session with the owner's shadow at its intent
+  /// composer, creating one on the first visit (Screen 7 pinned row and empty
+  /// state; Flow 12).
   Future<void> _openShadow(ConversationsData data) async {
     final owner = ownerShadowThread(data.threads);
     if (owner != null) {
-      GoRouter.maybeOf(context)?.push(
-        '/threads/${owner.thread.id}?focus=intent',
-      );
+      _openSession(owner.thread.id);
       return;
     }
+    await _createSession();
+  }
+
+  /// Opens the Sessions sheet from the + action: New session pinned first,
+  /// then the owner's sessions newest first (Screen 7 Sessions bottom sheet;
+  /// FEAT-004).
+  Future<void> _openSessions(ConversationsData data) async {
+    final l10n = AppLocalizations.of(context);
+    final name = data.shadow?.name.trim() ?? '';
+    final result = await SessionsSheet.show(
+      context,
+      shadowName: name.isEmpty ? l10n.threadYourShadow : name,
+      sessions: ownerShadowSessions(data.threads),
+      now: ref.read(homeNowProvider),
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    final sessionId = result.threadId;
+    if (sessionId != null) {
+      _openSession(sessionId);
+      return;
+    }
+    await _createSession();
+  }
+
+  /// Opens one session at its intent composer (Screen 7 Sessions bottom
+  /// sheet).
+  void _openSession(String threadId) {
+    GoRouter.maybeOf(context)?.push('/threads/$threadId?focus=intent');
+  }
+
+  /// Creates a session with the owner's shadow and opens it (Screen 7 New
+  /// session; FEAT-004).
+  Future<void> _createSession() async {
     if (_openingShadow) {
       return;
     }
@@ -89,9 +124,7 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
     });
     final created = result.thread;
     if (created != null) {
-      GoRouter.maybeOf(context)?.push(
-        '/threads/${created.id}?focus=intent',
-      );
+      _openSession(created.id);
     }
   }
 
@@ -109,13 +142,13 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
         subtitle: l10n.conversationsSubtitle,
         actions: [
           IconButton(
-            tooltip: l10n.conversationsTalkToShadow(
+            tooltip: l10n.conversationsSessionsTitle(
               shadowName.isEmpty ? l10n.threadYourShadow : shadowName,
             ),
             icon: const Icon(Icons.add),
             onPressed: data == null || _openingShadow
                 ? null
-                : () => _openShadow(data),
+                : () => _openSessions(data),
           ),
         ],
       ),

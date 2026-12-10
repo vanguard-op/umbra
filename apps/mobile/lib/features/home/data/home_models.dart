@@ -137,6 +137,11 @@ abstract class ThreadListItem with _$ThreadListItem {
     // C-001 revision 13 makes this required and nullable: an absent key is a
     // malformed row, while an explicit null is a thread that does not wait.
     @JsonKey(required: true) required PendingDecision? pendingDecision,
+    // C-001 revision 23 adds a transport-only title: the first owner message
+    // truncated to 80 characters, null while the session has none. Optional
+    // here so a cached page or an older server still reads, and Screen 7's
+    // session picker falls back to the New chat label.
+    String? title,
   }) = _ThreadListItem;
 
   factory ThreadListItem.fromJson(Map<String, Object?> json) =>

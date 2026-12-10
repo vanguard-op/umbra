@@ -19,6 +19,14 @@ String conversationRowName(AppLocalizations l10n, ThreadListItem item) {
   return l10n.threadFallbackName;
 }
 
+/// A session row's title: the first owner message the server truncated
+/// (C-001 revision 23), or New chat while the session holds none (Screen 7
+/// Session row New).
+String sessionTitle(AppLocalizations l10n, ThreadListItem item) {
+  final title = item.title?.trim() ?? '';
+  return title.isEmpty ? l10n.conversationsSessionUntitled : title;
+}
+
 /// The decision a waiting row leads with (C-001 revision 13, Screen 7).
 ///
 /// The contract keeps [ThreadListItem.pendingDecision] null unless the thread

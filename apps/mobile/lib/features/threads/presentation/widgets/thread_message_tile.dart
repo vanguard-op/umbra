@@ -39,8 +39,13 @@ class ThreadMessageTile extends StatelessWidget {
     final spacing = context.umbraSpace;
     final type = context.umbraType;
     final message = item.message;
-    final own = isOwnMessage(message, currentUserId, data.detail.shadows);
     final shadow = message.senderType == 'shadow';
+    // Only a human message from the reader sits on the right and reads You;
+    // every agent message, including the reader's own shadow, stays left with
+    // the agent badge, its disclosure label, and For {owner} (Screen 8
+    // Message header).
+    final own =
+        !shadow && isOwnMessage(message, currentUserId, data.detail.shadows);
     final status = message.status;
     final held = status == 'held' || status == 'blocked';
     final sending = data.pendingMessageIds.contains(message.id);
