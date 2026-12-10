@@ -411,7 +411,10 @@ class ConversationService:
         for participant_id in participant_ids:
             self._analytics.thread_opened(user_id=participant_id, kind=payload.kind.value)
 
-        await self._dispatch_opening_turn(thread_id, user_id=user_id)
+        # A session opens empty with its composer focused; only a friend
+        # thread opens with the shadow's first message (FEAT-004, Screen 8).
+        if payload.kind is ThreadKind.SHADOW_SHADOW:
+            await self._dispatch_opening_turn(thread_id, user_id=user_id)
 
         async with self._database.unit_of_work() as uow:
             thread = await repository.get_thread_for_participant(
