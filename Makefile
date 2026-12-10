@@ -1,8 +1,14 @@
 # Umbra local command surface.
 #
-# Every target wraps the command the root AGENTS.md Commands table documents or
-# an existing package script. Nothing here changes behavior: it is a discoverable
-# shortcut layer for local use. Run `make help` for the list.
+# Start everything with one command:
+#   make dev          the stack and the app on the emulator
+#   make dev-build    the same, rebuilding the APK first
+#   make web          the stack and the web and admin clients
+#   make up           the stack only (no client)
+#   make down         stop all of it
+#
+# Every other target wraps the command the root AGENTS.md Commands table
+# documents or an existing package script. Run `make help` for the list.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
@@ -14,9 +20,11 @@ REDOCLY ?= npx --yes @redocly/cli
 
 MOBILE := apps/mobile
 DESIGN := packages/design
+STACK := scripts/dev/stack.sh
 
-.PHONY: help install install-js install-py install-flutter data-up data-down data-logs \
-	dev dev-web dev-api dev-connectors dev-mobile \
+.PHONY: help up dev dev-build web mobile down logs status data-up data-down data-logs \
+	install install-js install-py install-flutter \
+	dev-connectors \
 	build build-web build-mobile build-tokens tokens \
 	test test-js test-py test-flutter test-connectors test-acceptance test-stripe test-gate \
 	load-plan lint lint-js lint-py lint-flutter lint-contracts check \
@@ -24,6 +32,45 @@ DESIGN := packages/design
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "; printf "Usage: make <target>\n\n"} /^[a-zA-Z0-9_.-]+:.*## / {printf "  %-24s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+# --- run the application ----------------------------------------------------
+
+up: ## Start the local stack: data, migrations, mail sink, proxy, gateway, runtime, API
+	$(STACK) up
+
+dev: up ## Start the stack and launch the app on the emulator
+	$(STACK) app
+
+dev-build: up ## Start the stack, rebuild the APK, and launch the app
+	$(STACK) app --build
+
+web: up ## Start the stack and the web and admin dev servers
+	$(PNPM) dev
+
+mobile: ## Run Flutter with hot reload on the connected device (stack already up)
+	cd $(MOBILE) && $(FLUTTER) run
+
+down: ## Stop the stack, the app, the emulator, and the data services
+	$(STACK) down
+
+logs: ## Follow every local stack log
+	$(STACK) logs
+
+status: ## Show stack health, ports, and connected devices
+	$(STACK) status
+
+# --- data services (included in `up`) ---------------------------------------
+
+data-up: ## Start only PostgreSQL, Redis, and object storage
+	$(COMPOSE) up -d --wait
+
+data-down: ## Stop only the Compose data services
+	$(COMPOSE) down
+
+data-logs: ## Follow the Compose data-service logs
+	$(COMPOSE) logs -f
+
+# --- install ----------------------------------------------------------------
 
 install: install-js install-py install-flutter ## Install every dependency
 
@@ -36,28 +83,12 @@ install-py: ## Install Python dependencies
 install-flutter: ## Install Flutter dependencies
 	cd $(MOBILE) && $(FLUTTER) pub get
 
-data-up: ## Start local PostgreSQL, Redis, and object storage
-	$(COMPOSE) up -d --wait
-
-data-down: ## Stop the local data services
-	$(COMPOSE) down
-
-data-logs: ## Follow the local data-service logs
-	$(COMPOSE) logs -f
-
-dev: dev-web ## Start the web and admin clients (alias)
-
-dev-web: ## Start web and admin development servers
-	$(PNPM) dev
-
-dev-api: ## Start the API gateway with reload
-	$(UV) run uvicorn app.main:app --reload --app-dir services/api
+# --- focused services -------------------------------------------------------
 
 dev-connectors: ## Start the connector service with reload
 	$(UV) run uvicorn app.main:app --reload --app-dir services/connectors
 
-dev-mobile: ## Run the mobile app on the selected device
-	cd $(MOBILE) && $(FLUTTER) run
+# --- build ------------------------------------------------------------------
 
 build: build-tokens build-web ## Build tokens, web, and admin (mobile: build-mobile)
 
@@ -71,6 +102,8 @@ tokens: build-tokens ## Alias for build-tokens
 
 build-mobile: ## Build the release Android APK
 	cd $(MOBILE) && $(FLUTTER) build apk --release
+
+# --- test -------------------------------------------------------------------
 
 test: test-js test-py test-flutter ## Run the unit suites
 
@@ -98,6 +131,8 @@ test-gate: ## Run the Phase 2 gate suite against a booted stack
 load-plan: ## Print the local 2x NFR-001/NFR-003 load plan
 	$(UV) run python -m tests.performance.load_harness.runner plan --environment development --scale 2 --base-url "$${UMBRA_LOAD_BASE_URL:-http://127.0.0.1:8000}"
 
+# --- lint -------------------------------------------------------------------
+
 lint: lint-js lint-py lint-flutter lint-contracts ## Run every linter
 
 lint-js: ## TypeScript check and design-token audit
@@ -115,6 +150,8 @@ lint-contracts: ## Redocly OpenAPI lint
 check: lint test ## Run lint and the unit suites
 
 contracts: lint-contracts ## Alias for lint-contracts
+
+# --- data and API upkeep ----------------------------------------------------
 
 migrate: ## Apply the API Alembic migrations
 	$(UV) run alembic -c services/api/alembic.ini upgrade head
