@@ -35,9 +35,7 @@ void main() {
     threadCacheProvider.overrideWithValue(FakeThreadCache()),
     threadNowProvider.overrideWithValue(threadTestNow),
     isOnlineProvider.overrideWithValue(true),
-    sessionStateProvider.overrideWithValue(
-      AsyncData(SignedIn(threadOwner())),
-    ),
+    sessionStateProvider.overrideWithValue(AsyncData(SignedIn(threadOwner()))),
     outboxStoreProvider.overrideWithValue(MemoryOutboxStore()),
   ];
 
@@ -73,10 +71,7 @@ void main() {
   }) {
     final proposal = card ?? threadProposalCard();
     return FakeThreadApi(
-      detail: threadDetail(
-        kind: 'owner_shadow',
-        proposals: [proposal],
-      ),
+      detail: threadDetail(kind: 'owner_shadow', proposals: [proposal]),
       messages: [],
       approval: approval,
       sendProposalError: sendError,
@@ -92,7 +87,10 @@ void main() {
 
     expect(find.text(l10n.threadProposalTitle), findsOneWidget);
     expect(find.text(l10n.threadProposalWith('Jonas Reed')), findsOneWidget);
-    expect(find.text('Jonas, are you free for dinner this week?'), findsOneWidget);
+    expect(
+      find.text('Jonas, are you free for dinner this week?'),
+      findsOneWidget,
+    );
     expect(find.text(l10n.consentBadgePersistent), findsOneWidget);
     expect(find.text(l10n.threadProposalSend), findsOneWidget);
     expect(find.text(l10n.threadProposalEdit), findsOneWidget);
@@ -104,9 +102,7 @@ void main() {
   ) async {
     await pump(
       tester,
-      ownerShadowApi(
-        card: threadProposalCard(shadowConsent: 'none'),
-      ),
+      ownerShadowApi(card: threadProposalCard(shadowConsent: 'none')),
     );
 
     expect(find.text(l10n.threadProposalConsentNone), findsOneWidget);
@@ -141,7 +137,7 @@ void main() {
     expect(find.text(l10n.threadProposalCancel), findsOneWidget);
   });
 
-  testWidgets('sending turns the proposal into the spawned card', (
+  testWidgets('sending opens a thread listed in the Threads sheet', (
     tester,
   ) async {
     final api = ownerShadowApi();
@@ -151,9 +147,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.sendProposalCalls, 1);
-    expect(find.text(l10n.threadSpawnedTitle), findsOneWidget);
     expect(find.text(l10n.threadProposalTitle), findsNothing);
-    expect(find.text(l10n.threadSpawnedOpen), findsOneWidget);
+    // One quiet line points to Threads; no spawned card stacks in the chat.
+    expect(find.text(l10n.threadSpawnedQuietOne('Jonas Reed')), findsOneWidget);
+    expect(find.text(l10n.threadSpawnedActive), findsNothing);
+
+    await tester.tap(find.byTooltip(l10n.threadsTitle));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(UmbraSheet),
+        matching: find.text(l10n.threadsTitle),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Jonas Reed'), findsOneWidget);
+    expect(find.text(l10n.threadSpawnedActive), findsOneWidget);
   });
 
   testWidgets('a refused send keeps the proposal and shows the error', (
@@ -197,7 +207,9 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.enterText(field, 'Dinner on Friday at the Blue Room?');
-    await tester.tap(find.widgetWithText(UmbraButton, l10n.threadProposalEditorSave));
+    await tester.tap(
+      find.widgetWithText(UmbraButton, l10n.threadProposalEditorSave),
+    );
     await tester.pumpAndSettle();
 
     expect(api.updateProposalCalls, 1);
@@ -231,7 +243,7 @@ void main() {
     );
   });
 
-  testWidgets('a confirmed proposal shows the spawned thread card', (
+  testWidgets('a confirmed proposal is listed in the Threads sheet', (
     tester,
   ) async {
     final thread = threadEntity(id: 'thread-spawned', status: 'paused');
@@ -242,9 +254,22 @@ void main() {
       ),
     );
 
-    expect(find.text(l10n.threadSpawnedTitle), findsOneWidget);
+    await tester.tap(find.byTooltip(l10n.threadsTitle));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(UmbraSheet),
+        matching: find.text(l10n.threadsTitle),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Jonas Reed'), findsOneWidget);
     expect(find.text(l10n.threadSpawnedPaused), findsOneWidget);
-    expect(find.text(l10n.threadSpawnedOpen), findsOneWidget);
+    expect(
+      find.text(l10n.threadSpawnedLastReply(l10n.timeHoursAgo(2))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a pending approval from a spawned thread surfaces its card', (
@@ -268,7 +293,10 @@ void main() {
   });
 
   testWidgets('the intent composer takes focus on entry', (tester) async {
-    await pump(tester, ownerShadowApi(card: threadProposalCard(status: 'cancelled')));
+    await pump(
+      tester,
+      ownerShadowApi(card: threadProposalCard(status: 'cancelled')),
+    );
 
     expect(find.text(l10n.threadIntentComposerLabel), findsOneWidget);
     expect(find.byTooltip(l10n.threadIntentComposerSend), findsOneWidget);
@@ -278,9 +306,8 @@ void main() {
 
   testWidgets('reports a spawned thread that moved (EVT-044)', (tester) async {
     final telemetry = _RecordingTelemetryClient();
-    final moved = threadEntity(id: 'thread-spawned').copyWith(
-      lastMessageAt: threadTestNow.add(const Duration(minutes: 5)),
-    );
+    final moved = threadEntity(id: 'thread-spawned')
+        .copyWith(lastMessageAt: threadTestNow.add(const Duration(minutes: 5)));
     await pump(
       tester,
       ownerShadowApi(
@@ -289,10 +316,7 @@ void main() {
       telemetry: telemetry,
     );
 
-    expect(
-      telemetry.events,
-      contains(TelemetryEvents.threadOutcomeReturned),
-    );
+    expect(telemetry.events, contains(TelemetryEvents.threadOutcomeReturned));
   });
 
   testWidgets('does not report a spawned thread that has not moved', (
@@ -316,8 +340,7 @@ void main() {
 }
 
 class _RecordingTelemetryClient extends TelemetryClient {
-  _RecordingTelemetryClient()
-    : super(identityStore: TelemetryIdentityStore());
+  _RecordingTelemetryClient() : super(identityStore: TelemetryIdentityStore());
 
   final List<String> events = [];
 
