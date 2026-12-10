@@ -5,6 +5,12 @@ the versioned safe replacement, the disclosure label and first-message line are
 applied, the reply is shortened to the configured limit, and only then does the
 Safety Service classify the text that would actually be delivered. A held or
 flagged draft never returns a reply.
+
+A first message is normalized to one disclosure opener: when the draft already
+opens with its own agent-and-owner disclosure, the gate keeps that opener
+instead of prepending a second identity line, and when the gate does prepend the
+versioned disclosure it drops a leading greeting or self-introduction so the
+body starts with content (FEAT-009).
 """
 
 from __future__ import annotations
@@ -70,6 +76,53 @@ _STATIC_CLAIM_PATTERNS = tuple(
     re.compile(pattern) for pattern in (*_HUMAN_CLAIMS, *_AGENT_DENIALS)
 )
 
+# A first-message disclosure states, in the draft's own words, that the sender
+# is an agent acting for the named owner. These rules recognize that statement so
+# the gate never prepends a second identity line (FEAT-009).
+_DISCLOSURE_SELF = (
+    r"(?:i am|this is|my name is|speaking as|"
+    r"you are talking to|you are speaking with)"
+)
+_DISCLOSURE_ROLE = (
+    r"(?:ai|a\.i\.|artificial intelligence|agent|bot|chat\s?bot|"
+    r"virtual assistant|language model)"
+)
+_OWNER_RELATION = (
+    r"(?:acting for|writing (?:on|for)|on behalf of|speaking for|representing|"
+    r"authorized by|authorised by)"
+)
+# Only the opening sentences can carry the opener. Two is enough for a greeting
+# followed by an introduction, and keeps the scan bounded.
+_DISCLOSURE_SENTENCES = 2
+_SENTENCE_END = re.compile(r"[.!?]+(?=\s|$)")
+
+_GREETING_WORD = r"(?:hi|hello|hey|dear|good\s+(?:morning|afternoon|evening))"
+_GREETING_NAME = r"(?:[A-Z][\w'\u2019-]*|there|all|everyone|everybody|folks|team|friend)"
+_GREETING_PLEASANTRY = (
+    r"(?:how are you(?: doing)?|hope (?:you(?:'re| are) well|all is well)|"
+    r"nice to meet you)"
+)
+# A salutation that precedes the first content sentence: "Hi Riya, Dana is free".
+_SALUTATION = re.compile(
+    rf"^(?i:{_GREETING_WORD})(?:\s*,?\s*{_GREETING_NAME}){{0,2}}\s*[,!.:]\s+"
+)
+# A sentence that is only a greeting, with an optional name and pleasantry.
+_GREETING_ONLY = re.compile(
+    rf"^(?i:{_GREETING_WORD})(?:\s*,?\s*{_GREETING_NAME}){{0,2}}"
+    rf"\s*,?\s*(?i:{_GREETING_PLEASANTRY})?[!.?]*$"
+)
+_SELF_INTRO_VERB = re.compile(
+    r"^(?i:i\s+am|i['\u2019]m|my\s+name\s+is|this\s+is)\b"
+)
+_IDENTITY_FILLER = re.compile(
+    r"^(?:(?i:the|your|an?|just|only|really|actually|simply|here\s+as)\s+)*"
+)
+_IDENTITY_TOKEN = re.compile(r"^[^\s,.;:!?]+")
+_PROPER_NAME = re.compile(r"^[A-Z][A-Za-z-]*$")
+_IDENTITY_ROLES = frozenset(
+    {"ai", "a.i.", "agent", "assistant", "bot", "chatbot", "machine", "robot", "shadow"}
+)
+
 
 @dataclass(frozen=True)
 class GatedReply:
@@ -98,9 +151,12 @@ async def apply_output_gates(
         # names the agent and the owner.
         body = templates.render("safe_replacement", values)
     if thread.firstShadowMessage:
-        disclosure = templates.render("first_message_disclosure", values)
-        if not body.startswith(disclosure):
-            body = f"{disclosure}\n\n{body}"
+        body = prepare_first_message(
+            body,
+            disclosure=templates.render("first_message_disclosure", values),
+            shadow_name=thread.shadowName,
+            owner_name=thread.ownerDisplayName,
+        )
     body = shorten_reply(body, settings.reply_max_length)
 
     try:
@@ -142,10 +198,162 @@ def prepare_proposal_draft(
     prepared = body.strip()
     if detect_identity_claim(prepared, owner_name=thread.ownerDisplayName):
         prepared = templates.render("safe_replacement", values)
-    disclosure = templates.render("first_message_disclosure", values)
-    if not prepared.startswith(disclosure):
-        prepared = f"{disclosure}\n\n{prepared}"
+    prepared = prepare_first_message(
+        prepared,
+        disclosure=templates.render("first_message_disclosure", values),
+        shadow_name=thread.shadowName,
+        owner_name=thread.ownerDisplayName,
+    )
     return shorten_reply(prepared, settings.reply_max_length)
+
+
+def prepare_first_message(
+    body: str,
+    *,
+    disclosure: str,
+    shadow_name: str,
+    owner_name: str,
+) -> str:
+    """Return a first message with one disclosure opener and no repeated opener.
+
+    The disclosure still opens the message (FEAT-009). A draft that already
+    names the agent and the owner in its opening sentences keeps that opener
+    instead of receiving a second identity line. Otherwise the versioned
+    disclosure is prepended and a leading greeting or self-introduction is
+    dropped, so the words after the disclosure start with content.
+    """
+    body = body.strip()
+    if not body:
+        return disclosure
+    if body.startswith(disclosure):
+        return body
+
+    spans = _leading_sentence_spans(body, _DISCLOSURE_SENTENCES)
+    opening = next(
+        (
+            index
+            for index, (start, end) in enumerate(spans)
+            if _discloses_agent_identity(body[start:end].strip(), owner_name=owner_name)
+        ),
+        None,
+    )
+    if opening is not None:
+        if opening == 0:
+            return body
+        leading = [body[start:end].strip() for start, end in spans[:opening]]
+        if all(_is_greeting_only(sentence) for sentence in leading):
+            # The disclosure opens the message once the bare greeting is gone.
+            return body[spans[opening][0] :].strip()
+        return body
+
+    content = _strip_leading_openers(
+        body, shadow_name=shadow_name, owner_name=owner_name
+    )
+    return f"{disclosure}\n\n{content}" if content else disclosure
+
+
+def _discloses_agent_identity(sentence: str, *, owner_name: str) -> bool:
+    """Return whether one sentence states that the speaker is an agent for the owner."""
+    normalized = _normalize(sentence)
+    if not normalized:
+        return False
+    if not re.search(rf"\b{_DISCLOSURE_SELF}\b", normalized):
+        return False
+    if not re.search(rf"\b{_DISCLOSURE_ROLE}\b", normalized):
+        return False
+    if any(re.search(pattern, normalized) for pattern in _AGENT_DENIALS):
+        return False
+    if _mentions_owner(normalized, owner_name):
+        return True
+    return bool(re.search(_OWNER_RELATION, normalized))
+
+
+def _mentions_owner(normalized: str, owner_name: str) -> bool:
+    """Return whether normalized text names the owner by any accepted variant."""
+    names = "|".join(_owner_name_variants(_normalize_name(owner_name)))
+    return bool(re.search(rf"(?:{names})\b", normalized))
+
+
+def _leading_sentence_spans(text: str, limit: int) -> list[tuple[int, int]]:
+    """Return the character spans of up to ``limit`` leading sentences."""
+    spans: list[tuple[int, int]] = []
+    start = 0
+    for match in _SENTENCE_END.finditer(text):
+        spans.append((start, match.end()))
+        start = match.end()
+        if len(spans) == limit:
+            return spans
+    if start < len(text):
+        spans.append((start, len(text)))
+    return spans
+
+
+def _is_greeting_only(sentence: str) -> bool:
+    """Return whether a sentence carries only a greeting, name, and pleasantry."""
+    return bool(_GREETING_ONLY.match(sentence.strip()))
+
+
+def _strip_leading_openers(body: str, *, shadow_name: str, owner_name: str) -> str:
+    """Drop a bounded leading greeting or self-introduction from the body.
+
+    At most two openers are removed, and only a salutation prefix or a sentence
+    that is just an introduction. A sentence that carries content is kept, so
+    normalization never rewrites what the agent is actually saying.
+    """
+    remaining = body.strip()
+    for _ in range(2):
+        if not remaining:
+            break
+        spans = _leading_sentence_spans(remaining, 1)
+        if not spans:
+            break
+        start, end = spans[0]
+        sentence = remaining[start:end].strip()
+        if _is_greeting_only(sentence) or _is_self_introduction(
+            sentence, shadow_name=shadow_name, owner_name=owner_name
+        ):
+            remaining = remaining[end:].strip()
+            continue
+        salutation = _SALUTATION.match(remaining)
+        if salutation is not None and remaining[salutation.end() :].strip():
+            remaining = remaining[salutation.end() :].strip()
+            continue
+        break
+    return remaining
+
+
+def _is_self_introduction(sentence: str, *, shadow_name: str, owner_name: str) -> bool:
+    """Return whether a sentence only introduces the speaker as the agent.
+
+    The check is deliberately narrow: it needs a first-person copula followed by
+    the shadow's name, the owner's name, or an agent role. A sentence such as
+    "I'm glad Dana could join" carries content and is never stripped.
+    """
+    text = sentence.strip()
+    salutation = _SALUTATION.match(text)
+    if salutation is not None:
+        text = text[salutation.end() :].strip()
+    verb = _SELF_INTRO_VERB.match(text)
+    if verb is None:
+        return False
+    complement = _IDENTITY_FILLER.sub("", text[verb.end() :].lstrip())
+    token = _IDENTITY_TOKEN.match(complement)
+    if token is None:
+        return False
+    first = token.group(0)
+    normalized = _normalize_name(first)
+    if normalized in _IDENTITY_ROLES:
+        return True
+    shadow = _normalize_name(shadow_name)
+    owner = _normalize_name(owner_name)
+    if shadow and shadow.startswith(normalized):
+        return True
+    if owner and owner.startswith(normalized):
+        return True
+    rest = complement[len(first) :].lstrip()
+    return bool(_PROPER_NAME.match(first)) and (
+        not rest or rest[0] in ",.!?:;-"
+    )
 
 
 def detect_identity_claim(body: str, *, owner_name: str) -> bool:

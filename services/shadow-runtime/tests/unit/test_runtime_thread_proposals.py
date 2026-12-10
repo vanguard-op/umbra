@@ -204,6 +204,61 @@ async def test_the_thread_proposal_result_matches_the_c003_shape(
     }
 
 
+
+
+async def test_a_proposal_draft_that_already_names_the_agent_is_not_prepended(
+    pipeline, conversation, model_gateway
+):
+    """FEAT-009, Screen 8: a draft that discloses once gets no second identity line."""
+    owner_shadow_context(conversation, [candidate()])
+    draft = (
+        "Hi Sam, I'm Aster, an AI agent writing on Dana Whitfield's behalf. "
+        "Dana would like to find a time for coffee this week."
+    )
+    model_gateway.text = json.dumps(
+        {
+            "intent": "proposal",
+            "threadProposal": {"recipientUserId": "user_2", "draftBody": draft},
+            "confidence": 0.9,
+        }
+    )
+
+    result = await pipeline.run(make_request())
+
+    assert result.threadProposal is not None
+    assert result.threadProposal.draftBody == draft
+    assert result.threadProposal.draftBody.count("AI agent") == 1
+
+
+async def test_a_proposal_draft_with_a_second_greeting_is_normalized(
+    pipeline, conversation, model_gateway
+):
+    """FEAT-009: the prepended disclosure is followed by content, not a greeting."""
+    owner_shadow_context(conversation, [candidate()])
+    model_gateway.text = json.dumps(
+        {
+            "intent": "proposal",
+            "threadProposal": {
+                "recipientUserId": "user_2",
+                "draftBody": (
+                    "Hi Sam! I'm Aster. "
+                    "Dana would like to find a time for coffee this week."
+                ),
+            },
+            "confidence": 0.9,
+        }
+    )
+
+    result = await pipeline.run(make_request())
+
+    assert result.threadProposal is not None
+    assert result.threadProposal.draftBody == (
+        "Hi, I'm Dana's shadow, an AI agent acting for Dana Whitfield.\n\n"
+        "Dana would like to find a time for coffee this week."
+    )
+    assert result.threadProposal.draftBody.count("Hi") == 1
+    assert "I'm Aster" not in result.threadProposal.draftBody
+
 # -- Refusals ----------------------------------------------------------------
 
 

@@ -596,9 +596,9 @@ async def test_the_owner_shadow_turn_stamps_the_harness_prompt(
 
     result = await pipeline.run(make_request())
 
-    assert result.versionStamps.promptVersion == "v5"
+    assert result.versionStamps.promptVersion == "v7"
     assert any(
-        text.startswith("# conversation@v5") for text in conversation_inputs(model_gateway)
+        text.startswith("# conversation@v7") for text in conversation_inputs(model_gateway)
     )
 
 
@@ -607,7 +607,7 @@ async def test_a_friend_thread_reply_stamps_the_reply_prompt(
 ):
     result = await pipeline.run(make_request())
 
-    assert result.versionStamps.promptVersion == "v4"
+    assert result.versionStamps.promptVersion == "v6"
     assert any(
-        text.startswith("# conversation@v4") for text in conversation_inputs(model_gateway)
+        text.startswith("# conversation@v6") for text in conversation_inputs(model_gateway)
     )
