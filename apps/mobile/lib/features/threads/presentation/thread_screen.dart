@@ -252,6 +252,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 data: data,
                 currentUserId: currentUserId,
                 onContactSupport: _contactSupport,
+                onOpenProfile: (shadowId) => _openShadowProfile(data, shadowId),
                 footer: footer,
               ),
             ),
@@ -557,6 +558,18 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         _openApproval(approval, now);
       }
     });
+  }
+
+  /// Opens the profile of the shadow a message names, so the reader sees the
+  /// shadow that sent it rather than always the counterpart (Screen 28
+  /// Message header; FEAT-009).
+  Future<void> _openShadowProfile(ThreadData data, String shadowId) {
+    return ShadowProfileSheet.show(
+      context,
+      threadId: widget.threadId,
+      data: data,
+      shadowId: shadowId,
+    );
   }
 
   Future<void> _openApproval(ThreadApprovalListItem item, DateTime now) async {

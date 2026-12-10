@@ -57,7 +57,6 @@ class ThreadAppBar extends StatelessWidget implements PreferredSizeWidget {
     final identity = _Identity(
       title: title,
       onTap: onOpenProfile,
-      agentLabel: l10n.threadAgentBadge,
       openLabel: l10n.threadProfileOpen(title),
     );
 
@@ -80,13 +79,11 @@ class _Identity extends StatelessWidget {
   const _Identity({
     required this.title,
     required this.onTap,
-    required this.agentLabel,
     required this.openLabel,
   });
 
   final String title;
   final VoidCallback? onTap;
-  final String agentLabel;
   final String openLabel;
 
   @override
@@ -106,14 +103,15 @@ class _Identity extends StatelessWidget {
             style: type.heading2.copyWith(color: colors.textPrimary),
           ),
         ),
-        // The badge belongs to loaded thread data; loading and error keep a
-        // plain title rather than labelling an unknown conversation.
+        // The agent icon belongs to loaded thread data; loading and error keep
+        // a plain title rather than labelling an unknown conversation. It is
+        // an icon rather than an Agent badge (Screens 8 and 28 App bar).
         if (onTap != null) ...[
           SizedBox(width: spacing.space2),
-          UmbraBadge(
-            label: agentLabel,
-            tone: UmbraBadgeTone.info,
-            icon: Icons.smart_toy_outlined,
+          Icon(
+            Icons.smart_toy_outlined,
+            size: context.umbraSize.iconMd,
+            color: colors.dusk700,
           ),
         ],
       ],
@@ -123,7 +121,7 @@ class _Identity extends StatelessWidget {
       return content;
     }
 
-    // The title and the agent badge are one control, so tapping the header
+    // The title and the agent icon are one control, so tapping the header
     // anywhere on the identity line opens the profile.
     return Semantics(
       container: true,

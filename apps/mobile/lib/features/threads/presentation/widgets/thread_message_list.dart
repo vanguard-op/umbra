@@ -21,12 +21,17 @@ class ThreadMessageList extends StatefulWidget {
     required this.data,
     required this.currentUserId,
     required this.onContactSupport,
+    required this.onOpenProfile,
     this.footer = const [],
   });
 
   final ThreadData data;
   final String currentUserId;
   final VoidCallback onContactSupport;
+
+  /// Opens the shadow profile of the shadow a message names (Screen 28
+  /// Message header; FEAT-009).
+  final ValueChanged<String> onOpenProfile;
   final List<Widget> footer;
 
   @override
@@ -106,6 +111,7 @@ class _ThreadMessageListState extends State<ThreadMessageList>
           showHeader: startsDay || _startsGroup(item, previous),
           focused: item.message.id == focusId,
           onContactSupport: widget.onContactSupport,
+          onOpenProfile: widget.onOpenProfile,
         ),
       );
       previousDay = day;

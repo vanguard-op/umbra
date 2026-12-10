@@ -133,10 +133,10 @@ String? threadPausedAtLabel(
 
 /// The label beside a sender group (Screen 8 Message header).
 ///
-/// An agent message is named by its disclosure label in both thread kinds,
-/// even when the shadow speaks for the reader; only a human message from the
-/// reader reads You. The agent badge and the For {owner} line carry the rest
-/// of the header, so an agent message never shows both Agent and You.
+/// An agent message is named by the shadow that sent it, resolved from
+/// `senderShadowId`; only a human message from the reader reads You. The
+/// header carries the agent icon, the shadow's name, and the time, and never
+/// the You label (FEAT-009, Screens 8 and 28).
 String threadSenderLabel(
   ThreadMessageItem item,
   ThreadData data,
@@ -148,43 +148,65 @@ String threadSenderLabel(
     return l10n.threadSystemSender;
   }
   if (message.senderType == 'shadow') {
-    final label = message.disclosureLabel.trim();
-    if (label.isNotEmpty) {
-      return label;
-    }
-    final shadow = _shadowFor(message.senderShadowId, data);
+    final shadow = threadShadowFor(message.senderShadowId, data);
     final name = shadow?.name.trim() ?? '';
     return name.isEmpty ? l10n.threadAgentBadge : name;
   }
   if (isOwnMessage(message, currentUserId, data.detail.shadows)) {
     return l10n.threadYouSender;
   }
-  final user = _userFor(message.senderUserId, data);
+  final user = threadUserFor(message.senderUserId, data);
   return user?.displayName ?? l10n.threadFallbackOwner;
 }
 
-/// The person a shadow speaks for, shown beside its message (FEAT-009).
+/// The person a shadow speaks for, shown beside its message in a friend
+/// thread (Screen 28 Message header; FEAT-009).
+///
+/// A session carries only the owner's own shadow, so its header does not
+/// repeat the owner. In a friend thread two agents speak and the owner line
+/// tells them apart by name rather than by side.
 String? threadShadowOwner(
   ThreadMessageItem item,
   ThreadData data,
   AppLocalizations l10n,
 ) {
-  if (item.message.senderType != 'shadow') {
+  if (item.message.senderType != 'shadow' || data.isOwnerShadow) {
     return null;
   }
-  final shadow = _shadowFor(item.message.senderShadowId, data);
-  final owner = _userFor(shadow?.userId, data);
-  if (owner == null) {
+  final shadow = threadShadowFor(item.message.senderShadowId, data);
+  final owner = threadUserFor(shadow?.userId, data);
+  final name = owner?.displayName.trim() ?? '';
+  if (name.isEmpty) {
     return null;
   }
-  final label = item.message.disclosureLabel.trim().toLowerCase();
-  final name = owner.displayName.trim().toLowerCase();
-  // A label that already names the owner ("Aster, agent for Dana Whitfield")
-  // says it once; the line would only repeat it (FEAT-009).
-  if (name.isNotEmpty && label.contains(name)) {
+  return l10n.threadForOwner(name);
+}
+
+/// The shadow a message names by `senderShadowId`, or null when the thread
+/// read carries no such shadow (Screen 28 Message header; FEAT-009).
+ThreadShadow? threadShadowFor(String? shadowId, ThreadData data) {
+  if (shadowId == null) {
     return null;
   }
-  return l10n.threadForOwner(owner.displayName);
+  for (final shadow in data.detail.shadows) {
+    if (shadow.id == shadowId) {
+      return shadow;
+    }
+  }
+  return null;
+}
+
+/// The owner a shadow acts for, as the thread read names it (FEAT-009).
+ThreadUserSummary? threadUserFor(String? userId, ThreadData data) {
+  if (userId == null) {
+    return null;
+  }
+  for (final user in data.detail.users) {
+    if (user.id == userId) {
+      return user;
+    }
+  }
+  return null;
 }
 
 /// The clock time beside a sender group, in the owner's locale. A thread
@@ -351,30 +373,6 @@ ThreadShadow? _ownerShadow(ThreadData data, String currentUserId) {
   for (final shadow in data.detail.shadows) {
     if (shadow.userId == currentUserId) {
       return shadow;
-    }
-  }
-  return null;
-}
-
-ThreadShadow? _shadowFor(String? shadowId, ThreadData data) {
-  if (shadowId == null) {
-    return null;
-  }
-  for (final shadow in data.detail.shadows) {
-    if (shadow.id == shadowId) {
-      return shadow;
-    }
-  }
-  return null;
-}
-
-ThreadUserSummary? _userFor(String? userId, ThreadData data) {
-  if (userId == null) {
-    return null;
-  }
-  for (final user in data.detail.users) {
-    if (user.id == userId) {
-      return user;
     }
   }
   return null;
