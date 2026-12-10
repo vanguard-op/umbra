@@ -10,7 +10,10 @@ import httpx
 import pytest
 
 from shadow_runtime.clients import MalformedUpstream, ServiceUnavailable, UpstreamRejected
-from shadow_runtime.clients.conversation import ConversationClient
+from shadow_runtime.clients.conversation import (
+    ConversationClient,
+    SessionMessageSearchRequest,
+)
 from shadow_runtime.clients.memory import MemoryClient
 from shadow_runtime.clients.model_gateway import ModelGatewayClient
 from shadow_runtime.clients.policy import PolicyClient
@@ -192,6 +195,54 @@ async def test_thread_context_missing_a_disclosure_field_is_malformed():
             "https://domain.internal", _http(handler), 2.0
         ).fetch_thread_context(ThreadContextRequest(threadId="thread_1", messageLimit=20))
 
+
+
+async def test_session_search_posts_the_c005_request_and_reads_the_messages():
+    """C-005 revision 6: a search names one session and parses its messages."""
+    seen: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "messages": [
+                    {
+                        "id": "msg_1",
+                        "threadId": "thread_1",
+                        "senderType": "human",
+                        "senderUserId": "user_1",
+                        "body": "The anniversary dinner is on the 14th.",
+                        "disclosureLabel": "human",
+                        "status": "sent",
+                        "createdAt": NOW.isoformat(),
+                    }
+                ]
+            },
+        )
+
+    response = await ConversationClient(
+        "https://domain.internal", _http(handler), 2.0
+    ).search_session_messages(
+        SessionMessageSearchRequest(threadId="thread_1", query="anniversary", limit=5)
+    )
+
+    assert seen["path"] == "/internal/v1/session-messages/search"
+    assert seen["body"] == {"threadId": "thread_1", "query": "anniversary", "limit": 5}
+    assert [message.id for message in response.messages] == ["msg_1"]
+
+
+async def test_session_search_response_outside_the_shape_is_malformed():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"messages": [{"id": "msg_1"}]})
+
+    with pytest.raises(MalformedUpstream):
+        await ConversationClient(
+            "https://domain.internal", _http(handler), 2.0
+        ).search_session_messages(
+            SessionMessageSearchRequest(threadId="thread_1", query="coffee", limit=5)
+        )
 
 async def test_memory_retrieval_posts_the_c005_request():
     seen: dict[str, object] = {}

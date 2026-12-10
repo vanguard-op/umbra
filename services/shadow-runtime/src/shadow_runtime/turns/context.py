@@ -1,14 +1,18 @@
 """Context assembly: resolve the records and references one turn may use.
 
 The runtime reads the thread context, memories, one policy decision, and one
-safety classification through the C-005 domain-context boundary. It never copies
-owner content into a log or a session record, and it writes no domain record.
+safety classification through the C-005 domain-context boundary. A session turn
+assembles the recent messages, a summary of the messages that aged out, the
+confirmed memories, and the friend candidates with their thread state, under a
+character budget instead of a fixed message window (FEAT-004, C-003 revision 10).
+It never copies owner content into a log or a session record, and it writes no
+domain record.
 """
 
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 from shadow_runtime.clients import ClientFailure, MemoryClient
@@ -29,6 +33,11 @@ _CAPABILITIES: dict[Capability, RuntimeCapability] = {
     "tone_preview": RuntimeCapability.TONE,
 }
 
+# One summary line names the sender and keeps the beginning of the message; the
+# older messages exist to orient the turn, not to be replayed (FEAT-004).
+_SUMMARY_LINE_BODY = 160
+
+
 @dataclass(frozen=True)
 class AssembledContext:
     """Everything a turn may use, held in memory and never persisted."""
@@ -42,6 +51,12 @@ class AssembledContext:
     triggering_message_id: str = ""
     degraded: bool = False
     voice: TonePreviewVoice | None = None
+    session_summary: str = ""
+    harness_data: tuple[str, ...] = ()
+
+    def with_harness_data(self, *items: str) -> AssembledContext:
+        """Return this context with tool results and notices appended as data."""
+        return replace(self, harness_data=(*self.harness_data, *items))
 
 
 def resolve_capability(request: TurnRequest) -> RuntimeCapability:
@@ -91,13 +106,14 @@ def preview_context(voice: TonePreviewVoice) -> AssembledContext:
 
 
 def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
-    """Build the intake and disclosure view from a C-005 revision 2 thread context.
+    """Build the intake and disclosure view from a C-005 revision 6 thread context.
 
     The contract carries the consent scope, both display names, the running
-    shadow's identity, name, and tone, the first-message flag, and the
-    relationship and group scope a policy decision carries back, so the view uses
-    them verbatim. A shadow message always names the owner and the agent it
-    represents (FEAT-009); there is no generic fallback label.
+    shadow's identity, name, and tone, the first-message flag, the relationship
+    and group scope a policy decision carries back, and the owner's friend
+    candidates with their thread state, so the view uses them verbatim. A shadow
+    message always names the owner and the agent it represents (FEAT-009); there
+    is no generic fallback label.
     """
     return ThreadView(
         thread=response.thread,
@@ -123,8 +139,11 @@ async def assemble_context(
     *,
     memory: MemoryClient,
     memory_limit: int,
+    recent_limit: int,
+    char_budget: int,
+    summary_char_limit: int,
 ) -> AssembledContext:
-    """Load the memories the turn context allows from the Memory Service."""
+    """Load the memories the turn may use and window the session under budget."""
     memories: list[ShadowMemory] = []
     degraded = False
     allowed_ids = request.context.memoryIds
@@ -151,16 +170,82 @@ async def assemble_context(
                 entry.memory for entry in response.memories if entry.memory.id in allowed
             ][:memory_limit]
 
+    recent, summary = compact_session(
+        view.messages,
+        recent_limit=recent_limit,
+        memory_chars=sum(len(memory.content) for memory in memories),
+        char_budget=char_budget,
+        summary_char_limit=summary_char_limit,
+    )
+
     return AssembledContext(
         thread=view,
-        messages=view.messages,
+        messages=recent,
         memories=memories,
         capability=resolve_capability(request),
         policy_decision_id=request.context.policyDecisionId,
         connection_ids=list(request.context.connectionIds or ()),
         triggering_message_id=request.triggeringMessageId,
         degraded=degraded,
+        session_summary=summary,
     )
+
+
+def compact_session(
+    messages: list[Message],
+    *,
+    recent_limit: int,
+    memory_chars: int,
+    char_budget: int,
+    summary_char_limit: int,
+) -> tuple[list[Message], str]:
+    """Split the session into the recent window and a summary of the older messages.
+
+    The recent window keeps the newest messages that fit the remaining budget
+    after the memories and the summary; every older message compacts into one
+    summary line. A message dropped from the recent window joins the summary, so
+    the turn still sees the session's earlier statements instead of a fixed
+    message cutoff (FEAT-004).
+    """
+    if not messages:
+        return [], ""
+    recent = list(messages[-recent_limit:]) if recent_limit > 0 else []
+    older = messages[: len(messages) - len(recent)]
+    summary = _summarise(older, summary_char_limit)
+
+    remaining = max(0, char_budget - memory_chars - len(summary))
+    kept: list[Message] = []
+    for message in reversed(recent):
+        size = len(message.body)
+        if kept and size > remaining:
+            break
+        kept.append(message)
+        remaining -= size
+    kept.reverse()
+
+    dropped = recent[: len(recent) - len(kept)]
+    if dropped:
+        summary = _summarise([*older, *dropped], summary_char_limit)
+    return kept, summary
+
+
+def _summarise(messages: list[Message], limit: int) -> str:
+    """Compact messages into summary lines, keeping the newest lines inside the limit."""
+    if not messages or limit <= 0:
+        return ""
+    lines = [
+        f"- {message.senderType}: {message.body[:_SUMMARY_LINE_BODY]}".replace("\n", " ")
+        for message in messages
+    ]
+    kept: list[str] = []
+    used = 0
+    for line in reversed(lines):
+        if kept and used + len(line) + 1 > limit:
+            break
+        kept.append(line)
+        used += len(line) + 1
+    kept.reverse()
+    return "\n".join(kept)[:limit]
 
 
 def _retrieval_query(request: TurnRequest, view: ThreadView) -> str:

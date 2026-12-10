@@ -109,7 +109,15 @@ class Settings(BaseSettings):
     reply_max_length: int = Field(default=4000, ge=1)
     max_output_tokens: int = Field(default=1024, ge=1)
     context_memory_limit: int = Field(default=40, ge=0, le=50)
-    context_message_limit: int = Field(default=22, ge=0, le=64)
+    # A session turn fetches the whole C-005 window (at most 200 messages), keeps
+    # the newest messages inside the character budget, and compacts the rest into
+    # the session summary instead of reading a fixed 22-message slice (FEAT-004).
+    context_fetch_messages: int = Field(default=200, ge=1, le=200)
+    context_message_limit: int = Field(default=22, ge=0, le=200)
+    context_summary_char_limit: int = Field(default=4_000, ge=0, le=20_000)
+    context_char_budget: int = Field(default=48_000, ge=1_000, le=200_000)
+    harness_max_steps: int = Field(default=3, ge=1, le=6)
+    harness_search_limit: int = Field(default=10, ge=1, le=50)
     confidence_threshold: float = Field(default=0.5, ge=0, le=1)
     safety_threshold: float = Field(default=0.5, ge=0, le=1)
 
@@ -119,6 +127,7 @@ class Settings(BaseSettings):
     prompt_manifest_path: Path = _PACKAGE_ROOT / "prompts" / "manifest.json"
     template_manifest_path: Path = _PACKAGE_ROOT / "templates" / "manifest.json"
     tool_catalog_path: Path = _PACKAGE_ROOT / "tools" / "catalog.json"
+    harness_catalog_path: Path = _PACKAGE_ROOT / "tools" / "orchestration.json"
 
     @field_validator("redis_url")
     @classmethod

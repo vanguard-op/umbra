@@ -1,8 +1,9 @@
-"""The orchestration catalog contract (FEAT-004, architecture.md).
+"""The orchestration catalog contract (FEAT-004, C-003 revision 10).
 
-The four orchestration tools are declared with their gates: creating a thread
-and sending a shadow message require the owner's confirmation and run through
-the Conversation Service; reading status and escalating never send.
+The five orchestration tools are declared with their scope and gate: the
+owner-shadow harness executes only the session search and the thread read;
+dispatch waits for the owner's confirmation and the Conversation Service creates
+and sends; cancel and escalate never send on the owner's behalf.
 """
 
 from __future__ import annotations
@@ -16,7 +17,6 @@ from shadow_runtime.errors import ConfigurationError
 from shadow_runtime.tools import (
     ORCHESTRATION_TOOLS,
     OrchestrationCatalog,
-    OrchestrationTool,
     load_orchestration_catalog,
 )
 
@@ -25,33 +25,44 @@ SRC = SERVICE_ROOT / "src" / "shadow_runtime"
 CATALOG_PATH = SRC / "tools" / "orchestration.json"
 
 
-def test_catalog_declares_the_four_orchestration_tools():
+def test_catalog_declares_the_five_orchestration_tools():
     catalog = load_orchestration_catalog(CATALOG_PATH)
 
-    assert catalog.schemaVersion == "v1"
+    assert catalog.schemaVersion == "v2"
     assert {entry.name for entry in catalog.tools} == set(ORCHESTRATION_TOOLS)
     assert ORCHESTRATION_TOOLS == (
-        "thread.create",
-        "thread.send_shadow_message",
-        "thread.read_status",
-        "owner.escalate",
+        "search_session_messages",
+        "read_thread_status",
+        "dispatch_subagent",
+        "cancel_subagent",
+        "escalate",
     )
 
 
-def test_create_and_send_require_the_owner_and_read_and_escalate_do_not():
+def test_each_tool_carries_its_scope_and_gate():
     catalog = load_orchestration_catalog(CATALOG_PATH)
     gates = {
-        entry.name: (entry.requiresOwnerConfirmation, entry.sendsMessage)
+        entry.name: (
+            entry.scope,
+            entry.requiresOwnerConfirmation,
+            entry.sendsMessage,
+            entry.executesInTurn,
+        )
         for entry in catalog.tools
     }
 
     assert gates == {
-        "thread.create": (True, False),
-        "thread.send_shadow_message": (True, True),
-        "thread.read_status": (False, False),
-        "owner.escalate": (False, False),
+        "search_session_messages": ("session", False, False, True),
+        "read_thread_status": ("thread", False, False, True),
+        "dispatch_subagent": ("thread", True, True, False),
+        "cancel_subagent": ("thread", False, False, False),
+        "escalate": ("owner", False, False, False),
     }
     assert all(entry.targetService == "conversation" for entry in catalog.tools)
+    assert {entry.name for entry in catalog.executable()} == {
+        "search_session_messages",
+        "read_thread_status",
+    }
 
 
 def test_every_orchestration_tool_has_a_closed_schema_file():
@@ -81,33 +92,24 @@ def test_a_catalog_that_drops_a_tool_is_refused():
         OrchestrationCatalog.model_validate(payload)
 
 
-def test_create_without_owner_confirmation_is_refused():
+def test_dispatch_without_owner_confirmation_is_refused():
+    payload = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    for entry in payload["tools"]:
+        if entry["name"] == "dispatch_subagent":
+            entry["requiresOwnerConfirmation"] = False
+
     with pytest.raises(ValueError):
-        OrchestrationCatalog(
-            schemaVersion="v1",
-            tools=[
-                OrchestrationTool(
-                    name="thread.create",
-                    schemaVersion="v1",
-                    targetService="conversation",
-                    requiresOwnerConfirmation=False,
-                    sendsMessage=False,
-                    description="Open a thread.",
-                ),
-                *[
-                    OrchestrationTool(
-                        name=name,
-                        schemaVersion="v1",
-                        targetService="conversation",
-                        requiresOwnerConfirmation=name == "thread.send_shadow_message",
-                        sendsMessage=name == "thread.send_shadow_message",
-                        description="A declared tool.",
-                    )
-                    for name in ORCHESTRATION_TOOLS
-                    if name != "thread.create"
-                ],
-            ],
-        )
+        OrchestrationCatalog.model_validate(payload)
+
+
+def test_a_write_tool_cannot_execute_inside_a_turn():
+    payload = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    for entry in payload["tools"]:
+        if entry["name"] == "dispatch_subagent":
+            entry["executesInTurn"] = True
+
+    with pytest.raises(ValueError):
+        OrchestrationCatalog.model_validate(payload)
 
 
 def test_an_unknown_tool_is_not_declared():

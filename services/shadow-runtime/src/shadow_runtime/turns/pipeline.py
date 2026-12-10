@@ -34,7 +34,12 @@ from shadow_runtime.clients import (
     ServiceUnavailable,
     UpstreamRejected,
 )
-from shadow_runtime.config import RuntimeCapability, Settings, installed_adk_version
+from shadow_runtime.config import (
+    GenerationPin,
+    RuntimeCapability,
+    Settings,
+    installed_adk_version,
+)
 from shadow_runtime.errors import (
     ConfigurationError,
     DependencyUnavailable,
@@ -71,7 +76,13 @@ from shadow_runtime.planning.repair import validate_action_plan
 from shadow_runtime.sessions.models import SessionStateError
 from shadow_runtime.sessions.store import SessionStore
 from shadow_runtime.telemetry.events import Telemetry
-from shadow_runtime.tools import ToolCatalog, ToolDispatcher
+from shadow_runtime.tools import (
+    HarnessToolbox,
+    OrchestrationCatalog,
+    ToolCatalog,
+    ToolDispatcher,
+    load_orchestration_catalog,
+)
 from shadow_runtime.turns.artifacts import PromptRegistry, TemplateStore
 from shadow_runtime.turns.context import (
     AssembledContext,
@@ -85,7 +96,8 @@ from shadow_runtime.turns.gates import (
     prepare_proposal_draft,
     shorten_reply,
 )
-from shadow_runtime.turns.generation import Generation, generate
+from shadow_runtime.turns.generation import Generation, generate, prompt_variant
+from shadow_runtime.turns.harness import HarnessEvents, HarnessSession
 from shadow_runtime.turns.intake import check_intake
 from shadow_runtime.turns.memory_outcome import extract_for_reply
 from shadow_runtime.turns.proposals import plan_thread_proposal
@@ -131,6 +143,15 @@ class TurnPipeline:
     ) -> None:
         self.settings = settings
         self.conversation = conversation
+        self.harness_catalog: OrchestrationCatalog = load_orchestration_catalog(
+            settings.harness_catalog_path
+        )
+        self.harness = HarnessToolbox(
+            self.harness_catalog,
+            conversation,
+            search_limit=settings.harness_search_limit,
+        )
+        self.harness_events = HarnessEvents()
         self.memory = memory
         self.policy = policy
         self.safety = safety
@@ -168,7 +189,7 @@ class TurnPipeline:
             thread_context = await self.conversation.fetch_thread_context(
                 ThreadContextRequest(
                     threadId=request.threadId,
-                    messageLimit=max(self.settings.context_message_limit, 1),
+                    messageLimit=max(self.settings.context_fetch_messages, 1),
                 )
             )
         except UpstreamRejected as exc:
@@ -198,26 +219,38 @@ class TurnPipeline:
             thread,
             memory=self.memory,
             memory_limit=self.settings.context_memory_limit,
+            recent_limit=self.settings.context_message_limit,
+            char_budget=self.settings.context_char_budget,
+            summary_char_limit=self.settings.context_summary_char_limit,
         )
 
         pin = self.settings.capability_pins.for_capability(capability)
-        generation = await generate(
-            context,
-            capability=capability,
-            pin=pin,
-            settings=self.settings,
-            prompts=self.prompts,
-            model_gateway=self.model_gateway,
-            telemetry=self.telemetry,
-            agent_sessions=self.agent_sessions,
-        )
-
-        outcome = await self._build_outcome(
-            request=request,
-            context=context,
-            generation=generation,
-            capability=capability,
-        )
+        if (
+            capability is RuntimeCapability.CONVERSATION
+            and context.thread.thread.kind == "owner_shadow"
+        ):
+            # The owner-shadow session runs as an agent harness with tools; a
+            # friend thread keeps the single reply turn (C-003 revision 10).
+            outcome, generation = await self._harness_outcome(
+                request, context, capability=capability, pin=pin
+            )
+        else:
+            generation = await generate(
+                context,
+                capability=capability,
+                pin=pin,
+                settings=self.settings,
+                prompts=self.prompts,
+                model_gateway=self.model_gateway,
+                telemetry=self.telemetry,
+                agent_sessions=self.agent_sessions,
+            )
+            outcome = await self._build_outcome(
+                request=request,
+                context=context,
+                generation=generation,
+                capability=capability,
+            )
         stamps = self._version_stamps(
             request,
             context,
@@ -345,6 +378,54 @@ class TurnPipeline:
         if draft.threadProposal is not None:
             return await self._thread_proposal_outcome(context, draft)
         return await self._reply_outcome(request, context, draft)
+
+    async def _harness_outcome(
+        self,
+        request: TurnRequest,
+        context: AssembledContext,
+        *,
+        capability: RuntimeCapability,
+        pin: GenerationPin,
+    ) -> tuple[_Outcome, Generation]:
+        """Run the owner-shadow harness loop and type its final step.
+
+        Each step is one ADK model turn over the same assembled context plus the
+        tool results the loop fed back. The settled draft goes through the same
+        proposal and reply paths a friend-thread turn uses, so the output gates,
+        the memory outcome, and the policy decision stay in one place
+        (C-003 revision 10, FEAT-004).
+        """
+
+        async def generate_step(step_context: AssembledContext) -> Generation:
+            return await generate(
+                step_context,
+                capability=capability,
+                pin=pin,
+                settings=self.settings,
+                prompts=self.prompts,
+                model_gateway=self.model_gateway,
+                telemetry=self.telemetry,
+                agent_sessions=self.agent_sessions,
+            )
+
+        settled = await HarnessSession(
+            toolbox=self.harness,
+            settings=self.settings,
+            events=self.harness_events,
+        ).run(context, generate_step=generate_step)
+
+        if settled.draft is None:
+            return self._handoff_outcome(model_refusal()), settled.generation
+
+        draft = settled.draft
+        if draft.threadProposal is not None:
+            outcome = await self._thread_proposal_outcome(context, draft)
+            if outcome.thread_proposal is not None:
+                self.harness_events.dispatch_proposed(
+                    outcome.thread_proposal.shadowConsent
+                )
+            return outcome, settled.generation
+        return await self._reply_outcome(request, context, draft), settled.generation
 
     async def _thread_proposal_outcome(
         self, context: AssembledContext, draft: ConversationDraft
@@ -526,7 +607,9 @@ class TurnPipeline:
         return VersionStamps(
             runtimeVersion=__version__,
             adkVersion=installed_adk_version(),
-            promptVersion=self.prompts.entry(capability).activeVersion,
+            promptVersion=self.prompts.version_for(
+                capability, prompt_variant(context, capability)
+            ),
             templateVersion=self.templates.active_version("message_label"),
             toolSchemaVersion=self.tool_catalog.schemaVersion,
             modelVersion=model_version,

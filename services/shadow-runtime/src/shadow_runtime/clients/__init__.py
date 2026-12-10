@@ -11,7 +11,11 @@ from shadow_runtime.clients.base import (
     ServiceUnavailable,
     UpstreamRejected,
 )
-from shadow_runtime.clients.conversation import ConversationClient
+from shadow_runtime.clients.conversation import (
+    ConversationClient,
+    SessionMessageSearchRequest,
+    SessionMessageSearchResponse,
+)
 from shadow_runtime.clients.memory import MemoryClient
 from shadow_runtime.clients.model_gateway import ModelGatewayClient
 from shadow_runtime.clients.policy import PolicyClient
@@ -26,5 +30,7 @@ __all__ = [
     "PolicyClient",
     "SafetyClient",
     "ServiceUnavailable",
+    "SessionMessageSearchRequest",
+    "SessionMessageSearchResponse",
     "UpstreamRejected",
 ]

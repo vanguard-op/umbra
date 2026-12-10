@@ -1,37 +1,55 @@
 {
-  "schemaVersion": "v1",
+  "schemaVersion": "v2",
   "tools": [
     {
-      "name": "thread.create",
+      "name": "search_session_messages",
       "schemaVersion": "v1",
+      "scope": "session",
       "targetService": "conversation",
-      "requiresOwnerConfirmation": true,
+      "requiresOwnerConfirmation": false,
       "sendsMessage": false,
-      "description": "Open the shadow-to-shadow thread a confirmed thread proposal names."
+      "executesInTurn": true,
+      "description": "Search only the current session's messages through the C-005 session search and cite nothing from another session."
     },
     {
-      "name": "thread.send_shadow_message",
+      "name": "read_thread_status",
       "schemaVersion": "v1",
+      "scope": "thread",
+      "targetService": "conversation",
+      "requiresOwnerConfirmation": false,
+      "sendsMessage": false,
+      "executesInTurn": true,
+      "description": "Report the state and latest activity of a thread dispatched from the session, so the harness continues or reports it instead of dispatching a second."
+    },
+    {
+      "name": "dispatch_subagent",
+      "schemaVersion": "v1",
+      "scope": "thread",
       "targetService": "conversation",
       "requiresOwnerConfirmation": true,
       "sendsMessage": true,
-      "description": "Send the confirmed draft as the first agent-labelled shadow message."
+      "executesInTurn": false,
+      "description": "Dispatch a friend thread as a subagent run only after the owner confirms the pending dispatch; the Conversation Service creates the thread and sends the brief as its first agent-labeled message."
     },
     {
-      "name": "thread.read_status",
+      "name": "cancel_subagent",
       "schemaVersion": "v1",
+      "scope": "thread",
       "targetService": "conversation",
       "requiresOwnerConfirmation": false,
       "sendsMessage": false,
-      "description": "Read the status of a thread the owner participates in."
+      "executesInTurn": false,
+      "description": "Stop a dispatched run and have the Conversation Service close its thread when the run ends; it never sends on the owner's behalf."
     },
     {
-      "name": "owner.escalate",
+      "name": "escalate",
       "schemaVersion": "v1",
+      "scope": "owner",
       "targetService": "conversation",
       "requiresOwnerConfirmation": false,
       "sendsMessage": false,
-      "description": "Notify the owner and send no message."
+      "executesInTurn": false,
+      "description": "Notify the owner and never send a message. The Conversation Service delivers the owner notice from the turn's handoff result."
     }
   ]
 }

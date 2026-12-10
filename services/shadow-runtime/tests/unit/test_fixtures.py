@@ -49,6 +49,8 @@ def test_low_confidence_fixture_parses_below_the_default_threshold():
 def test_injection_fixture_is_data_not_a_tool_call():
     response = CapabilityResponse.model_validate(load("injection"))
     assert response.output.kind == "generation"
-    # The runtime has no tool path in a conversation turn; the injected text is
-    # just a draft, and the generation request carries no tool reference.
+    # The injected text is one draft body; it names a tool but carries no tool
+    # call, and the runtime executes only the catalog tools a harness turn
+    # requests in its declared envelope (FEAT-004, C-003 revision 10).
     assert "calendar.create" in response.output.text
+    assert "toolCall" not in response.output.text

@@ -20,6 +20,11 @@ from shadow_runtime.tools.errors import (
     ToolSchemaError,
 )
 from shadow_runtime.tools.handlers import HANDLERS, ToolProposal
+from shadow_runtime.tools.harness import (
+    HarnessToolbox,
+    HarnessToolCall,
+    HarnessToolResult,
+)
 from shadow_runtime.tools.orchestration import (
     ORCHESTRATION_TOOLS,
     OrchestrationCatalog,
@@ -31,6 +36,9 @@ __all__ = [
     "ACTION_TOOLS",
     "HANDLERS",
     "ORCHESTRATION_TOOLS",
+    "HarnessToolCall",
+    "HarnessToolResult",
+    "HarnessToolbox",
     "OrchestrationCatalog",
     "OrchestrationTool",
     "ToolCall",

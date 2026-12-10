@@ -2,10 +2,13 @@
   "schemaVersion": 1,
   "capabilities": {
     "conversation": {
-      "activeVersion": "v4",
-      "file": "conversation/v4.md",
+      "activeVersion": "v5",
+      "file": "conversation/v5.md",
       "responseModel": "ConversationDraft",
-      "feature": "FEAT-004"
+      "feature": "FEAT-004",
+      "variants": {
+        "shadow_shadow": "v4"
+      }
     },
     "memory_extraction": {
       "activeVersion": "v2",

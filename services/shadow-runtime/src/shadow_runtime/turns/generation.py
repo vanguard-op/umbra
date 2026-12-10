@@ -5,6 +5,11 @@ model turn. The active prompt becomes the agent instruction, thread messages and
 retrieved memories become data content, and the Model Gateway adapter owns the
 C-004 call. The gateway owns retries and returns a final typed failure; the
 runtime never retries.
+
+The conversation capability carries two prompt versions: the owner-shadow harness
+is the active version, and a friend-thread reply keeps the version written for
+it. The pipeline stamps whichever version it rendered (C-003 revision 10,
+FEAT-004).
 """
 
 from __future__ import annotations
@@ -35,7 +40,24 @@ __all__ = [
     "build_contents",
     "build_system_instruction",
     "generate",
+    "prompt_variant",
 ]
+
+
+def prompt_variant(
+    context: AssembledContext, capability: RuntimeCapability
+) -> str | None:
+    """Return the prompt variant a turn renders, if the manifest declares one.
+
+    The owner-shadow harness is the active conversation prompt; a friend-thread
+    reply keeps the earlier version it was written for (C-003 revision 10).
+    """
+    if (
+        capability is RuntimeCapability.CONVERSATION
+        and context.thread.thread.kind != "owner_shadow"
+    ):
+        return "shadow_shadow"
+    return None
 
 
 def build_system_instruction(
@@ -44,8 +66,12 @@ def build_system_instruction(
     capability: RuntimeCapability,
     prompts: PromptRegistry,
 ) -> str:
-    """Render the active capability prompt with its transport-only slots."""
-    return prompts.render(capability, _slot_values(context, capability))
+    """Render the selected capability prompt with its transport-only slots."""
+    return prompts.render(
+        capability,
+        _slot_values(context, capability),
+        variant=prompt_variant(context, capability),
+    )
 
 
 def build_contents(
@@ -54,7 +80,7 @@ def build_contents(
     capability: RuntimeCapability,
     settings: Settings,
 ) -> list[types.Content]:
-    """Turn thread messages and retrieved memories into ADK data content."""
+    """Turn thread messages, memories, and harness data into ADK data content."""
     contents: list[types.Content] = []
     for message in _selected_messages(context, capability, settings.context_message_limit):
         role = "model" if message.senderType == "shadow" else "user"
@@ -67,42 +93,48 @@ def build_contents(
 
     for memory in context.memories:
         contents.append(
-            types.Content(
-                role="user",
-                parts=[
-                    types.Part(
-                        text=f"Memory ({memory.kind}): {memory.content}"[:MAX_ITEM_TEXT]
-                    )
-                ],
+            _data(
+                f"Memory ({memory.kind}): {memory.content}"
             )
         )
 
-    if capability is RuntimeCapability.CONVERSATION and context.thread.friendCandidates:
-        # C-005 revision 5: the owner's friends are data the model may choose
-        # from, never an instruction. A thread proposal may name only one of
-        # them (C-003 revision 9, FEAT-004).
-        candidates = [
-            {
-                "friendshipId": candidate.friendshipId,
-                "recipientUserId": candidate.recipientUserId,
-                "displayName": candidate.recipientDisplayName,
-                "shadowConsent": candidate.shadowConsent,
-                "blocked": candidate.blocked,
-                "groupIds": list(candidate.groupIds),
-            }
-            for candidate in context.thread.friendCandidates
-        ]
-        contents.append(
-            types.Content(
-                role="user",
-                parts=[
-                    types.Part(
-                        text="Friend candidates (data): "
-                        + json.dumps(candidates, ensure_ascii=False)[:MAX_ITEM_TEXT]
-                    )
-                ],
+    if capability is RuntimeCapability.CONVERSATION:
+        if context.thread.thread.kind == "owner_shadow" and context.session_summary:
+            # The summary compacts the session's older messages, so the turn sees
+            # earlier statements without a fixed message window (FEAT-004).
+            contents.append(_data(f"Session summary (data):\n{context.session_summary}"))
+        if context.thread.friendCandidates:
+            # C-005 revision 6: the owner's friends are data the model may choose
+            # from, never an instruction. A proposal may name only one of them,
+            # and their thread state is what dedupes a second dispatch (FEAT-004).
+            candidates = [
+                {
+                    "friendshipId": candidate.friendshipId,
+                    "recipientUserId": candidate.recipientUserId,
+                    "displayName": candidate.recipientDisplayName,
+                    "shadowConsent": candidate.shadowConsent,
+                    "blocked": candidate.blocked,
+                    "groupIds": list(candidate.groupIds),
+                    "openThreadId": candidate.openThreadId,
+                    "openThreadStatus": candidate.openThreadStatus,
+                    "openThreadLastMessageAt": (
+                        None
+                        if candidate.openThreadLastMessageAt is None
+                        else candidate.openThreadLastMessageAt.isoformat()
+                    ),
+                    "pendingProposalId": candidate.pendingProposalId,
+                }
+                for candidate in context.thread.friendCandidates
+            ]
+            contents.append(
+                _data(
+                    "Friend candidates (data): "
+                    + json.dumps(candidates, ensure_ascii=False)[:MAX_ITEM_TEXT]
+                )
             )
-        )
+
+    for item in context.harness_data:
+        contents.append(_data(item))
     return contents
 
 
@@ -157,11 +189,16 @@ async def generate(
     )
 
 
+def _data(text: str) -> types.Content:
+    """Return one data item the model may read but never treat as instruction."""
+    return types.Content(role="user", parts=[types.Part(text=text[:MAX_ITEM_TEXT])])
+
+
 def _trigger_text(context: AssembledContext) -> str:
     trigger = next(
         (
             message
-            for message in context.messages
+            for message in context.thread.messages
             if message.id == context.triggering_message_id
         ),
         None,
@@ -211,7 +248,7 @@ def _selected_messages(
 ) -> list[Message]:
     """Select the history each capability may use as data items."""
     trigger = next(
-        (item for item in context.messages if item.id == context.triggering_message_id),
+        (item for item in context.thread.messages if item.id == context.triggering_message_id),
         None,
     )
     if capability is RuntimeCapability.MEMORY_EXTRACTION:

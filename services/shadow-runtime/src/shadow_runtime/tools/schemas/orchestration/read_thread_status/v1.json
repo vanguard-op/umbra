@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "threadId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "threadId"
+  ]
+}
