@@ -168,7 +168,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Are we still on?');
     await tester.pump();
-    await tester.tap(find.text(l10n.threadComposerSend));
+    await tester.tap(find.byTooltip(l10n.threadComposerSend));
     await tester.pumpAndSettle();
 
     expect(api.sendCalls, 1);

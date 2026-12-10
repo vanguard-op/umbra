@@ -1011,11 +1011,24 @@
   },
   "threadProfileVoiceSettings": "Voice settings",
   "@threadProfileVoiceSettings": {
-    "description": "Action in an owner-shadow profile that opens the shadow voice settings (Screen 8 Shadow profile Owner shadow, FEAT-009)."
+    "description": "Voice entry in the shadow profile; opens shadow voice settings for an owner shadow and the friend voice sheet for a friend thread (Screen 8 Shadow profile, FEAT-009, FEAT-013)."
   },
-  "threadProfileVoiceSettingsBody": "Choose how your shadow sounds in this conversation.",
-  "@threadProfileVoiceSettingsBody": {
-    "description": "Supporting line for the voice settings action in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-009)."
+  "threadProfileYourVoice": "Your voice",
+  "@threadProfileYourVoice": {
+    "description": "Voice entry title in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-013)."
+  },
+  "threadProfileYourVoiceWith": "Your voice with {name}",
+  "@threadProfileYourVoiceWith": {
+    "description": "Voice entry title in a friend shadow profile (Screen 8 Shadow profile Friend shadow, FEAT-013).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "threadProfileConsentTitle": "Shadow consent",
+  "@threadProfileConsentTitle": {
+    "description": "Label for the consent state the shadow profile shows for a friendship (Screen 8 Shadow profile, FEAT-009, FEAT-010)."
   },
   "threadProfileEnded": "This friendship ended, so this shadow can no longer reach you. The conversation stays readable.",
   "@threadProfileEnded": {
@@ -1029,7 +1042,7 @@
   "@threadProfileErrorTitle": {
     "description": "Shadow profile error headline when the friendship or block read fails (Screen 8 Shadow profile Error, FEAT-009)."
   },
-  "threadProfileErrorBody": "You can still see who {shadow} speaks for. Try again to reach the report, block, and consent choices.",
+  "threadProfileErrorBody": "You can still see who {shadow} speaks for. Try again to see this friendship's consent.",
   "@threadProfileErrorBody": {
     "description": "Shadow profile error body that keeps the shadow and owner named (Screen 8 Shadow profile Error, FEAT-009).",
     "placeholders": {
@@ -1578,10 +1591,6 @@
   "threadComposerSend": "Send",
   "@threadComposerSend": {
     "description": "Composer send action."
-  },
-  "threadComposerQueue": "Queue message",
-  "@threadComposerQueue": {
-    "description": "Composer action while offline."
   },
   "threadComposerSending": "Sending",
   "@threadComposerSending": {

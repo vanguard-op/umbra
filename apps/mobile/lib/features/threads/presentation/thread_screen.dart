@@ -29,7 +29,6 @@ import 'widgets/thread_block_notice.dart';
 import 'widgets/thread_notices.dart';
 import 'widgets/thread_report_dialog.dart';
 import 'widgets/thread_report_notice.dart';
-import 'widgets/thread_voice_indicator.dart';
 import 'widgets/spawned_thread_card.dart';
 import 'widgets/thread_proposal_card.dart';
 
@@ -181,7 +180,6 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     final spacing = context.umbraSpace;
     final now = ref.watch(threadNowProvider);
     final disclosure = threadDisclosure(data, currentUserId, l10n);
-    final ownerShadow = threadOwnerShadow(data, currentUserId);
     final selfHarm = selfHarmHold(data.messages);
     final composer = composerStateFor(data);
     final pendingApproval =
@@ -226,23 +224,9 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
               constraints: BoxConstraints(
                 maxWidth: threadReadingWidth(context),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ThreadDisclosureBanner(
-                    title: disclosure.title,
-                    body: disclosure.body,
-                  ),
-                  if (ownerShadow != null) ...[
-                    SizedBox(height: spacing.space2),
-                    ThreadVoiceIndicator(
-                      shadow: ownerShadow,
-                      voiceOverride: data.isOwnerShadow
-                          ? null
-                          : data.voiceOverride,
-                    ),
-                  ],
-                ],
+              child: ThreadDisclosureBanner(
+                title: disclosure.title,
+                body: disclosure.body,
               ),
             ),
           ),
