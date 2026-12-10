@@ -1,12 +1,20 @@
 get:
   operationId: listMessages
   summary: Read a thread's message history. Derived from Message, MessageHold, and Screen 8.
-  description: Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002. Each item pairs the Message with its safety hold when the delivery gate withheld it, so the sender can render the held or blocked state and the self-harm crisis state (FEAT-011, Screen 8).
+  description: Returns messages newest first as a cursor page, so the first page is the most recent 50-message window required by NFR-002. An optional q narrows the page to messages whose body matches it, case-insensitively, within the named thread only, so a harness search reads the session the owner is in and never another (FEAT-004, C-001 revision 22, C-005 revision 6, Flow 12). Each item pairs the Message with its safety hold when the delivery gate withheld it, so the sender can render the held or blocked state and the self-harm crisis state (FEAT-011, Screen 8).
   tags: [Messages]
   parameters:
     - $ref: '../components/common.yaml#/parameters/ThreadId'
     - $ref: '../components/common.yaml#/parameters/Cursor'
     - $ref: '../components/common.yaml#/parameters/Limit'
+    - name: q
+      in: query
+      required: false
+      description: Free-text search over this thread's message text. Transport-only query control; it matches case-insensitively and returns only the named thread's messages, never another thread's.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
   responses:
     '200':
       description: A page of ThreadMessage projections, newest first, each carrying its hold when the message is held or blocked.

@@ -546,7 +546,9 @@ class FriendCandidate(BaseModel):
     C-005 revision 5 carries every accepted friendship the owner participates
     in, with the recipient's name, the consent scope, the blocked state, and the
     owner's groups that contain the recipient, so a proposal never invents a
-    friend. Transport-only; no entity is created for a turn.
+    friend. C-005 revision 6 adds the friend's open thread and pending dispatch, so
+    the harness continues or reports that state instead of dispatching a second.
+    Transport-only; no entity is created for a turn.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -557,6 +559,10 @@ class FriendCandidate(BaseModel):
     shadowConsent: ShadowConsent
     blocked: bool
     groupIds: list[str]
+    openThreadId: str | None
+    openThreadStatus: ThreadStatus | None
+    openThreadLastMessageAt: datetime | None
+    pendingProposalId: str | None
 
 
 class ThreadContextResponse(BaseModel):
@@ -580,6 +586,25 @@ class ThreadContextResponse(BaseModel):
     generatedAt: datetime
 
 
+class SessionMessageSearchRequest(_RequestModel):
+    """One request for a session's matching messages (C-005 revision 6).
+
+    ``threadId`` names the session; before separate sessions ship, the
+    owner-shadow thread is the session (FEAT-004, Flow 12).
+    """
+
+    threadId: str = Field(min_length=1)
+    query: str = Field(min_length=1, max_length=_SEARCH_MAX_LENGTH)
+    limit: int = Field(ge=1, le=50)
+
+
+class SessionMessageSearchResponse(BaseModel):
+    """The named session's matching messages, newest first (C-005 revision 6)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[MessageModel] = Field(max_length=50)
+
 
 __all__ = [
     "CreateMessageRequest",
@@ -593,6 +618,8 @@ __all__ = [
     "MessagePage",
     "PendingDecision",
     "ProblemCode",
+    "SessionMessageSearchRequest",
+    "SessionMessageSearchResponse",
     "ShadowModel",
     "ThreadContextRequest",
     "ThreadContextResponse",

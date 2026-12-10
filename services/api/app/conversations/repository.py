@@ -243,6 +243,7 @@ async def find_open_thread_for_pair(
             first,
             second,
         )
+        .order_by(Thread.last_message_at.desc(), Thread.id.desc())
         .limit(1)
     )
 
@@ -406,6 +407,7 @@ async def list_messages(
     thread_id: str,
     cursor: str | None,
     limit: int,
+    query: str | None = None,
 ) -> list[Message]:
     statement = (
         select(Message)
@@ -413,11 +415,40 @@ async def list_messages(
         .order_by(Message.created_at.desc(), Message.id.desc())
         .limit(limit + 1)
     )
+    if query:
+        statement = statement.where(
+            Message.body.ilike(_like_pattern(query), escape="\\")
+        )
     statement = _apply_cursor(
         statement,
         timestamp_column=Message.created_at,
         identifier_column=Message.id,
         cursor=cursor,
+    )
+    return list((await session.scalars(statement)).all())
+
+
+async def search_messages(
+    session: AsyncSession,
+    *,
+    thread_id: str,
+    query: str,
+    limit: int,
+) -> list[Message]:
+    """Return one thread's messages whose body matches, newest first.
+
+    C-005 revision 6 scopes the harness's session search to the session it
+    names, so the thread filter is part of this query and no caller can widen
+    it to another session (FEAT-004, Flow 12).
+    """
+    statement = (
+        select(Message)
+        .where(
+            Message.thread_id == thread_id,
+            Message.body.ilike(_like_pattern(query), escape="\\"),
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(limit)
     )
     return list((await session.scalars(statement)).all())
 
@@ -590,6 +621,26 @@ async def list_open_proposals_for_friendship(
     if exclude_id is not None:
         statement = statement.where(ThreadProposal.id != exclude_id)
     return list((await session.scalars(statement)).all())
+
+
+async def find_pending_proposal(
+    session: AsyncSession, *, owner_user_id: str, friendship_id: str
+) -> ThreadProposal | None:
+    """Return the owner's newest still-proposed dispatch for one friendship.
+
+    C-005 revision 6 carries this on the friend candidate, so the harness keeps
+    the pending dispatch instead of proposing a second (FEAT-004, Flow 12).
+    """
+    return await session.scalar(
+        select(ThreadProposal)
+        .where(
+            ThreadProposal.owner_user_id == owner_user_id,
+            ThreadProposal.friendship_id == friendship_id,
+            ThreadProposal.status == ThreadProposalStatus.PROPOSED,
+        )
+        .order_by(ThreadProposal.created_at.desc(), ThreadProposal.id.desc())
+        .limit(1)
+    )
 
 
 async def list_shadow_bodies(

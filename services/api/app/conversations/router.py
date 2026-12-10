@@ -23,6 +23,8 @@ from app.conversations.schemas import (
     CreateThreadRequest,
     DomainProblem,
     MessagePage,
+    SessionMessageSearchRequest,
+    SessionMessageSearchResponse,
     ThreadContextRequest,
     ThreadContextResponse,
     ThreadDetail,
@@ -63,6 +65,12 @@ _write_limit = rate_limit(limit=60, window_seconds=60, scope="threads:write")
 _CONTEXT_LIMIT = 120
 _CONTEXT_WINDOW_SECONDS = 60
 _CONTEXT_LIMIT_PREFIX = "ratelimit:thread-context:"
+
+# The session search is a narrow read the harness may run several times a turn;
+# its budget is per session and independent of the thread-context read.
+_SEARCH_LIMIT = 60
+_SEARCH_WINDOW_SECONDS = 60
+_SEARCH_LIMIT_PREFIX = "ratelimit:session-search:"
 
 PrincipalDep = Annotated[Principal, Depends(get_current_principal)]
 IdempotencyDep = Annotated[IdempotencyStore, Depends(get_idempotency_store)]
@@ -181,10 +189,19 @@ async def list_messages(
     service: ConversationServiceDep,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    q: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
 ) -> MessagePage:
-    """Read a thread's history, newest first, so the first page meets NFR-002."""
+    """Read a thread's history, newest first, so the first page meets NFR-002.
+
+    An optional q narrows the page to this thread's matching messages, so a
+    harness search reads only the session the owner is in (C-001 revision 22).
+    """
     return await service.list_messages(
-        user_id=principal.userId, thread_id=threadId, cursor=cursor, limit=limit
+        user_id=principal.userId,
+        thread_id=threadId,
+        cursor=cursor,
+        limit=limit,
+        query=q,
     )
 
 
@@ -286,24 +303,48 @@ async def cancel_thread_proposal(
     )
 
 
-async def _context_rate_limit(
-    payload: ThreadContextRequest,
-    redis: Annotated[Redis, Depends(get_redis)],
+async def _consume_thread_budget(
+    redis: Redis, *, key: str, limit: int, window_seconds: int
 ) -> None:
-    """Throttle thread-context reads per thread (NFR-019, C-005)."""
-    key = f"{_CONTEXT_LIMIT_PREFIX}{payload.threadId}"
+    """Count one read against a per-thread budget and refuse it past the limit."""
     try:
         pipeline = redis.pipeline()
         pipeline.incr(key)
         pipeline.ttl(key)
         count, ttl = await pipeline.execute()
         if ttl < 0:
-            await redis.expire(key, _CONTEXT_WINDOW_SECONDS)
-            ttl = _CONTEXT_WINDOW_SECONDS
+            await redis.expire(key, window_seconds)
+            ttl = window_seconds
     except RedisError as exc:
         raise ConversationProblem.dependency_unavailable() from exc
-    if count > _CONTEXT_LIMIT:
+    if count > limit:
         raise ConversationProblem.rate_limited(retry_after=int(ttl))
+
+
+async def _context_rate_limit(
+    payload: ThreadContextRequest,
+    redis: Annotated[Redis, Depends(get_redis)],
+) -> None:
+    """Throttle thread-context reads per thread (NFR-019, C-005)."""
+    await _consume_thread_budget(
+        redis,
+        key=f"{_CONTEXT_LIMIT_PREFIX}{payload.threadId}",
+        limit=_CONTEXT_LIMIT,
+        window_seconds=_CONTEXT_WINDOW_SECONDS,
+    )
+
+
+async def _session_search_rate_limit(
+    payload: SessionMessageSearchRequest,
+    redis: Annotated[Redis, Depends(get_redis)],
+) -> None:
+    """Throttle session-message searches per session (NFR-019, C-005)."""
+    await _consume_thread_budget(
+        redis,
+        key=f"{_SEARCH_LIMIT_PREFIX}{payload.threadId}",
+        limit=_SEARCH_LIMIT,
+        window_seconds=_SEARCH_WINDOW_SECONDS,
+    )
 
 
 @internal_router.post(
@@ -344,6 +385,46 @@ async def fetch_thread_context(
 ) -> ThreadContextResponse:
     """Return the thread, participants, messages, disclosure, and policy scope."""
     return await service.fetch_thread_context(payload)
+
+
+@internal_router.post(
+    "/session-messages/search",
+    response_model=SessionMessageSearchResponse,
+    operation_id="searchSessionMessages",
+    dependencies=[Depends(_session_search_rate_limit)],
+    responses={
+        400: {
+            "description": "The request does not match the declared shape.",
+            "content": {
+                "application/problem+json": {"schema": DomainProblem.model_json_schema()}
+            },
+        },
+        404: {
+            "description": "No session with the requested identifier exists.",
+            "content": {
+                "application/problem+json": {"schema": DomainProblem.model_json_schema()}
+            },
+        },
+        429: {
+            "description": "The caller exceeded the session-search rate limit.",
+            "content": {
+                "application/problem+json": {"schema": DomainProblem.model_json_schema()}
+            },
+        },
+        503: {
+            "description": "The conversation store could not answer.",
+            "content": {
+                "application/problem+json": {"schema": DomainProblem.model_json_schema()}
+            },
+        },
+    },
+)
+async def search_session_messages(
+    payload: SessionMessageSearchRequest,
+    service: ConversationServiceDep,
+) -> SessionMessageSearchResponse:
+    """Return the named session's matching messages, newest first (C-005 rev 6)."""
+    return await service.search_session_messages(payload)
 
 
 __all__ = ["internal_router", "router"]
