@@ -9,6 +9,7 @@ import 'package:umbra/core/session/session_state.dart';
 import 'package:umbra/features/settings/data/voice_models.dart';
 import 'package:umbra/features/threads/data/thread_providers.dart';
 import 'package:umbra/features/threads/presentation/thread_screen.dart';
+import 'package:umbra/features/threads/presentation/widgets/thread_app_bar.dart';
 import 'package:umbra/l10n/app_localizations.dart';
 
 import 'support/thread_fakes.dart';
@@ -37,7 +38,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     required FakeThreadApi api,
-    Size size = const Size(390, 844),
+    Size size = const Size(390, 1100),
   }) async {
     setThreadViewport(tester, size: size);
     await tester.pumpWidget(
@@ -50,18 +51,27 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ThreadAppBar.identityKey));
+    await tester.pumpAndSettle();
   }
 
-  testWidgets('the indicator names the shadow voice when no override is set', (
+  testWidgets('the profile names the shadow voice when no override is set', (
     tester,
   ) async {
     final api = FakeThreadApi(detail: threadDetail());
 
     await pump(tester, api: api);
 
-    expect(find.text(l10n.threadVoiceTitle(l10n.toneWarm)), findsOneWidget);
     expect(
-      find.text(
+      find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(l10n.threadVoiceTitle(l10n.toneWarm)),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
         '${l10n.voiceFormalitySummaryNeutral} · '
         '${l10n.voiceLengthSummaryBalanced} · '
         '${l10n.voiceEmojiSummarySparing}',
@@ -69,7 +79,7 @@ void main() {
       findsOneWidget,
     );
     // The controller may rebuild once while the outbox resolves; what matters
-    // is that the indicator read the friendship voice.
+    // is that the profile read the friendship voice.
     expect(api.voiceReadCalls, greaterThanOrEqualTo(1));
   });
 
@@ -89,11 +99,11 @@ void main() {
     await pump(tester, api: api);
 
     expect(
-      find.text(l10n.threadVoiceOverride(l10n.toneFormal)),
+      find.textContaining(l10n.threadVoiceOverride(l10n.toneFormal)),
       findsOneWidget,
     );
     expect(
-      find.text(
+      find.textContaining(
         '${l10n.voiceFormalitySummaryCasual} · '
         '${l10n.voiceLengthSummaryBrief} · '
         '${l10n.voiceEmojiSummaryNever}',
@@ -117,13 +127,18 @@ void main() {
 
     await pump(tester, api: api);
 
-    expect(find.text(l10n.threadVoiceTitle(l10n.toneWarm)), findsOneWidget);
-    expect(find.text(l10n.threadVoiceOverride(l10n.toneFormal)), findsNothing);
+    expect(find.text(l10n.threadProfileYourVoice), findsOneWidget);
+    expect(
+      find.textContaining(l10n.threadVoiceTitle(l10n.toneWarm)),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(l10n.threadVoiceOverride(l10n.toneFormal)),
+      findsNothing,
+    );
   });
 
-  testWidgets('a failed voice read keeps the shadow voice indicator', (
-    tester,
-  ) async {
+  testWidgets('a failed voice read keeps the shadow voice', (tester) async {
     final api = FakeThreadApi(
       detail: threadDetail(),
       voiceError: const NetworkFailure(),
@@ -131,7 +146,10 @@ void main() {
 
     await pump(tester, api: api);
 
-    expect(find.text(l10n.threadVoiceTitle(l10n.toneWarm)), findsOneWidget);
+    expect(
+      find.textContaining(l10n.threadVoiceTitle(l10n.toneWarm)),
+      findsOneWidget,
+    );
     expect(find.textContaining('set for this friend'), findsNothing);
   });
 }

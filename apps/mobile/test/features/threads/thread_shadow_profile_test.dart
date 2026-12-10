@@ -7,7 +7,6 @@ import 'package:umbra/core/connectivity/connectivity_monitor.dart';
 import 'package:umbra/core/offline/offline_providers.dart';
 import 'package:umbra/core/session/session_providers.dart';
 import 'package:umbra/core/session/session_state.dart';
-import 'package:umbra/core/widgets/umbra_kit.dart';
 import 'package:umbra/features/threads/data/thread_models.dart';
 import 'package:umbra/features/threads/data/thread_providers.dart';
 import 'package:umbra/features/threads/presentation/thread_screen.dart';
@@ -62,7 +61,7 @@ void main() {
   }
 
   testWidgets('the header identity opens a friend shadow profile with its '
-      'name, owner, automated line, and every contact action', (tester) async {
+      'name, owner, automated line, consent, and voice', (tester) async {
     final semantics = tester.ensureSemantics();
     await pump(tester, providers: overrides());
 
@@ -81,49 +80,64 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text(l10n.threadReport), findsOneWidget);
-    expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsOneWidget);
-    expect(find.text(l10n.threadWithdraw), findsOneWidget);
-    // The profile never names the shadow's voice; the thread indicator owns it.
-    expect(find.text('warm'), findsNothing);
+    expect(find.text(l10n.threadProfileConsentTitle), findsOneWidget);
+    expect(find.text(l10n.consentBadgePersistent), findsOneWidget);
+    expect(
+      find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+      findsOneWidget,
+    );
+    // Moderation lives only in the thread menu.
+    expect(find.text(l10n.threadReport), findsNothing);
+    expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
+    expect(find.text(l10n.threadWithdraw), findsNothing);
     semantics.dispose();
   });
 
-  testWidgets('consent none keeps report and block and hides withdraw', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      providers: overrides(
-        api: FakeThreadApi(
-          friendships: threadFriendshipPage(shadowConsent: 'none'),
+  testWidgets(
+    'consent none shows no shadow contact and keeps the voice entry',
+    (tester) async {
+      await pump(
+        tester,
+        providers: overrides(
+          api: FakeThreadApi(
+            friendships: threadFriendshipPage(shadowConsent: 'none'),
+          ),
         ),
-      ),
-    );
-    await openProfile(tester);
+      );
+      await openProfile(tester);
 
-    expect(find.text(l10n.threadReport), findsOneWidget);
-    expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsOneWidget);
-    expect(find.text(l10n.threadWithdraw), findsNothing);
-  });
+      expect(find.text(l10n.consentBadgeNone), findsOneWidget);
+      expect(
+        find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.threadReport), findsNothing);
+      expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
+      expect(find.text(l10n.threadWithdraw), findsNothing);
+    },
+  );
 
-  testWidgets('a blocked friend offers report, unblock, and withdraw', (
-    tester,
-  ) async {
+  testWidgets('a blocked friend keeps the consent state and voice without a '
+      'moderation action', (tester) async {
     await pump(
       tester,
       providers: overrides(api: FakeThreadApi(blocks: [threadBlock()])),
     );
     await openProfile(tester);
 
-    expect(find.text(l10n.threadReport), findsOneWidget);
-    expect(find.text(l10n.threadUnblockMenu('Ravi Menon')), findsOneWidget);
+    expect(find.text(l10n.threadProfileConsentTitle), findsOneWidget);
+    expect(
+      find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.threadReport), findsNothing);
+    expect(find.text(l10n.threadUnblockMenu('Ravi Menon')), findsNothing);
     expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
-    expect(find.text(l10n.threadWithdraw), findsOneWidget);
+    expect(find.text(l10n.threadWithdraw), findsNothing);
   });
 
   testWidgets('an ended friendship names the shadow, notes the ending, and '
-      'offers report only', (tester) async {
+      'offers no contact or voice entry', (tester) async {
     await pump(
       tester,
       providers: overrides(
@@ -137,13 +151,18 @@ void main() {
 
     expect(find.text("Ravi Menon's shadow"), findsOneWidget);
     expect(find.text(l10n.threadProfileEnded), findsOneWidget);
-    expect(find.text(l10n.threadReport), findsOneWidget);
+    expect(find.text(l10n.threadProfileConsentTitle), findsNothing);
+    expect(
+      find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+      findsNothing,
+    );
+    expect(find.text(l10n.threadReport), findsNothing);
     expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
     expect(find.text(l10n.threadWithdraw), findsNothing);
   });
 
-  testWidgets('an unavailable contact offers report and withdraw without a '
-      'block action', (tester) async {
+  testWidgets('an unavailable contact notes the state without a moderation '
+      'action', (tester) async {
     await pump(
       tester,
       providers: overrides(
@@ -155,8 +174,9 @@ void main() {
     await openProfile(tester);
 
     expect(find.text(l10n.threadProfileUnavailable), findsOneWidget);
-    expect(find.text(l10n.threadReport), findsOneWidget);
-    expect(find.text(l10n.threadWithdraw), findsOneWidget);
+    expect(find.text(l10n.threadProfileConsentTitle), findsOneWidget);
+    expect(find.text(l10n.threadReport), findsNothing);
+    expect(find.text(l10n.threadWithdraw), findsNothing);
     expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
     expect(find.text(l10n.threadUnblockMenu('Ravi Menon')), findsNothing);
   });
@@ -180,7 +200,12 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.threadProfileAutomatedOwner), findsOneWidget);
-    expect(find.text(l10n.threadProfileVoiceSettings), findsOneWidget);
+    expect(find.text(l10n.threadProfileYourVoice), findsOneWidget);
+    expect(
+      find.textContaining(l10n.threadProfileVoiceSettings),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.threadProfileConsentTitle), findsNothing);
     expect(find.text(l10n.threadReport), findsNothing);
     expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
     expect(find.text(l10n.threadWithdraw), findsNothing);
@@ -224,14 +249,14 @@ void main() {
     await tester.pumpAndSettle();
     await openProfile(tester);
 
-    await tester.tap(find.text(l10n.threadProfileVoiceSettings));
+    await tester.tap(find.text(l10n.threadProfileYourVoice));
     await tester.pumpAndSettle();
 
     expect(find.text('settings destination'), findsOneWidget);
   });
 
   testWidgets('a failed contact read keeps the names and automated line and '
-      'offers no contact action until retry succeeds', (tester) async {
+      'offers no contact or voice entry until retry succeeds', (tester) async {
     final api = FakeThreadApi(friendshipsError: const NetworkFailure());
     await pump(tester, providers: overrides(api: api));
     await openProfile(tester);
@@ -246,6 +271,11 @@ void main() {
     );
     expect(find.text(l10n.threadProfileErrorTitle), findsOneWidget);
     expect(find.text(l10n.threadActionRetry), findsOneWidget);
+    expect(find.text(l10n.threadProfileConsentTitle), findsNothing);
+    expect(
+      find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+      findsNothing,
+    );
     expect(find.text(l10n.threadReport), findsNothing);
     expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);
     expect(find.text(l10n.threadWithdraw), findsNothing);
@@ -255,80 +285,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.threadProfileErrorTitle), findsNothing);
-    expect(find.text(l10n.threadReport), findsOneWidget);
-    expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsOneWidget);
-    expect(find.text(l10n.threadWithdraw), findsOneWidget);
-  });
-
-  testWidgets('report opens the report dialog from the profile', (
-    tester,
-  ) async {
-    await pump(tester, providers: overrides());
-    await openProfile(tester);
-
-    await tester.tap(find.text(l10n.threadReport));
-    await tester.pumpAndSettle();
-
-    expect(find.text(l10n.threadReportTitle), findsOneWidget);
-  });
-
-  testWidgets(
-    'blocking from the profile confirms, saves, and closes the sheet',
-    (tester) async {
-      final api = FakeThreadApi();
-      await pump(tester, providers: overrides(api: api));
-      await openProfile(tester);
-
-      await tester.tap(find.text(l10n.threadBlockMenu('Ravi Menon')));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.threadBlockTitle('Ravi Menon')), findsOneWidget);
-
-      await tester.tap(find.text(l10n.threadBlockConfirm));
-      await tester.pumpAndSettle();
-
-      expect(api.blockCalls, 1);
-      expect(api.lastBlockedUserId, 'user-2');
-      expect(find.text(l10n.threadProfileTitle), findsNothing);
-      expect(find.text(l10n.threadBlockedTitle('Ravi Menon')), findsOneWidget);
-    },
-  );
-
-  testWidgets('unblocking from the profile saves and closes the sheet', (
-    tester,
-  ) async {
-    final api = FakeThreadApi(blocks: [threadBlock()]);
-    await pump(tester, providers: overrides(api: api));
-    await openProfile(tester);
-
-    await tester.tap(find.text(l10n.threadUnblockMenu('Ravi Menon')));
-    await tester.pumpAndSettle();
-
-    expect(api.unblockCalls, 1);
-    expect(find.text(l10n.threadProfileTitle), findsNothing);
-    expect(find.text(l10n.threadConsentEndedTitle), findsOneWidget);
-  });
-
-  testWidgets('withdrawing consent from the profile confirms, saves, and '
-      'closes the sheet', (tester) async {
-    final api = FakeThreadApi();
-    await pump(tester, providers: overrides(api: api));
-    await openProfile(tester);
-
-    await tester.tap(find.widgetWithText(UmbraListRow, l10n.threadWithdraw));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.threadWithdrawTitle), findsOneWidget);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text(l10n.threadWithdrawConfirm),
-      ),
+    expect(find.text(l10n.threadProfileConsentTitle), findsOneWidget);
+    expect(
+      find.text(l10n.threadProfileYourVoiceWith('Ravi Menon')),
+      findsOneWidget,
     );
-    await tester.pumpAndSettle();
-
-    expect(api.withdrawCalls, 1);
-    expect(find.text(l10n.threadProfileTitle), findsNothing);
-    expect(find.text(l10n.threadConsentEndedTitle), findsOneWidget);
+    expect(find.text(l10n.threadReport), findsNothing);
   });
 
   testWidgets('the profile composes at mobile and tablet in both themes', (
@@ -344,6 +306,7 @@ void main() {
         );
         await openProfile(tester);
         expect(find.text(l10n.threadProfileTitle), findsOneWidget);
+        expect(find.text(l10n.threadProfileConsentTitle), findsOneWidget);
         expect(tester.takeException(), isNull);
         Navigator.of(tester.element(find.byType(ThreadScreen))).pop();
         await tester.pumpAndSettle();

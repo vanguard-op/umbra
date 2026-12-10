@@ -128,33 +128,26 @@ class _ThreadComposerState extends State<ThreadComposer> {
           errorText: error,
           helper: widget.offline ? l10n.threadComposerOfflineNote : null,
         );
-        // The intent action is a single icon: the composer already names the
-        // intent, and the label crowded the field on a phone width.
-        final send = widget.intent && !widget.offline
-            ? IconButton.filled(
-                tooltip: l10n.threadIntentComposerSend,
-                onPressed: canSend ? _send : null,
-                icon: _sending
-                    ? SizedBox.square(
-                        dimension: context.umbraSize.iconSm,
-                        child: const CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.send_outlined),
-                style: IconButton.styleFrom(
-                  minimumSize: Size.square(context.umbraSize.buttonHeight),
-                ),
-              )
-            : UmbraButton(
-                label: widget.offline
-                    ? l10n.threadComposerQueue
-                    : l10n.threadComposerSend,
-                onPressed: canSend ? _send : null,
-                icon: widget.offline ? Icons.schedule_send : Icons.send_outlined,
-                loading: _sending,
-              );
-        // The intent action label is longer than the message one; at a large
-        // system text scale the field and action stack instead of clipping
-        // (app AGENTS.md layout rule).
+        // Both thread types share one action: a filled send that names the
+        // write in its tooltip. The offline path queues the same write, so it
+        // keeps the same control shape and only the field states the queue.
+        final send = IconButton.filled(
+          tooltip: widget.intent
+              ? l10n.threadIntentComposerSend
+              : l10n.threadComposerSend,
+          onPressed: canSend ? _send : null,
+          icon: _sending
+              ? SizedBox.square(
+                  dimension: context.umbraSize.iconSm,
+                  child: const CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.send_outlined),
+          style: IconButton.styleFrom(
+            minimumSize: Size.square(context.umbraSize.buttonHeight),
+          ),
+        );
+        // A large system text scale or a narrow phone stacks the field and the
+        // action instead of clipping the field (app AGENTS.md layout rule).
         final stacked =
             MediaQuery.textScalerOf(context).scale(1) > 1.3 ||
             MediaQuery.sizeOf(context).width < 340;

@@ -1432,17 +1432,29 @@ abstract class AppLocalizations {
   /// **'This shadow is an automated agent that acts for you.'**
   String get threadProfileAutomatedOwner;
 
-  /// Action in an owner-shadow profile that opens the shadow voice settings (Screen 8 Shadow profile Owner shadow, FEAT-009).
+  /// Voice entry in the shadow profile; opens shadow voice settings for an owner shadow and the friend voice sheet for a friend thread (Screen 8 Shadow profile, FEAT-009, FEAT-013).
   ///
   /// In en, this message translates to:
   /// **'Voice settings'**
   String get threadProfileVoiceSettings;
 
-  /// Supporting line for the voice settings action in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-009).
+  /// Voice entry title in an owner-shadow profile (Screen 8 Shadow profile Owner shadow, FEAT-013).
   ///
   /// In en, this message translates to:
-  /// **'Choose how your shadow sounds in this conversation.'**
-  String get threadProfileVoiceSettingsBody;
+  /// **'Your voice'**
+  String get threadProfileYourVoice;
+
+  /// Voice entry title in a friend shadow profile (Screen 8 Shadow profile Friend shadow, FEAT-013).
+  ///
+  /// In en, this message translates to:
+  /// **'Your voice with {name}'**
+  String threadProfileYourVoiceWith(String name);
+
+  /// Label for the consent state the shadow profile shows for a friendship (Screen 8 Shadow profile, FEAT-009, FEAT-010).
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow consent'**
+  String get threadProfileConsentTitle;
 
   /// Note in the shadow profile when the friendship was revoked (Screen 8 Shadow profile Ended, FEAT-009).
   ///
@@ -1465,7 +1477,7 @@ abstract class AppLocalizations {
   /// Shadow profile error body that keeps the shadow and owner named (Screen 8 Shadow profile Error, FEAT-009).
   ///
   /// In en, this message translates to:
-  /// **'You can still see who {shadow} speaks for. Try again to reach the report, block, and consent choices.'**
+  /// **'You can still see who {shadow} speaks for. Try again to see this friendship\'s consent.'**
   String threadProfileErrorBody(String shadow);
 
   /// Inline note when a shadow profile contact retry fails again (Screen 8 Shadow profile Error, FEAT-009).
@@ -2229,12 +2241,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send'**
   String get threadComposerSend;
-
-  /// Composer action while offline.
-  ///
-  /// In en, this message translates to:
-  /// **'Queue message'**
-  String get threadComposerQueue;
 
   /// Composer progress label while a message is in flight.
   ///

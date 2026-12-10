@@ -6,21 +6,22 @@ import '../../../../app/theme/umbra_theme.dart';
 import '../../../../core/session/session_providers.dart';
 import '../../../../core/widgets/umbra_kit.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../friends/data/friends_models.dart';
+import '../../../friends/presentation/widgets/friend_voice_sheet.dart';
+import '../../../settings/data/voice_format.dart';
+import '../../../settings/data/voice_models.dart';
 import '../../../settings/settings_routes.dart';
 import '../../controllers/thread_controller.dart';
 import '../../data/thread_models.dart';
 import '../../data/thread_selection.dart';
 import '../thread_format.dart';
-import 'thread_block_dialog.dart';
-import 'thread_report_dialog.dart';
 
 /// Screen 8's shadow profile (Screen 8 Shadow profile; FEAT-009).
 ///
 /// It names the shadow and the owner it acts for, states that the shadow is an
-/// automated agent, and carries the same Report, Block or Unblock, and Withdraw
-/// consent choices as the thread menu. An owner-shadow conversation offers a
-/// Voice settings path instead, and the voice itself stays on the thread's
-/// indicator rather than appearing here.
+/// automated agent, and shows the consent the friendship carries and the voice
+/// the shadow uses in this conversation. Moderation lives only in the thread
+/// menu, so no Report, Block, or Withdraw action appears here.
 abstract final class ShadowProfileSheet {
   static Future<void> show(
     BuildContext context, {
@@ -50,9 +51,9 @@ class _ShadowProfileBody extends ConsumerStatefulWidget {
 }
 
 class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
-  bool _busy = false;
   bool _retrying = false;
   String? _error;
+  String? _note;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +76,10 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     final failed =
         state == ShadowProfileState.error ||
         (async.hasError && async.value == null);
+    final ended = state == ShadowProfileState.ended || data.friendshipEnded;
+    final rows = failed
+        ? const <Widget>[]
+        : _rows(context, data, shadow, currentUserId, l10n, ended: ended);
 
     return Flexible(
       child: SingleChildScrollView(
@@ -109,46 +114,18 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
                 onRetry: _retrying ? null : _retry,
               ),
             ] else ...[
-              ..._stateNotice(context, state, l10n),
-              if (data.isOwnerShadow)
-                _actions(context, [
-                  _row(
-                    context,
-                    icon: Icons.record_voice_over_outlined,
-                    title: l10n.threadProfileVoiceSettings,
-                    subtitle: l10n.threadProfileVoiceSettingsBody,
-                    onTap: _busy ? null : _openVoiceSettings,
-                  ),
-                ])
-              else
-                _actions(context, [
-                  _row(
-                    context,
-                    icon: Icons.flag_outlined,
-                    title: l10n.threadReport,
-                    onTap: _busy ? null : _report,
-                  ),
-                  if (state == ShadowProfileState.friend ||
-                      state == ShadowProfileState.blocked ||
-                      state == ShadowProfileState.consentNone)
-                    _row(
-                      context,
-                      icon: data.block == null
-                          ? Icons.block
-                          : Icons.lock_open_outlined,
-                      title: data.block == null
-                          ? l10n.threadBlockMenu(ownerName)
-                          : l10n.threadUnblockMenu(ownerName),
-                      onTap: _busy ? null : _blockOrUnblock,
-                    ),
-                  if (_canWithdraw(state, data))
-                    _row(
-                      context,
-                      icon: Icons.link_off,
-                      title: l10n.threadWithdraw,
-                      onTap: _busy ? null : _withdraw,
-                    ),
-                ]),
+              ..._stateNotice(context, state, ended, l10n),
+              if (rows.isNotEmpty) _surface(context, rows),
+            ],
+            if (_note != null) ...[
+              SizedBox(height: context.umbraSpace.space3),
+              UmbraInlineNotice(
+                message: _note!,
+                tone: UmbraNoticeTone.success,
+                liveRegion: true,
+                actionLabel: l10n.threadActionDismiss,
+                onAction: () => setState(() => _note = null),
+              ),
             ],
             if (_error != null) ...[
               SizedBox(height: context.umbraSpace.space3),
@@ -181,18 +158,150 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     return data.isOwnerShadow ? l10n.threadYourShadow : l10n.threadAgentBadge;
   }
 
-  /// The note a variant carries above its actions (Screen 8 Shadow profile
+  /// The consent state and voice the profile carries (Screen 8 Shadow
+  /// profile). A friend thread names the consent it was granted; an owner
+  /// shadow has no friendship and offers the owner's own voice instead.
+  List<Widget> _rows(
+    BuildContext context,
+    ThreadData data,
+    ThreadShadow? shadow,
+    String currentUserId,
+    AppLocalizations l10n, {
+    required bool ended,
+  }) {
+    final rows = <Widget>[];
+    final friendship = data.friendship;
+    final showConsent =
+        !data.isOwnerShadow && friendship != null && !ended;
+    final showVoice = data.isOwnerShadow || (friendship != null && !ended);
+
+    if (showConsent) {
+      rows.add(
+        _consentRow(
+          context,
+          l10n,
+          _consentLabel(l10n, friendship.shadowConsent),
+          showDivider: showVoice,
+        ),
+      );
+    }
+    if (showVoice) {
+      rows.add(_voiceRow(context, data, shadow, currentUserId, l10n));
+    }
+    return rows;
+  }
+
+  String _consentLabel(AppLocalizations l10n, String consent) {
+    return switch (consent) {
+      'none' => l10n.consentBadgeNone,
+      'persistent' => l10n.consentBadgePersistent,
+      _ => l10n.consentBadgeOneTime,
+    };
+  }
+
+  Widget _surface(BuildContext context, List<Widget> rows) {
+    return Padding(
+      padding: EdgeInsets.only(top: context.umbraSpace.space4),
+      child: UmbraSurface(
+        tone: UmbraSurfaceTone.secondary,
+        child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+      ),
+    );
+  }
+
+  Widget _consentRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    String consent, {
+    required bool showDivider,
+  }) {
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+    return UmbraListRow(
+      leading: Icon(
+        Icons.verified_user_outlined,
+        size: sizing.iconMd,
+        color: colors.dusk700,
+      ),
+      title: l10n.threadProfileConsentTitle,
+      subtitle: consent,
+      showDivider: showDivider,
+    );
+  }
+
+  Widget _voiceRow(
+    BuildContext context,
+    ThreadData data,
+    ThreadShadow? shadow,
+    String currentUserId,
+    AppLocalizations l10n,
+  ) {
+    final colors = context.umbraColors;
+    final sizing = context.umbraSize;
+    final voice = data.isOwnerShadow
+        ? shadow?.voice
+        : data.voiceOverride ?? shadow?.voice;
+    final title = data.isOwnerShadow
+        ? l10n.threadProfileYourVoice
+        : l10n.threadProfileYourVoiceWith(
+            threadFriendName(data, currentUserId, l10n),
+          );
+    return UmbraListRow(
+      leading: Icon(
+        Icons.record_voice_over_outlined,
+        size: sizing.iconMd,
+        color: colors.dusk700,
+      ),
+      title: title,
+      subtitle: _voiceLine(
+        l10n,
+        voice,
+        ownerShadow: data.isOwnerShadow,
+        hasOverride: data.voiceOverride != null,
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
+        size: sizing.iconMd,
+        color: colors.textSecondary,
+      ),
+      onTap: data.isOwnerShadow
+          ? _openVoiceSettings
+          : () => _openFriendVoice(data, currentUserId),
+    );
+  }
+
+  /// The settings entry and the voice it currently applies, in one supporting
+  /// line so the sheet keeps the voice the thread body used to show.
+  String _voiceLine(
+    AppLocalizations l10n,
+    VoiceSettings? voice, {
+    required bool ownerShadow,
+    required bool hasOverride,
+  }) {
+    final entry = l10n.threadProfileVoiceSettings;
+    if (voice == null) {
+      return entry;
+    }
+    final voiceName = ownerShadow || !hasOverride
+        ? l10n.threadVoiceTitle(voiceToneLabel(l10n, voice.tone))
+        : l10n.threadVoiceOverride(voiceToneLabel(l10n, voice.tone));
+    return '$entry · $voiceName · ${voiceAdjustmentSummary(l10n, voice)}';
+  }
+
+  /// The note a variant carries above its rows (Screen 8 Shadow profile
   /// Ended, Unavailable).
   List<Widget> _stateNotice(
     BuildContext context,
     ShadowProfileState state,
+    bool ended,
     AppLocalizations l10n,
   ) {
-    final message = switch (state) {
-      ShadowProfileState.ended => l10n.threadProfileEnded,
-      ShadowProfileState.unavailable => l10n.threadProfileUnavailable,
-      _ => null,
-    };
+    final message = ended
+        ? l10n.threadProfileEnded
+        : switch (state) {
+            ShadowProfileState.unavailable => l10n.threadProfileUnavailable,
+            _ => null,
+          };
     if (message == null) {
       return const [];
     }
@@ -208,57 +317,6 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
             : Icons.link_off,
       ),
     ];
-  }
-
-  Widget _actions(BuildContext context, List<Widget> rows) {
-    if (rows.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: EdgeInsets.only(top: context.umbraSpace.space4),
-      child: UmbraSurface(
-        tone: UmbraSurfaceTone.secondary,
-        child: Column(mainAxisSize: MainAxisSize.min, children: rows),
-      ),
-    );
-  }
-
-  Widget _row(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    VoidCallback? onTap,
-  }) {
-    final colors = context.umbraColors;
-    final sizing = context.umbraSize;
-    return UmbraListRow(
-      leading: Icon(icon, size: sizing.iconMd, color: colors.dusk700),
-      title: title,
-      subtitle: subtitle,
-      trailing: _busy
-          ? SizedBox(
-              width: sizing.iconSm,
-              height: sizing.iconSm,
-              child: const CircularProgressIndicator(),
-            )
-          : Icon(
-              Icons.chevron_right,
-              size: sizing.iconMd,
-              color: colors.textSecondary,
-            ),
-      onTap: onTap,
-      showDivider: true,
-    );
-  }
-
-  bool _canWithdraw(ShadowProfileState state, ThreadData data) {
-    if (data.friendship == null || data.consentEnded) {
-      return false;
-    }
-    return state == ShadowProfileState.friend ||
-        state == ShadowProfileState.blocked ||
-        state == ShadowProfileState.unavailable;
   }
 
   Future<void> _retry() async {
@@ -280,78 +338,55 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     });
   }
 
-  Future<void> _report() async {
-    await ThreadReportDialog.show(context, threadId: widget.threadId);
+  /// Opens the Friend voice sheet for the friend behind this thread (Screen 8
+  /// Shadow profile, Screen 9 Friend voice sheet; FEAT-013).
+  Future<void> _openFriendVoice(ThreadData data, String currentUserId) async {
+    final item = _friendItem(data, currentUserId);
+    if (item == null) {
+      return;
+    }
+    final outcome = await FriendVoiceSheet.show(
+      context,
+      item: item,
+      initialOverride: null,
+    );
+    if (!mounted || outcome == null) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final name = item.counterpart.displayName;
+    setState(
+      () => _note = outcome.removed
+          ? l10n.friendsVoiceDefaultSaved(name)
+          : l10n.friendsVoiceSaved(name),
+    );
+    // Re-read the override so the row names the voice now in use.
+    ref.invalidate(threadControllerProvider(widget.threadId));
   }
 
-  Future<void> _blockOrUnblock() async {
-    final l10n = AppLocalizations.of(context);
-    final data =
-        ref.read(threadControllerProvider(widget.threadId)).value ??
-        widget.initial;
-    final controller = ref.read(
-      threadControllerProvider(widget.threadId).notifier,
+  /// The Friend voice sheet reads the friendship as Screen 9 holds it; the
+  /// thread carries the same entity, so the profile maps it across.
+  FriendshipListItem? _friendItem(ThreadData data, String currentUserId) {
+    final friendship = data.friendship;
+    final counterpart = counterpartFor(data.detail, currentUserId);
+    if (friendship == null || counterpart == null) {
+      return null;
+    }
+    return FriendshipListItem(
+      friendship: FriendshipEntity(
+        id: friendship.id,
+        requesterId: friendship.requesterId,
+        addresseeId: friendship.addresseeId,
+        status: friendship.status,
+        shadowConsent: friendship.shadowConsent,
+        createdAt: friendship.createdAt,
+        respondedAt: friendship.respondedAt,
+      ),
+      counterpart: FriendUserSummary(
+        id: counterpart.id,
+        displayName: counterpart.displayName,
+      ),
     );
-    if (data.block != null) {
-      setState(() {
-        _busy = true;
-        _error = null;
-      });
-      final result = await controller.unblockPerson();
-      if (!mounted) {
-        return;
-      }
-      if (result.failure != null) {
-        setState(() {
-          _busy = false;
-          _error = failureMessage(l10n, result.failure!);
-        });
-        return;
-      }
-      Navigator.of(context).pop();
-      return;
-    }
-    final saved = await ThreadBlockDialog.show(
-      context,
-      threadId: widget.threadId,
-      name: threadFriendName(data, _currentUserId(), l10n),
-    );
-    if (saved == true && mounted) {
-      Navigator.of(context).pop();
-    }
-  }
-
-  Future<void> _withdraw() async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await UmbraDialog.show(
-      context,
-      title: l10n.threadWithdrawTitle,
-      content: Text(l10n.threadWithdrawBody),
-      cancelLabel: l10n.threadWithdrawCancel,
-      confirmLabel: l10n.threadWithdrawConfirm,
-      destructive: true,
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final result = await ref
-        .read(threadControllerProvider(widget.threadId).notifier)
-        .withdrawConsent();
-    if (!mounted) {
-      return;
-    }
-    if (result.failure != null) {
-      setState(() {
-        _busy = false;
-        _error = failureMessage(l10n, result.failure!);
-      });
-      return;
-    }
-    Navigator.of(context).pop();
   }
 
   void _openVoiceSettings() {

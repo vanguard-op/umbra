@@ -824,8 +824,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadProfileVoiceSettings => 'Voice settings';
 
   @override
-  String get threadProfileVoiceSettingsBody =>
-      'Choose how your shadow sounds in this conversation.';
+  String get threadProfileYourVoice => 'Your voice';
+
+  @override
+  String threadProfileYourVoiceWith(String name) {
+    return 'Your voice with $name';
+  }
+
+  @override
+  String get threadProfileConsentTitle => 'Shadow consent';
 
   @override
   String get threadProfileEnded =>
@@ -841,7 +848,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String threadProfileErrorBody(String shadow) {
-    return 'You can still see who $shadow speaks for. Try again to reach the report, block, and consent choices.';
+    return 'You can still see who $shadow speaks for. Try again to see this friendship\'s consent.';
   }
 
   @override
@@ -1268,9 +1275,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadComposerSend => 'Send';
-
-  @override
-  String get threadComposerQueue => 'Queue message';
 
   @override
   String get threadComposerSending => 'Sending';
