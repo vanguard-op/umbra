@@ -173,6 +173,54 @@ async def test_a_question_answerable_from_memory_gets_an_answer(
     assert policy.calls == 0
 
 
+async def test_a_prose_step_is_repaired_once(
+    pipeline, conversation, model_gateway
+):
+    """A model that answers in prose gets one corrective step, then the reply."""
+    owner_shadow_context(conversation, friends=[])
+    model_gateway.sequences[CONVERSATION] = [
+        "Hello! Riya's thread is still open and active.",
+        reply_json("Hello! What would you like to arrange?"),
+    ]
+
+    result = await pipeline.run(make_request())
+
+    assert result.resultType == "reply"
+    assert result.reply is not None
+    assert result.reply.body == "Hello! What would you like to arrange?"
+    assert model_gateway.capabilities.count(CONVERSATION) == 2
+    repair = conversation_inputs(model_gateway)
+    assert any("not the required JSON object" in text for text in repair)
+
+
+async def test_two_prose_steps_fail_the_turn(
+    pipeline, conversation, model_gateway
+):
+    owner_shadow_context(conversation, friends=[])
+    model_gateway.sequences[CONVERSATION] = [
+        "Hello! How can I help?",
+        "Still answering in prose.",
+    ]
+
+    with pytest.raises(ModelUnavailable):
+        await pipeline.run(make_request())
+
+    assert model_gateway.capabilities.count(CONVERSATION) == 2
+
+
+async def test_a_fenced_json_step_parses(
+    pipeline, conversation, model_gateway
+):
+    owner_shadow_context(conversation, friends=[])
+    model_gateway.text = "```json\n" + reply_json("Fenced but valid.") + "\n```"
+
+    result = await pipeline.run(make_request())
+
+    assert result.resultType == "reply"
+    assert result.reply is not None
+    assert result.reply.body == "Fenced but valid."
+
+
 async def test_a_memory_statement_is_acknowledged_without_a_dispatch(
     pipeline, conversation, model_gateway, policy, caplog
 ):
@@ -596,9 +644,9 @@ async def test_the_owner_shadow_turn_stamps_the_harness_prompt(
 
     result = await pipeline.run(make_request())
 
-    assert result.versionStamps.promptVersion == "v8"
+    assert result.versionStamps.promptVersion == "v10"
     assert any(
-        text.startswith("# conversation@v8") for text in conversation_inputs(model_gateway)
+        text.startswith("# conversation@v10") for text in conversation_inputs(model_gateway)
     )
 
 

@@ -202,11 +202,23 @@ class HarnessSession:
         results: list[str] = []
         calls: list[str] = []
         dedupe_fed = False
+        repaired = False
         for _step in range(self.max_steps):
             generation = await generate_step(context.with_harness_data(*results))
             if generation.refused:
                 return HarnessOutcome(generation=generation)
-            draft = parse_harness_output(generation.text)
+            try:
+                draft = parse_harness_output(generation.text)
+            except HarnessShapeError as exc:
+                # One corrective step: the same request with the previous output
+                # to convert. A second shape failure still fails the turn.
+                if repaired:
+                    raise ModelUnavailable(
+                        "The model returned output outside its declared shape."
+                    ) from exc
+                repaired = True
+                results.append(repair_note(exc.text))
+                continue
 
             if draft.toolCall is not None:
                 calls.append(draft.toolCall.tool)
@@ -254,12 +266,54 @@ class HarnessSession:
         return result
 
 
+class HarnessShapeError(Exception):
+    """The model's step was not the declared JSON object."""
+
+    def __init__(self, text: str, error: ValidationError) -> None:
+        super().__init__("The model returned output outside its declared shape.")
+        self.text = text
+        self.error = error
+
+
+_REPAIR_LEAD = (
+    "Your previous response was not the required JSON object. Return the same "
+    "step as one JSON object and nothing else. Start with { and end with }."
+)
+_REPAIR_LIMIT = 1200
+
+
+def _strip_fence(text: str) -> str:
+    """Remove one markdown code fence around a JSON object, if present."""
+    cleaned = text.strip()
+    if not cleaned.startswith("```"):
+        return cleaned
+    lines = cleaned.splitlines()
+    if len(lines) < 2:
+        return cleaned
+    body = lines[1:]
+    if body and body[-1].strip().startswith("```"):
+        body = body[:-1]
+    return "\n".join(body).strip()
+
+
+def repair_note(previous: str) -> str:
+    """Return the data item that asks for the same step as valid JSON."""
+    return f"{_REPAIR_LEAD} Previous response (data): {previous[:_REPAIR_LIMIT]}"
+
+
 def parse_harness_output(text: str) -> HarnessDraft:
-    """Parse one harness step; output outside the declared shape fails the turn."""
+    """Parse one harness step; output outside the declared shape needs repair."""
+    cleaned = _strip_fence(text)
     try:
-        return HarnessDraft.model_validate_json(text)
+        return HarnessDraft.model_validate_json(cleaned)
     except ValidationError as exc:
-        raise ModelUnavailable("The model returned output outside its declared shape.") from exc
+        # Diagnostics stay in the log: the owner never sees a shape or a field.
+        logger.warning(
+            "harness output rejected: %s | text=%r",
+            exc.errors()[:2],
+            text[:400],
+        )
+        raise HarnessShapeError(text, exc) from exc
 
 
 def format_tool_result(result: HarnessToolResult) -> str:
