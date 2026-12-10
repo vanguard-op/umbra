@@ -102,9 +102,11 @@ _GREETING_PLEASANTRY = (
     r"(?:how are you(?: doing)?|hope (?:you(?:'re| are) well|all is well)|"
     r"nice to meet you)"
 )
-# A salutation that precedes the first content sentence: "Hi Riya, Dana is free".
+# A salutation that precedes the first content sentence: "Hi Riya, Dana is free"
+# or "Hi Dana — I'm here", where a dash separates the name from the content.
 _SALUTATION = re.compile(
-    rf"^(?i:{_GREETING_WORD})(?:\s*,?\s*{_GREETING_NAME}){{0,2}}\s*[,!.:]\s+"
+    rf"^(?i:{_GREETING_WORD})(?:\s*,?\s*{_GREETING_NAME}){{0,2}}"
+    rf"\s*[,!.:;\u2014\u2013-]+\s+"
 )
 # A sentence that is only a greeting, with an optional name and pleasantry.
 _GREETING_ONLY = re.compile(
@@ -249,6 +251,10 @@ def prepare_first_message(
     content = _strip_leading_openers(
         body, shadow_name=shadow_name, owner_name=owner_name
     )
+    if content:
+        # Dropping a salutation can leave a lowercase opener; the sentence that
+        # follows the disclosure still starts a sentence.
+        content = content[0].upper() + content[1:]
     return f"{disclosure}\n\n{content}" if content else disclosure
 
 

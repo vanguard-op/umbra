@@ -234,6 +234,21 @@ async def test_first_message_drops_a_second_greeting_and_self_introduction(
     assert "I'm Aster" not in result.reply.body
 
 
+async def test_first_message_drops_a_dash_greeting_prefix(
+    pipeline, model_gateway
+):
+    """FEAT-009: a greeting with a dash leaves one opener and keeps content."""
+    _reply(model_gateway, "Hi Dana — I'm here. Anything you'd like me to look into?")
+
+    result = await pipeline.run(_request(key="idem_dash_greeting"))
+
+    assert result.reply is not None
+    assert result.reply.body == (
+        f"{_DISCLOSURE}\n\nI'm here. Anything you'd like me to look into?"
+    )
+    assert result.reply.body.count("Hi") == 1
+
+
 async def test_a_body_that_already_discloses_is_not_prepended_again(
     pipeline, model_gateway
 ):
