@@ -644,9 +644,9 @@ async def test_the_owner_shadow_turn_stamps_the_harness_prompt(
 
     result = await pipeline.run(make_request())
 
-    assert result.versionStamps.promptVersion == "v10"
+    assert result.versionStamps.promptVersion == "v11"
     assert any(
-        text.startswith("# conversation@v10") for text in conversation_inputs(model_gateway)
+        text.startswith("# conversation@v11") for text in conversation_inputs(model_gateway)
     )
 
 

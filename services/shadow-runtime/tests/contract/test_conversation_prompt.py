@@ -33,8 +33,8 @@ def prompt_text(variant: str | None = None) -> str:
 def test_conversation_is_listed_with_its_response_model_and_feature():
     entry = registry().entry(RuntimeCapability.CONVERSATION)
 
-    assert entry.activeVersion == "v10"
-    assert entry.file == "conversation/v10.md"
+    assert entry.activeVersion == "v11"
+    assert entry.file == "conversation/v11.md"
     assert entry.feature == "FEAT-004"
     assert entry.variants == {"shadow_shadow": "v9"}
     assert RESPONSE_MODELS[entry.responseModel] is ConversationDraft
@@ -144,7 +144,7 @@ def test_registry_renders_each_conversation_path_with_turn_context():
     )
 
     assert "decision policy-1" in active
-    assert "# conversation@v10" in active
+    assert "# conversation@v11" in active
     assert "# conversation@v9" in friend
     assert "{{" not in active
     assert "{{" not in friend
