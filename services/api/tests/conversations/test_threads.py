@@ -13,6 +13,7 @@ from conversation_helpers import (
     create_friendship,
     create_thread,
     create_user,
+    get_shadow,
 )
 
 from app.persistence.models.enums import (
@@ -252,6 +253,25 @@ async def test_create_owner_shadow_thread(
     assert shadow["emojiUse"] == "sparing"
 
 
+async def test_owner_may_hold_several_sessions(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    """A new session never conflicts with an open sibling (C-001 revision 23)."""
+    dana = await create_user(database, display_name="Dana Whitfield")
+    headers = await auth(dana.id)
+
+    first = await client.post(
+        "/v1/threads", json={"kind": "owner_shadow"}, headers=headers
+    )
+    second = await client.post(
+        "/v1/threads", json={"kind": "owner_shadow"}, headers=headers
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert first.json()["thread"]["id"] != second.json()["thread"]["id"]
+
+
 async def test_shadow_thread_requires_a_friendship(
     database, client: httpx.AsyncClient, auth
 ) -> None:
@@ -305,6 +325,126 @@ async def test_list_is_newest_activity_first(
     ids = [item["thread"]["id"] for item in response.json()["items"]]
     assert ids == [newer.id, older.id]
     assert response.json()["items"][0]["waitingForOwner"] is False
+
+
+async def test_session_title_comes_from_the_first_owner_message(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    """The session label is the owner's first human message, truncated to 80."""
+    dana = await create_user(database, display_name="Dana Whitfield")
+    shadow = await get_shadow(database, dana.id)
+    thread = await create_thread(
+        database,
+        kind=ThreadKind.OWNER_SHADOW,
+        participant_ids=[dana.id],
+        last_message_at=NOW - timedelta(minutes=3),
+    )
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.SHADOW,
+        sender_shadow_id=shadow.id,
+        body="What would you like to get done today?",
+        disclosure_label="Dana's shadow, an AI agent",
+        created_at=NOW - timedelta(minutes=2),
+    )
+    first_owner_message = (
+        "Plan the Lisbon trip with a quiet hotel near the river, two dinners, "
+        "and a free afternoon for the museum"
+    )
+    assert len(first_owner_message) > 80
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body=first_owner_message,
+        sender_user_id=dana.id,
+        created_at=NOW - timedelta(minutes=1),
+    )
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="Actually, make it Porto.",
+        sender_user_id=dana.id,
+        created_at=NOW,
+    )
+    headers = await auth(dana.id)
+
+    response = await client.get("/v1/threads", headers=headers)
+
+    assert response.status_code == 200
+    item = next(
+        entry
+        for entry in response.json()["items"]
+        if entry["thread"]["id"] == thread.id
+    )
+    assert item["title"] == first_owner_message[:80]
+
+
+async def test_session_with_no_owner_message_has_a_null_title(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana = await create_user(database, display_name="Dana Whitfield")
+    shadow = await get_shadow(database, dana.id)
+    thread = await create_thread(
+        database,
+        kind=ThreadKind.OWNER_SHADOW,
+        participant_ids=[dana.id],
+        last_message_at=NOW,
+    )
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.SHADOW,
+        sender_shadow_id=shadow.id,
+        body="What would you like to get done today?",
+        disclosure_label="Dana's shadow, an AI agent",
+        created_at=NOW,
+    )
+    headers = await auth(dana.id)
+
+    response = await client.get("/v1/threads", headers=headers)
+
+    assert response.status_code == 200
+    item = next(
+        entry
+        for entry in response.json()["items"]
+        if entry["thread"]["id"] == thread.id
+    )
+    assert "title" in item
+    assert item["title"] is None
+
+
+async def test_a_friend_thread_never_exposes_a_session_title(
+    database, client: httpx.AsyncClient, auth
+) -> None:
+    dana, jonas, _friendship = await _two_friends(database)
+    thread = await create_thread(
+        database,
+        kind=ThreadKind.SHADOW_SHADOW,
+        participant_ids=[dana.id, jonas.id],
+        last_message_at=NOW,
+    )
+    await add_message(
+        database,
+        thread_id=thread.id,
+        sender_type=SenderType.HUMAN,
+        body="Dinner on Thursday at seven?",
+        sender_user_id=dana.id,
+        created_at=NOW,
+    )
+    headers = await auth(jonas.id)
+
+    response = await client.get("/v1/threads", headers=headers)
+
+    assert response.status_code == 200
+    item = next(
+        entry
+        for entry in response.json()["items"]
+        if entry["thread"]["id"] == thread.id
+    )
+    assert item["title"] is None
 
 
 async def test_list_filters_by_status_kind_and_text(

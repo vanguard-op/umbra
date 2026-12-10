@@ -305,26 +305,6 @@ async def list_open_threads_for_user(
     return list((await session.scalars(statement)).all())
 
 
-async def find_open_owner_thread(
-    session: AsyncSession, *, user_id: str
-) -> Thread | None:
-    participant = exists(
-        select(ThreadParticipant.id).where(
-            ThreadParticipant.thread_id == Thread.id,
-            ThreadParticipant.user_id == user_id,
-        )
-    )
-    return await session.scalar(
-        select(Thread)
-        .where(
-            Thread.kind == ThreadKind.OWNER_SHADOW,
-            Thread.status.in_(_OPEN_STATUSES),
-            participant,
-        )
-        .limit(1)
-    )
-
-
 async def add_thread(
     session: AsyncSession,
     *,
@@ -514,6 +494,42 @@ async def latest_messages_for_threads(
     )
     rows = (await session.scalars(statement)).all()
     return {message.thread_id: message for message in rows}
+
+
+async def first_owner_message_bodies(
+    session: AsyncSession, *, thread_ids: Sequence[str], owner_user_id: str
+) -> dict[str, str]:
+    """Return the earliest message the owner wrote as a human per thread.
+
+    The conversation list titles an owner-shadow session from its first owner
+    message, so the title comes from one window query rather than a read per row
+    (C-001 revision 23, FEAT-004, Screen 7). The caller's identifier is part of
+    the predicate, so another participant's first message never becomes the
+    viewer's title.
+    """
+    if not thread_ids:
+        return {}
+    ranked = (
+        select(
+            Message.thread_id.label("thread_id"),
+            Message.body.label("body"),
+            func.row_number()
+            .over(
+                partition_by=Message.thread_id,
+                order_by=(Message.created_at.asc(), Message.id.asc()),
+            )
+            .label("position"),
+        )
+        .where(
+            Message.thread_id.in_(list(thread_ids)),
+            Message.sender_type == SenderType.HUMAN,
+            Message.sender_user_id == owner_user_id,
+        )
+        .subquery()
+    )
+    statement = select(ranked.c.thread_id, ranked.c.body).where(ranked.c.position == 1)
+    rows = (await session.execute(statement)).all()
+    return {row.thread_id: row.body for row in rows}
 
 
 async def holds_for_messages(

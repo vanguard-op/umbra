@@ -47,6 +47,9 @@ _MESSAGE_MAX_LENGTH = 4000
 _DISCLOSURE_LABEL_MAX_LENGTH = 120
 _SEARCH_MAX_LENGTH = 200
 _CURSOR_MAX_LENGTH = 512
+# The Session.title bound the specification declares; the conversation list
+# truncates the owner's first message to it (C-001 revision 23, FEAT-004).
+_SESSION_TITLE_MAX_LENGTH = 80
 
 # What the shadow did with the owner statement the reply answers (C-003 revision
 # 5, FEAT-002). ``None`` means the turn ran no extraction, which is the wire
@@ -220,26 +223,31 @@ class ThreadListItem(BaseModel):
     """A thread with the counterpart, last message, and pending decision.
 
     ``pendingDecision`` is required and null when the thread is not waiting, so a
-    client can tell "no decision" from a missing field. The other optional
-    projections stay omitted, as the rest of C-001 requires.
+    client can tell "no decision" from a missing field. ``title`` is the
+    transport-only session label C-001 revision 23 adds: the owner's first human
+    message truncated to the Session.title bound, null on a friend thread or
+    before the owner writes in the session. It stays present as null so the
+    client reads "New chat" rather than inferring it from a missing key. The
+    other optional projections stay omitted, as the rest of C-001 requires.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     thread: ThreadModel
+    title: str | None = Field(max_length=_SESSION_TITLE_MAX_LENGTH)
     counterpart: UserSummary | None = None
     lastMessage: ThreadMessage | None = None
     waitingForOwner: bool
     pendingDecision: PendingDecision | None
 
     @model_serializer(mode="wrap")
-    def _drop_unset_but_keep_decision(self, handler: object) -> object:
+    def _drop_unset_but_keep_required_nulls(self, handler: object) -> object:
         data = handler(self)  # type: ignore[operator]
         if isinstance(data, dict):
             return {
                 key: value
                 for key, value in data.items()
-                if value is not None or key == "pendingDecision"
+                if value is not None or key in {"pendingDecision", "title"}
             }
         return data
 
