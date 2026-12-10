@@ -138,6 +138,10 @@ _SAFETY_REPLY_UNAVAILABLE = (
 _SYSTEM_LABEL = "System notice"
 _REPEAT_LABEL = "Repeat question"
 _DISCLOSURE_LABEL_MAX_LENGTH = 120
+# The conversation list titles an owner-shadow session from the owner's first
+# message, cut to the Session.title bound the specification declares (C-001
+# revision 23, FEAT-004, Screen 7).
+_SESSION_TITLE_MAX_LENGTH = 80
 
 logger = logging.getLogger("app.conversations")
 
@@ -244,6 +248,12 @@ class ConversationService:
             has_more = len(rows) > limit
             page_rows = rows[:limit]
             thread_ids = [row.id for row in page_rows]
+            owner_thread_ids = [
+                row.id for row in page_rows if row.kind is ThreadKind.OWNER_SHADOW
+            ]
+            first_owner_messages = await repository.first_owner_message_bodies(
+                uow.session, thread_ids=owner_thread_ids, owner_user_id=user_id
+            )
             latest = await repository.latest_messages_for_threads(uow.session, thread_ids)
             holds = await repository.holds_for_messages(
                 uow.session, [message.id for message in latest.values()]
@@ -262,9 +272,15 @@ class ConversationService:
                 if waiting_for_owner is False and waiting:
                     continue
                 last_message = latest.get(thread.id)
+                first_owner_message = first_owner_messages.get(thread.id)
                 items.append(
                     ThreadListItem(
                         thread=_thread_model(thread),
+                        title=(
+                            None
+                            if first_owner_message is None
+                            else first_owner_message[:_SESSION_TITLE_MAX_LENGTH]
+                        ),
                         counterpart=counterparts.get(thread.id),
                         lastMessage=(
                             None
@@ -373,14 +389,9 @@ class ConversationService:
                 account = await self._counterparts.get(user_id)
                 if account is None:
                     raise _not_found("The account was not found.")
-                existing = await repository.find_open_owner_thread(
-                    uow.session, user_id=user_id
-                )
-                if existing is not None:
-                    raise ProblemException(
-                        status=409,
-                        detail="An open thread with your shadow already exists.",
-                    )
+                # The owner may hold several sessions; each owner-shadow thread is
+                # one session, so a new one never conflicts with an open sibling
+                # (C-001 revision 23, FEAT-004).
                 participant_ids = [user_id]
                 roles = {user_id: ParticipantRole.OWNER}
 

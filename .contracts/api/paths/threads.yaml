@@ -51,7 +51,14 @@ get:
 post:
   operationId: createThread
   summary: Open a thread. Derived from Thread and FEAT-004; the specification declares no endpoint paths.
-  description: Creates a shadow_shadow thread for a consented friendship, or the owner_shadow thread in which the owner talks to their own shadow. The Shadow Runtime owns the opening message.
+  description: |
+    Creates a shadow_shadow thread for a consented friendship, or a new owner_shadow
+    session in which the owner talks to their own shadow. An owner may hold several
+    sessions, so an open owner_shadow thread never conflicts with a new one; in the
+    staged rollout before separate sessions ship, the owner-shadow thread is the
+    session (C-001 revision 23, FEAT-004). A shadow_shadow thread still refuses to
+    open a second thread for the same friendship. The Shadow Runtime owns the
+    opening message.
   tags: [Threads]
   requestBody:
     required: true
@@ -79,7 +86,7 @@ post:
     '404':
       $ref: '../components/common.yaml#/responses/NotFound'
     '409':
-      description: An open thread already exists for this friendship or owner-shadow pair.
+      description: An open thread already exists for this friendship. An owner-shadow session never returns this code, because the owner may hold several sessions (C-001 revision 23).
       content:
         application/problem+json:
           schema:

@@ -919,10 +919,22 @@ FriendshipListItem:
 ThreadListItem:
   type: object
   additionalProperties: false
-  required: [thread, waitingForOwner, pendingDecision]
+  description: One conversation row; the session title is projected here only, never on Thread (C-001 revision 23, FEAT-004, Screen 7).
+  required: [thread, title, waitingForOwner, pendingDecision]
   properties:
     thread:
       $ref: '../../schemas/Thread.json'
+    title:
+      type: [string, 'null']
+      maxLength: 80
+      description: |
+        Transport-only session label, present as null when the row has none, so the
+        client reads "New chat" rather than inferring it from a missing key. It is the
+        first message the viewer wrote as a human on that owner-shadow session,
+        truncated to 80 characters; null on a friend thread and on a session before
+        the owner writes. A participant's own messages alone fill it, so another
+        participant's list never exposes a session title (C-001 revision 23, FEAT-004,
+        Screen 7).
     counterpart:
       $ref: '#/UserSummary'
     lastMessage:
