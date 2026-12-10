@@ -1164,7 +1164,14 @@ class ConversationService:
                     occurred_at=_as_utc(message.created_at),
                 )
                 await repository.touch_thread(uow.session, thread, _as_utc(message.created_at))
-                if reply.intent == "confirmation":
+                # A settled outcome ends a friend thread. The owner-shadow
+                # thread is the owner's session and keeps running after any
+                # reply, including a confirmation; sessions end only by an
+                # explicit action or account deletion (FEAT-004).
+                if (
+                    reply.intent == "confirmation"
+                    and thread.kind is ThreadKind.SHADOW_SHADOW
+                ):
                     thread.status = ThreadStatus.CLOSED
                     # The settled outcome fixes the close time in the same
                     # transaction that ends the thread (C-001 revision 19).
