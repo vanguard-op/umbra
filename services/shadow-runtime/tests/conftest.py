@@ -40,6 +40,9 @@ import pytest  # noqa: E402
 
 from shadow_runtime.bootstrap import RuntimeServices  # noqa: E402
 from shadow_runtime.clients import ServiceUnavailable  # noqa: E402
+from shadow_runtime.clients.conversation import (  # noqa: E402
+    SessionMessageSearchResponse,
+)
 from shadow_runtime.config import Settings  # noqa: E402
 from shadow_runtime.models.capabilities import (  # noqa: E402
     CapabilityRequest,
@@ -106,17 +109,30 @@ class FakeRedis:
 
 
 class FakeConversationClient:
-    """Returns one C-005 thread context without a socket."""
+    """Returns one C-005 thread context and session search without a socket."""
 
     def __init__(self) -> None:
         self.context = make_thread_context()
         self.calls = 0
+        self.last_request: ThreadContextRequest | None = None
+        self.search_results: list[Message] = []
+        self.search_calls = 0
+        self.search_requests: list = []
+        self.search_fail = False
 
     async def fetch_thread_context(
         self, request: ThreadContextRequest
     ) -> ThreadContextResponse:
         self.calls += 1
+        self.last_request = request
         return self.context
+
+    async def search_session_messages(self, request):
+        self.search_calls += 1
+        self.search_requests.append(request)
+        if self.search_fail:
+            raise ServiceUnavailable()
+        return SessionMessageSearchResponse(messages=list(self.search_results))
 
 
 class FakeMemoryClient:
@@ -202,7 +218,9 @@ class FakeModelGateway:
 
     A turn can call more than one capability (an owner statement also runs
     memory extraction), so output and failures may be set per runtime
-    capability; the plain attributes stay the default.
+    capability; the plain attributes stay the default. The harness runs several
+    conversation steps in one turn, so a capability may carry a sequence of
+    outputs consumed in call order.
     """
 
     def __init__(self) -> None:
@@ -214,6 +232,7 @@ class FakeModelGateway:
             }
         )
         self.texts: dict[str, str] = {}
+        self.sequences: dict[str, list[str]] = {}
         self.finish_reason = "stop"
         self.finish_reasons: dict[str, str] = {}
         self.fail = False
@@ -221,11 +240,13 @@ class FakeModelGateway:
         self.errors: dict[str, Exception] = {}
         self.calls = 0
         self.capabilities: list[str] = []
+        self.requests: list[CapabilityRequest] = []
         self.last_request: CapabilityRequest | None = None
 
     async def invoke(self, request: CapabilityRequest) -> CapabilityResponse:
         self.calls += 1
         self.last_request = request
+        self.requests.append(request)
         capability = _capability_of(request)
         self.capabilities.append(capability)
         error = self.errors.get(capability, self.error)
@@ -238,13 +259,20 @@ class FakeModelGateway:
             modelVersion="gemini-2.5-pro-001",
             output=GenerationOutput(
                 kind="generation",
-                text=self.texts.get(capability, self.text),
+                text=self._text_for(capability),
                 finishReason=self.finish_reasons.get(capability, self.finish_reason),
             ),
             usage=Usage(inputTokens=120, outputTokens=30, totalTokens=150),
             cost=Cost(currency="USD", amountMicros=420),
             latencyMs=880,
         )
+
+    def _text_for(self, capability: str) -> str:
+        """Return the step output for ``capability``, consuming a sequence first."""
+        sequence = self.sequences.get(capability)
+        if sequence:
+            return sequence.pop(0) if len(sequence) > 1 else sequence[0]
+        return self.texts.get(capability, self.text)
 
 
 def _capability_of(request: CapabilityRequest) -> str:

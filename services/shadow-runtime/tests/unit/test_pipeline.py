@@ -200,7 +200,11 @@ async def test_turn_records_the_versions_needed_to_reproduce_it(pipeline, prompt
     stamps = result.versionStamps
     assert stamps.runtimeVersion
     assert stamps.adkVersion.startswith("2.15")
-    assert stamps.promptVersion == prompts.entry(RuntimeCapability.CONVERSATION).activeVersion
+    # A friend-thread reply stamps the version written for it, which the
+    # manifest declares as the shadow_shadow variant (C-003 revision 10).
+    assert stamps.promptVersion == prompts.version_for(
+        RuntimeCapability.CONVERSATION, "shadow_shadow"
+    )
     assert stamps.templateVersion == "v1"
     assert stamps.toolSchemaVersion == "v3"
     assert stamps.modelVersion == "gemini-2.5-pro-001"
@@ -640,8 +644,8 @@ async def test_model_request_composes_prompt_and_content_without_references(
     assert request is not None
     roles = [item.role for item in request.input]
     assert roles[0] == "system"
-    active = prompts.entry(RuntimeCapability.CONVERSATION).activeVersion
-    assert f"conversation@{active}" in request.input[0].text
+    rendered = prompts.version_for(RuntimeCapability.CONVERSATION, "shadow_shadow")
+    assert f"conversation@{rendered}" in request.input[0].text
     assert all(item.kind == "text" for item in request.input)
     assert any("Can we do Tuesday at 10?" == item.text for item in request.input)
     assert any("Prefers morning meetings." in item.text for item in request.input)

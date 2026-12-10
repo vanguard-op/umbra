@@ -4,8 +4,7 @@
   "properties": {
     "proposalId": {
       "type": "string",
-      "minLength": 1,
-      "description": "The confirmed ThreadProposal identifier."
+      "minLength": 1
     },
     "friendshipId": {
       "type": "string",
