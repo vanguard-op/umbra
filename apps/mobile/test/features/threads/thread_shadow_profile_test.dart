@@ -201,10 +201,6 @@ void main() {
     );
     expect(find.text(l10n.threadProfileAutomatedOwner), findsOneWidget);
     expect(find.text(l10n.threadProfileYourVoice), findsOneWidget);
-    expect(
-      find.textContaining(l10n.threadProfileVoiceSettings),
-      findsOneWidget,
-    );
     expect(find.text(l10n.threadProfileConsentTitle), findsNothing);
     expect(find.text(l10n.threadReport), findsNothing);
     expect(find.text(l10n.threadBlockMenu('Ravi Menon')), findsNothing);

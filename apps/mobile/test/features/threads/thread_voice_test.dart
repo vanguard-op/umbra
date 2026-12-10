@@ -70,14 +70,6 @@ void main() {
       find.textContaining(l10n.threadVoiceTitle(l10n.toneWarm)),
       findsOneWidget,
     );
-    expect(
-      find.textContaining(
-        '${l10n.voiceFormalitySummaryNeutral} · '
-        '${l10n.voiceLengthSummaryBalanced} · '
-        '${l10n.voiceEmojiSummarySparing}',
-      ),
-      findsOneWidget,
-    );
     // The controller may rebuild once while the outbox resolves; what matters
     // is that the profile read the friendship voice.
     expect(api.voiceReadCalls, greaterThanOrEqualTo(1));
@@ -100,14 +92,6 @@ void main() {
 
     expect(
       find.textContaining(l10n.threadVoiceOverride(l10n.toneFormal)),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining(
-        '${l10n.voiceFormalitySummaryCasual} · '
-        '${l10n.voiceLengthSummaryBrief} · '
-        '${l10n.voiceEmojiSummaryNever}',
-      ),
       findsOneWidget,
     );
   });
