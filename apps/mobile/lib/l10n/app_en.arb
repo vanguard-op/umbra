@@ -3446,7 +3446,7 @@
   "@activityTitle": {
     "description": "Screen 15 app bar title and Activity tab destination label."
   },
-  "activitySubtitle": "Every action your shadow proposed, completed, or reversed.",
+  "activitySubtitle": "Every action, from proposal to result.",
   "@activitySubtitle": {
     "description": "Screen 15 supporting line under the app bar title."
   },

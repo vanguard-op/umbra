@@ -138,23 +138,30 @@ class _ActionLogScreenState extends ConsumerState<ActionLogScreen> {
           ),
         ],
       ),
-      body: async.when(
-        loading: () => _frame(context, const ActionLogSkeleton()),
-        error: (error, stack) => _frame(
-          context,
-          UmbraErrorState(
-            headline: l10n.activityLoadError,
-            body: l10n.onboardingGenericError,
-            retryLabel: l10n.retryLabel,
-            onRetry: () =>
-                ref.read(actionLogControllerProvider(filters).notifier).retry(),
+      body: Column(
+        children: [
+          _SearchBar(
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value),
           ),
-        ),
-        data: (data) => _buildBody(context, data),
-      ),
-      bottomNavigationBar: _SearchBar(
-        controller: _searchController,
-        onChanged: (value) => setState(() => _query = value),
+          Expanded(
+            child: async.when(
+              loading: () => _frame(context, const ActionLogSkeleton()),
+              error: (error, stack) => _frame(
+                context,
+                UmbraErrorState(
+                  headline: l10n.activityLoadError,
+                  body: l10n.onboardingGenericError,
+                  retryLabel: l10n.retryLabel,
+                  onRetry: () => ref
+                      .read(actionLogControllerProvider(filters).notifier)
+                      .retry(),
+                ),
+              ),
+              data: (data) => _buildBody(context, data),
+            ),
+          ),
+        ],
       ),
     );
   }

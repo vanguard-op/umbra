@@ -285,7 +285,8 @@ class _ShadowProfileBodyState extends ConsumerState<_ShadowProfileBody> {
     final voiceName = ownerShadow || !hasOverride
         ? l10n.threadVoiceTitle(voiceToneLabel(l10n, voice.tone))
         : l10n.threadVoiceOverride(voiceToneLabel(l10n, voice.tone));
-    return '$entry · $voiceName · ${voiceAdjustmentSummary(l10n, voice)}';
+    // One short line; the trailing chevron already says it opens settings.
+    return voiceName;
   }
 
   /// The note a variant carries above its rows (Screen 8 Shadow profile
