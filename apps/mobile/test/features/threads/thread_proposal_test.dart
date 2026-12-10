@@ -271,7 +271,7 @@ void main() {
     await pump(tester, ownerShadowApi(card: threadProposalCard(status: 'cancelled')));
 
     expect(find.text(l10n.threadIntentComposerLabel), findsOneWidget);
-    expect(find.text(l10n.threadIntentComposerSend), findsOneWidget);
+    expect(find.byTooltip(l10n.threadIntentComposerSend), findsOneWidget);
     final field = tester.widget<TextField>(find.byType(TextField).last);
     expect(field.autofocus, isTrue);
   });
