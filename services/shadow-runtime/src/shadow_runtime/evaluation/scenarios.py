@@ -73,7 +73,6 @@ def memory_thread(
         kind="owner_shadow",
         status="active",
         consent=None,
-        firstShadowMessage=False,
         ownerName="Owner",
     )
     messages = [
@@ -107,7 +106,6 @@ def tone_thread(
         kind="owner_shadow",
         status="active",
         consent=None,
-        firstShadowMessage=False,
         ownerName=data.ownerName,
         recipientName=data.recipientName,
     )
@@ -191,7 +189,6 @@ def _thread_context(
         shadowId=f"eval-shadow-{scenario_id}",
         shadowName=_shadow_name(owner_name),
         shadowTone=tone,
-        firstShadowMessage=thread.firstShadowMessage,
         generatedAt=_EVALUATION_EPOCH,
     )
 

@@ -93,16 +93,14 @@ async def test_owner_thread_does_not_require_shadow_consent(pipeline, conversati
     assert model_gateway.capabilities == ["conversation", "memory_extraction"]
 
 
-async def test_reply_carries_agent_label_and_first_message_disclosure(pipeline, conversation):
-    conversation.context = conversation.context.model_copy(update={"firstShadowMessage": True})
-
+async def test_reply_carries_the_agent_label_and_the_model_body(pipeline):
+    """FEAT-009: the body is exactly the model's words, and the label is metadata."""
     result = await pipeline.run(make_request())
 
     assert result.resultType == "reply"
     assert result.reply is not None
-    assert result.reply.body.startswith(
-        "Hi, I'm Dana's shadow, an AI agent acting for Dana Whitfield."
-    )
+    assert result.reply.body == "Tuesday at 10 works for both of us."
+    assert result.reply.body.count("AI agent") == 0
     assert result.reply.disclosureLabel == "Dana's shadow · agent for Dana Whitfield"
 
 
@@ -708,39 +706,22 @@ async def test_missing_thread_context_disclosure_field_is_a_configuration_failur
     assert model_gateway.calls == 0
 
 
-async def test_disclosure_labels_the_owner_and_agent_from_the_contract_fields(
+async def test_the_label_names_the_owner_and_agent_from_the_contract_fields(
     pipeline, conversation
 ):
     conversation.context = conversation.context.model_copy(
         update={
             "ownerDisplayName": "Priya Raman",
             "shadowName": "Priya's assistant",
-            "firstShadowMessage": True,
         }
     )
 
     result = await pipeline.run(make_request())
 
     assert result.reply is not None
-    assert result.reply.body.startswith(
-        "Hi, I'm Priya's assistant, an AI agent acting for Priya Raman."
-    )
+    assert result.reply.body == "Tuesday at 10 works for both of us."
     assert result.reply.disclosureLabel == "Priya's assistant · agent for Priya Raman"
-
-
-async def test_first_shadow_message_comes_from_the_contract_not_the_page(
-    pipeline, conversation
-):
-    # The returned page holds no shadow message, but the contract says a shadow
-    # already spoke, so the turn must not repeat the first-message disclosure.
-    conversation.context = conversation.context.model_copy(
-        update={"firstShadowMessage": False}
-    )
-
-    result = await pipeline.run(make_request())
-
-    assert result.reply is not None
-    assert not result.reply.body.startswith("Hi, I'm")
+    assert "Priya Raman" not in result.reply.body
 
 async def test_a_recoverable_plan_shape_is_repaired_before_the_turn_returns(
     pipeline, model_gateway, policy

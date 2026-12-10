@@ -1,4 +1,4 @@
-"""C-004 revision 1 and C-005 revision 2 conformance for the runtime's typed boundaries."""
+"""C-004 revision 1 and C-005 revision 7 conformance for the runtime's typed boundaries."""
 
 from __future__ import annotations
 
@@ -92,7 +92,6 @@ def test_c005_request_shapes_match_the_contract():
         "shadowId",
         "shadowName",
         "shadowTone",
-        "firstShadowMessage",
         "generatedAt",
     }
     assert set(MemoryRetrievalRequest.model_fields) == {
@@ -140,7 +139,6 @@ def test_thread_context_response_requires_every_c005_revision_2_disclosure_and_s
         "shadowId",
         "shadowName",
         "shadowTone",
-        "firstShadowMessage",
         "generatedAt",
     }
 

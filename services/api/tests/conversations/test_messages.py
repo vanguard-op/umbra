@@ -102,6 +102,32 @@ async def test_the_shadow_reply_is_delivered_to_both_owners(
     assert for_recipient.json()["items"] == items
 
 
+async def test_a_shadow_reply_body_is_stored_exactly_as_the_runtime_returned_it(
+    database, client: httpx.AsyncClient, auth, turn_client
+) -> None:
+    """FEAT-009: the Conversation Service never prepends a disclosure to a reply."""
+    dana, _jonas, thread = await _thread(database)
+    shadow = await get_shadow(database, dana.id)
+    body = "Hi Dana, I'm your shadow. Tuesday at 10 works."
+    turn_client.result = reply_result(body=body, intent="confirmation")
+    headers = await auth(dana.id)
+
+    await client.post(
+        f"/v1/threads/{thread.id}/messages",
+        json={"body": "Tuesday?"},
+        headers={**headers, "Idempotency-Key": "verbatim"},
+    )
+    messages = await client.get(
+        f"/v1/threads/{thread.id}/messages", headers=headers
+    )
+
+    reply = messages.json()["items"][0]["message"]
+    assert reply["body"] == body
+    assert "AI agent" not in reply["body"]
+    assert reply["senderShadowId"] == shadow.id
+    assert "AI agent" in reply["disclosureLabel"]
+
+
 async def test_a_replayed_send_returns_the_first_message(
     database, client: httpx.AsyncClient, auth, turn_client
 ) -> None:

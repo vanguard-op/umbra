@@ -1020,7 +1020,7 @@ ThreadProposalCard:
 ThreadProposalSendResult:
   type: object
   additionalProperties: false
-  description: The confirmation response; the proposal and the thread it opened, with the draft as the thread's first agent-labelled message (FEAT-004, C-001 revision 21).
+  description: The confirmation response; the proposal and the thread it opened, with the draft stored and sent exactly as confirmed as the thread's first agent-labelled message, and no disclosure line prepended (FEAT-004, C-001 revision 24).
   required: [proposal, thread, message]
   properties:
     proposal:
@@ -1028,7 +1028,9 @@ ThreadProposalSendResult:
     thread:
       $ref: '../../schemas/Thread.json'
     message:
-      $ref: '../../schemas/Message.json'
+      allOf:
+        - $ref: '../../schemas/Message.json'
+      description: The first Message of the opened thread. It carries the sending shadow's senderShadowId and the agent label as transport metadata, and its body is the confirmed draft verbatim.
 
 UpdateThreadProposalRequest:
   type: object
@@ -1068,7 +1070,9 @@ ThreadMessage:
   required: [message]
   properties:
     message:
-      $ref: '../../schemas/Message.json'
+      allOf:
+        - $ref: '../../schemas/Message.json'
+      description: The persisted Message. A shadow message carries senderShadowId so the client resolves the sending Shadow from the header; its disclosureLabel is transport metadata and disclosure evidence, never a rendered sentence in body (FEAT-009, C-001 revision 24).
     hold:
       allOf:
         - $ref: '#/MessageHoldView'
@@ -1261,7 +1265,7 @@ ThreadPage:
 MessagePage:
   type: object
   additionalProperties: false
-  description: Cursor page of a thread's message history. Each item pairs the Message with its MessageHold when the delivery gate withheld it (FEAT-011, Screen 8).
+  description: Cursor page of a thread's message history. Each item pairs the Message with its MessageHold when the delivery gate withheld it (FEAT-011, Screen 8). A shadow message carries senderShadowId and an agent disclosureLabel as transport metadata; the header identifies the agent and the label is never rendered in the body (FEAT-009, C-001 revision 24).
   required: [items, nextCursor]
   properties:
     items:

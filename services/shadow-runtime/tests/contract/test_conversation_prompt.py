@@ -33,10 +33,10 @@ def prompt_text(variant: str | None = None) -> str:
 def test_conversation_is_listed_with_its_response_model_and_feature():
     entry = registry().entry(RuntimeCapability.CONVERSATION)
 
-    assert entry.activeVersion == "v7"
-    assert entry.file == "conversation/v7.md"
+    assert entry.activeVersion == "v8"
+    assert entry.file == "conversation/v8.md"
     assert entry.feature == "FEAT-004"
-    assert entry.variants == {"shadow_shadow": "v6"}
+    assert entry.variants == {"shadow_shadow": "v9"}
     assert RESPONSE_MODELS[entry.responseModel] is ConversationDraft
 
 
@@ -95,7 +95,7 @@ def test_friend_thread_variant_states_the_owner_decision_and_secrecy_handoffs():
     """The friend-thread reply path keeps the version written for it."""
     text = prompt_text("shadow_shadow")
 
-    assert text.startswith("# conversation@v6")
+    assert text.startswith("# conversation@v9")
     assert "already answered the question" in text
     assert "other participant's shadow" in text
     assert "hide a plan from the owner" in text
@@ -103,15 +103,29 @@ def test_friend_thread_variant_states_the_owner_decision_and_secrecy_handoffs():
     assert "threadProposal" in text
 
 
-def test_conversation_prompts_state_the_disclosure_is_rendered_and_never_repeated():
-    """FEAT-009: one identity line, rendered by the gate, body starts with content."""
+def test_conversation_prompts_state_the_header_identifies_the_agent():
+    """FEAT-009: no body disclosure; introduce only when greeted or asked."""
     for variant in (None, "shadow_shadow"):
-        text = prompt_text(variant)
-        assert "rendered automatically" in text
-        assert "Never greet twice" in text
-        assert "introduce yourself" in text
-        assert "restate that you are an agent" in text
-        assert "starting with content" in text
+        plain = " ".join(prompt_text(variant).split())
+        assert "The message header identifies you" in plain
+        assert "The body carries no disclosure or identity paragraph" in plain
+        assert (
+            "do not introduce yourself, state that you are an agent, or restate the owner"
+            in plain
+        )
+        assert "unless the person greets you or asks who you are" in plain
+        assert "starts with content" in plain
+        assert "rendered automatically" not in plain
+        assert "Never greet twice" not in plain
+
+
+def test_conversation_prompts_allow_a_greeting_and_an_identity_answer():
+    """FEAT-009: a greeting or a who-are-you question may be answered in the body."""
+    for variant in (None, "shadow_shadow"):
+        plain = " ".join(prompt_text(variant).split())
+        assert "A greeting may be answered with a greeting" in plain
+        assert "a question about who is speaking is answered plainly" in plain
+        assert "an AI agent acting for {{ownerName}}" in plain
 
 
 def test_registry_renders_each_conversation_path_with_turn_context():
@@ -130,7 +144,7 @@ def test_registry_renders_each_conversation_path_with_turn_context():
     )
 
     assert "decision policy-1" in active
-    assert "# conversation@v7" in active
-    assert "# conversation@v6" in friend
+    assert "# conversation@v8" in active
+    assert "# conversation@v9" in friend
     assert "{{" not in active
     assert "{{" not in friend

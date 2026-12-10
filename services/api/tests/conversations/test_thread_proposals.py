@@ -240,6 +240,7 @@ async def test_sending_opens_the_thread_and_sends_the_draft(
     assert result["thread"]["kind"] == "shadow_shadow"
     assert result["thread"]["status"] == "active"
     assert result["message"]["body"] == "Hi Jonas, dinner on Thursday at seven?"
+    assert "AI agent" not in result["message"]["body"]
     assert result["message"]["senderType"] == "shadow"
     assert result["message"]["senderShadowId"] == shadow.id
     assert "AI agent" in result["message"]["disclosureLabel"]

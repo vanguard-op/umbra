@@ -289,7 +289,6 @@ def make_thread_context(
     kind: str = "shadow_shadow",
     status: str = "active",
     consent: str | None = "persistent",
-    first_shadow_message: bool = True,
     friendship_id: str | None = "friendship_1",
     group_ids: list[str] | None = None,
     friend_candidates: list[FriendCandidate] | None = None,
@@ -341,7 +340,6 @@ def make_thread_context(
         shadowId="shadow_1",
         shadowName=SHADOW_NAME,
         shadowTone="plain",
-        firstShadowMessage=first_shadow_message,
         generatedAt=CREATED_AT,
     )
 

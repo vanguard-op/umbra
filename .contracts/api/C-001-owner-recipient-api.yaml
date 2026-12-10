@@ -1,5 +1,5 @@
 x-contract-id: C-001
-x-contract-status: frozen-revision-23
+x-contract-status: frozen-revision-24
 x-contract-entities: [User, PasskeyCredential, Shadow, ShadowMemory, Friendship, FriendshipVoice, Invite, FriendGroup, FriendGroupMember, PolicyRule, Thread, ThreadParticipant, ThreadProposal, Message, MessageHold, Action, Approval, Connection, Report, Block, NotificationPreference, Digest, DigestItem]
 x-contract-revisions:
   - revision: 1
@@ -71,6 +71,9 @@ x-contract-revisions:
   - revision: 23
     settledBy: '#572'
     summary: Let an owner create a new owner_shadow thread while another is open, because the owner may hold several sessions and each owner_shadow thread is one session until separate sessions ship; a shadow_shadow thread keeps its one-open-thread rule. Add a required, nullable ThreadListItem.title, the first message the viewer wrote as a human on that owner-shadow session truncated to 80 characters, null on a friend thread or before the owner writes, filled from one window query and never exposed to another participant (FEAT-004, Screens 7 and 8).
+  - revision: 24
+    settledBy: '#587'
+    summary: Every shadow Message projection carries senderShadowId so a client resolves the sending Shadow from the message header; re-describe disclosureLabel as transport metadata and disclosure evidence, never a rendered line, and state that a confirmed dispatch brief is stored and sent exactly as confirmed with no disclosure prepended (FEAT-009, C-003 revision 11, C-005 revision 7, Screens 8 and 28).
 name: Owner and Recipient API
 surface: HTTP / JSON
 basePath: /v1
@@ -213,7 +216,8 @@ guarantees:
   - A thread proposal is created only in the owner's shadow conversation and carries the friend, the friendship, and the draft opening message; a turn that returns one persists it as proposed and creates no thread and no message (FEAT-004, C-001 revision 21)
   - A proposal's draft is editable only while the proposal is proposed; a confirmed or cancelled proposal refuses the edit with 409 (FEAT-004, Screen 8)
   - Sending a proposal requires an accepted friendship, consent other than none, no block in either direction, and a messaging policy that does not block; otherwise nothing opens and the send is refused with 409 (FEAT-004, Screen 8)
-  - A confirmed proposal opens one shadow-to-shadow thread with both participants and the draft as its first agent-labelled shadow message, and its response carries the proposal, the thread, and the message (FEAT-004, Screen 8)
+  - A confirmed proposal opens one shadow-to-shadow thread with both participants and the draft as its first agent-labelled shadow message, stored and sent exactly as the owner confirmed it with no disclosure line prepended, and its response carries the proposal, the thread, and the message (FEAT-004, Screen 8, C-001 revision 24)
+  - Every shadow Message projection carries senderShadowId so a client resolves the sending Shadow from the message header; disclosureLabel travels as transport metadata and disclosure evidence and never appears as a sentence in Message.body (FEAT-009, C-001 revision 24, Screens 8 and 28)
   - Cancelling a proposal records the decision and opens nothing (FEAT-004, Screen 8)
   - Thread proposals and spawned threads are owner-scoped; a caller who does not own the proposal or participate in the thread receives 404 (FEAT-004)
   - Cross-region requests carry identifiers and never message bodies (architecture)

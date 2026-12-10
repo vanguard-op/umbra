@@ -542,15 +542,6 @@ async def holds_for_messages(
     return {hold.message_id: hold for hold in (await session.scalars(statement)).all()}
 
 
-async def has_shadow_message(session: AsyncSession, thread_id: str) -> bool:
-    statement = (
-        select(Message.id)
-        .where(Message.thread_id == thread_id, Message.sender_type == SenderType.SHADOW)
-        .limit(1)
-    )
-    return await session.scalar(statement) is not None
-
-
 async def has_takeover(session: AsyncSession, thread_id: str) -> bool:
     statement = (
         select(Message.id)

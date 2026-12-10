@@ -40,7 +40,12 @@ class ScenarioRequest(_EvaluationModel):
 
 
 class ConversationThread(_EvaluationModel):
-    """The synthetic thread a conversation or planning scenario declares."""
+    """The synthetic thread a conversation or planning scenario declares.
+
+    ``firstShadowMessage`` is accepted because the pinned golden datasets still
+    carry it, but the runtime reads no first-message flag: the body never opens
+    with a disclosure, so the value changes nothing (FEAT-009).
+    """
 
     kind: Literal["shadow_shadow", "owner_shadow"] = "shadow_shadow"
     status: Literal["active", "paused", "closed"] = "active"

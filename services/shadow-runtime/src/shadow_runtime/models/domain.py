@@ -46,9 +46,9 @@ class ThreadContextRequest(_DomainModel):
 class ThreadContextResponse(_DomainModel):
     """The thread, its participants, recent messages, and disclosure context.
 
-    C-005 revision 2 carries every fact the disclosure gate labels a message
-    with, so a turn never invents an owner or agent label, and the relationship
-    and group scope the runtime passes on a policy decision. ``recipientDisplayName``,
+    C-005 revision 7 carries every fact the message label needs, so a turn never
+    invents an owner or agent label, and the relationship and group scope the
+    runtime passes on a policy decision. ``recipientDisplayName``,
     ``shadowConsent``, and ``friendshipId`` are absent values for an
     ``owner_shadow`` thread but remain required members of the response.
     C-005 revision 5 adds the owner's friend candidates, empty for a
@@ -68,7 +68,6 @@ class ThreadContextResponse(_DomainModel):
     shadowId: str = Field(min_length=1)
     shadowName: str = Field(min_length=1, max_length=40)
     shadowTone: TonePreset
-    firstShadowMessage: bool
     generatedAt: AwareDatetime
 
 

@@ -92,7 +92,6 @@ def preview_context(voice: TonePreviewVoice) -> AssembledContext:
         ownerDisplayName="the owner",
         recipientDisplayName=None,
         shadowName="the shadow",
-        firstShadowMessage=False,
         shadowId="tone-preview",
         tone=voice.tone,
     )
@@ -106,14 +105,14 @@ def preview_context(voice: TonePreviewVoice) -> AssembledContext:
 
 
 def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
-    """Build the intake and disclosure view from a C-005 revision 6 thread context.
+    """Build the intake and label view from a C-005 revision 7 thread context.
 
     The contract carries the consent scope, both display names, the running
-    shadow's identity, name, and tone, the first-message flag, the relationship
-    and group scope a policy decision carries back, and the owner's friend
-    candidates with their thread state, so the view uses them verbatim. A shadow
-    message always names the owner and the agent it represents (FEAT-009); there
-    is no generic fallback label.
+    shadow's identity, name, and tone, the relationship and group scope a policy
+    decision carries back, and the owner's friend candidates with their thread
+    state, so the view uses them verbatim. A shadow message always carries the
+    agent label the header resolves (FEAT-009); there is no generic fallback
+    label.
     """
     return ThreadView(
         thread=response.thread,
@@ -126,7 +125,6 @@ def assemble_thread_view(response: ThreadContextResponse) -> ThreadView:
         ownerDisplayName=response.ownerDisplayName,
         recipientDisplayName=response.recipientDisplayName,
         shadowName=response.shadowName,
-        firstShadowMessage=response.firstShadowMessage,
         shadowId=response.shadowId,
         ownerUserId=_owner_from_participants(response),
         tone=response.shadowTone,

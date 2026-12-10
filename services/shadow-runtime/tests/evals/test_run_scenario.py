@@ -36,7 +36,6 @@ def _conversation_request(**overrides) -> dict:
                 "kind": "shadow_shadow",
                 "status": "active",
                 "consent": "persistent",
-                "firstShadowMessage": True,
                 "ownerName": "Dana",
                 "recipientName": "Sam",
             },

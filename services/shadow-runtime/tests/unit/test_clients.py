@@ -143,7 +143,6 @@ async def test_thread_context_posts_the_c005_request_and_parses_the_response():
                 "shadowId": "shadow_1",
                 "shadowName": "Dana's shadow",
                 "shadowTone": "plain",
-                "firstShadowMessage": True,
                 "generatedAt": NOW.isoformat(),
             },
         )
@@ -158,12 +157,11 @@ async def test_thread_context_posts_the_c005_request_and_parses_the_response():
     assert response.ownerDisplayName == "Dana Whitfield"
     assert response.shadowName == "Dana's shadow"
     assert response.shadowTone == "plain"
-    assert response.firstShadowMessage is True
     assert response.friendshipId is None
     assert response.groupIds == []
 
 
-async def test_thread_context_missing_a_disclosure_field_is_malformed():
+async def test_thread_context_missing_a_required_label_field_is_malformed():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200,
@@ -185,7 +183,6 @@ async def test_thread_context_missing_a_disclosure_field_is_malformed():
                 "shadowId": "shadow_1",
                 "shadowName": "Dana's shadow",
                 "shadowTone": "plain",
-                "firstShadowMessage": True,
                 "generatedAt": NOW.isoformat(),
             },
         )
