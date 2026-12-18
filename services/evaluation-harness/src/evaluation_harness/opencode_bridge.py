@@ -2,7 +2,7 @@
 
 The harness pins its Model Gateway to a foundation model. For the Phase 1
 quality run the product owner directed that pin at the OpenCode SDK model
-``opencode-go/deepseek-v4.1-flash`` rather than the deterministic smoke
+``opencode-go/muse-ember-1.1`` rather than the deterministic smoke
 provider. This module is that bridge: it accepts the chat-completions shape the
 Model Gateway's OpenAI adapter speaks and forwards each call to the OpenCode
 server's stateless text-generation route (``/api/experimental/generate/text``).
@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PROVIDER = "opencode-go"
-DEFAULT_MODEL = "deepseek-v4.1-flash"
+DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_AUTH_PATH = "~/.local/share/opencode/auth.json"
 AUTH_PATH_ENV = "OPENCODE_AUTH_PATH"
 EXECUTABLE_ENV = "OPENCODE_EXECUTABLE"

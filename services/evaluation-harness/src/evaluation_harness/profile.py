@@ -1,7 +1,7 @@
 """Run the judged bars against the OpenCode DeepSeek model (NFR-022 to NFR-025).
 
 The product owner directed the Phase 1 model-quality run at the OpenCode SDK
-model ``opencode-go/deepseek-v4.1-flash``. This profile wires one local run end
+model ``opencode-go/muse-ember-1.1``. This profile wires one local run end
 to end without touching the production path:
 
 1. the evaluation-only OpenAI-compatible bridge starts, backed by a private
@@ -37,7 +37,7 @@ from evaluation_harness.opencode_bridge import BridgeError, ModelRef, start_brid
 from evaluation_harness.report import render_report, write_report
 from evaluation_harness.runner import SUITE_NAMES, run_all
 
-DEFAULT_MODEL = "deepseek-v4.1-flash"
+DEFAULT_MODEL = "muse-ember-1.1"
 DEFAULT_PROVIDER = "opencode-go"
 _LOOPBACK = "127.0.0.1"
 

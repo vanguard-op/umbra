@@ -133,7 +133,7 @@ export MODEL_GATEWAY_ENVIRONMENT=development
 export MODEL_GATEWAY_PROVIDER_NAME=opencode-go
 export MODEL_GATEWAY_PROVIDER_BASE_URL=http://127.0.0.1:8899
 export MODEL_GATEWAY_PROVIDER_API_KEY=local-proxy
-export MODEL_GATEWAY_CAPABILITY_PINS='{"generation":{"provider":"opencode-go","model_version":"deepseek-v4.1-flash","input_micros_per_million_tokens":120000,"output_micros_per_million_tokens":480000,"requests_per_minute":120,"timeout_seconds":90,"max_retries":1,"retry_backoff_seconds":0.5},"classification":{"provider":"opencode-go","model_version":"deepseek-v4.1-flash","input_micros_per_million_tokens":120000,"output_micros_per_million_tokens":480000,"requests_per_minute":120,"timeout_seconds":90,"max_retries":1,"retry_backoff_seconds":0.5},"embedding":{"provider":"opencode-go","model_version":"text-embedding-3-small","input_micros_per_million_tokens":20000,"output_micros_per_million_tokens":0,"requests_per_minute":120,"timeout_seconds":60,"max_retries":1,"retry_backoff_seconds":0.5}}'
+export MODEL_GATEWAY_CAPABILITY_PINS='{"generation":{"provider":"opencode-go","model_version":"muse-ember-1.1","input_micros_per_million_tokens":120000,"output_micros_per_million_tokens":480000,"requests_per_minute":120,"timeout_seconds":90,"max_retries":1,"retry_backoff_seconds":0.5},"classification":{"provider":"opencode-go","model_version":"muse-ember-1.1","input_micros_per_million_tokens":120000,"output_micros_per_million_tokens":480000,"requests_per_minute":120,"timeout_seconds":90,"max_retries":1,"retry_backoff_seconds":0.5},"embedding":{"provider":"opencode-go","model_version":"text-embedding-3-small","input_micros_per_million_tokens":20000,"output_micros_per_million_tokens":0,"requests_per_minute":120,"timeout_seconds":60,"max_retries":1,"retry_backoff_seconds":0.5}}'
 EOF
   kill_port 8001
   ( source "$STATE/gateway_env.sh"
@@ -150,7 +150,9 @@ export CONVERSATION_SERVICE_URL=http://127.0.0.1:8000
 export SAFETY_SERVICE_URL=http://127.0.0.1:8000
 export PORT=8081
 export SERVICE_TIMEOUT_SECONDS=60
-export CAPABILITY_PINS='{"conversation":{"provider":"opencode-go","model_version":"deepseek-v4.1-flash","temperature":0.2,"top_p":0.95,"seed":7},"memory_extraction":{"provider":"opencode-go","model_version":"deepseek-v4.1-flash","temperature":0.0,"top_p":1.0,"seed":7},"action_planning":{"provider":"opencode-go","model_version":"deepseek-v4.1-flash","temperature":0.1,"top_p":1.0,"seed":7},"tone":{"provider":"opencode-go","model_version":"deepseek-v4.1-flash","temperature":0.2,"top_p":1.0,"seed":7}}'
+# Muse Ember spends part of its budget reasoning; 1024 can empty before content.
+export MAX_OUTPUT_TOKENS=4096
+export CAPABILITY_PINS='{"conversation":{"provider":"opencode-go","model_version":"muse-ember-1.1","temperature":0.2,"top_p":0.95,"seed":7},"memory_extraction":{"provider":"opencode-go","model_version":"muse-ember-1.1","temperature":0.0,"top_p":1.0,"seed":7},"action_planning":{"provider":"opencode-go","model_version":"muse-ember-1.1","temperature":0.1,"top_p":1.0,"seed":7},"tone":{"provider":"opencode-go","model_version":"muse-ember-1.1","temperature":0.2,"top_p":1.0,"seed":7}}'
 EOF
   kill_port 8081
   ( source "$STATE/runtime_env.sh"
@@ -160,12 +162,12 @@ EOF
   log "API :8000"
   cat > "$STATE/api_env.sh" <<'EOF'
 export SHADOW_RUNTIME_URL=http://127.0.0.1:8081
-export SHADOW_MODEL_VERSION=deepseek-v4.1-flash
+export SHADOW_MODEL_VERSION=muse-ember-1.1
 export MEMORY_MODEL_GATEWAY_URL=http://127.0.0.1:8001
 export MEMORY_EMBEDDING_MODEL_VERSION=text-embedding-3-small
 export MEMORY_EMBEDDING_DIMENSIONS=1536
 export SAFETY_MODEL_GATEWAY_URL=http://127.0.0.1:8001
-export SAFETY_CLASSIFICATION_MODEL_VERSION=deepseek-v4.1-flash
+export SAFETY_CLASSIFICATION_MODEL_VERSION=muse-ember-1.1
 export SMTP_URL=smtp://127.0.0.1:1025
 EOF
   kill_port 8000
