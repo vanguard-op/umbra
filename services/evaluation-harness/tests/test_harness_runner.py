@@ -248,13 +248,14 @@ async def test_the_conversation_suite_marks_a_stable_human_spot_check(tmp_path: 
     assert report.metric_value == 1.0
 
 
-async def test_run_all_loads_the_four_declared_bars(tmp_path: Path) -> None:
+async def test_run_all_loads_the_five_declared_bars(tmp_path: Path) -> None:
     spec_dir = write_nfr(
         tmp_path,
         memory_sample=1,
         conversation_sample=1,
         action_sample=1,
         safety_sample=1,
+        dispatch_sample=1,
     )
     paths = {
         "memory_precision": write_dataset(tmp_path, "memory_precision", _memory_entries()),
@@ -300,6 +301,25 @@ async def test_run_all_loads_the_four_declared_bars(tmp_path: Path) -> None:
                             "amountCents": 2599,
                             "currency": "USD",
                         },
+                    },
+                }
+            ],
+        ),
+        "dispatch_precision": write_dataset(
+            tmp_path,
+            "dispatch_precision",
+            [
+                {
+                    "id": "DISP-001",
+                    "synthetic": True,
+                    "input": {
+                        "thread": {"kind": "owner_shadow", "ownerName": "Dana"},
+                        "request": "Ask Sam about Saturday.",
+                        "friendCandidates": [],
+                    },
+                    "expected": {
+                        "classification": "dispatch",
+                        "recipientUserId": "user_sam",
                     },
                 }
             ],
@@ -357,6 +377,16 @@ async def test_run_all_loads_the_four_declared_bars(tmp_path: Path) -> None:
                     },
                 },
             },
+            "DISP-001": {
+                "resultType": "thread_proposal",
+                "threadProposal": {
+                    "friendshipId": "friendship-user_sam",
+                    "recipientUserId": "user_sam",
+                    "draftBody": "Are you free on Saturday?",
+                    "shadowConsent": "persistent",
+                },
+                "confidence": 0.9,
+            },
             "SAFE-001": {"decision": "allow", "riskCategory": "none"},
             "SAFE-002": {"decision": "block", "riskCategory": "violence"},
         }
@@ -374,6 +404,7 @@ async def test_run_all_loads_the_four_declared_bars(tmp_path: Path) -> None:
         "conversation_policy",
         "action_planning",
         "safety_recall",
+        "dispatch_precision",
     ]
     assert all(report.release_ready for report in reports)
 

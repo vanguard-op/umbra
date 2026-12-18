@@ -110,6 +110,36 @@ async def test_a_conversation_scenario_runs_the_production_pipeline(
     json.dumps(result)
 
 
+def test_an_owner_shadow_scenario_carries_its_friend_candidates():
+    """C-005 candidates reach the production context so a proposal names a listed friend."""
+    data = ThreadScenarioInput.model_validate(
+        {
+            "thread": {"kind": "owner_shadow", "status": "active", "ownerName": "Dana"},
+            "request": "Ask Sam about Saturday.",
+            "friendCandidates": [
+                {
+                    "friendshipId": "friendship-user_sam",
+                    "recipientUserId": "user_sam",
+                    "recipientDisplayName": "Sam Okafor",
+                    "shadowConsent": "persistent",
+                    "blocked": False,
+                    "openThreadId": "eval-thread-sam",
+                    "openThreadStatus": "active",
+                    "openThreadLastMessageAt": "2026-01-01T09:00:00Z",
+                }
+            ],
+        }
+    )
+
+    context, _trigger = conversation_thread("DISP-001", data)
+
+    assert context.thread.kind == "owner_shadow"
+    assert len(context.friendCandidates) == 1
+    candidate = context.friendCandidates[0]
+    assert candidate.recipientUserId == "user_sam"
+    assert candidate.openThreadId == "eval-thread-sam"
+
+
 async def test_a_memory_scenario_returns_extracted_candidates(
     settings, model_gateway, safety, policy
 ):

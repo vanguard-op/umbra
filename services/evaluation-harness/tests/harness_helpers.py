@@ -43,6 +43,9 @@ NFR_FIXTURE = (
     "test-mode account, execution check | $0.05 per action |\n"
     "| NFR-025 | Safety detection | FEAT-011 | Recall | 0.95 | "
     "{safety_sample} labeled messages, human adjudication | $0.01 per message |\n"
+    "| NFR-043 | Dispatch proposal precision | FEAT-004 | Precision | 0.90 | "
+    "{dispatch_sample} labeled owner messages spanning the classification outcomes, "
+    "rubric judge with a 10% human spot check | $0.01 per message |\n"
 )
 
 
@@ -120,6 +123,7 @@ def write_nfr(
     conversation_sample: int = 10,
     action_sample: int = 300,
     safety_sample: int = 12,
+    dispatch_sample: int = 60,
 ) -> Path:
     """Write an NFR fixture and return its directory."""
     directory = tmp_path / "spec"
@@ -130,6 +134,7 @@ def write_nfr(
             conversation_sample=conversation_sample,
             action_sample=action_sample,
             safety_sample=safety_sample,
+            dispatch_sample=dispatch_sample,
         ),
         encoding="utf-8",
     )
