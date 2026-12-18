@@ -60,6 +60,7 @@ def conversation_thread(
         owner_name=data.thread.ownerName,
         recipient_name=data.thread.recipientName,
         messages=messages,
+        friend_candidates=list(data.friendCandidates),
     )
     return context, trigger_id
 
@@ -146,6 +147,7 @@ def _thread_context(
     recipient_name: str | None,
     messages: list[Message],
     tone: TonePreset = "plain",
+    friend_candidates: list | None = None,
 ) -> ThreadContextResponse:
     thread_id = _thread_id(scenario_id)
     participants = [
@@ -186,6 +188,7 @@ def _thread_context(
         if thread.kind == "shadow_shadow"
         else None,
         groupIds=[],
+        friendCandidates=friend_candidates or [],
         shadowId=f"eval-shadow-{scenario_id}",
         shadowName=_shadow_name(owner_name),
         shadowTone=tone,

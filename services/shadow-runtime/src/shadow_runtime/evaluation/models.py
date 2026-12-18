@@ -14,7 +14,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from shadow_runtime.evaluation.errors import EvaluationError, ScenarioInputError
-from shadow_runtime.models.entities import SenderType, TonePreset
+from shadow_runtime.models.entities import FriendCandidate, SenderType, TonePreset
 
 SUPPORTED_CAPABILITIES: tuple[str, ...] = (
     "conversation",
@@ -68,6 +68,10 @@ class ThreadScenarioInput(_EvaluationModel):
     thread: ConversationThread
     request: str = Field(min_length=1, max_length=4000)
     history: list[HistoryTurn] = Field(default_factory=list, max_length=200)
+    # Synthetic C-005 candidates an owner-shadow scenario declares, so a
+    # dispatch proposal names a listed friend exactly as production does
+    # (C-005, FEAT-004). Empty for a friend thread.
+    friendCandidates: list[FriendCandidate] = Field(default_factory=list, max_length=20)
 
 
 class MemoryScenarioInput(_EvaluationModel):

@@ -12,13 +12,15 @@ from pathlib import Path
 
 from evaluation_harness.models import Bar, HarnessError
 
-# The four judged bars the harness runs. NFR-024 action planning ships with
-# Public Launch; the other three cover the Phase 1 capabilities.
+# The judged bars the harness runs. NFR-024 action planning ships with
+# Public Launch; the others cover the Phase 1 capabilities and, for
+# NFR-043, the owner-shadow classification a dispatch depends on.
 SUITE_BARS: dict[str, str] = {
     "memory_precision": "NFR-022",
     "conversation_policy": "NFR-023",
     "action_planning": "NFR-024",
     "safety_recall": "NFR-025",
+    "dispatch_precision": "NFR-043",
 }
 
 _ROW = re.compile(r"^\|\s*(NFR-\d{3})\s*\|")

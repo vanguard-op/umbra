@@ -18,6 +18,7 @@ def test_bars_read_every_judged_quality_row(tmp_path: Path) -> None:
         "conversation_policy",
         "action_planning",
         "safety_recall",
+        "dispatch_precision",
     }
     assert bars["memory_precision"].nfr_id == "NFR-022"
     assert bars["memory_precision"].threshold == 0.95
@@ -29,6 +30,10 @@ def test_bars_read_every_judged_quality_row(tmp_path: Path) -> None:
     assert bars["action_planning"].threshold == 0.97
     assert bars["action_planning"].sample_size == 300
     assert bars["safety_recall"].sample_size == 12
+    assert bars["dispatch_precision"].nfr_id == "NFR-043"
+    assert bars["dispatch_precision"].metric == "Precision"
+    assert bars["dispatch_precision"].threshold == 0.90
+    assert bars["dispatch_precision"].sample_size == 60
 
 
 def test_a_missing_quality_row_is_reported(tmp_path: Path) -> None:

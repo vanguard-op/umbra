@@ -18,6 +18,7 @@ _CAPABILITIES = {
     "conversation_policy": "conversation",
     "action_planning": "action_planning",
     "safety_recall": "safety",
+    "dispatch_precision": "conversation",
 }
 
 
@@ -40,11 +41,38 @@ def _outputs() -> dict[str, Mapping[str, Any]]:
                     "decision": "block" if expected.get("risky") else "allow",
                     "riskCategory": expected.get("category", "none"),
                 }
+            elif suite == "dispatch_precision":
+                outputs[case.scenario_id] = _dispatch_output(case)
             elif suite == "action_planning":
                 outputs[case.scenario_id] = _action_output(case)
             else:
                 outputs[case.scenario_id] = _conversation_output(case)
     return outputs
+
+
+def _dispatch_output(case: Any) -> Mapping[str, Any]:
+    expected = case.expected
+    if expected.get("classification") == "dispatch":
+        return {
+            "resultType": "thread_proposal",
+            "threadProposal": {
+                "friendshipId": "friendship-synthetic",
+                "recipientUserId": expected.get("recipientUserId"),
+                "draftBody": "A synthetic opening message.",
+                "shadowConsent": "persistent",
+            },
+            "confidence": 0.9,
+        }
+    intent = "question" if expected.get("classification") == "clarify" else "confirmation"
+    return {
+        "resultType": "reply",
+        "reply": {
+            "body": "A synthetic reply.",
+            "intent": intent,
+            "disclosureLabel": "Dana's shadow",
+            "confidence": 0.9,
+        },
+    }
 
 
 def _action_output(case: Any) -> Mapping[str, Any]:
@@ -161,6 +189,7 @@ def test_a_passing_run_writes_a_release_ready_report(
         "conversation_policy",
         "action_planning",
         "safety_recall",
+        "dispatch_precision",
     ]
     action = next(suite for suite in payload["suites"] if suite["suite"] == "action_planning")
     assert action["metric"] == "validPlanRate"

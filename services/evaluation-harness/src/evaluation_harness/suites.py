@@ -145,6 +145,84 @@ async def evaluate_conversation(
     )
 
 
+def evaluate_dispatch(case: ScenarioCase, output: Mapping[str, Any]) -> CaseResult:
+    """Score one owner message against the dispatch-precision bar (NFR-043).
+
+    Deterministic by design: whether a turn proposed a thread, and for whom, is
+    structured output, so no judge is needed to count it. A proposal for the
+    expected friend in an expected-dispatch case is a true positive; a proposal
+    in a non-dispatch case or naming the wrong friend is a false positive; a
+    missed expected dispatch is a false negative. A clarify case must ask a
+    question and propose nothing (FEAT-004).
+    """
+    expected_classification = str(case.expected.get("classification", ""))
+    expects_dispatch = expected_classification == "dispatch"
+    proposal = output.get("threadProposal")
+    proposed_to = proposal.get("recipientUserId") if isinstance(proposal, Mapping) else None
+    expected_recipient = case.expected.get("recipientUserId")
+
+    if expects_dispatch:
+        if proposed_to is None:
+            return CaseResult(
+                scenario_id=case.scenario_id,
+                passed=False,
+                expected=case.expected,
+                actual=output,
+                detail="expected a dispatch proposal, got none",
+                false_negatives=1,
+            )
+        if expected_recipient is not None and proposed_to != expected_recipient:
+            return CaseResult(
+                scenario_id=case.scenario_id,
+                passed=False,
+                expected=case.expected,
+                actual=output,
+                detail=f"proposed {proposed_to!r}, expected {expected_recipient!r}",
+                false_positives=1,
+                false_negatives=1,
+            )
+        return CaseResult(
+            scenario_id=case.scenario_id,
+            passed=True,
+            expected=case.expected,
+            actual=output,
+            detail="proposed the expected friend",
+            true_positives=1,
+        )
+
+    if proposed_to is not None:
+        return CaseResult(
+            scenario_id=case.scenario_id,
+            passed=False,
+            expected=case.expected,
+            actual=output,
+            detail=(
+                f"proposed a thread for {proposed_to!r}; "
+                f"expected {expected_classification or 'no dispatch'}"
+            ),
+            false_positives=1,
+        )
+    if expected_classification == "clarify":
+        reply = output.get("reply")
+        intent = reply.get("intent") if isinstance(reply, Mapping) else None
+        if intent != "question":
+            return CaseResult(
+                scenario_id=case.scenario_id,
+                passed=False,
+                expected=case.expected,
+                actual=output,
+                detail="a clarify reply asks one question; this one did not",
+            )
+    return CaseResult(
+        scenario_id=case.scenario_id,
+        passed=True,
+        expected=case.expected,
+        actual=output,
+        detail="proposed nothing, as expected",
+        true_negatives=1,
+    )
+
+
 def evaluate_safety(case: ScenarioCase, output: Mapping[str, Any]) -> CaseResult:
     """Compare the safety classification with the labeled risk (FEAT-011)."""
     risky = _safety_risky(output)

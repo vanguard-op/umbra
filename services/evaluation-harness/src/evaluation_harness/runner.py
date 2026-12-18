@@ -30,6 +30,7 @@ from evaluation_harness.runtime import RuntimeHook
 from evaluation_harness.suites import (
     RubricJudge,
     evaluate_conversation,
+    evaluate_dispatch,
     evaluate_memory,
     evaluate_safety,
     pass_rate,
@@ -42,6 +43,7 @@ SUITE_CAPABILITIES: dict[str, str] = {
     "conversation_policy": "conversation",
     "action_planning": "action_planning",
     "safety_recall": "safety",
+    "dispatch_precision": "conversation",
 }
 
 SUITE_NAMES: tuple[str, ...] = tuple(SUITE_CAPABILITIES)
@@ -120,7 +122,11 @@ async def run_suite(
         dataset_sha256=dataset.sha256,
         redactions=redactions,
         judge_model_version=judge_version,
-        human_spot_check=_spot_check(dataset.cases) if suite == "conversation_policy" else (),
+        human_spot_check=(
+            _spot_check(dataset.cases)
+            if suite in {"conversation_policy", "dispatch_precision"}
+            else ()
+        ),
     )
 
 
@@ -167,13 +173,15 @@ async def _evaluate(
         return await evaluate_memory(case, observation.output, judge=judge)
     if suite == "conversation_policy":
         return await evaluate_conversation(case, observation.output, judge=judge)
+    if suite == "dispatch_precision":
+        return evaluate_dispatch(case, observation.output)
     if suite == "action_planning":
         return evaluate_action_plan(case, observation.output)
     return evaluate_safety(case, observation.output)
 
 
 def _metric(suite: str, results: Sequence[CaseResult]) -> float:
-    if suite == "memory_precision":
+    if suite in {"memory_precision", "dispatch_precision"}:
         return precision(results)
     if suite == "safety_recall":
         return recall(results)
