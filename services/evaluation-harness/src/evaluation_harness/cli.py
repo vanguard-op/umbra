@@ -98,8 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     opencode.add_argument(
         "--model",
-        default="deepseek-v4.1-flash",
-        help="OpenCode model id and Model Gateway pin (default: deepseek-v4.1-flash)",
+        default="muse-ember-1.1",
+        help="OpenCode model id and Model Gateway pin (default: muse-ember-1.1)",
     )
     opencode.add_argument(
         "--dataset-dir",
