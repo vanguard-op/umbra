@@ -270,13 +270,13 @@ async def test_the_decision_route_resolves_the_thread_scope(
     thread = await create_thread(database, owner_id=dana.id)
     relationship_id = "friendship-route"
     # The route builds its service with the process clock, so the window must
-    # outlast the wall clock the suite runs under.
+    # outlast the wall clock the suite runs under (a year of minutes does).
     await set_rule(
         database,
         owner_id=dana.id,
         action_category=ActionCategory.SCHEDULING,
         decision=PolicyDecision.ASK,
-        approval_window_minutes=10080,
+        approval_window_minutes=525600,
         scope_type=PolicyScopeType.RELATIONSHIP,
         scope_id=relationship_id,
     )
@@ -294,7 +294,7 @@ async def test_the_decision_route_resolves_the_thread_scope(
         owner_id=dana.id,
         action_category=ActionCategory.SCHEDULING,
         decision=PolicyDecision.BLOCK,
-        approval_window_minutes=10080,
+        approval_window_minutes=525600,
         scope_type=PolicyScopeType.RELATIONSHIP,
         scope_id=relationship_id,
     )
